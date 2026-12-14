@@ -1,56 +1,33 @@
-// config.js - Configuración centralizada para fácil escalado
+// config.js - Configuración centralizada (sobrescribible por variables de entorno)
+
+const toInt = (value, fallback) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
 
 module.exports = {
-  // Servidor
   server: {
-    port: process.env.PORT || 8080,
+    port: toInt(process.env.PORT, 8080),
+    // 0.0.0.0 = accesible desde otros equipos de la red local
+    host: process.env.HOST || '0.0.0.0',
     env: process.env.NODE_ENV || 'development',
-    corsOrigin: process.env.CORS_ORIGIN || '*',
   },
 
-  // Jugadores
-  players: {
-    timeout: parseInt(process.env.PLAYER_TIMEOUT) || 5 * 60 * 1000, // 5 minutos
-    cleanupInterval: parseInt(process.env.CLEANUP_INTERVAL) || 60 * 1000, // 1 minuto
-    minWaitTime: parseInt(process.env.MIN_WAIT_TIME) || 500, // 500ms
-  },
-
-  // Storage (cambiar a DB en producción)
-  storage: {
-    type: process.env.STORAGE_TYPE || 'memory', // 'memory' | 'mongodb' | 'postgresql'
-    mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/retroarena',
-    postgresUri: process.env.DATABASE_URL || 'postgresql://user:pass@localhost/retroarena',
-    redisUri: process.env.REDIS_URL || 'redis://localhost:6379',
-  },
-
-  // WebSocket (para futuros upgrades)
-  websocket: {
-    enabled: process.env.WEBSOCKET_ENABLED === 'true' || false,
-    port: process.env.WEBSOCKET_PORT || 8081,
-  },
-
-  // Logging
-  logging: {
-    level: process.env.LOG_LEVEL || 'info', // 'debug' | 'info' | 'warn' | 'error'
-    format: process.env.LOG_FORMAT || 'simple', // 'simple' | 'json'
-  },
-
-  // Matchmaking
-  matchmaking: {
-    maxWaitTime: parseInt(process.env.MAX_WAIT_TIME) || 2 * 60 * 1000, // 2 minutos
-    skillBased: process.env.SKILL_BASED_MATCHING === 'true' || false,
-  },
-
-  // Rate limiting (para producción)
-  rateLimit: {
-    enabled: process.env.RATE_LIMIT_ENABLED === 'true' || false,
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW) || 15 * 60 * 1000, // 15 minutos
-    maxRequests: parseInt(process.env.RATE_LIMIT_MAX) || 100, // requests por ventana
-  },
-
-  // Analytics
-  analytics: {
-    enabled: process.env.ANALYTICS_ENABLED === 'true' || false,
-    provider: process.env.ANALYTICS_PROVIDER || 'none', // 'google' | 'mixpanel' | 'none'
+  game: {
+    champions: ['Sorceress', 'Shaman', 'Behemoth', 'Knight', 'Reaper'],
+    // Ciclo de 5 elementos: cada uno vence a 2 y pierde contra 2
+    beats: {
+      FIRE: ['NATURE', 'SHADOW'],
+      WATER: ['FIRE', 'SHADOW'],
+      NATURE: ['WATER', 'LIGHTNING'],
+      LIGHTNING: ['WATER', 'FIRE'],
+      SHADOW: ['NATURE', 'LIGHTNING'],
+    },
+    attacksPerBattle: 5,
+    maxPlayers: toInt(process.env.MAX_PLAYERS, 16),
+    tickMs: 50, // 20 actualizaciones por segundo
+    championSize: 0.16, // tamaño relativo al mapa (coordenadas normalizadas 0..1)
+    spawnGraceMs: 2000, // inmunidad a colisiones tras aparecer
+    battleTimeoutMs: toInt(process.env.BATTLE_TIMEOUT, 30000),
   },
 };

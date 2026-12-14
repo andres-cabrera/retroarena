@@ -1,270 +1,116 @@
-const express = require('express');
-const cors = require('cors');
+const os = require('os');
 const path = require('path');
+const http = require('http');
+const express = require('express');
+const { WebSocketServer } = require('ws');
+const config = require('./config');
+const { Game } = require('./lib/game');
 
-const app = express();
-const PORT = process.env.PORT || 8080;
-const NODE_ENV = process.env.NODE_ENV || 'development';
+const log = (...args) => config.server.env !== 'test' && console.log(...args);
 
-// Configuración
-const CONFIG = {
-  PLAYER_TIMEOUT: parseInt(process.env.PLAYER_TIMEOUT) || 5 * 60 * 1000, // 5 minutos
-  CLEANUP_INTERVAL: parseInt(process.env.CLEANUP_INTERVAL) || 60 * 1000, // Cada minuto
-  MIN_WAIT_TIME: parseInt(process.env.MIN_WAIT_TIME) || 500, // Tiempo mínimo antes de ser visible
-};
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.static(path.join(__dirname)));
-
-// Logging
-if (NODE_ENV === 'development') {
-  console.log(`🎮 Starting Retro Arena Server`);
-  console.log(`📍 Environment: ${NODE_ENV}`);
-  console.log(`🔧 Config:`, CONFIG);
+/** Direcciones IPv4 de la red local, para compartir el link. */
+function lanUrls(port) {
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((i) => i && i.family === 'IPv4' && !i.internal)
+    .map((i) => `http://${i.address}:${port}`);
 }
 
-// ============ DATOS EN MEMORIA ============
-// Estructura de jugadores
-const players = {};
-// Estructura: {
-//   playerId: {
-//     id: playerId,
-//     champion: { name: 'Warrior', ... },
-//     position: { x: 0, y: 0 },
-//     attacks: [],
-//     pairedWith: null,
-//     createdAt: timestamp
-//   }
-// }
+function createServer() {
+  const app = express();
+  app.disable('x-powered-by');
+  // Solo se sirve public/: nunca el código del servidor ni .env
+  app.use(express.static(path.join(__dirname, 'public'), { maxAge: config.server.env === 'production' ? '1h' : 0 }));
 
-const playerPositions = {};
-// Estructura: {
-//   playerId: {
-//     x: number,
-//     y: number,
-//     champion: { name: 'Warrior', ... }
-//   }
-// }
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4 * 1024 });
+  const sockets = new Map(); // playerId -> ws
 
-const pairs = {};
-// Estructura: {
-//   pairId: {
-//     player1: playerId,
-//     player2: playerId,
-//     attacks: {
-//       player1: [],
-//       player2: []
-//     },
-//     createdAt: timestamp
-//   }
-// }
-
-// Generar ID único
-function generateId() {
-  return 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-}
-
-// Generar Pair ID
-function generatePairId(playerId1, playerId2) {
-  return 'pair_' + [playerId1, playerId2].sort().join('_');
-}
-
-// Limpiar jugadores inactivos
-setInterval(() => {
-  const now = Date.now();
-
-  Object.keys(players).forEach(playerId => {
-    if (now - players[playerId].createdAt > CONFIG.PLAYER_TIMEOUT && !players[playerId].pairedWith) {
-      console.log(`Removing inactive player: ${playerId}`);
-      delete players[playerId];
-      delete playerPositions[playerId];
-    }
-  });
-}, CONFIG.CLEANUP_INTERVAL);
-
-// ============ ENDPOINTS ============
-
-// 1. JOIN - Nuevo jugador se une
-app.get('/join', (req, res) => {
-  const playerId = generateId();
-  players[playerId] = {
-    id: playerId,
-    champion: null,
-    position: { x: 0, y: 0 },
-    attacks: [],
-    pairedWith: null,
-    createdAt: Date.now()
+  const send = (playerId, msg) => {
+    const ws = sockets.get(playerId);
+    if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
   };
+  const game = new Game(send);
 
-  console.log(`Player joined: ${playerId}`);
-  res.send(playerId);
-});
+  app.get('/health', (req, res) => res.json({ status: 'ok', players: game.players.size }));
+  app.get('/info', (req, res) => res.json({ lanUrls: lanUrls(server.address()?.port ?? config.server.port) }));
+  app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
-// 2. SELECT CHAMPION - Jugador selecciona campeón
-app.post('/champion/:playerId', (req, res) => {
-  const { playerId } = req.params;
-  const { champion } = req.body;
+  wss.on('connection', (ws) => {
+    let playerId = null;
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
 
-  if (!players[playerId]) {
-    return res.status(404).json({ error: 'Player not found' });
-  }
+    ws.on('message', (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(raw);
+      } catch {
+        return ws.send(JSON.stringify({ type: 'error', error: 'Invalid JSON' }));
+      }
+      if (!msg || typeof msg.type !== 'string') return;
 
-  players[playerId].champion = {
-    name: champion,
-    photo: `./assets/${champion.toLowerCase()}1.gif`,
-    life: 5
-  };
+      if (msg.type === 'join') {
+        if (playerId) return;
+        const { player, error } = game.join(msg);
+        if (error) return ws.send(JSON.stringify({ type: 'error', error }));
+        playerId = player.id;
+        sockets.set(playerId, ws);
+        log(`+ ${player.name} (${player.champion}) joined · ${game.players.size} online`);
+        return send(playerId, { type: 'welcome', id: playerId, x: player.x, y: player.y, players: game.snapshot() });
+      }
+      if (!playerId) return;
 
-  playerPositions[playerId] = {
-    x: 0,
-    y: 0,
-    champion: players[playerId].champion
-  };
-
-  console.log(`Player ${playerId} selected ${champion}`);
-  res.json({ success: true, playerId, champion });
-});
-
-// 3. GET OPPONENTS - Obtener lista de oponentes disponibles
-app.get('/opponents', (req, res) => {
-  const { playerId } = req.query;
-
-  if (!playerId || !players[playerId]) {
-    return res.status(404).json({ error: 'Player not found', opponents: [] });
-  }
-
-  // Obtener jugadores disponibles (sin emparejar y con campeón seleccionado)
-  const availableOpponents = Object.values(players)
-    .filter(p => 
-      p.id !== playerId && // No a sí mismo
-      !p.pairedWith && // No ya emparejado
-      p.champion && // Tiene campeón seleccionado
-      Date.now() - p.createdAt > CONFIG.MIN_WAIT_TIME // Ha estado esperando al menos MIN_WAIT_TIME
-    )
-    .map(p => ({
-      id: p.id,
-      champion: p.champion
-    }));
-
-  // Si hay oponentes disponibles, emparejar automáticamente
-  if (availableOpponents.length > 0) {
-    const selectedOpponent = availableOpponents[0];
-    const opponentPlayerId = selectedOpponent.id;
-
-    // Crear pareja
-    const pairId = generatePairId(playerId, opponentPlayerId);
-    pairs[pairId] = {
-      player1: playerId,
-      player2: opponentPlayerId,
-      attacks: {
-        [playerId]: [],
-        [opponentPlayerId]: []
-      },
-      createdAt: Date.now()
-    };
-
-    // Marcar como emparejados
-    players[playerId].pairedWith = opponentPlayerId;
-    players[opponentPlayerId].pairedWith = playerId;
-
-    console.log(`Players paired: ${playerId} vs ${opponentPlayerId}`);
-  }
-
-  res.json({ opponents: availableOpponents });
-});
-
-// 4. SEND POSITION - Actualizar posición y obtener enemigos cercanos
-app.post('/champion/:playerId/position', (req, res) => {
-  const { playerId } = req.params;
-  const { x, y } = req.body;
-
-  if (!players[playerId]) {
-    return res.status(404).json({ error: 'Player not found' });
-  }
-
-  playerPositions[playerId] = {
-    x,
-    y,
-    champion: players[playerId].champion
-  };
-
-  // Obtener todos los oponentes emparejados
-  const pairedWith = players[playerId].pairedWith;
-  const enemies = [];
-
-  if (pairedWith && playerPositions[pairedWith]) {
-    enemies.push({
-      id: pairedWith,
-      x: playerPositions[pairedWith].x,
-      y: playerPositions[pairedWith].y,
-      champion: playerPositions[pairedWith].champion
+      if (msg.type === 'move') return game.move(playerId, msg);
+      if (msg.type === 'attacks') {
+        const { error } = game.submitAttacks(playerId, msg.attacks);
+        if (error) send(playerId, { type: 'error', error });
+      }
     });
-  }
 
-  res.json({ enemies });
-});
+    ws.on('close', () => {
+      if (!playerId) return;
+      const name = game.players.get(playerId)?.name;
+      game.leave(playerId);
+      sockets.delete(playerId);
+      log(`- ${name} left · ${game.players.size} online`);
+    });
+  });
 
-// 5. SEND ATTACKS - Enviar ataques
-app.post('/champion/:playerId/attacks', (req, res) => {
-  const { playerId } = req.params;
-  const { attacks } = req.body;
+  // Bucle del juego: colisiones + difusión del estado
+  const tick = setInterval(() => {
+    if (!game.players.size) return;
+    game.detectCollisions();
+    const payload = JSON.stringify({ type: 'state', players: game.snapshot() });
+    for (const ws of sockets.values()) if (ws.readyState === ws.OPEN) ws.send(payload);
+  }, config.game.tickMs);
 
-  if (!players[playerId]) {
-    return res.status(404).json({ error: 'Player not found' });
-  }
+  // Detecta conexiones muertas (wifi caído, portátil suspendido…)
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.isAlive) { ws.terminate(); continue; }
+      ws.isAlive = false;
+      ws.ping();
+    }
+  }, 10000);
 
-  const pairedWith = players[playerId].pairedWith;
-  if (!pairedWith) {
-    return res.status(400).json({ error: 'Player not paired' });
-  }
+  server.on('close', () => {
+    clearInterval(tick);
+    clearInterval(heartbeat);
+    for (const ws of wss.clients) ws.terminate();
+  });
 
-  const pairId = generatePairId(playerId, pairedWith);
-  if (pairs[pairId]) {
-    pairs[pairId].attacks[playerId] = attacks;
-    console.log(`Player ${playerId} sent attacks:`, attacks);
-  }
+  return { app, server, game };
+}
 
-  res.json({ success: true });
-});
+if (require.main === module) {
+  const { server } = createServer();
+  const { port, host } = config.server;
+  server.listen(port, host, () => {
+    console.log(`🎮 Retro Arena running`);
+    console.log(`   Local:   http://localhost:${port}`);
+    for (const url of lanUrls(port)) console.log(`   Network: ${url}   <- share this link on your LAN`);
+  });
+}
 
-// 6. GET ATTACKS - Obtener ataques del oponente
-app.get('/champion/:opponentId/attacks', (req, res) => {
-  const { opponentId } = req.params;
-  const { playerId } = req.query;
-
-  if (!players[opponentId]) {
-    return res.status(404).json({ error: 'Opponent not found', attacks: [] });
-  }
-
-  const pairedWith = players[opponentId].pairedWith;
-  if (!pairedWith || pairedWith !== playerId) {
-    return res.status(400).json({ error: 'Not paired', attacks: [] });
-  }
-
-  const pairId = generatePairId(playerId, opponentId);
-  const attacks = pairs[pairId]?.attacks[opponentId] || [];
-
-  res.json({ attacks });
-});
-
-// ============ RUTAS ESTÁTICAS ============
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-app.get('/styles.css', (req, res) => {
-  res.sendFile(path.join(__dirname, 'styles.css'));
-});
-
-app.get('/retro-arena.js', (req, res) => {
-  res.sendFile(path.join(__dirname, 'retro-arena.js'));
-});
-
-// ============ INICIAR SERVIDOR ============
-app.listen(PORT, () => {
-  console.log(`🎮 Retro Arena Server running at http://localhost:${PORT}`);
-  console.log(`🌍 Open http://localhost:${PORT} in your browser`);
-  console.log(`⚙️  Configuration:`, CONFIG);
-});
+module.exports = { createServer };
