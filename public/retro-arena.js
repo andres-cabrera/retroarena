@@ -19,7 +19,7 @@ const ELEMENTS = {
 // 3 ataques de su elemento + 2 que cubren sus debilidades
 const CHAMPIONS = {
     Sorceress: { sprite: './assets/champions/sorceress.gif', element: 'FIRE', scale: 1.6, attacks: ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW'] },
-    Shaman: { sprite: './assets/champions/shaman.gif', element: 'WATER', attacks: ['WATER', 'WATER', 'WATER', 'SHADOW', 'FIRE'] },
+    Shaman: { sprite: './assets/champions/shaman.gif', element: 'WATER', scale: 1.15, attacks: ['WATER', 'WATER', 'WATER', 'SHADOW', 'FIRE'] },
     Behemoth: { sprite: './assets/champions/behemoth.gif', element: 'NATURE', attacks: ['NATURE', 'NATURE', 'NATURE', 'WATER', 'LIGHTNING'] },
     Knight: { sprite: './assets/champions/knight.gif', element: 'LIGHTNING', scale: 1.15, attacks: ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'] },
     Reaper: { sprite: './assets/champions/reaper.gif', element: 'SHADOW', scale: 1.4, attacks: ['SHADOW', 'SHADOW', 'SHADOW', 'LIGHTNING', 'NATURE'] },
