@@ -5,19 +5,24 @@ const ATTACKS_PER_BATTLE = 5
 const SPEED = 0.35 // fracción del mapa por segundo
 const SIZE = 0.16 // tamaño del campeón relativo al mapa (igual que en el servidor)
 const SEND_MS = 50 // envío de posición en multijugador
-const CPU_ENEMIES = 3
 const SPAWN_GRACE_MS = 1500
 
+// Ciclo de 5 elementos (igual que config.js del servidor): cada uno vence a 2 y pierde contra 2
 const ELEMENTS = {
-    FIRE: { icon: '🔥', beats: 'EARTH' },
-    WATER: { icon: '💧', beats: 'FIRE' },
-    EARTH: { icon: '🌱', beats: 'WATER' },
+    FIRE: { icon: '🔥', label: 'Fire', beats: ['NATURE', 'SHADOW'] },
+    WATER: { icon: '💧', label: 'Water', beats: ['FIRE', 'SHADOW'] },
+    NATURE: { icon: '🌿', label: 'Nature', beats: ['WATER', 'LIGHTNING'] },
+    LIGHTNING: { icon: '⚡', label: 'Lightning', beats: ['WATER', 'FIRE'] },
+    SHADOW: { icon: '🌑', label: 'Shadow', beats: ['NATURE', 'LIGHTNING'] },
 }
 
+// 3 ataques de su elemento + 2 que cubren sus debilidades
 const CHAMPIONS = {
-    Warrior: { sprite: './assets/warrior1.gif', attacks: ['WATER', 'WATER', 'WATER', 'FIRE', 'EARTH'] },
-    Mage: { sprite: './assets/mage1.gif', attacks: ['EARTH', 'EARTH', 'EARTH', 'WATER', 'FIRE'] },
-    Rogue: { sprite: './assets/rogue1.gif', attacks: ['FIRE', 'FIRE', 'FIRE', 'WATER', 'EARTH'] },
+    Sorceress: { sprite: './assets/champions/sorceress.gif', element: 'FIRE', attacks: ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW'] },
+    Shaman: { sprite: './assets/champions/shaman.gif', element: 'WATER', attacks: ['WATER', 'WATER', 'WATER', 'SHADOW', 'FIRE'] },
+    Behemoth: { sprite: './assets/champions/behemoth.gif', element: 'NATURE', attacks: ['NATURE', 'NATURE', 'NATURE', 'WATER', 'LIGHTNING'] },
+    Knight: { sprite: './assets/champions/knight.gif', element: 'LIGHTNING', scale: 1.15, attacks: ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'] },
+    Reaper: { sprite: './assets/champions/reaper.gif', element: 'SHADOW', scale: 1.4, attacks: ['SHADOW', 'SHADOW', 'SHADOW', 'LIGHTNING', 'NATURE'] },
 }
 
 // ================= DOM =================
@@ -119,6 +124,7 @@ class Champion {
         this.sprite = CHAMPIONS[name].sprite
         this.image = loadImage(this.sprite)
         this.attacks = CHAMPIONS[name].attacks
+        this.scale = CHAMPIONS[name].scale || 1 // solo afecta al dibujo, no a la colisión
         this.size = SIZE
         this.x = this.tx = x
         this.y = this.ty = y
@@ -149,15 +155,19 @@ class Champion {
         ctx.beginPath()
         ctx.ellipse(px + s / 2, py + s * 0.95, s * 0.35, s * 0.08, 0, 0, Math.PI * 2)
         ctx.fill()
-        if (this.image.complete && this.image.naturalWidth) ctx.drawImage(this.image, px, py, s, s)
+        if (this.image.complete && this.image.naturalWidth) {
+            const d = s * this.scale // apoyado en los pies y centrado
+            ctx.drawImage(this.image, px + (s - d) / 2, py + s - d, d, d)
+        }
         ctx.font = `${Math.max(8, s * 0.11)}px "Press Start 2P", monospace`
         ctx.textAlign = 'center'
         ctx.lineWidth = 3
         ctx.strokeStyle = 'rgba(0,0,0,.8)'
         const text = this.inBattle ? `${this.label} ⚔` : this.label
-        ctx.strokeText(text, px + s / 2, py - 4)
+        const ty = py + s - s * this.scale - 4
+        ctx.strokeText(text, px + s / 2, ty)
         ctx.fillStyle = color
-        ctx.fillText(text, px + s / 2, py - 4)
+        ctx.fillText(text, px + s / 2, ty)
         ctx.globalAlpha = 1
     }
 
@@ -185,14 +195,32 @@ function chooseMode(mode) {
 
 function renderChampionCards() {
     dom.cards.innerHTML = Object.entries(CHAMPIONS)
-        .map(([name, { sprite, attacks }]) => `
+        .map(([name, { sprite, element, attacks, scale = 1 }]) => `
             <input type="radio" name="champion" id="champ-${name}" value="${name}" />
-            <label class="champion-card" for="champ-${name}">
-                <img src="${sprite}" alt="${name}" width="120" height="120" />
+            <label class="champion-card" for="champ-${name}" data-element="${element}">
+                <img src="${sprite}" alt="${name}" width="120" height="120" style="scale:${scale}" />
                 <span class="champion-name">${name}</span>
-                <span class="champion-attacks">${attacks.map((a) => ELEMENTS[a].icon).join('')}</span>
+                <span class="champion-element">${ELEMENTS[element].icon} ${ELEMENTS[element].label}</span>
+                <span class="champion-attacks" aria-label="Attacks">${attacks.map((a) => ELEMENTS[a].icon).join('')}</span>
             </label>`)
         .join('')
+}
+
+// Tabla de reglas: qué vence a qué
+function renderRules() {
+    const entries = Object.values(ELEMENTS)
+    const full = entries
+        .map(({ icon, label, beats }) => `
+            <li><span class="rule-el">${icon} ${label}</span>
+            <span class="rule-beats">beats ${beats.map((b) => ELEMENTS[b].icon).join(' ')}</span></li>`)
+        .join('')
+    const compact = entries
+        .map(({ icon, label, beats }) => `<li title="${label} beats ${beats.map((b) => ELEMENTS[b].label).join(' and ')}">
+            ${icon}<span class="rule-arrow">›</span>${beats.map((b) => ELEMENTS[b].icon).join('')}</li>`)
+        .join('')
+    document.querySelectorAll('.rules').forEach((el) => {
+        el.innerHTML = el.classList.contains('rules--compact') ? compact : full
+    })
 }
 
 function onSelectChampion() {
@@ -214,21 +242,23 @@ function onSelectChampion() {
 function startSinglePlayer() {
     state.player = new Champion(state.championName, { x: 0.42, y: 0.42, label: 'You' })
     state.enemies = spawnCpuEnemies()
-    dom.mapTitle.textContent = 'Defeat the CPU'
+    dom.mapTitle.textContent = 'Defeat the champions'
     dom.lanInfo.hidden = true
     dom.scoreboard.hidden = true
     updateMapStatus()
     enterMap()
 }
 
+// Un enemigo por cada campeón distinto al tuyo
 function spawnCpuEnemies() {
-    const names = Object.keys(CHAMPIONS)
+    const names = Object.keys(CHAMPIONS).filter((n) => n !== state.championName)
     const enemies = []
-    for (let i = 0; i < CPU_ENEMIES; i++) {
+    for (const [i, name] of names.entries()) {
         let enemy
+        let tries = 0
         do {
-            enemy = new Champion(names[i % names.length], { id: `cpu-${i}`, label: `CPU ${names[i % names.length]}` })
-        } while (enemy.overlaps(state.player) || enemies.some((e) => e.overlaps(enemy)))
+            enemy = new Champion(name, { id: `cpu-${i}`, label: name })
+        } while (++tries < 50 && (enemy.overlaps(state.player) || enemies.some((e) => e.overlaps(enemy))))
         enemy.turnIn = 0
         enemies.push(enemy)
     }
@@ -474,6 +504,7 @@ function gameLoop(now) {
 
 function draw() {
     const { width, height } = dom.canvas
+    ctx.imageSmoothingEnabled = false // pixel art nítido
     ctx.clearRect(0, 0, width, height)
     if (mapBackground.complete && mapBackground.naturalWidth) {
         ctx.drawImage(mapBackground, 0, 0, width, height)
@@ -539,6 +570,8 @@ function startBattle(enemy) {
     dom.playerPhoto.alt = state.player.name
     dom.enemyPhoto.src = enemy.sprite
     dom.enemyPhoto.alt = enemy.name
+    dom.playerPhoto.style.scale = state.player.scale
+    dom.enemyPhoto.style.scale = enemy.scale
     dom.playerWins.textContent = '0'
     dom.enemyWins.textContent = '0'
     dom.playerAttacks.innerHTML = ''
@@ -575,7 +608,7 @@ function onAttackClick(e) {
 
 function roundResult(mine, theirs) {
     if (mine === theirs) return 'tie'
-    return ELEMENTS[mine].beats === theirs ? 'win' : 'lose'
+    return ELEMENTS[mine].beats.includes(theirs) ? 'win' : 'lose'
 }
 
 function showBattleResult(mine, theirs) {
@@ -652,6 +685,7 @@ function continueOnMap() {
 // ================= INICIO =================
 function init() {
     renderChampionCards()
+    renderRules()
     setupControls()
     try { dom.nameInput.value = localStorage.getItem('retroarena:name') || '' } catch { /* sin storage */ }
 

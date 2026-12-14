@@ -15,10 +15,32 @@ npm run dev      # recarga automática con nodemon
 npm test         ## Cómo jugar
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
-**Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas. 🔥 vence a 🌱, 🌱 vence a 💧 y 💧 vence a 🔥.
+**Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas.
+
+### Campeones y elementos
+
+| Campeón | Elemento | Ataques |
+|---------|----------|---------|
+| Sorceress | 🔥 Fire | 🔥🔥🔥 🌿🌑 |
+| Shaman | 💧 Water | 💧💧💧 🌑🔥 |
+| Behemoth | 🌿 Nature | 🌿🌿🌿 💧⚡ |
+| Knight | ⚡ Lightning | ⚡⚡⚡ 🔥💧 |
+| Reaper | 🌑 Shadow | 🌑🌑🌑 ⚡🌿 |
+
+Cada elemento vence a 2 y pierde contra 2, así que ninguno domina:
+
+| Elemento | Vence a | Pierde contra |
+|----------|---------|---------------|
+| 🔥 Fire | 🌿 Nature, 🌑 Shadow | 💧 ⚡ |
+| 💧 Water | 🔥 Fire, 🌑 Shadow | 🌿 ⚡ |
+| 🌿 Nature | 💧 Water, ⚡ Lightning | 🔥 🌑 |
+| ⚡ Lightning | 💧 Water, 🔥 Fire | 🌿 🌑 |
+| 🌑 Shadow | 🌿 Nature, ⚡ Lightning | 🔥 💧 |
+
+Cada campeón tiene 3 ataques de su elemento y 2 que contrarrestan sus debilidades. Las reglas están definidas en `config.js` (servidor) y en `public/retro-arena.js` (cliente).
 
 ### 1 Player
-Te enfrentas a 3 campeones de la CPU que se mueven por el mapa. Para ganar hay que derrotarlos a todos.
+Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven por el mapa. Para ganar hay que derrotarlos a todos.
 
 ### Multiplayer (red local)
 1. En un equipo, ejecuta `npm start`. La consola muestra el link de red, por ejemplo `Network: http://192.168.1.20:8080`.
@@ -41,7 +63,7 @@ public/
   index.html       Pantallas: selección, búsqueda, mapa, combate
   styles.css       Estilos (variables CSS, responsive, reduced-motion)
   retro-arena.js   Cliente: modos, mapa, combate e IA de la CPU
-  assets/          Sprites, mapa y vídeo de fondo
+  assets/          Sprites (assets/champions/), mapa y vídeo de fondo
 test/              Tests (lógica + WebSocket)
 ```
 

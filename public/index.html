@@ -27,7 +27,7 @@
                 <button class="mode-card" data-mode="single" type="button">
                     <span class="mode-icon" aria-hidden="true">👤</span>
                     <span class="mode-name">1 Player</span>
-                    <span class="mode-desc">Fight 3 CPU champions</span>
+                    <span class="mode-desc">Defeat the other 4 champions</span>
                 </button>
                 <button class="mode-card" data-mode="multi" type="button">
                     <span class="mode-icon" aria-hidden="true">👥</span>
@@ -35,7 +35,7 @@
                     <span class="mode-desc">Real time with players on your network</span>
                 </button>
             </div>
-            <p class="hint">🔥 beats 🌱 · 🌱 beats 💧 · 💧 beats 🔥</p>
+            <ul class="rules panel" aria-label="Element rules"></ul>
         </section>
 
         <!-- 1. Selección de campeón -->
@@ -97,6 +97,7 @@
             </div>
 
             <p class="game-subtitle">Pick your 5 attacks in order</p>
+            <ul class="rules rules--compact" aria-label="Element rules"></ul>
             <div id="attacks-container" class="attacks-cards"></div>
 
             <div class="panel messages">

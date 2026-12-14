@@ -14,8 +14,15 @@ module.exports = {
   },
 
   game: {
-    champions: ['Warrior', 'Mage', 'Rogue'],
-    elements: ['FIRE', 'WATER', 'EARTH'],
+    champions: ['Sorceress', 'Shaman', 'Behemoth', 'Knight', 'Reaper'],
+    // Ciclo de 5 elementos: cada uno vence a 2 y pierde contra 2
+    beats: {
+      FIRE: ['NATURE', 'SHADOW'],
+      WATER: ['FIRE', 'SHADOW'],
+      NATURE: ['WATER', 'LIGHTNING'],
+      LIGHTNING: ['WATER', 'FIRE'],
+      SHADOW: ['NATURE', 'LIGHTNING'],
+    },
     attacksPerBattle: 5,
     maxPlayers: toInt(process.env.MAX_PLAYERS, 16),
     tickMs: 50, // 20 actualizaciones por segundo

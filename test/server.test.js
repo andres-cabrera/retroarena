@@ -56,10 +56,26 @@ test('does not expose server source or config files', async () => {
   assert.equal((await (await fetch(`${base}/health`)).json()).status, 'ok');
 });
 
-test('resolveBattle follows fire > earth > water > fire', () => {
-  const r = resolveBattle(['FIRE', 'EARTH', 'WATER', 'FIRE', 'FIRE'], ['EARTH', 'WATER', 'FIRE', 'FIRE', 'WATER']);
-  assert.deepEqual(r.rounds, ['win', 'win', 'win', 'tie', 'lose']);
-  assert.equal(r.result, 'win');
+test('element cycle is balanced: each element beats exactly 2 and loses to 2', () => {
+  const { beats } = require('../config').game;
+  const elements = Object.keys(beats);
+  assert.equal(elements.length, 5);
+  for (const e of elements) {
+    assert.equal(beats[e].length, 2, `${e} beats 2`);
+    assert.equal(elements.filter((o) => beats[o].includes(e)).length, 2, `${e} loses to 2`);
+    assert.ok(!beats[e].includes(e));
+  }
+  // nunca hay dos elementos que se venzan mutuamente
+  for (const a of elements) for (const b of beats[a]) assert.ok(!beats[b].includes(a), `${a}<->${b}`);
+});
+
+test('resolveBattle uses the 5-element rules', () => {
+  const r = resolveBattle(
+    ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW'],
+    ['NATURE', 'NATURE', 'NATURE', 'WATER', 'FIRE'],
+  );
+  assert.deepEqual(r.rounds, ['win', 'lose', 'tie', 'win', 'lose']);
+  assert.equal(r.result, 'tie');
 });
 
 test('sanitizeName strips markup and limits length', () => {
@@ -70,13 +86,13 @@ test('sanitizeName strips markup and limits length', () => {
 
 test('game rejects invalid champion and invalid attacks', () => {
   const game = new Game(() => {});
-  assert.ok(game.join({ champion: 'Dragon' }).error);
-  const { player: a } = game.join({ champion: 'Mage' });
-  const { player: b } = game.join({ champion: 'Rogue' });
+  assert.ok(game.join({ champion: 'Warrior' }).error);
+  const { player: a } = game.join({ champion: 'Shaman' });
+  const { player: b } = game.join({ champion: 'Reaper' });
   assert.ok(game.submitAttacks(a.id, ['FIRE']).error, 'not in battle');
   game.startBattle(a, b);
   assert.ok(game.submitAttacks(a.id, ['FIRE']).error, 'wrong length');
-  assert.ok(game.submitAttacks(a.id, ['FIRE', 'FIRE', 'FIRE', 'FIRE', 'LAVA']).error, 'unknown element');
+  assert.ok(game.submitAttacks(a.id, ['FIRE', 'FIRE', 'FIRE', 'FIRE', 'EARTH']).error, 'unknown element');
   game.cancelBattle(a.battleId, 'test');
 });
 
@@ -85,9 +101,9 @@ test('multiplayer over WebSocket: join, see each other, collide, battle', async 
   const b = client();
   await Promise.all([a.open, b.open]);
 
-  a.send({ type: 'join', name: 'Ana', champion: 'Warrior' });
+  a.send({ type: 'join', name: 'Ana', champion: 'Sorceress' });
   const welcomeA = await a.wait('welcome');
-  b.send({ type: 'join', name: 'Beto', champion: 'Rogue' });
+  b.send({ type: 'join', name: 'Beto', champion: 'Behemoth' });
   const welcomeB = await b.wait('welcome');
 
   // A ve a B en el estado compartido
@@ -102,9 +118,9 @@ test('multiplayer over WebSocket: join, see each other, collide, battle', async 
   assert.equal(startB.opponent.id, welcomeA.id);
 
   // ataques
-  a.send({ type: 'attacks', attacks: ['FIRE', 'FIRE', 'FIRE', 'WATER', 'EARTH'] });
+  a.send({ type: 'attacks', attacks: ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW'] });
   await b.wait('opponent-ready');
-  b.send({ type: 'attacks', attacks: ['EARTH', 'EARTH', 'EARTH', 'WATER', 'EARTH'] });
+  b.send({ type: 'attacks', attacks: ['NATURE', 'NATURE', 'NATURE', 'WATER', 'LIGHTNING'] });
   const [resA, resB] = await Promise.all([a.wait('battle-result'), b.wait('battle-result')]);
   assert.equal(resA.result, 'win');
   assert.equal(resB.result, 'lose');
@@ -124,8 +140,8 @@ test('battle is cancelled if the opponent does not answer', async () => {
   const a = client();
   const b = client();
   await Promise.all([a.open, b.open]);
-  a.send({ type: 'join', name: 'A', champion: 'Mage' });
-  b.send({ type: 'join', name: 'B', champion: 'Mage' });
+  a.send({ type: 'join', name: 'A', champion: 'Knight' });
+  b.send({ type: 'join', name: 'B', champion: 'Knight' });
   await a.wait('welcome');
   const wb = await b.wait('welcome');
   a.send({ type: 'move', x: wb.x, y: wb.y });
@@ -141,8 +157,8 @@ test('opponent leaving mid-battle cancels it', async () => {
   const a = client();
   const b = client();
   await Promise.all([a.open, b.open]);
-  a.send({ type: 'join', name: 'A', champion: 'Rogue' });
-  b.send({ type: 'join', name: 'B', champion: 'Warrior' });
+  a.send({ type: 'join', name: 'A', champion: 'Reaper' });
+  b.send({ type: 'join', name: 'B', champion: 'Shaman' });
   await a.wait('welcome');
   const wb = await b.wait('welcome');
   a.send({ type: 'move', x: wb.x, y: wb.y });
