@@ -1,6 +1,6 @@
 # Retro Arena
 
-Juego retro de combate por elementos. Se puede jugar **online 1 vs 1** o **contra la CPU** si no se conecta otro jugador.
+Juego retro de combate por elementos. Tiene dos modos: **1 Player** contra la CPU y **Multiplayer** en tiempo real para quienes estén en la misma red local.
 
 ## Requisitos
 
@@ -12,46 +12,56 @@ Juego retro de combate por elementos. Se puede jugar **online 1 vs 1** o **contr
 npm install
 npm start        # http://localhost:8080
 npm run dev      # recarga automática con nodemon
-npm test         # tests de la API (node:test)
-```
+npm test         ## Cómo jugar
 
-## Cómo jugar
+**Controles:** flechas / WASD o la cruceta en pantalla.
+**Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas. 🔥 vence a 🌱, 🌱 vence a 💧 y 💧 vence a 🔥.
 
-1. Elige un campeón: **Warrior**, **Mage** o **Rogue**. Cada uno tiene 5 ataques.
-2. El juego busca un rival durante 10 segundos. Si no aparece nadie (o pulsas *Play vs CPU now*), juegas contra 3 enemigos de la CPU.
-3. Muévete por el mapa con las **flechas / WASD** o con la cruceta en pantalla.
-4. Al tocar a un enemigo empieza el combate. Elige tus 5 ataques en orden; gana quien se lleve más rondas.
-   - 🔥 beats 🌱 · 🌱 beats 💧 · 💧 beats 🔥
-5. En modo CPU, derrota a los 3 enemigos para limpiar la arena.
+### 1 Player
+Te enfrentas a 3 campeones de la CPU que se mueven por el mapa. Para ganar hay que derrotarlos a todos.
+
+### Multiplayer (red local)
+1. En un equipo, ejecuta `npm start`. La consola muestra el link de red, por ejemplo `Network: http://192.168.1.20:8080`.
+2. El resto de jugadores de la misma red (wifi o cable) abre ese link en su navegador, también desde el móvil.
+3. Cada uno elige **Multiplayer**, escribe su nombre y elige campeón.
+4. Todos comparten el mismo mapa en tiempo real. Cuando dos jugadores se tocan empieza un combate entre ellos; al terminar, los dos reaparecen en otro punto del mapa.
+5. El marcador muestra las victorias de cada jugador. El link para invitar aparece debajo del mapa.
+
+> Si los demás no logran conectarse, revisa que el firewall del equipo que hace de servidor permita conexiones entrantes de Node.js en ese puerto. En Windows aparece un aviso la primera vez: marca "Private networks".
+
+3 enemigos para limpiar la arena.
 
 ## Estructura
 
 ```
-server.js          API Express + archivos estáticos de public/
+server.js          Servidor HTTP + WebSocket (/ws) y archivos estáticos de public/
+lib/game.js        Lógica del multijugador: jugadores, colisiones y combates
 config.js          Configuración (variables de entorno)
 public/
   index.html       Pantallas: selección, búsqueda, mapa, combate
   styles.css       Estilos (variables CSS, responsive, reduced-motion)
-  retro-arena.js   Lógica del juego (requestAnimationFrame, sincronización PvP, IA de la CPU)
+  retro-arena.js   Cliente: modos, mapa, combate e IA de la CPU
   assets/          Sprites, mapa y vídeo de fondo
-test/              Tests de la API
+test/              Tests (lógica + WebSocket)
 ```
 
 Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca quedan expuestos.
 
-## API
+## Protocolo multijugador (WebSocket `/ws`)
 
-| Método | Ruta | Descripción |
-|--------|-------|-------------|
-| GET  | `/join` | Crea un jugador y devuelve su id (texto) |
-| POST | `/champion/:id` | `{ champion: "Warrior" \| "Mage" \| "Rogue" }` |
-| GET  | `/opponents?playerId=` | Matchmaking: devuelve el rival emparejado, si lo hay |
-| POST | `/champion/:id/position` | `{ x, y, inBattle }` (normalizadas 0–1) → `{ enemies, opponentLeft }` |
-| POST | `/champion/:id/attacks` | `{ attacks: [5 × "FIRE" \| "WATER" \| "EARTH"] }` |
-| GET  | `/champion/:opponentId/attacks?playerId=` | Ataques del rival (solo si estás emparejado con él) |
-| POST | `/leave/:id` | Sale del juego (se envía con `sendBeacon` al cerrar la pestaña) |
-| GET  | `/health` | Comprobación de estado |
+| Dirección | Mensaje | Descripción |
+|-----------|---------|-------------|
+| cliente → servidor | `{type:"join", name, champion}` | Entrar a la arena |
+| cliente → servidor | `{type:"move", x, y}` | Posición propia (normalizada 0–1) |
+| cliente → servidor | `{type:"attacks", attacks:[5]}` | Ataques del combate |
+| servidor → cliente | `welcome` | Tu id, posición inicial y jugadores |
+| servidor → cliente | `state` | Todos los jugadores (20 veces por segundo) |
+| servidor → cliente | `battle-start`, `opponent-ready`, `battle-result`, `battle-cancel`, `respawn` | Ciclo del combate |
+
+El servidor es quien detecta los choques, así que dos jugadores nunca ven resultados distintos. Si un rival no responde en 30 s o se desconecta, el combate se cancela.
+
+HTTP: `GET /health` (estado) y `GET /info` (links de la red local).
 
 ## Variables de entorno
 
-Ver `.env.example`: `PORT`, `NODE_ENV`, `CORS_ORIGIN`, `PLAYER_TIMEOUT`, `CLEANUP_INTERVAL`, `MIN_WAIT_TIME`.
+Ver `.env.example`: `PORT`, `HOST`, `NODE_ENV`, `MAX_PLAYERS`, `BATTLE_TIMEOUT`.

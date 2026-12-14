@@ -268,28 +268,6 @@ input:focus-visible + .champion-card {
     animation: shake 0.4s ease;
 }
 
-/* ---------- Búsqueda ---------- */
-.search-panel {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-    max-width: 480px;
-}
-
-.spinner {
-    font-size: 48px;
-    animation: spin 1.6s linear infinite;
-}
-
-.timer {
-    margin: 0;
-    font-size: 40px;
-    color: var(--gold);
-    text-shadow: 3px 3px 0 var(--red-dark);
-}
-
 /* ---------- Mapa ---------- */
 #map {
     display: block;
@@ -488,6 +466,151 @@ input:focus-visible + .champion-card {
 .round--lose { border-color: var(--lose); background: rgba(255, 107, 107, 0.12); opacity: 0.7; }
 .round--tie { border-color: var(--tie); background: rgba(255, 255, 255, 0.06); }
 
+/* ---------- Modo de juego ---------- */
+.modes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    width: 100%;
+    max-width: 600px;
+}
+
+.mode-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 28px 16px;
+    font-family: var(--font);
+    color: var(--text);
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(60, 20, 26, 0.92), rgba(25, 8, 12, 0.96));
+    border: 3px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mode-card:hover {
+    transform: translateY(-6px);
+    border-color: var(--gold);
+    box-shadow: 0 0 30px rgba(255, 196, 77, 0.35), var(--shadow);
+}
+
+.mode-icon {
+    font-size: 44px;
+}
+
+.mode-name {
+    font-size: 16px;
+    color: var(--gold);
+}
+
+.mode-desc {
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+/* ---------- Nombre y errores ---------- */
+.name-field {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.name-field[hidden] {
+    display: none;
+}
+
+.name-field input {
+    width: 240px;
+    padding: 12px 14px;
+    font-family: var(--font);
+    font-size: 16px;
+    color: var(--text);
+    text-align: center;
+    background: rgba(0, 0, 0, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+}
+
+.name-field input:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+    border-color: var(--gold);
+}
+
+.error {
+    min-height: 1.6em;
+    margin: 0;
+    max-width: 520px;
+    font-size: 10px;
+    color: var(--lose);
+    text-align: center;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+}
+
+.btn-sm {
+    padding: 10px 14px;
+    font-size: 10px;
+}
+
+/* ---------- Multijugador ---------- */
+.lan-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 16px;
+}
+
+.lan-info[hidden],
+.scoreboard[hidden] {
+    display: none;
+}
+
+.lan-info code {
+    font-family: var(--font);
+    font-size: 11px;
+    color: var(--gold);
+    word-break: break-all;
+}
+
+.scoreboard {
+    list-style: none;
+    margin: 0;
+    width: 100%;
+    max-width: 480px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 10px;
+}
+
+.scoreboard li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 8px;
+    border-radius: 6px;
+}
+
+.scoreboard li.is-me {
+    background: rgba(255, 196, 77, 0.12);
+    color: var(--gold);
+}
+
 /* ---------- Footer ---------- */
 .footer {
     padding: 16px;
@@ -508,9 +631,6 @@ input:focus-visible + .champion-card {
     50% { filter: brightness(1.18); }
 }
 
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
 
 @keyframes pulse {
     0%, 100% { transform: scale(1); }

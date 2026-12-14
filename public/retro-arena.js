@@ -1,14 +1,12 @@
 'use strict'
 
 // ================= CONFIG =================
-const API_BASE = '' // mismo origen que el servidor
-const SEARCH_SECONDS = 10
 const ATTACKS_PER_BATTLE = 5
-const SPEED = 0.35 // fracción del ancho del mapa por segundo
-const SYNC_MS = 100 // frecuencia de envío de posición (PvP)
-const ATTACK_WAIT_MS = 30000 // tiempo máximo esperando ataques del rival
+const SPEED = 0.35 // fracción del mapa por segundo
+const SIZE = 0.16 // tamaño del campeón relativo al mapa (igual que en el servidor)
+const SEND_MS = 50 // envío de posición en multijugador
 const CPU_ENEMIES = 3
-const SPAWN_GRACE_MS = 1500 // inmunidad a colisiones al entrar al mapa
+const SPAWN_GRACE_MS = 1500
 
 const ELEMENTS = {
     FIRE: { icon: '🔥', beats: 'EARTH' },
@@ -25,18 +23,27 @@ const CHAMPIONS = {
 // ================= DOM =================
 const $ = (id) => document.getElementById(id)
 const screens = {
+    mode: $('select-mode'),
     select: $('select-champion'),
-    search: $('search-opponent'),
     map: $('see-map'),
     battle: $('select-attack'),
 }
 const dom = {
+    modeButtons: document.querySelectorAll('[data-mode]'),
+    selectSubtitle: $('select-subtitle'),
+    nameField: $('name-field'),
+    nameInput: $('player-name'),
     cards: $('cards-container'),
     championButton: $('champion-button'),
-    timer: $('timer-text'),
-    playCpu: $('play-cpu'),
-    cancelSearch: $('cancel-search'),
+    backButton: $('back-button'),
+    selectError: $('select-error'),
+    mapTitle: $('title-map'),
     mapStatus: $('map-status'),
+    lanInfo: $('lan-info'),
+    lanUrl: $('lan-url'),
+    copyLink: $('copy-link'),
+    scoreboard: $('scoreboard'),
+    leaveButton: $('leave-button'),
     canvas: $('map'),
     attacks: $('attacks-container'),
     score: $('score'),
@@ -55,21 +62,24 @@ const ctx = dom.canvas.getContext('2d')
 
 // ================= ESTADO =================
 const state = {
-    playerId: null,
-    mode: null, // 'pvp' | 'cpu'
+    mode: null, // 'single' | 'multi'
     championName: null,
     player: null,
-    enemies: [],
+    enemies: [], // CPU: enemigos; multi: otros jugadores
     currentEnemy: null,
     pressed: new Set(),
     rafId: null,
     lastFrame: 0,
-    lastSync: 0,
-    syncing: false,
-    searchTimer: null,
-    searchPoll: null,
-    attackPoll: null,
+    safeUntil: 0,
     picked: [],
+    battleOpen: false,
+    // multijugador
+    ws: null,
+    myId: null,
+    lastSent: 0,
+    sentX: null,
+    sentY: null,
+    pendingSpawn: null,
 }
 
 // ================= UTILIDADES =================
@@ -94,42 +104,27 @@ function loadImage(src) {
 }
 const mapBackground = loadImage('./assets/map-lava.jpg')
 
-async function api(path, options = {}) {
-    const res = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers: { 'Content-Type': 'application/json', ...options.headers },
-        body: options.body ? JSON.stringify(options.body) : undefined,
-    })
-    if (!res.ok) {
-        const err = new Error(`HTTP ${res.status}`)
-        err.status = res.status
-        try { Object.assign(err, await res.json()) } catch { /* sin cuerpo */ }
-        throw err
-    }
-    const type = res.headers.get('content-type') || ''
-    return type.includes('application/json') ? res.json() : res.text()
-}
-
 function showScreen(name) {
     Object.entries(screens).forEach(([key, el]) => el.classList.toggle('is-active', key === name))
     window.scrollTo({ top: 0 })
 }
 
 // ================= ENTIDADES =================
-// Las posiciones se guardan normalizadas (0..1) para que funcionen igual
-// en pantallas de distinto tamaño.
+// Posiciones normalizadas (0..1): se ven igual en cualquier tamaño de pantalla
 class Champion {
-    constructor(name, { id = null, x = Math.random() * 0.8, y = Math.random() * 0.8 } = {}) {
+    constructor(name, { id = null, label = name, x = Math.random() * 0.8, y = Math.random() * 0.8 } = {}) {
         this.id = id
         this.name = name
+        this.label = label
         this.sprite = CHAMPIONS[name].sprite
         this.image = loadImage(this.sprite)
         this.attacks = CHAMPIONS[name].attacks
-        this.size = 0.16
-        this.x = x
-        this.y = y
+        this.size = SIZE
+        this.x = this.tx = x
+        this.y = this.ty = y
         this.vx = 0
         this.vy = 0
+        this.inBattle = false
     }
 
     move(dt) {
@@ -137,20 +132,33 @@ class Champion {
         this.y = clamp(this.y + this.vy * dt, 0, 1 - this.size)
     }
 
+    // suaviza el movimiento de jugadores remotos
+    interpolate(dt) {
+        const k = 1 - Math.exp(-dt * 15)
+        this.x += (this.tx - this.x) * k
+        this.y += (this.ty - this.y) * k
+    }
+
     draw(color) {
         const w = dom.canvas.width
         const s = this.size * w
         const px = this.x * w
         const py = this.y * dom.canvas.height
+        ctx.globalAlpha = this.inBattle ? 0.45 : 1
         ctx.fillStyle = 'rgba(0,0,0,.35)'
         ctx.beginPath()
         ctx.ellipse(px + s / 2, py + s * 0.95, s * 0.35, s * 0.08, 0, 0, Math.PI * 2)
         ctx.fill()
         if (this.image.complete && this.image.naturalWidth) ctx.drawImage(this.image, px, py, s, s)
-        ctx.fillStyle = color
-        ctx.font = `${Math.max(8, s * 0.12)}px "Press Start 2P", monospace`
+        ctx.font = `${Math.max(8, s * 0.11)}px "Press Start 2P", monospace`
         ctx.textAlign = 'center'
-        ctx.fillText(this.name, px + s / 2, py - 4)
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(0,0,0,.8)'
+        const text = this.inBattle ? `${this.label} ⚔` : this.label
+        ctx.strokeText(text, px + s / 2, py - 4)
+        ctx.fillStyle = color
+        ctx.fillText(text, px + s / 2, py - 4)
+        ctx.globalAlpha = 1
     }
 
     overlaps(other) {
@@ -164,7 +172,17 @@ class Champion {
     }
 }
 
-// ================= 1. SELECCIÓN =================
+// ================= 1. MODO Y CAMPEÓN =================
+function chooseMode(mode) {
+    state.mode = mode
+    const multi = mode === 'multi'
+    dom.nameField.hidden = !multi
+    dom.selectSubtitle.textContent = multi ? 'Multiplayer · choose your champion' : '1 Player · choose your champion'
+    dom.selectError.textContent = ''
+    showScreen('select')
+    if (multi) dom.nameInput.focus()
+}
+
 function renderChampionCards() {
     dom.cards.innerHTML = Object.entries(CHAMPIONS)
         .map(([name, { sprite, attacks }]) => `
@@ -177,16 +195,7 @@ function renderChampionCards() {
         .join('')
 }
 
-async function joinGame() {
-    try {
-        state.playerId = await api('/join')
-    } catch (err) {
-        console.warn('Server unavailable, CPU mode only', err)
-        state.playerId = null
-    }
-}
-
-async function onSelectChampion() {
+function onSelectChampion() {
     const checked = dom.cards.querySelector('input[name="champion"]:checked')
     if (!checked) {
         dom.cards.classList.remove('shake')
@@ -195,53 +204,204 @@ async function onSelectChampion() {
         return
     }
     state.championName = checked.value
+    try { localStorage.setItem('retroarena:name', dom.nameInput.value) } catch { /* sin storage */ }
 
-    if (!state.playerId) return startMap('cpu')
+    if (state.mode === 'single') startSinglePlayer()
+    else connectMultiplayer()
+}
 
+// ================= 2A. UN JUGADOR (CPU) =================
+function startSinglePlayer() {
+    state.player = new Champion(state.championName, { x: 0.42, y: 0.42, label: 'You' })
+    state.enemies = spawnCpuEnemies()
+    dom.mapTitle.textContent = 'Defeat the CPU'
+    dom.lanInfo.hidden = true
+    dom.scoreboard.hidden = true
+    updateMapStatus()
+    enterMap()
+}
+
+function spawnCpuEnemies() {
+    const names = Object.keys(CHAMPIONS)
+    const enemies = []
+    for (let i = 0; i < CPU_ENEMIES; i++) {
+        let enemy
+        do {
+            enemy = new Champion(names[i % names.length], { id: `cpu-${i}`, label: `CPU ${names[i % names.length]}` })
+        } while (enemy.overlaps(state.player) || enemies.some((e) => e.overlaps(enemy)))
+        enemy.turnIn = 0
+        enemies.push(enemy)
+    }
+    return enemies
+}
+
+function updateCpuEnemies(dt) {
+    state.enemies.forEach((e) => {
+        e.turnIn -= dt
+        if (e.turnIn <= 0) {
+            const angle = Math.random() * Math.PI * 2
+            const speed = Math.random() < 0.3 ? 0 : SPEED * 0.35
+            e.vx = Math.cos(angle) * speed
+            e.vy = Math.sin(angle) * speed
+            e.turnIn = 0.8 + Math.random() * 1.5
+        }
+        e.move(dt)
+    })
+}
+
+// ================= 2B. MULTIJUGADOR (LAN, WebSocket) =================
+function connectMultiplayer() {
+    dom.selectError.textContent = 'Connecting…'
+    dom.championButton.disabled = true
+
+    const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
+    let ws
     try {
-        await api(`/champion/${state.playerId}`, { method: 'POST', body: { champion: state.championName } })
-        startSearch()
-    } catch (err) {
-        console.warn('Could not register champion, playing vs CPU', err)
-        startMap('cpu')
+        ws = new WebSocket(`${protocol}://${location.host}/ws`)
+    } catch {
+        return onConnectFailed()
+    }
+    state.ws = ws
+    let welcomed = false
+
+    ws.addEventListener('open', () => {
+        ws.send(JSON.stringify({ type: 'join', name: dom.nameInput.value, champion: state.championName }))
+    })
+    ws.addEventListener('message', (e) => {
+        let msg
+        try { msg = JSON.parse(e.data) } catch { return }
+        if (msg.type === 'welcome') welcomed = true
+        handleServerMessage(msg)
+    })
+    ws.addEventListener('close', () => {
+        state.ws = null
+        if (!welcomed) return onConnectFailed()
+        onDisconnected()
+    })
+}
+
+function onConnectFailed() {
+    dom.championButton.disabled = false
+    dom.selectError.textContent = 'Could not reach the game server. Open the link shown by "npm start" or play 1 Player.'
+}
+
+function onDisconnected() {
+    pauseMap()
+    dom.mapStatus.textContent = 'Disconnected from the server.'
+    if (state.battleOpen) {
+        endBattle('Connection lost.', 'lose')
+        dom.continueButton.hidden = true
+        dom.restartButton.hidden = false
     }
 }
 
-// ================= 2. BÚSQUEDA =================
-function startSearch() {
-    showScreen('search')
-    let remaining = SEARCH_SECONDS
-    dom.timer.textContent = remaining
+function wsSend(msg) {
+    if (state.ws?.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(msg))
+}
 
-    state.searchTimer = setInterval(() => {
-        remaining--
-        dom.timer.textContent = Math.max(remaining, 0)
-        if (remaining <= 0) {
-            stopSearch()
-            startMap('cpu')
-        }
-    }, 1000)
-
-    const poll = async () => {
-        try {
-            const { opponents } = await api(`/opponents?playerId=${encodeURIComponent(state.playerId)}`)
-            if (opponents.length && state.searchPoll) {
-                stopSearch()
-                startMap('pvp', opponents[0])
+function handleServerMessage(msg) {
+    switch (msg.type) {
+        case 'welcome':
+            state.myId = msg.id
+            dom.championButton.disabled = false
+            dom.selectError.textContent = ''
+            state.player = new Champion(state.championName, { x: msg.x, y: msg.y, label: dom.nameInput.value || 'You' })
+            state.enemies = []
+            syncPlayers(msg.players)
+            dom.mapTitle.textContent = 'Multiplayer arena'
+            dom.lanInfo.hidden = false
+            dom.scoreboard.hidden = false
+            loadLanInfo()
+            enterMap()
+            break
+        case 'state':
+            syncPlayers(msg.players)
+            break
+        case 'battle-start':
+            startBattle(new Champion(msg.opponent.champion, { id: msg.opponent.id, label: msg.opponent.name }))
+            break
+        case 'opponent-ready':
+            if (state.picked.length < ATTACKS_PER_BATTLE) dom.score.textContent = 'Your opponent is ready! Hurry up!'
+            break
+        case 'battle-result':
+            showBattleResult(msg.yourAttacks, msg.enemyAttacks, msg.result)
+            break
+        case 'battle-cancel':
+            endBattle(msg.reason, 'tie')
+            break
+        case 'respawn':
+            state.pendingSpawn = { x: msg.x, y: msg.y }
+            break
+        case 'error':
+            if (!state.myId) {
+                dom.championButton.disabled = false
+                dom.selectError.textContent = msg.error
+            } else {
+                console.warn('Server error:', msg.error)
             }
-        } catch (err) {
-            console.warn('Search error', err)
-        }
+            break
     }
-    state.searchPoll = setInterval(poll, 700)
-    poll()
 }
 
-function stopSearch() {
-    clearInterval(state.searchTimer)
-    clearInterval(state.searchPoll)
-    state.searchTimer = null
-    state.searchPoll = null
+function syncPlayers(players) {
+    const me = players.find((p) => p.id === state.myId)
+    if (me && state.player) {
+        state.player.label = me.name
+        state.player.inBattle = me.inBattle
+    }
+    state.enemies = players
+        .filter((p) => p.id !== state.myId && CHAMPIONS[p.champion])
+        .map((p) => {
+            const existing = state.enemies.find((e) => e.id === p.id)
+            const enemy = existing || new Champion(p.champion, { id: p.id, x: p.x, y: p.y })
+            enemy.label = p.name
+            enemy.tx = p.x
+            enemy.ty = p.y
+            enemy.inBattle = p.inBattle
+            return enemy
+        })
+    renderScoreboard(players)
+    updateMapStatus()
+}
+
+function renderScoreboard(players) {
+    dom.scoreboard.replaceChildren(...[...players]
+        .sort((a, b) => b.wins - a.wins)
+        .map((p) => {
+            const li = document.createElement('li')
+            li.className = p.id === state.myId ? 'is-me' : ''
+            const name = document.createElement('span')
+            name.textContent = `${p.name} · ${p.champion}${p.inBattle ? ' ⚔' : ''}`
+            const wins = document.createElement('strong')
+            wins.textContent = `${p.wins} 🏆`
+            li.append(name, wins)
+            return li
+        }))
+}
+
+async function loadLanInfo() {
+    let url = location.origin
+    try {
+        const { lanUrls } = await (await fetch('/info')).json()
+        // si abriste "localhost", comparte la IP de la red en su lugar
+        if (/^(localhost|127\.)/.test(location.hostname) && lanUrls.length) url = lanUrls[0]
+    } catch { /* se usa location.origin */ }
+    dom.lanUrl.textContent = url
+}
+
+function sendPosition(now) {
+    const p = state.player
+    if (now - state.lastSent < SEND_MS) return
+    if (p.x === state.sentX && p.y === state.sentY) return
+    state.lastSent = now
+    state.sentX = p.x
+    state.sentY = p.y
+    wsSend({ type: 'move', x: p.x, y: p.y })
+}
+
+function leaveMultiplayer() {
+    state.ws?.close()
+    location.reload()
 }
 
 // ================= 3. MAPA =================
@@ -251,45 +411,21 @@ function resizeCanvas() {
     dom.canvas.height = dom.canvas.width
 }
 
-function spawnCpuEnemies() {
-    const names = Object.keys(CHAMPIONS)
-    const enemies = []
-    for (let i = 0; i < CPU_ENEMIES; i++) {
-        let enemy
-        do {
-            enemy = new Champion(names[i % names.length], { id: `cpu-${i}` })
-        } while (enemy.overlaps(state.player) || enemies.some((e) => e.overlaps(enemy)))
-        enemy.turnIn = 0
-        enemies.push(enemy)
+function updateMapStatus() {
+    if (state.mode === 'single') {
+        dom.mapStatus.textContent = `Enemies left: ${state.enemies.length}`
+        return
     }
-    return enemies
+    const others = state.enemies.length
+    dom.mapStatus.textContent = others
+        ? `${others + 1} players online · touch someone to battle!`
+        : 'You are alone in the arena. Share the link below!'
 }
 
-function startMap(mode, opponent = null) {
-    if (mode === 'cpu') {
-        // fuera del matchmaking: nadie debe emparejarse con un jugador vs CPU
-        leaveServer()
-        state.playerId = null
-    }
-    state.mode = mode
-    state.player = new Champion(state.championName, mode === 'cpu' ? { x: 0.42, y: 0.42 } : pvpSpawn(opponent.id))
-    state.enemies = mode === 'cpu' ? spawnCpuEnemies() : []
-    state.opponentId = opponent?.id ?? null
-    updateMapStatus()
+function enterMap() {
     showScreen('map')
     resizeCanvas()
     resumeMap()
-}
-
-// En PvP los jugadores aparecen en esquinas opuestas (decidido por el orden de los IDs)
-function pvpSpawn(opponentId) {
-    return state.playerId < opponentId ? { x: 0.04, y: 0.04 } : { x: 0.8, y: 0.8 }
-}
-
-function updateMapStatus() {
-    dom.mapStatus.textContent = state.mode === 'cpu'
-        ? `CPU mode · enemies left: ${state.enemies.length}`
-        : state.enemies.length ? 'Online · your opponent is on the map!' : 'Online · waiting for opponent position…'
 }
 
 function resumeMap() {
@@ -318,68 +454,22 @@ function gameLoop(now) {
     p.vy = (dy / len) * SPEED
     p.move(dt)
 
-    if (state.mode === 'cpu') updateCpuEnemies(dt)
-    else if (now - state.lastSync > SYNC_MS) syncPosition(now)
+    if (state.mode === 'single') {
+        updateCpuEnemies(dt)
+    } else {
+        state.enemies.forEach((e) => e.interpolate(dt))
+        sendPosition(now)
+    }
 
     draw()
 
-    const hit = now > state.safeUntil && state.enemies.find((e) => p.overlaps(e))
-    if (hit) return startBattle(hit)
+    // En un jugador la colisión se calcula aquí; en multijugador la decide el servidor
+    if (state.mode === 'single' && now > state.safeUntil) {
+        const hit = state.enemies.find((e) => p.overlaps(e))
+        if (hit) return startBattle(hit)
+    }
 
     state.rafId = requestAnimationFrame(gameLoop)
-}
-
-function updateCpuEnemies(dt) {
-    state.enemies.forEach((e) => {
-        e.turnIn -= dt
-        if (e.turnIn <= 0) {
-            const angle = Math.random() * Math.PI * 2
-            const speed = Math.random() < 0.3 ? 0 : SPEED * 0.35
-            e.vx = Math.cos(angle) * speed
-            e.vy = Math.sin(angle) * speed
-            e.turnIn = 0.8 + Math.random() * 1.5
-        }
-        e.move(dt)
-    })
-}
-
-async function syncPosition(now, inBattle = false) {
-    if (state.syncing && !inBattle) return // evita acumular peticiones
-    state.syncing = true
-    state.lastSync = now
-    try {
-        const { enemies, opponentLeft } = await api(`/champion/${state.playerId}/position`, {
-            method: 'POST',
-            body: { x: state.player.x, y: state.player.y, inBattle },
-        })
-        if (inBattle || !state.rafId) return // ya estamos en combate
-        if (opponentLeft && !enemies.length) return onOpponentLeft()
-        state.enemies = enemies
-            .filter((e) => CHAMPIONS[e.champion?.name])
-            .map((e) => {
-                const existing = state.enemies.find((old) => old.id === e.id)
-                const enemy = existing || new Champion(e.champion.name, { id: e.id })
-                enemy.x = e.x
-                enemy.y = e.y
-                enemy.inBattle = e.inBattle
-                return enemy
-            })
-        updateMapStatus()
-        // si el rival ya chocó contigo, entras al combate aunque tu vista vaya con retraso
-        const challenger = state.enemies.find((e) => e.inBattle)
-        if (challenger) startBattle(challenger)
-    } catch (err) {
-        if (err.status === 404) onOpponentLeft()
-        else console.warn('Sync error', err)
-    } finally {
-        state.syncing = false
-    }
-}
-
-function onOpponentLeft() {
-    pauseMap()
-    alert('Your opponent left. Switching to CPU mode.')
-    startMap('cpu')
 }
 
 function draw() {
@@ -391,7 +481,7 @@ function draw() {
         ctx.fillStyle = '#2a0c0c'
         ctx.fillRect(0, 0, width, height)
     }
-    state.enemies.forEach((e) => e.draw('#ff6b6b'))
+    state.enemies.forEach((e) => e.draw('#ff8a80'))
     state.player.draw('#ffd34d')
 }
 
@@ -406,7 +496,7 @@ const KEY_DIRS = {
 function setupControls() {
     window.addEventListener('keydown', (e) => {
         const dir = KEY_DIRS[e.key]
-        if (!dir || !state.rafId) return
+        if (!dir || !state.rafId || e.target === dom.nameInput) return
         e.preventDefault()
         state.pressed.add(dir)
     })
@@ -439,12 +529,12 @@ function setupControls() {
 // ================= 4. COMBATE =================
 function startBattle(enemy) {
     pauseMap()
-    if (state.mode === 'pvp') syncPosition(performance.now(), true) // avisa al rival
     state.currentEnemy = enemy
     state.picked = []
+    state.battleOpen = true
 
-    dom.playerChampion.textContent = state.player.name
-    dom.enemyChampion.textContent = enemy.name
+    dom.playerChampion.textContent = state.player.label
+    dom.enemyChampion.textContent = enemy.label
     dom.playerPhoto.src = state.player.sprite
     dom.playerPhoto.alt = state.player.name
     dom.enemyPhoto.src = enemy.sprite
@@ -468,49 +558,19 @@ function startBattle(enemy) {
 
 function onAttackClick(e) {
     const btn = e.target.closest('.attack-button')
-    if (!btn || btn.disabled || state.picked.length >= ATTACKS_PER_BATTLE) return
+    if (!btn || btn.disabled || !state.battleOpen || state.picked.length >= ATTACKS_PER_BATTLE) return
 
     btn.disabled = true
     state.picked.push(btn.dataset.element)
     dom.score.textContent = `${state.picked.length}/${ATTACKS_PER_BATTLE} attacks chosen`
 
-    if (state.picked.length === ATTACKS_PER_BATTLE) {
-        if (state.mode === 'cpu') resolveBattle(shuffle(state.currentEnemy.attacks))
-        else sendAttacksPvp()
+    if (state.picked.length < ATTACKS_PER_BATTLE) return
+    if (state.mode === 'single') {
+        showBattleResult(state.picked, shuffle(state.currentEnemy.attacks))
+    } else {
+        dom.score.textContent = 'Waiting for your opponent…'
+        wsSend({ type: 'attacks', attacks: state.picked })
     }
-}
-
-async function sendAttacksPvp() {
-    dom.score.textContent = 'Waiting for your opponent…'
-    try {
-        await api(`/champion/${state.playerId}/attacks`, { method: 'POST', body: { attacks: state.picked } })
-    } catch (err) {
-        return endWithError('Connection lost with your opponent.')
-    }
-
-    const startedAt = Date.now()
-    let busy = false
-    state.attackPoll = setInterval(async () => {
-        if (busy) return
-        if (Date.now() - startedAt > ATTACK_WAIT_MS) {
-            clearInterval(state.attackPoll)
-            return endWithError('Your opponent did not answer in time.')
-        }
-        busy = true
-        try {
-            const { attacks } = await api(
-                `/champion/${state.opponentId}/attacks?playerId=${encodeURIComponent(state.playerId)}`)
-            if (attacks.length === ATTACKS_PER_BATTLE) {
-                clearInterval(state.attackPoll)
-                resolveBattle(attacks)
-            }
-        } catch (err) {
-            clearInterval(state.attackPoll)
-            endWithError('Your opponent left the battle.')
-        } finally {
-            busy = false
-        }
-    }, 500)
 }
 
 function roundResult(mine, theirs) {
@@ -518,25 +578,24 @@ function roundResult(mine, theirs) {
     return ELEMENTS[mine].beats === theirs ? 'win' : 'lose'
 }
 
-function resolveBattle(enemyAttacks) {
+function showBattleResult(mine, theirs) {
     let playerWins = 0
     let enemyWins = 0
+    dom.attacks.querySelectorAll('button').forEach((b) => { b.disabled = true })
 
-    state.picked.forEach((mine, i) => {
-        const theirs = enemyAttacks[i]
-        const result = roundResult(mine, theirs)
+    mine.forEach((m, i) => {
+        const result = roundResult(m, theirs[i])
         if (result === 'win') playerWins++
         if (result === 'lose') enemyWins++
-        addRound(dom.playerAttacks, mine, result === 'win' ? 'win' : result === 'tie' ? 'tie' : 'lose', i)
-        addRound(dom.enemyAttacks, theirs, result === 'lose' ? 'win' : result === 'tie' ? 'tie' : 'lose', i)
+        const opposite = { win: 'lose', lose: 'win', tie: 'tie' }[result]
+        addRound(dom.playerAttacks, m, result, i)
+        addRound(dom.enemyAttacks, theirs[i], opposite, i)
     })
 
     dom.playerWins.textContent = playerWins
     dom.enemyWins.textContent = enemyWins
-
-    if (playerWins > enemyWins) finishBattle('win')
-    else if (playerWins < enemyWins) finishBattle('lose')
-    else finishBattle('tie')
+    const result = playerWins > enemyWins ? 'win' : playerWins < enemyWins ? 'lose' : 'tie'
+    finishBattle(result)
 }
 
 function addRound(list, element, result, index) {
@@ -550,67 +609,69 @@ function addRound(list, element, result, index) {
 
 function finishBattle(result) {
     const messages = { win: 'Victory! 🏆', lose: 'Defeat… 💀', tie: "It's a tie!" }
-    dom.score.textContent = messages[result]
-    dom.score.className = `result result--${result}`
+    endBattle(messages[result], result)
 
-    if (state.mode === 'cpu') {
-        if (result === 'win') {
-            state.enemies = state.enemies.filter((e) => e !== state.currentEnemy)
-            if (!state.enemies.length) {
-                dom.score.textContent = 'You cleared the arena! 🏆'
-                dom.restartButton.hidden = false
-                return
-            }
-        }
-        if (result === 'lose') {
+    if (state.mode === 'single') {
+        if (result === 'win') state.enemies = state.enemies.filter((e) => e !== state.currentEnemy)
+        if (result === 'win' && !state.enemies.length) {
+            dom.score.textContent = 'You cleared the arena! 🏆'
+            dom.continueButton.hidden = true
             dom.restartButton.hidden = false
-            return
+        } else if (result === 'lose') {
+            dom.continueButton.hidden = true
+            dom.restartButton.hidden = false
         }
-        // victoria parcial o empate: vuelve al mapa lejos del enemigo
-        dom.continueButton.hidden = false
-        return
     }
-    dom.restartButton.hidden = false
 }
 
-function endWithError(message) {
+function endBattle(message, result) {
+    state.battleOpen = false
     dom.score.textContent = message
-    dom.score.className = 'result result--lose'
-    dom.restartButton.hidden = false
+    dom.score.className = `result result--${result}`
+    dom.continueButton.hidden = false
+    dom.restartButton.hidden = state.mode === 'multi' ? false : true
+    dom.restartButton.textContent = state.mode === 'multi' ? 'Leave arena' : 'Play again'
 }
 
 function continueOnMap() {
-    // separa al jugador del enemigo para no re-colisionar al instante
     const p = state.player
-    p.x = p.x < 0.5 ? clamp(p.x + 0.3, 0, 1 - p.size) : clamp(p.x - 0.3, 0, 1 - p.size)
+    if (state.mode === 'multi' && state.pendingSpawn) {
+        // el servidor nos recoloca lejos del rival
+        p.x = state.pendingSpawn.x
+        p.y = state.pendingSpawn.y
+        state.pendingSpawn = null
+    } else {
+        // separa al jugador del enemigo para no re-colisionar al instante
+        p.x = p.x < 0.5 ? clamp(p.x + 0.3, 0, 1 - p.size) : clamp(p.x - 0.3, 0, 1 - p.size)
+    }
     updateMapStatus()
-    showScreen('map')
-    resumeMap()
+    if (state.mode === 'multi' && !state.ws) return onDisconnected()
+    enterMap()
 }
 
-// ================= CICLO DE VIDA =================
-function leaveServer() {
-    if (state.playerId) navigator.sendBeacon?.(`${API_BASE}/leave/${encodeURIComponent(state.playerId)}`)
-}
-
-function restart() {
-    leaveServer()
-    location.reload()
-}
-
+// ================= INICIO =================
 function init() {
     renderChampionCards()
     setupControls()
+    try { dom.nameInput.value = localStorage.getItem('retroarena:name') || '' } catch { /* sin storage */ }
 
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => chooseMode(btn.dataset.mode)))
+    dom.backButton.addEventListener('click', () => showScreen('mode'))
     dom.championButton.addEventListener('click', onSelectChampion)
-    dom.playCpu.addEventListener('click', () => { stopSearch(); startMap('cpu') })
-    dom.cancelSearch.addEventListener('click', restart)
+    dom.nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') onSelectChampion() })
     dom.attacks.addEventListener('click', onAttackClick)
     dom.continueButton.addEventListener('click', continueOnMap)
-    dom.restartButton.addEventListener('click', restart)
-    window.addEventListener('pagehide', leaveServer)
-
-    joinGame()
+    dom.restartButton.addEventListener('click', () => (state.mode === 'multi' ? leaveMultiplayer() : location.reload()))
+    dom.leaveButton.addEventListener('click', () => (state.mode === 'multi' ? leaveMultiplayer() : location.reload()))
+    dom.copyLink.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(dom.lanUrl.textContent)
+            dom.copyLink.textContent = 'Copied!'
+        } catch {
+            dom.copyLink.textContent = 'Copy failed'
+        }
+        setTimeout(() => { dom.copyLink.textContent = 'Copy' }, 1500)
+    })
 }
 
 init()

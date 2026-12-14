@@ -19,36 +19,54 @@
     <div class="bg-overlay" aria-hidden="true"></div>
 
     <main class="app">
-        <!-- 1. Selección de campeón -->
-        <section id="select-champion" class="screen is-active" aria-labelledby="title-select">
-            <h1 id="title-select" class="game-title">RETRO<span>ARENA</span></h1>
-            <p class="game-subtitle">Choose your champion</p>
-
-            <div id="cards-container" class="cards" role="radiogroup" aria-label="Champions"></div>
-
-            <button id="champion-button" class="btn btn-primary" type="button">Select</button>
+        <!-- 0. Modo de juego -->
+        <section id="select-mode" class="screen is-active" aria-labelledby="title-mode">
+            <h1 id="title-mode" class="game-title">RETRO<span>ARENA</span></h1>
+            <p class="game-subtitle">Choose a game mode</p>
+            <div class="modes">
+                <button class="mode-card" data-mode="single" type="button">
+                    <span class="mode-icon" aria-hidden="true">👤</span>
+                    <span class="mode-name">1 Player</span>
+                    <span class="mode-desc">Fight 3 CPU champions</span>
+                </button>
+                <button class="mode-card" data-mode="multi" type="button">
+                    <span class="mode-icon" aria-hidden="true">👥</span>
+                    <span class="mode-name">Multiplayer</span>
+                    <span class="mode-desc">Real time with players on your network</span>
+                </button>
+            </div>
             <p class="hint">🔥 beats 🌱 · 🌱 beats 💧 · 💧 beats 🔥</p>
         </section>
 
-        <!-- 2. Búsqueda de rival -->
-        <section id="search-opponent" class="screen" aria-labelledby="title-search">
-            <h2 id="title-search" class="game-title game-title--sm">Searching opponent</h2>
-            <div class="panel search-panel">
-                <div class="spinner" aria-hidden="true">⚔️</div>
-                <p id="timer-text" class="timer" aria-live="polite">10</p>
-                <p class="muted">Waiting for another player…<br />If nobody shows up you'll fight the CPU.</p>
-                <div class="row">
-                    <button id="play-cpu" class="btn btn-primary" type="button">Play vs CPU now</button>
-                    <button id="cancel-search" class="btn btn-ghost" type="button">Cancel</button>
-                </div>
+        <!-- 1. Selección de campeón -->
+        <section id="select-champion" class="screen" aria-labelledby="title-select">
+            <h2 id="title-select" class="game-title game-title--sm">Choose your champion</h2>
+            <p id="select-subtitle" class="game-subtitle"></p>
+
+            <label id="name-field" class="name-field" hidden>
+                <span>Your name</span>
+                <input id="player-name" type="text" maxlength="12" autocomplete="nickname" placeholder="Player" />
+            </label>
+
+            <div id="cards-container" class="cards" role="radiogroup" aria-label="Champions"></div>
+
+            <div class="row">
+                <button id="back-button" class="btn btn-ghost" type="button">Back</button>
+                <button id="champion-button" class="btn btn-primary" type="button">Play</button>
             </div>
+            <p id="select-error" class="error" role="status" aria-live="polite"></p>
         </section>
 
         <!-- 3. Mapa -->
         <section id="see-map" class="screen" aria-labelledby="title-map">
-            <h2 id="title-map" class="game-title game-title--sm">Find your enemy</h2>
+            <h2 id="title-map" class="game-title game-title--sm">Arena</h2>
             <p id="map-status" class="muted" aria-live="polite"></p>
             <canvas id="map" aria-label="Game map"></canvas>
+            <div id="lan-info" class="panel lan-info" hidden>
+                <span class="muted">Invite players on your network:</span>
+                <code id="lan-url"></code>
+                <button id="copy-link" class="btn btn-ghost btn-sm" type="button">Copy</button>
+            </div>
             <p class="hint">Move with arrow keys / WASD or the buttons below</p>
             <div class="dpad" aria-label="Movement controls">
                 <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
@@ -56,6 +74,8 @@
                 <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                 <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
             </div>
+            <ol id="scoreboard" class="panel scoreboard" aria-label="Players online" hidden></ol>
+            <button id="leave-button" class="btn btn-ghost btn-sm" type="button">Main menu</button>
         </section>
 
         <!-- 4. Combate -->
