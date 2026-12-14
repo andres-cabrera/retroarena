@@ -209,10 +209,12 @@ function renderChampionCards() {
 // Tabla de reglas: qué vence a qué
 function renderRules() {
     const entries = Object.values(ELEMENTS)
-    const full = entries
-        .map(({ icon, label, beats }) => `
-            <li><span class="rule-el">${icon} ${label}</span>
-            <span class="rule-beats">beats ${beats.map((b) => ELEMENTS[b].icon).join(' ')}</span></li>`)
+    // una fila por elemento: [elemento] beats [víctima 1] [víctima 2]
+    const chip = (key) => `<span class="rule-chip" data-element="${key}">${ELEMENTS[key].icon} ${ELEMENTS[key].label}</span>`
+    const full = Object.keys(ELEMENTS)
+        .map((key) => `
+            <li>${chip(key)}<span class="rule-verb">beats</span>
+            <span class="rule-targets">${ELEMENTS[key].beats.map(chip).join('')}</span></li>`)
         .join('')
     const compact = entries
         .map(({ icon, label, beats }) => `<li title="${label} beats ${beats.map((b) => ELEMENTS[b].label).join(' and ')}">

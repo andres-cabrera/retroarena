@@ -285,28 +285,47 @@ input:focus-visible + .champion-card {
 .rules {
     list-style: none;
     margin: 0;
-    padding: 14px 18px;
+    padding: 16px 20px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 8px 18px;
+    /* 3 columnas alineadas en todas las filas: elemento | beats | víctimas */
+    grid-template-columns: max-content max-content max-content;
+    justify-content: center;
+    align-items: center;
+    gap: 10px 14px;
     width: 100%;
-    max-width: 720px;
+    max-width: 620px;
     font-size: 10px;
 }
 
 .rules li {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
+    display: contents;
 }
 
-.rule-el {
-    color: var(--text);
-}
-
-.rule-beats {
+.rule-verb {
     color: var(--muted);
+    font-size: 9px;
+}
+
+.rule-targets {
+    display: flex;
+    gap: 8px;
+}
+
+.rule-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 9.5em;
+    padding: 5px 10px;
+    border-radius: 999px;
+    color: var(--el);
+    background: color-mix(in srgb, var(--el) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--el) 45%, transparent);
     white-space: nowrap;
+}
+
+.rules li > .rule-chip:first-child {
+    font-size: 11px;
 }
 
 .rules--compact {
@@ -320,7 +339,8 @@ input:focus-visible + .champion-card {
 }
 
 .rules--compact li {
-    gap: 4px;
+    display: flex;
+    gap: 2px;
     align-items: center;
     padding: 4px 10px;
     border-radius: 999px;
@@ -734,7 +754,11 @@ input:focus-visible + .champion-card {
     .app { padding: 16px 10px; }
     .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .champion-element { font-size: 7px; padding: 3px 5px; }
-    .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 9px; }
+    .rules { gap: 8px 6px; padding: 12px 8px; font-size: 8px; }
+    .rule-chip { min-width: 0; padding: 4px 6px; gap: 4px; }
+    .rules li > .rule-chip:first-child { font-size: 8px; }
+    .rule-targets { gap: 4px; }
+    .rule-verb { font-size: 7px; }
     .champion-card { padding: 12px 4px; }
     .champion-card img { width: 72px; height: 72px; }
     .champion-name { font-size: 10px; }
