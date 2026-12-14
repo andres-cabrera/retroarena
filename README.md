@@ -1,139 +1,57 @@
-# Retro Arena - Multiplayer Game
+# Retro Arena
 
-Un juego retro multijugador en tiempo real donde los jugadores se encuentran automáticamente en un mapa compartido.
+Juego retro de combate por elementos. Se puede jugar **online 1 vs 1** o **contra la CPU** si no se conecta otro jugador.
 
-## Características
+## Requisitos
 
-- ✨ Búsqueda automática de oponentes (máximo 2 minutos de espera)
-- 🗺️ Mapa compartido en tiempo real
-- ⚔️ Sistema de combate por turnos con 3 tipos de ataques
-- 🎮 3 campeones diferentes (Warrior, Mage, Rogue)
-- ⌨️ Controles con flechas o WASD
-- 🎯 Colisión automática para iniciar combate
-- 🚀 **Preparado para escalar** a millones de usuarios
-- 📊 Arquitectura production-ready
+- Node.js 18+
 
-## Instalación
+## Uso
 
-### Requisitos
-- Node.js 14+ instalado
-- npm
-
-### Pasos
-
-1. **Clonar el repositorio**
-```bash
-cd retroarena
-```
-
-2. **Instalar dependencias**
 ```bash
 npm install
+npm start        # http://localhost:8080
+npm run dev      # recarga automática con nodemon
+npm test         # tests de la API (node:test)
 ```
 
-3. **Iniciar el servidor**
-```bash
-npm start
+## Cómo jugar
+
+1. Elige un campeón: **Warrior**, **Mage** o **Rogue**. Cada uno tiene 5 ataques.
+2. El juego busca un rival durante 10 segundos. Si no aparece nadie (o pulsas *Play vs CPU now*), juegas contra 3 enemigos de la CPU.
+3. Muévete por el mapa con las **flechas / WASD** o con la cruceta en pantalla.
+4. Al tocar a un enemigo empieza el combate. Elige tus 5 ataques en orden; gana quien se lleve más rondas.
+   - 🔥 beats 🌱 · 🌱 beats 💧 · 💧 beats 🔥
+5. En modo CPU, derrota a los 3 enemigos para limpiar la arena.
+
+## Estructura
+
+```
+server.js          API Express + archivos estáticos de public/
+config.js          Configuración (variables de entorno)
+public/
+  index.html       Pantallas: selección, búsqueda, mapa, combate
+  styles.css       Estilos (variables CSS, responsive, reduced-motion)
+  retro-arena.js   Lógica del juego (requestAnimationFrame, sincronización PvP, IA de la CPU)
+  assets/          Sprites, mapa y vídeo de fondo
+test/              Tests de la API
 ```
 
-El servidor estará disponible en: `http://localhost:8080`
+Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca quedan expuestos.
 
-### Desarrollo (con auto-reload)
-```bash
-npm run dev
-```
+## API
 
-## Cómo Jugar
+| Método | Ruta | Descripción |
+|--------|-------|-------------|
+| GET  | `/join` | Crea un jugador y devuelve su id (texto) |
+| POST | `/champion/:id` | `{ champion: "Warrior" \| "Mage" \| "Rogue" }` |
+| GET  | `/opponents?playerId=` | Matchmaking: devuelve el rival emparejado, si lo hay |
+| POST | `/champion/:id/position` | `{ x, y, inBattle }` (normalizadas 0–1) → `{ enemies, opponentLeft }` |
+| POST | `/champion/:id/attacks` | `{ attacks: [5 × "FIRE" \| "WATER" \| "EARTH"] }` |
+| GET  | `/champion/:opponentId/attacks?playerId=` | Ataques del rival (solo si estás emparejado con él) |
+| POST | `/leave/:id` | Sale del juego (se envía con `sendBeacon` al cerrar la pestaña) |
+| GET  | `/health` | Comprobación de estado |
 
-1. **Abre el juego** en tu navegador: `http://localhost:8080`
-2. **Selecciona un campeón**: Warrior, Mage o Rogue
-3. **Espera un oponente**: El servidor busca automáticamente otro jugador (máximo 2 minutos)
-4. **Navega por el mapa**: Usa las flechas o WASD
-5. **Colisiona con el enemigo**: Se iniciará automáticamente un combate
-6. **Selecciona ataques**: 🔥 Fuego, 💧 Agua, 🌱 Tierra
-7. **Gana** el combate (mejor de 5 ataques)
+## Variables de entorno
 
-## Mecánicas del Juego
-
-### Campeones
-- **Warrior**: 3 Agua, 1 Fuego, 1 Tierra
-- **Mage**: 3 Tierra, 1 Agua, 1 Fuego
-- **Rogue**: 3 Fuego, 1 Agua, 1 Tierra
-
-### Sistema de Combate
-- Fuego 🔥 vence a Tierra 🌱
-- Tierra 🌱 vence a Agua 💧
-- Agua 💧 vence a Fuego 🔥
-- Empate = sin puntos
-- Mejor de 5 ataques gana
-
-## Estructura del Servidor
-
-### Endpoints
-
-#### 1. JOIN - Conectar jugador
-```
-GET /join
-Response: playerId
-```
-
-#### 2. SELECT CHAMPION - Seleccionar campeón
-```
-POST /champion/:playerId
-Body: { champion: "Warrior" | "Mage" | "Rogue" }
-Response: { success: true, playerId, champion }
-```
-
-#### 3. GET OPPONENTS - Buscar oponentes
-```
-GET /opponents?playerId=<playerId>
-Response: { opponents: [{ id, champion }] }
-```
-
-#### 4. SEND POSITION - Actualizar posición
-```
-POST /champion/:playerId/position
-Body: { x, y }
-Response: { enemies: [{ id, x, y, champion }] }
-```
-
-#### 5. SEND ATTACKS - Enviar ataques
-```
-POST /champion/:playerId/attacks
-Body: { attacks: ["FIRE", "WATER", ...] }
-Response: { success: true }
-```
-
-#### 6. GET ATTACKS - Obtener ataques del enemigo
-```
-GET /champion/:opponentId/attacks?playerId=<playerId>
-Response: { attacks: ["FIRE", "WATER", ...] }
-```
-
-## Características del Servidor
-
-- **Emparejamiento automático**: Los jugadores se emparejan cuando ambos tienen campeón seleccionado
-- **Sincronización en tiempo real**: Las posiciones se sincronizan entre jugadores
-- **Limpieza automática**: Los jugadores inactivos (>5 min) se eliminan
-- **CORS habilitado**: Permite peticiones desde cualquier origen
-
-## Tecnología
-
-- **Frontend**: HTML5, CSS3, JavaScript Vanilla
-- **Backend**: Node.js + Express
-- **Comunicación**: REST API con JSON
-
-## Desarrollador
-
-andres-cabrera
-
-## Documentación Completa
-
-- 📖 **[DEPLOYMENT.md](DEPLOYMENT.md)** - Guía para desplegar en Heroku, Railway, DigitalOcean
-- 🏗️ **[ARCHITECTURE.md](ARCHITECTURE.md)** - Plan de escalabilidad y evolución
-- 📚 **[TECHNICAL.md](TECHNICAL.md)** - Documentación técnica detallada
-- 🧪 **[API_TESTING.md](API_TESTING.md)** - Ejemplos de testing con cURL y Postman
-
-## Licencia
-
-ISC
+Ver `.env.example`: `PORT`, `NODE_ENV`, `CORS_ORIGIN`, `PLAYER_TIMEOUT`, `CLEANUP_INTERVAL`, `MIN_WAIT_TIME`.

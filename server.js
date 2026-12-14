@@ -1,270 +1,202 @@
+const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
+const config = require('./config');
+
+const { champions: CHAMPIONS, elements: ELEMENTS, attacksPerBattle: ATTACKS_PER_BATTLE } = config.game;
 
 const app = express();
-const PORT = process.env.PORT || 8080;
-const NODE_ENV = process.env.NODE_ENV || 'development';
+app.disable('x-powered-by');
+app.use(cors({ origin: config.server.corsOrigin }));
+app.use(express.json({ limit: '10kb' }));
+// Solo se sirve la carpeta public/: nunca el código del servidor ni .env
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: config.server.env === 'production' ? '1h' : 0 }));
 
-// Configuración
-const CONFIG = {
-  PLAYER_TIMEOUT: parseInt(process.env.PLAYER_TIMEOUT) || 5 * 60 * 1000, // 5 minutos
-  CLEANUP_INTERVAL: parseInt(process.env.CLEANUP_INTERVAL) || 60 * 1000, // Cada minuto
-  MIN_WAIT_TIME: parseInt(process.env.MIN_WAIT_TIME) || 500, // Tiempo mínimo antes de ser visible
-};
+// ============ ESTADO EN MEMORIA ============
+/** @type {Map<string, {id: string, champion: string|null, x: number, y: number, attacks: string[]|null, pairedWith: string|null, createdAt: number, lastSeen: number}>} */
+const players = new Map();
 
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.static(path.join(__dirname)));
+const generateId = () => `player_${crypto.randomUUID()}`;
 
-// Logging
-if (NODE_ENV === 'development') {
-  console.log(`🎮 Starting Retro Arena Server`);
-  console.log(`📍 Environment: ${NODE_ENV}`);
-  console.log(`🔧 Config:`, CONFIG);
+function touch(player) {
+  player.lastSeen = Date.now();
 }
 
-// ============ DATOS EN MEMORIA ============
-// Estructura de jugadores
-const players = {};
-// Estructura: {
-//   playerId: {
-//     id: playerId,
-//     champion: { name: 'Warrior', ... },
-//     position: { x: 0, y: 0 },
-//     attacks: [],
-//     pairedWith: null,
-//     createdAt: timestamp
-//   }
-// }
-
-const playerPositions = {};
-// Estructura: {
-//   playerId: {
-//     x: number,
-//     y: number,
-//     champion: { name: 'Warrior', ... }
-//   }
-// }
-
-const pairs = {};
-// Estructura: {
-//   pairId: {
-//     player1: playerId,
-//     player2: playerId,
-//     attacks: {
-//       player1: [],
-//       player2: []
-//     },
-//     createdAt: timestamp
-//   }
-// }
-
-// Generar ID único
-function generateId() {
-  return 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+function unpair(player) {
+  const partner = player.pairedWith && players.get(player.pairedWith);
+  if (partner && partner.pairedWith === player.id) {
+    partner.pairedWith = null;
+    partner.opponentLeft = true;
+  }
+  player.pairedWith = null;
 }
 
-// Generar Pair ID
-function generatePairId(playerId1, playerId2) {
-  return 'pair_' + [playerId1, playerId2].sort().join('_');
+function removePlayer(id) {
+  const player = players.get(id);
+  if (!player) return;
+  unpair(player);
+  players.delete(id);
 }
 
-// Limpiar jugadores inactivos
+// Elimina jugadores que cerraron la pestaña sin avisar
 setInterval(() => {
   const now = Date.now();
-
-  Object.keys(players).forEach(playerId => {
-    if (now - players[playerId].createdAt > CONFIG.PLAYER_TIMEOUT && !players[playerId].pairedWith) {
-      console.log(`Removing inactive player: ${playerId}`);
-      delete players[playerId];
-      delete playerPositions[playerId];
+  for (const player of players.values()) {
+    if (now - player.lastSeen > config.players.timeout) {
+      log(`Removing inactive player ${player.id}`);
+      removePlayer(player.id);
     }
-  });
-}, CONFIG.CLEANUP_INTERVAL);
+  }
+}, config.players.cleanupInterval).unref();
+
+function log(...args) {
+  if (config.server.env !== 'test') console.log(...args);
+}
+
+// Middleware: carga el jugador de :playerId o responde 404
+function loadPlayer(req, res, next) {
+  const player = players.get(req.params.playerId);
+  if (!player) return res.status(404).json({ error: 'Player not found' });
+  touch(player);
+  req.player = player;
+  next();
+}
+
+const isFiniteNumber = (n) => typeof n === 'number' && Number.isFinite(n);
 
 // ============ ENDPOINTS ============
 
-// 1. JOIN - Nuevo jugador se une
-app.get('/join', (req, res) => {
-  const playerId = generateId();
-  players[playerId] = {
-    id: playerId,
-    champion: null,
-    position: { x: 0, y: 0 },
-    attacks: [],
-    pairedWith: null,
-    createdAt: Date.now()
-  };
-
-  console.log(`Player joined: ${playerId}`);
-  res.send(playerId);
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', players: players.size });
 });
 
-// 2. SELECT CHAMPION - Jugador selecciona campeón
-app.post('/champion/:playerId', (req, res) => {
-  const { playerId } = req.params;
-  const { champion } = req.body;
-
-  if (!players[playerId]) {
-    return res.status(404).json({ error: 'Player not found' });
-  }
-
-  players[playerId].champion = {
-    name: champion,
-    photo: `./assets/${champion.toLowerCase()}1.gif`,
-    life: 5
-  };
-
-  playerPositions[playerId] = {
+// Nuevo jugador
+app.get('/join', (req, res) => {
+  const now = Date.now();
+  const id = generateId();
+  players.set(id, {
+    id,
+    champion: null,
     x: 0,
     y: 0,
-    champion: players[playerId].champion
-  };
-
-  console.log(`Player ${playerId} selected ${champion}`);
-  res.json({ success: true, playerId, champion });
+    attacks: null,
+    pairedWith: null,
+    opponentLeft: false,
+    createdAt: now,
+    lastSeen: now,
+  });
+  log(`Player joined: ${id}`);
+  res.type('text').send(id);
 });
 
-// 3. GET OPPONENTS - Obtener lista de oponentes disponibles
+// Selección de campeón
+app.post('/champion/:playerId', loadPlayer, (req, res) => {
+  const { champion } = req.body || {};
+  if (!CHAMPIONS.includes(champion)) {
+    return res.status(400).json({ error: `Invalid champion. Use one of: ${CHAMPIONS.join(', ')}` });
+  }
+  req.player.champion = champion;
+  req.player.createdAt = Date.now(); // empieza a contar la espera desde aquí
+  res.json({ success: true, playerId: req.player.id, champion });
+});
+
+// Matchmaking: devuelve el rival si ya hay pareja, o empareja con el primero libre
 app.get('/opponents', (req, res) => {
-  const { playerId } = req.query;
+  const player = players.get(req.query.playerId);
+  if (!player) return res.status(404).json({ error: 'Player not found', opponents: [] });
+  touch(player);
 
-  if (!playerId || !players[playerId]) {
-    return res.status(404).json({ error: 'Player not found', opponents: [] });
+  if (!player.pairedWith) {
+    const now = Date.now();
+    const candidate = [...players.values()].find(
+      (p) =>
+        p.id !== player.id &&
+        !p.pairedWith &&
+        p.champion &&
+        now - p.lastSeen < 5000 && // sigue buscando activamente
+        now - p.createdAt > config.players.minWaitTime
+    );
+    if (candidate && player.champion) {
+      player.pairedWith = candidate.id;
+      candidate.pairedWith = player.id;
+      player.attacks = candidate.attacks = null;
+      player.opponentLeft = candidate.opponentLeft = false;
+      player.inBattle = candidate.inBattle = false;
+      log(`Players paired: ${player.id} vs ${candidate.id}`);
+    }
   }
 
-  // Obtener jugadores disponibles (sin emparejar y con campeón seleccionado)
-  const availableOpponents = Object.values(players)
-    .filter(p => 
-      p.id !== playerId && // No a sí mismo
-      !p.pairedWith && // No ya emparejado
-      p.champion && // Tiene campeón seleccionado
-      Date.now() - p.createdAt > CONFIG.MIN_WAIT_TIME // Ha estado esperando al menos MIN_WAIT_TIME
-    )
-    .map(p => ({
-      id: p.id,
-      champion: p.champion
-    }));
-
-  // Si hay oponentes disponibles, emparejar automáticamente
-  if (availableOpponents.length > 0) {
-    const selectedOpponent = availableOpponents[0];
-    const opponentPlayerId = selectedOpponent.id;
-
-    // Crear pareja
-    const pairId = generatePairId(playerId, opponentPlayerId);
-    pairs[pairId] = {
-      player1: playerId,
-      player2: opponentPlayerId,
-      attacks: {
-        [playerId]: [],
-        [opponentPlayerId]: []
-      },
-      createdAt: Date.now()
-    };
-
-    // Marcar como emparejados
-    players[playerId].pairedWith = opponentPlayerId;
-    players[opponentPlayerId].pairedWith = playerId;
-
-    console.log(`Players paired: ${playerId} vs ${opponentPlayerId}`);
-  }
-
-  res.json({ opponents: availableOpponents });
+  const opponent = player.pairedWith && players.get(player.pairedWith);
+  res.json({ opponents: opponent ? [{ id: opponent.id, champion: opponent.champion }] : [] });
 });
 
-// 4. SEND POSITION - Actualizar posición y obtener enemigos cercanos
-app.post('/champion/:playerId/position', (req, res) => {
-  const { playerId } = req.params;
-  const { x, y } = req.body;
-
-  if (!players[playerId]) {
-    return res.status(404).json({ error: 'Player not found' });
+// Posición propia -> posición del rival
+app.post('/champion/:playerId/position', loadPlayer, (req, res) => {
+  const { x, y, inBattle = false } = req.body || {};
+  if (!isFiniteNumber(x) || !isFiniteNumber(y)) {
+    return res.status(400).json({ error: 'x and y must be numbers' });
   }
+  const player = req.player;
+  player.x = x;
+  player.y = y;
+  player.inBattle = Boolean(inBattle);
 
-  playerPositions[playerId] = {
-    x,
-    y,
-    champion: players[playerId].champion
-  };
-
-  // Obtener todos los oponentes emparejados
-  const pairedWith = players[playerId].pairedWith;
-  const enemies = [];
-
-  if (pairedWith && playerPositions[pairedWith]) {
-    enemies.push({
-      id: pairedWith,
-      x: playerPositions[pairedWith].x,
-      y: playerPositions[pairedWith].y,
-      champion: playerPositions[pairedWith].champion
-    });
-  }
-
-  res.json({ enemies });
+  const opponent = player.pairedWith && players.get(player.pairedWith);
+  const enemies = opponent
+    ? [{ id: opponent.id, x: opponent.x, y: opponent.y, inBattle: Boolean(opponent.inBattle), champion: { name: opponent.champion } }]
+    : [];
+  res.json({ enemies, opponentLeft: player.opponentLeft });
 });
 
-// 5. SEND ATTACKS - Enviar ataques
-app.post('/champion/:playerId/attacks', (req, res) => {
-  const { playerId } = req.params;
-  const { attacks } = req.body;
-
-  if (!players[playerId]) {
-    return res.status(404).json({ error: 'Player not found' });
+// Enviar ataques
+app.post('/champion/:playerId/attacks', loadPlayer, (req, res) => {
+  const { attacks } = req.body || {};
+  if (
+    !Array.isArray(attacks) ||
+    attacks.length !== ATTACKS_PER_BATTLE ||
+    !attacks.every((a) => ELEMENTS.includes(a))
+  ) {
+    return res.status(400).json({ error: `attacks must be ${ATTACKS_PER_BATTLE} of ${ELEMENTS.join(', ')}` });
   }
+  if (!req.player.pairedWith) return res.status(409).json({ error: 'Player not paired' });
 
-  const pairedWith = players[playerId].pairedWith;
-  if (!pairedWith) {
-    return res.status(400).json({ error: 'Player not paired' });
-  }
-
-  const pairId = generatePairId(playerId, pairedWith);
-  if (pairs[pairId]) {
-    pairs[pairId].attacks[playerId] = attacks;
-    console.log(`Player ${playerId} sent attacks:`, attacks);
-  }
-
+  req.player.attacks = attacks;
   res.json({ success: true });
 });
 
-// 6. GET ATTACKS - Obtener ataques del oponente
-app.get('/champion/:opponentId/attacks', (req, res) => {
-  const { opponentId } = req.params;
-  const { playerId } = req.query;
+// Leer ataques del rival (solo si es tu pareja)
+app.get('/champion/:playerId/attacks', (req, res) => {
+  const opponent = players.get(req.params.playerId);
+  const requester = players.get(req.query.playerId);
+  if (!requester) return res.status(404).json({ error: 'Player not found', attacks: [] });
+  touch(requester);
 
-  if (!players[opponentId]) {
-    return res.status(404).json({ error: 'Opponent not found', attacks: [] });
+  if (!opponent || opponent.pairedWith !== requester.id) {
+    return res.status(409).json({ error: 'Not paired', attacks: [], opponentLeft: requester.opponentLeft });
   }
-
-  const pairedWith = players[opponentId].pairedWith;
-  if (!pairedWith || pairedWith !== playerId) {
-    return res.status(400).json({ error: 'Not paired', attacks: [] });
-  }
-
-  const pairId = generatePairId(playerId, opponentId);
-  const attacks = pairs[pairId]?.attacks[opponentId] || [];
-
-  res.json({ attacks });
+  res.json({ attacks: opponent.attacks || [] });
 });
 
-// ============ RUTAS ESTÁTICAS ============
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+// Salir (sendBeacon envía POST al cerrar la pestaña)
+app.post('/leave/:playerId', (req, res) => {
+  removePlayer(req.params.playerId);
+  res.status(204).end();
 });
 
-app.get('/styles.css', (req, res) => {
-  res.sendFile(path.join(__dirname, 'styles.css'));
+app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
-app.get('/retro-arena.js', (req, res) => {
-  res.sendFile(path.join(__dirname, 'retro-arena.js'));
-});
+// ============ INICIO ============
+if (require.main === module) {
+  app.listen(config.server.port, () => {
+    console.log(`🎮 Retro Arena running at http://localhost:${config.server.port}`);
+  });
+}
 
-// ============ INICIAR SERVIDOR ============
-app.listen(PORT, () => {
-  console.log(`🎮 Retro Arena Server running at http://localhost:${PORT}`);
-  console.log(`🌍 Open http://localhost:${PORT} in your browser`);
-  console.log(`⚙️  Configuration:`, CONFIG);
-});
+module.exports = app;
