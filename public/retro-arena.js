@@ -18,7 +18,7 @@ const ELEMENTS = {
 
 // 3 ataques de su elemento + 2 que cubren sus debilidades
 const CHAMPIONS = {
-    Sorceress: { sprite: './assets/champions/sorceress.gif', element: 'FIRE', attacks: ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW'] },
+    Sorceress: { sprite: './assets/champions/sorceress.gif', element: 'FIRE', scale: 1.6, attacks: ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW'] },
     Shaman: { sprite: './assets/champions/shaman.gif', element: 'WATER', attacks: ['WATER', 'WATER', 'WATER', 'SHADOW', 'FIRE'] },
     Behemoth: { sprite: './assets/champions/behemoth.gif', element: 'NATURE', attacks: ['NATURE', 'NATURE', 'NATURE', 'WATER', 'LIGHTNING'] },
     Knight: { sprite: './assets/champions/knight.gif', element: 'LIGHTNING', scale: 1.15, attacks: ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'] },
@@ -164,7 +164,7 @@ class Champion {
         ctx.lineWidth = 3
         ctx.strokeStyle = 'rgba(0,0,0,.8)'
         const text = this.inBattle ? `${this.label} ⚔` : this.label
-        const ty = py + s - s * this.scale - 4
+        const ty = py + s - s * Math.min(this.scale, 1.2) - 4 // el nombre no se aleja del cuerpo
         ctx.strokeText(text, px + s / 2, ty)
         ctx.fillStyle = color
         ctx.fillText(text, px + s / 2, ty)
@@ -198,7 +198,7 @@ function renderChampionCards() {
         .map(([name, { sprite, element, attacks, scale = 1 }]) => `
             <input type="radio" name="champion" id="champ-${name}" value="${name}" />
             <label class="champion-card" for="champ-${name}" data-element="${element}">
-                <img src="${sprite}" alt="${name}" width="120" height="120" style="scale:${scale}" />
+                <img src="${sprite}" alt="${name}" width="120" height="120" style="scale:${Math.min(scale, 1.3)}" />
                 <span class="champion-name">${name}</span>
                 <span class="champion-element">${ELEMENTS[element].icon} ${ELEMENTS[element].label}</span>
                 <span class="champion-attacks" aria-label="Attacks">${attacks.map((a) => ELEMENTS[a].icon).join('')}</span>
