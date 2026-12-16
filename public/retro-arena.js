@@ -4,8 +4,8 @@
 const ATTACKS_PER_BATTLE = 5
 const SPEED = 0.2 // fracción del mapa por segundo
 const SIZE = 0.08 // tamaño del campeón relativo al mapa (igual que en el servidor)
-const ZOOM = 1.15 // la cámara muestra casi todo el mapa y sigue a tu campeón
-const SPRITE_ZOOM = 1.6 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
+const ZOOM = 1 // se ve el mapa entero, de lado a lado
+const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
 const SEND_MS = 50 // envío de posición en multijugador
 const SPAWN_GRACE_MS = 1500
 
