@@ -108,6 +108,7 @@ function getArenaFrames(mapId = state.mapId) {
 function showScreen(name) {
     Object.entries(screens).forEach(([key, el]) => el.classList.toggle('is-active', key === name))
     window.scrollTo({ top: 0 })
+    menuBackground.refresh() // durante la partida el fondo se queda quieto
 }
 
 // ================= ENTIDADES =================
@@ -1073,10 +1074,119 @@ function setPlayerLevel(level, reason) {
     showMapMessage(up ? `${reason} Level up: Lv ${level}! ⬆` : reason)
 }
 
+// ================= FONDO DEL MENÚ =================
+// Las 5 arenas pasan una tras otra con el mismo círculo y destello que el cambio de mapa del juego.
+// Liviano: solo redibuja cuando cambia el cuadro de la animación (o durante el cambio de arena),
+// se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" pasa a un fundido lento.
+const menuBackground = (() => {
+    const canvas = $('bg-arena')
+    const order = ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']
+    const SHOW_MS = 6000
+    const SWITCH_MS = 1200
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    let index = 0
+    let since = performance.now()
+    let raf = null
+    let last = ''
+    let bg = canvas?.getContext('2d')
+
+    function resize() {
+        if (!canvas) return
+        // resolución de la pantalla sin multiplicar por la densidad: el pixel art no la necesita y es más liviano
+        canvas.width = Math.max(1, Math.round(window.innerWidth))
+        canvas.height = Math.max(1, Math.round(window.innerHeight))
+        last = ''
+    }
+
+    // la arena cubre la pantalla como un object-fit: cover
+    function paint(mapId, phase) {
+        const frames = getArenaFrames(mapId)
+        const frame = frames[phase % frames.length]
+        const { width, height } = canvas
+        const k = Math.max(width / frame.width, height / frame.height)
+        const w = frame.width * k
+        const h = frame.height * k
+        bg.drawImage(frame, (width - w) / 2, (height - h) / 2, w, h)
+    }
+
+    function frame(now) {
+        raf = null
+        if (!running()) return
+        const still = reduced?.matches
+        const t = now - since
+        if (t >= SHOW_MS + SWITCH_MS) {
+            index = (index + 1) % order.length
+            since = now
+        }
+        const k = (now - since - SHOW_MS) / SWITCH_MS // 0..1 durante el cambio
+        const switching = k >= 0 && k < 1
+        const phase = still ? 0 : Math.floor(now / ARENA_FRAME_MS)
+        const key = switching ? `s${Math.floor(now / 33)}` : `${index}:${phase}`
+        if (key !== last) {
+            last = key
+            const { width, height } = canvas
+            bg.imageSmoothingEnabled = false
+            paint(order[index], phase)
+            if (switching) {
+                const next = order[(index + 1) % order.length]
+                const ease = 1 - Math.pow(1 - k, 3)
+                const rgb = ArenaArt.ACCENT[next]
+                if (still) {
+                    // reducir movimiento: fundido lento, sin círculo ni destello
+                    bg.globalAlpha = k
+                    paint(next, 0)
+                    bg.globalAlpha = 1
+                } else {
+                    const r = Math.hypot(width, height) * 0.55 * ease
+                    bg.save()
+                    bg.beginPath()
+                    bg.arc(width / 2, height / 2, r, 0, Math.PI * 2)
+                    bg.clip()
+                    paint(next, phase)
+                    bg.restore()
+                    bg.save()
+                    bg.lineWidth = Math.max(6, width * 0.008)
+                    bg.strokeStyle = `rgba(${rgb}, ${0.9 * (1 - ease * 0.5)})`
+                    bg.shadowColor = `rgba(${rgb}, 1)`
+                    bg.shadowBlur = 24
+                    bg.beginPath()
+                    bg.arc(width / 2, height / 2, r, 0, Math.PI * 2)
+                    bg.stroke()
+                    bg.restore()
+                    bg.fillStyle = `rgba(${rgb}, ${0.25 * (1 - ease)})`
+                    bg.fillRect(0, 0, width, height)
+                }
+            }
+        }
+        raf = requestAnimationFrame(frame)
+    }
+
+    // quieto con la pestaña oculta y durante la partida (ahí el fondo casi no se ve)
+    const running = () => Boolean(bg) && !document.hidden && !screens.map.classList.contains('is-active')
+
+    function refresh() {
+        if (running() && !raf) {
+            since = performance.now() - Math.min(performance.now() - since, SHOW_MS - 1500) // al volver no arranca a mitad de un cambio
+            raf = requestAnimationFrame(frame)
+        }
+    }
+
+    function start() {
+        if (!canvas || !bg) return
+        resize()
+        window.addEventListener('resize', resize)
+        document.addEventListener('visibilitychange', refresh)
+        refresh()
+    }
+
+    return { start, refresh }
+})()
+
 // ================= INICIO =================
 function init() {
     renderChampionCards()
     renderRules()
+    menuBackground.start()
     setupControls()
     try { dom.nameInput.value = localStorage.getItem('retroarena:name') || '' } catch { /* sin storage */ }
 

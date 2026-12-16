@@ -41,7 +41,7 @@ body {
 }
 
 /* ---------- Fondo ---------- */
-.bg-video,
+.bg-arena,
 .bg-overlay {
     position: fixed;
     inset: 0;
@@ -50,8 +50,9 @@ body {
     z-index: -2;
 }
 
-.bg-video {
-    object-fit: cover;
+.bg-arena {
+    image-rendering: pixelated; /* pixel art nítido */
+    background: url('./assets/arena-fire.png') center / cover no-repeat; /* mientras arranca */
 }
 
 .bg-overlay {

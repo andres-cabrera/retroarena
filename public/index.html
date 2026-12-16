@@ -16,9 +16,8 @@
     <script src="./retro-arena.js" defer></script>
 </head>
 <body>
-    <video class="bg-video" autoplay muted loop playsinline aria-hidden="true" poster="./assets/arena-fire.png">
-        <source src="./assets/background.mp4" type="video/mp4" />
-    </video>
+    <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
+    <canvas id="bg-arena" class="bg-arena" aria-hidden="true"></canvas>
     <div class="bg-overlay" aria-hidden="true"></div>
 
     <main class="app">

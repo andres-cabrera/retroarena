@@ -1,7 +1,7 @@
 // arena-art.js - Arena de fuego dibujada con código, en pixel art (diseño propio, sin imágenes de terceros).
 // Hay una arena por elemento. Sale de la misma grilla de terrain.js, así lo que se ve coincide con lo que se puede pisar:
 // cada celda de la grilla son 5x5 píxeles del dibujo. Lo usa el navegador (dibuja la arena)
-// y Node (scripts/build-arena-art.js genera el PNG de portada del video).
+// y Node (scripts/build-arena-art.js genera el PNG de portada).
 ;(function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory()
     else root.ArenaArt = factory()
