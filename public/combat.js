@@ -43,7 +43,6 @@
     const REGEN_PER_SECOND = 0.03 // se recupera el 3% de la vida máxima por segundo
     // Ultimate (tecla Espacio): una ráfaga de bolas en todas direcciones
     const ULTIMATE_COOLDOWN_MS = 15000 // se recarga en 15 s
-    const ULTIMATE_FIRST_MS = 5000 // al empezar la partida está listo a los 5 s
     const ULTIMATE_BALLS = 12 // una bola cada 30 grados
     const ULTIMATE_POWER = 1.5 // cada bola hace 1,5 veces el daño de una normal
     const ULTIMATE_RANGE = 0.45 // llegan un poco más lejos que las normales
@@ -228,7 +227,6 @@
         REGEN_DELAY_MS,
         REGEN_PER_SECOND,
         ULTIMATE_COOLDOWN_MS,
-        ULTIMATE_FIRST_MS,
         ULTIMATE_BALLS,
         ULTIMATE_POWER,
         ULTIMATE_RANGE,

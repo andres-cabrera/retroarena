@@ -22,7 +22,7 @@ npm test         # tests
 **Vida:** 100 en nivel 1 y +7 por nivel (nivel 10 = 163, nivel 20 = 233, nivel 40 = 373). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
 **Regeneración:** tras 3,5 s sin recibir daño, la vida se recupera lento: un 3% de la vida máxima por segundo (unos 33 s de 0 a lleno).
 **Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +5% por cada nivel por encima del 1 (nivel 40 = ×2,95, unos 35 de daño neutro).
-**Ultimate (Espacio o botón ⚡):** una barrita debajo de la vida se carga en 15 s (la primera vez, a los 5 s). Cuando está llena, Espacio lanza 12 bolas grandes en todas direcciones, cada una con 1,5 veces el daño normal y algo más de alcance. La CPU lo usa cuando tiene a alguien cerca. En la arena, Espacio no mueve la página.
+**Ultimate (Espacio o botón ⚡):** una barrita debajo de la vida arranca en cero cada vez que el campeón aparece o reaparece y se carga en 15 s. Cuando está llena, Espacio lanza 12 bolas grandes en todas direcciones, cada una con 1,5 veces el daño normal y algo más de alcance. La CPU lo usa cuando tiene a alguien cerca. En la arena, Espacio no mueve la página.
 **Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
 **Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan, hasta el nivel 40. Desde el nivel 2 el campeón tiene un aura de energía de su elemento (llamas que suben y titilan alrededor del cuerpo) que crece de a poco hasta el nivel 40.
 

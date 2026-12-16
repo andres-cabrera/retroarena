@@ -357,7 +357,7 @@ function startSinglePlayer() {
     for (const c of [state.player, ...state.enemies]) {
         c.shieldUntil = now + Combat.SHIELD_MS
         c.nextShotAt = now + Math.random() * Combat.SHOT_EVERY_MS // no disparan todos a la vez
-        c.nextUltimateAt = now + Combat.ULTIMATE_FIRST_MS + (c === state.player ? 0 : Math.random() * 4000)
+        c.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // la barrita arranca en cero
     }
     dom.mapTitle.textContent = 'Survive the arena'
     dom.lanInfo.hidden = true
@@ -422,6 +422,7 @@ function updateSingleCombat(now, dt) {
                 c.hp = c.maxHp
                 c.shieldUntil = now + Combat.SHIELD_MS
                 c.nextShotAt = now + Combat.shotEveryMs(c.level)
+                c.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // al reaparecer, la barrita vuelve a cero
                 if (c === state.player) updateMapStatus()
             }
             continue

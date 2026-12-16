@@ -178,8 +178,8 @@ test('server: the ultimate is decided by the server and respects the recharge', 
   const game = new Game(() => {}, () => now);
   const { player: a } = game.join({ champion: 'Knight' });
   assert.equal(game.ultimate(a.id), null, 'not charged at the start');
-  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_FIRST_MS);
-  now += Combat.ULTIMATE_FIRST_MS;
+  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_COOLDOWN_MS, 'bar starts at zero on spawn');
+  now += Combat.ULTIMATE_COOLDOWN_MS;
   assert.equal(game.ultimate(a.id).length, 12);
   assert.equal(game.projectiles.length, 12);
   assert.ok(game.projectilesSnapshot().every((p) => p.big && p.element === 'LIGHTNING'));
@@ -188,6 +188,8 @@ test('server: the ultimate is decided by the server and respects the recharge', 
   a.dead = true;
   now += Combat.ULTIMATE_COOLDOWN_MS;
   assert.equal(game.ultimate(a.id), null, 'not while dead');
+  game.spawn(a);
+  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_COOLDOWN_MS, 'bar back to zero on respawn');
 });
 
 const champ = (id, element, x, y, extra = {}) => ({
