@@ -103,8 +103,66 @@ const AURA_COLORS = {
     SHADOW: '178, 107, 255',
 }
 
-/** Radio del aura relativo al tamaño del campeón: 0 en nivel 1, crece con cada nivel. */
-const auraScale = (level) => (level < 2 ? 0 : Math.min(0.85 + (level - 2) * 0.4, 3))
+/** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece de a poco hasta el nivel 12. */
+const auraScale = (level) => (level < 2 ? 0 : 1 + Math.min(level - 2, 10) * 0.18)
+
+/**
+ * Aura de energía que envuelve al campeón: llamas que suben desde los pies y titilan.
+ * Se dibuja con formas al vuelo (no usa imágenes). k = auraScale(nivel).
+ */
+function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
+    const w = d * (0.24 + 0.05 * (k - 1)) // medio ancho: apenas más que el cuerpo en nivel 2
+    const h = d * (0.8 + 0.14 * (k - 1)) // alto desde los pies
+    const cy = feet - h * 0.42
+    const ry = h * 0.5
+    const shape = (scale, phase) => {
+        ctx.beginPath()
+        const n = 48
+        for (let i = 0; i <= n; i++) {
+            const a = (i / n) * Math.PI * 2
+            const up = Math.max(0, -Math.sin(a)) // 1 arriba, 0 en los costados y abajo
+            // borde que titila + lenguas de fuego que suben por arriba
+            const flicker = 1 + 0.07 * Math.sin(a * 6 + t * 9 + seed + phase) + 0.05 * Math.sin(a * 11 - t * 14 + seed)
+            const tongues = up ** 2 * (0.32 + 0.22 * Math.sin(a * 8 + t * 11 + seed * 2 + phase))
+            const x = cx + Math.cos(a) * w * scale * flicker * (1 - 0.25 * up)
+            const y = cy + Math.sin(a) * ry * scale * (Math.sin(a) > 0 ? 0.85 : flicker + tongues)
+            if (i) ctx.lineTo(x, y)
+            else ctx.moveTo(x, y)
+        }
+        ctx.closePath()
+    }
+    const top = cy - ry * 1.6
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    // capa exterior del color del elemento
+    let g = ctx.createLinearGradient(0, feet, 0, top)
+    g.addColorStop(0, `rgba(${rgb}, 0.55)`)
+    g.addColorStop(0.6, `rgba(${rgb}, 0.3)`)
+    g.addColorStop(1, `rgba(${rgb}, 0)`)
+    ctx.fillStyle = g
+    shape(1, 0)
+    ctx.fill()
+    // núcleo más claro
+    g = ctx.createLinearGradient(0, feet, 0, top)
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.35)')
+    g.addColorStop(0.5, `rgba(${rgb}, 0.25)`)
+    g.addColorStop(1, `rgba(${rgb}, 0)`)
+    ctx.fillStyle = g
+    shape(0.68, 2)
+    ctx.fill()
+    // chispas que suben
+    const sparks = 2 + Math.round(k)
+    for (let i = 0; i < sparks; i++) {
+        const life = (t * 0.9 + i / sparks + seed) % 1
+        const sx = cx + Math.sin(i * 2.4 + seed + t * 3) * w * 0.8
+        const sy = feet - life * h * 1.15
+        ctx.fillStyle = `rgba(${rgb}, ${0.8 * (1 - life)})`
+        ctx.beginPath()
+        ctx.arc(sx, sy, Math.max(1.2, d * 0.018), 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
+}
 
 // Experiencia: eliminar a un rival da 2 puntos; un nivel cada 2 puntos (igual que el servidor)
 const XP = { kill: 2 }
@@ -132,6 +190,7 @@ class Champion {
         this.respawnAt = 0
         this.shieldUntil = 0
         this.nextShotAt = 0
+        this.seed = Math.random() * 10 // para que las auras no titilen todas iguales
         this.el = null
     }
 
@@ -164,28 +223,7 @@ class Champion {
         const feet = py + s * 0.95
 
         const aura = auraScale(this.level)
-        if (aura) {
-            const rgb = AURA_COLORS[this.element]
-            const pulse = 1 + Math.sin(view.time / 260 + this.x * 10) * 0.08
-            const r = s * vs * (0.55 + 0.45 * aura) * pulse // relativo al sprite dibujado
-            const cy = py + s - (s * vs) / 2 // centro del cuerpo dibujado
-            const glow = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r)
-            glow.addColorStop(0, `rgba(${rgb}, 0.55)`)
-            glow.addColorStop(0.6, `rgba(${rgb}, 0.22)`)
-            glow.addColorStop(1, `rgba(${rgb}, 0)`)
-            ctx.fillStyle = glow
-            ctx.beginPath()
-            ctx.arc(cx, cy, r, 0, Math.PI * 2)
-            ctx.fill()
-            ctx.strokeStyle = `rgba(${rgb}, 0.7)`
-            ctx.lineWidth = 2
-            ctx.setLineDash([6, 8])
-            ctx.lineDashOffset = -view.time / 40
-            ctx.beginPath()
-            ctx.ellipse(cx, feet, r * 0.8, r * 0.28, 0, 0, Math.PI * 2)
-            ctx.stroke()
-            ctx.setLineDash([])
-        }
+        if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         ctx.fillStyle = 'rgba(0,0,0,.35)'
         ctx.beginPath()
