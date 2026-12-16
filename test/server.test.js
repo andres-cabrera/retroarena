@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const WebSocket = require('ws');
 const { createServer } = require('../server');
 const { Game, resolveBattle, sanitizeName } = require('../lib/game');
+const { game: CFG } = require('../config');
 
 let server;
 let base;
@@ -46,6 +47,21 @@ function client() {
   const send = (msg) => ws.send(JSON.stringify(msg));
   const open = new Promise((r) => ws.once('open', r));
   return { ws, wait, send, open, inbox };
+}
+
+/** Camina en pasos cortos (como el cliente real) hasta llegar o hasta que empiece un combate. */
+async function walkTo(c, from, to) {
+  let { x, y } = from;
+  const step = 0.015; // 0.3 del mapa por segundo con un paso cada 50 ms
+  while (!c.inbox.some((m) => m.type === 'battle-start')) {
+    const dist = Math.hypot(to.x - x, to.y - y);
+    if (dist < 1e-6) break;
+    const k = Math.min(1, step / dist);
+    x += (to.x - x) * k;
+    y += (to.y - y) * k;
+    c.send({ type: 'move', x, y });
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
 test('does not expose server source or config files', async () => {
@@ -93,7 +109,21 @@ test('game rejects invalid champion and invalid attacks', () => {
   game.startBattle(a, b);
   assert.ok(game.submitAttacks(a.id, ['FIRE']).error, 'wrong length');
   assert.ok(game.submitAttacks(a.id, ['FIRE', 'FIRE', 'FIRE', 'FIRE', 'EARTH']).error, 'unknown element');
+  assert.ok(game.submitAttacks(a.id, ['NATURE', 'NATURE', 'NATURE', 'NATURE', 'NATURE']).error, 'not the champion attacks');
+  assert.ok(!game.submitAttacks(a.id, ['FIRE', 'WATER', 'SHADOW', 'WATER', 'WATER']).error, 'own attacks in any order');
   game.cancelBattle(a.battleId, 'test');
+});
+
+test('move is capped: a client cannot teleport', () => {
+  let now = 1000;
+  const game = new Game(() => {}, () => now);
+  const { player } = game.join({ champion: 'Knight' });
+  player.x = 0;
+  player.y = 0;
+  now += 50;
+  game.move(player.id, { x: 0.8, y: 0.8 });
+  const moved = Math.hypot(player.x, player.y);
+  assert.ok(moved > 0 && moved <= CFG.speed * 0.05 * 1.5 + 1e-9, `moved ${moved}`);
 });
 
 test('multiplayer over WebSocket: join, see each other, collide, battle', async () => {
@@ -112,7 +142,7 @@ test('multiplayer over WebSocket: join, see each other, collide, battle', async 
   assert.deepEqual(st.players.map((p) => p.name).sort(), ['Ana', 'Beto']);
 
   // A camina hasta B -> el servidor detecta la colisión (tras la inmunidad de aparición)
-  a.send({ type: 'move', x: welcomeB.x, y: welcomeB.y });
+  await walkTo(a, welcomeA, welcomeB);
   const [startA, startB] = await Promise.all([a.wait('battle-start', 4000), b.wait('battle-start', 4000)]);
   assert.equal(startA.opponent.name, 'Beto');
   assert.equal(startB.opponent.id, welcomeA.id);
@@ -142,11 +172,11 @@ test('battle is cancelled if the opponent does not answer', async () => {
   await Promise.all([a.open, b.open]);
   a.send({ type: 'join', name: 'A', champion: 'Knight' });
   b.send({ type: 'join', name: 'B', champion: 'Knight' });
-  await a.wait('welcome');
+  const wa = await a.wait('welcome');
   const wb = await b.wait('welcome');
-  a.send({ type: 'move', x: wb.x, y: wb.y });
+  await walkTo(a, wa, wb);
   await a.wait('battle-start', 4000);
-  a.send({ type: 'attacks', attacks: ['FIRE', 'FIRE', 'FIRE', 'FIRE', 'FIRE'] });
+  a.send({ type: 'attacks', attacks: ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'] });
   const cancel = await a.wait('battle-cancel', 2000);
   assert.match(cancel.reason, /Time is up/);
   a.ws.close();
@@ -159,12 +189,28 @@ test('opponent leaving mid-battle cancels it', async () => {
   await Promise.all([a.open, b.open]);
   a.send({ type: 'join', name: 'A', champion: 'Reaper' });
   b.send({ type: 'join', name: 'B', champion: 'Shaman' });
-  await a.wait('welcome');
+  const wa = await a.wait('welcome');
   const wb = await b.wait('welcome');
-  a.send({ type: 'move', x: wb.x, y: wb.y });
+  await walkTo(a, wa, wb);
   await a.wait('battle-start', 4000);
   b.ws.close();
   const cancel = await a.wait('battle-cancel');
   assert.match(cancel.reason, /left/);
   a.ws.close();
+});
+
+test('client rules match the server rules (public/retro-arena.js vs config.js)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const list = (s) => s.match(/'([A-Z]+)'/g).map((x) => x.slice(1, -1));
+  for (const [name, attacks] of Object.entries(CFG.championAttacks)) {
+    const m = src.match(new RegExp(`${name}: \\{[^\\n]*attacks: \\[([^\\]]*)\\]`));
+    assert.ok(m, `${name} not found in client`);
+    assert.deepEqual(list(m[1]), attacks, `${name} attacks`);
+  }
+  for (const [el, beats] of Object.entries(CFG.beats)) {
+    const m = src.match(new RegExp(`${el}: \\{[^\\n]*beats: \\[([^\\]]*)\\]`));
+    assert.ok(m, `${el} not found in client`);
+    assert.deepEqual(list(m[1]), beats, `${el} beats`);
+  }
+  assert.equal(Number(src.match(/const SPEED = ([\d.]+)/)[1]), CFG.speed);
 });

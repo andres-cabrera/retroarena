@@ -12,7 +12,10 @@ Juego retro de combate por elementos. Tiene dos modos: **1 Player** contra la CP
 npm install
 npm start        # http://localhost:8080
 npm run dev      # recarga automática con nodemon
-npm test         ## Cómo jugar
+npm test         # tests
+```
+
+## Cómo jugar
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
 **Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas.
@@ -51,8 +54,6 @@ Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven por 
 
 > Si los demás no logran conectarse, revisa que el firewall del equipo que hace de servidor permita conexiones entrantes de Node.js en ese puerto. En Windows aparece un aviso la primera vez: marca "Private networks".
 
-3 enemigos para limpiar la arena.
-
 ## Estructura
 
 ```
@@ -66,6 +67,8 @@ public/
   assets/          Sprites (assets/champions/), mapa y vídeo de fondo
 test/              Tests (lógica + WebSocket)
 ```
+
+El modo 1 Player también se publica en GitHub Pages (andres-cabrera.com/retroarena/) con el workflow `.github/workflows/pages.yml`, que sube solo la carpeta `public/`. El multijugador necesita el servidor de Node.
 
 Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca quedan expuestos.
 
