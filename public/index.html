@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Retro Arena - Elemental RPG battle game" />
+    <meta name="description" content="Retro Arena - Real-time elemental battle game" />
     <meta name="theme-color" content="#14060a" />
     <title>RETRO ARENA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,12 +12,12 @@
     <link rel="stylesheet" href="./styles.css" />
     <script src="./terrain.js" defer></script>
     <script src="./arena-art.js" defer></script>
+    <script src="./combat.js" defer></script>
     <script src="./retro-arena.js" defer></script>
 </head>
 <body>
-    <video class="bg-video" autoplay muted loop playsinline aria-hidden="true" poster="./assets/arena-fire.png">
-        <source src="./assets/background.mp4" type="video/mp4" />
-    </video>
+    <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
+    <canvas id="bg-arena" class="bg-arena" aria-hidden="true"></canvas>
     <div class="bg-overlay" aria-hidden="true"></div>
 
     <main class="app">
@@ -29,7 +29,7 @@
                 <button class="mode-card" data-mode="single" type="button">
                     <span class="mode-icon" aria-hidden="true">👤</span>
                     <span class="mode-name">1 Player</span>
-                    <span class="mode-desc">Defeat the other 4 champions</span>
+                    <span class="mode-desc">Real-time battle against 4 CPU champions</span>
                 </button>
                 <button class="mode-card" data-mode="multi" type="button">
                     <span class="mode-icon" aria-hidden="true">👥</span>
@@ -72,63 +72,18 @@
                 <code id="lan-url"></code>
                 <button id="copy-link" class="btn btn-ghost btn-sm" type="button">Copy</button>
             </div>
-            <p class="hint">Move with arrow keys / WASD or the buttons below</p>
+            <p class="hint">Move with arrow keys / WASD or the buttons below. Everyone fires on their own at the nearest rival in range. Balls fly straight, so move to dodge! When the small bar under your life is full, press <kbd>Space</kbd> (or ⚡) for your ultimate.</p>
             <div class="dpad" aria-label="Movement controls">
                 <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
                 <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
                 <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                 <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
+                <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
             </div>
             <ol id="scoreboard" class="panel scoreboard" aria-label="Players online" hidden></ol>
             <button id="leave-button" class="btn btn-ghost btn-sm" type="button">Main menu</button>
         </section>
 
-        <!-- 4. Combate -->
-        <section id="select-attack" class="screen" aria-labelledby="title-battle">
-            <h2 id="title-battle" class="game-title game-title--sm">Battle!</h2>
-
-            <div class="versus">
-                <div class="fighter">
-                    <div class="fighter-body">
-                        <div id="player-aura" class="aura" hidden></div>
-                        <img id="player-photo" alt="" />
-                    </div>
-                    <p id="player-champion" class="fighter-name"></p>
-                    <p class="fighter-label">You · <span id="player-level" class="fighter-level">Lv 1</span></p>
-                </div>
-                <div class="vs">VS</div>
-                <div class="fighter">
-                    <div class="fighter-body">
-                        <div id="enemy-aura" class="aura" hidden></div>
-                        <img id="enemy-photo" alt="" />
-                    </div>
-                    <p id="enemy-champion" class="fighter-name"></p>
-                    <p class="fighter-label">Enemy · <span id="enemy-level" class="fighter-level">Lv 1</span></p>
-                </div>
-            </div>
-
-            <p class="game-subtitle">Pick your 5 attacks in order</p>
-            <ul class="rules rules--compact" aria-label="Element rules"></ul>
-            <div id="attacks-container" class="attacks-cards"></div>
-
-            <div class="panel messages">
-                <p id="score" aria-live="polite">Good luck!</p>
-                <div class="rounds">
-                    <div>
-                        <p class="rounds-title">You <span id="player-wins">0</span></p>
-                        <ol id="player-attacks" class="rounds-list"></ol>
-                    </div>
-                    <div>
-                        <p class="rounds-title">Enemy <span id="enemy-wins">0</span></p>
-                        <ol id="enemy-attacks" class="rounds-list"></ol>
-                    </div>
-                </div>
-                <div class="row">
-                    <button id="continue-button" class="btn btn-primary" type="button" hidden>Continue</button>
-                    <button id="restart-button" class="btn btn-ghost" type="button" hidden>Play again</button>
-                </div>
-            </div>
-        </section>
     </main>
 
     <footer class="footer">Powered by andres-cabrera</footer>

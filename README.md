@@ -1,6 +1,6 @@
 # Retro Arena
 
-Juego retro de combate por elementos. Tiene dos modos: **1 Player** contra la CPU y **Multiplayer** en tiempo real para quienes estén en la misma red local.
+Juego retro de combate por elementos en tiempo real. Tiene dos modos: **1 Player** contra la CPU y **Multiplayer** en tiempo real para quienes estén en la misma red local.
 
 ## Requisitos
 
@@ -18,19 +18,28 @@ npm test         # tests
 ## Cómo jugar
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
-**Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas.
-**Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena de fuego está dibujada con código, en pixel art (`public/arena-art.js`), a partir de la misma grilla que decide dónde se puede pisar; no usa imágenes de terceros y la lava se mueve. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
-**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que vencen; un empate vale medio nivel (dos empates suben uno). Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.
+**Combate en tiempo real:** cada campeón dispara solo una bola de su elemento al rival más cercano, siempre que haya uno a tiro. En nivel 1 dispara cada 2 s y se acelera parejo con cada nivel hasta 0,8 s en el nivel 40 (nivel 10 ≈ 1,7 s, nivel 20 ≈ 1,4 s). Tiene que haber un rival a 0,3 del ancho del mapa, más o menos media pantalla). Si no hay nadie cerca, no dispara. La bola apunta adonde estaba el rival al disparar y sigue recta, así que moverse la esquiva. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
+**Vida:** 100 en nivel 1 y +7 por nivel (nivel 10 = 163, nivel 20 = 233, nivel 40 = 373). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
+**Regeneración:** tras 3,5 s sin recibir daño, la vida se recupera lento: un 3% de la vida máxima por segundo (unos 33 s de 0 a lleno).
+**Números de daño:** cada golpe muestra el daño justo arriba de la cabeza de quien lo recibe y sube derecho mientras se apaga: dorado y apenas más grande si hubo ventaja de elemento, gris y más chico si hubo desventaja, blanco si es neutro. Al elegir campeón, cada tarjeta muestra contra qué elementos es fuerte y contra cuáles es débil.
+**Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +5% por cada nivel por encima del 1 (nivel 40 = ×2,95, unos 35 de daño neutro).
+**Ultimate (Espacio o botón ⚡):** una barrita debajo de la vida arranca en cero cada vez que el campeón aparece o reaparece y se carga en 15 s. Cuando está llena, Espacio lanza 12 bolas grandes en todas direcciones, cada una con 1,5 veces el daño normal y algo más de alcance. La CPU lo usa cuando tiene a alguien cerca. En la arena, Espacio no mueve la página.
+**Arenas (5, una por elemento):** fuego (lava y puentes), agua (lago, río con puentes y estanques), naturaleza (pasto con matorrales de espinas), rayo (placas de metal con grietas electrificadas) y sombra (piedra violeta con pozos de vacío). Lo que no se pisa en cada una (lava, agua, espinas, grietas, vacío) bloquea igual que la lava; todo lo pisable está conectado. Están dibujadas con código, en pixel art (`public/arena-art.js`), a partir de la misma grilla de `public/terrain.js` que decide dónde se puede pisar; no usan imágenes de terceros y se animan. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
+
+**Cambio de arena:** la arena activa es la del elemento del campeón de nivel más alto. Si en el nivel más alto hay campeones de elementos distintos (empate), se queda la arena actual. Al cambiar, la nueva arena se abre en un círculo desde el centro con un destello del color del elemento, y quien quede parado sobre algo que no se pisa se corre al lugar pisable más cercano. En multijugador lo decide el servidor.
+
+**Bonificación de arena:** los campeones del mismo elemento que la arena activa hacen +10% de daño (bolas normales y ultimate) y cargan el ultimate un 10% más rápido (unos 13,6 s en vez de 15 s). Se ve en la etiqueta del campeón (`· +10%`) y en la línea de estado debajo del mapa.
+**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan, hasta el nivel 40. Desde el nivel 2 el campeón tiene un aura de energía de su elemento (llamas que suben y titilan alrededor del cuerpo) que crece de a poco hasta el nivel 40.
 
 ### Campeones y elementos
 
-| Campeón | Elemento | Ataques |
-|---------|----------|---------|
-| Sorceress | 🔥 Fire | 🔥🔥🔥 🌿🌑 |
-| Shaman | 💧 Water | 💧💧💧 🌑🔥 |
-| Behemoth | 🌿 Nature | 🌿🌿🌿 💧⚡ |
-| Knight | ⚡ Lightning | ⚡⚡⚡ 🔥💧 |
-| Reaper | 🌑 Shadow | 🌑🌑🌑 ⚡🌿 |
+| Campeón | Elemento |
+|---------|----------|
+| Sorceress | 🔥 Fire |
+| Shaman | 💧 Water |
+| Behemoth | 🌿 Nature |
+| Knight | ⚡ Lightning |
+| Reaper | 🌑 Shadow |
 
 Cada elemento vence a 2 y pierde contra 2, así que ninguno domina:
 
@@ -42,17 +51,17 @@ Cada elemento vence a 2 y pierde contra 2, así que ninguno domina:
 | ⚡ Lightning | 💧 Water, 🔥 Fire | 🌿 🌑 |
 | 🌑 Shadow | 🌿 Nature, ⚡ Lightning | 🔥 💧 |
 
-Cada campeón tiene 3 ataques de su elemento y 2 que contrarrestan sus debilidades. Las reglas están definidas en `config.js` (servidor) y en `public/retro-arena.js` (cliente).
+Las reglas del combate (elementos, vida, daño y disparos) están en `public/combat.js`, que usan igual el servidor y el navegador.
 
 ### 1 Player
-Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven por el mapa. Para ganar hay que derrotarlos a todos.
+Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven y disparan por el mapa. Los eliminados reaparecen, así que la arena nunca se vacía: suma eliminaciones y niveles.
 
 ### Multiplayer (red local)
 1. En un equipo, ejecuta `npm start`. La consola muestra el link de red, por ejemplo `Network: http://192.168.1.20:8080`.
 2. El resto de jugadores de la misma red (wifi o cable) abre ese link en su navegador, también desde el móvil.
 3. Cada uno elige **Multiplayer**, escribe su nombre y elige campeón.
-4. Todos comparten el mismo mapa en tiempo real. Cuando dos jugadores se tocan empieza un combate entre ellos; al terminar, los dos reaparecen en otro punto del mapa.
-5. El marcador muestra las victorias de cada jugador. El link para invitar aparece debajo del mapa.
+4. Todos comparten el mismo mapa en tiempo real y todos disparan solos. El servidor decide los disparos, el daño y las eliminaciones.
+5. El marcador muestra las eliminaciones de cada jugador. El link para invitar aparece debajo del mapa.
 
 > Si los demás no logran conectarse, revisa que el firewall del equipo que hace de servidor permita conexiones entrantes de Node.js en ese puerto. En Windows aparece un aviso la primera vez: marca "Private networks".
 
@@ -60,13 +69,15 @@ Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven por 
 
 ```
 server.js          Servidor HTTP + WebSocket (/ws) y archivos estáticos de public/
-lib/game.js        Lógica del multijugador: jugadores, colisiones y combates
+lib/game.js        Lógica del multijugador: jugadores, movimiento, disparos y daño
 config.js          Configuración (variables de entorno)
 public/
-  index.html       Pantallas: selección, búsqueda, mapa, combate
+  index.html       Pantallas: modo, selección de campeón y arena
   styles.css       Estilos (variables CSS, responsive, reduced-motion)
   arena-art.js     Dibujo de la arena en pixel art (navegador y Node)
-  retro-arena.js   Cliente: modos, mapa, combate e IA de la CPU
+  retro-arena.js   Cliente: modos, mapa, cámara, dibujo e IA de la CPU
+  combat.js        Reglas del combate en tiempo real (compartidas con el servidor)
+  terrain.js       Las 5 arenas: dónde se pisa y dónde no (compartido con el servidor)
   assets/          Sprites (assets/champions/), portada y vídeo de fondo
 scripts/
   build-arena-art.js  Genera assets/arena-fire.png (npm run build:art)
@@ -83,15 +94,16 @@ Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca 
 |-----------|---------|-------------|
 | cliente → servidor | `{type:"join", name, champion}` | Entrar a la arena |
 | cliente → servidor | `{type:"move", x, y}` | Posición propia (normalizada 0–1) |
-| cliente → servidor | `{type:"attacks", attacks:[5]}` | Ataques del combate |
-| servidor → cliente | `welcome` | Tu id, posición inicial y jugadores |
-| servidor → cliente | `state` | Todos los jugadores (20 veces por segundo) |
-| servidor → cliente | `battle-start`, `opponent-ready`, `battle-result`, `battle-cancel`, `respawn` | Ciclo del combate |
+| cliente → servidor | `{type:"ultimate"}` | Pide el ultimate; el servidor lo lanza solo si está cargado |
+| servidor → cliente | `welcome` | Tu id, posición inicial, arena activa (`map`) y jugadores |
+| servidor → cliente | `state` | Jugadores (con vida), bolas en vuelo y golpes del tick (`hits`: dónde, daño y multiplicador por elemento) y arena activa (`map`), 20 veces por segundo |
+| servidor → cliente | `kill`, `eliminated`, `respawn` | Eliminaste a alguien, te eliminaron, reapareciste |
+| servidor → cliente | `relocate` | Cambió la arena y estabas sobre algo que no se pisa: tu nueva posición |
 
-El servidor es quien detecta los choques, así que dos jugadores nunca ven resultados distintos. Si un rival no responde en 30 s o se desconecta, el combate se cancela.
+El servidor dispara por todos y calcula el daño, así que nadie puede hacer trampa con la vida ni con los disparos.
 
 HTTP: `GET /health` (estado) y `GET /info` (links de la red local).
 
 ## Variables de entorno
 
-Ver `.env.example`: `PORT`, `HOST`, `NODE_ENV`, `MAX_PLAYERS`, `BATTLE_TIMEOUT`.
+Ver `.env.example`: `PORT`, `HOST`, `NODE_ENV`, `MAX_PLAYERS`.

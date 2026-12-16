@@ -59,18 +59,138 @@
     const ROWS = GRID.length
     const COLS = GRID[0].length
 
+    // ---------- Las otras 4 arenas (una por elemento) ----------
+    // Se arman con figuras sobre un piso libre: '#' piso, '.' peligro (no se pasa), '=' paso o puente.
+    // Al final se quedan solo con la zona caminable más grande, así nadie aparece en un rincón encerrado.
+    function buildGrid(paint) {
+        const g = Array.from({ length: ROWS }, () => Array(COLS).fill('#'))
+        const set = (c, r, ch) => {
+            if (r >= 0 && r < ROWS && c >= 0 && c < COLS) g[r][c] = ch
+        }
+        const shapes = {
+            rect(c0, r0, c1, r1, ch = '.') {
+                for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) set(c, r, ch)
+            },
+            blob(cc, rr, rad, ch = '.') {
+                for (let r = rr - rad; r <= rr + rad; r++)
+                    for (let c = cc - rad - 1; c <= cc + rad + 1; c++)
+                        if (((c - cc) / 1.15) ** 2 + (r - rr) ** 2 <= rad * rad + 0.5) set(c, r, ch)
+            },
+            set,
+        }
+        paint(shapes)
+        // zona caminable más grande (las demás pasan a ser peligro)
+        const seen = Array.from({ length: ROWS }, () => Array(COLS).fill(-1))
+        const sizes = []
+        for (let r = 0; r < ROWS; r++)
+            for (let c = 0; c < COLS; c++) {
+                if (g[r][c] === '.' || seen[r][c] >= 0) continue
+                const id = sizes.length
+                let n = 0
+                const stack = [[c, r]]
+                seen[r][c] = id
+                while (stack.length) {
+                    const [x, y] = stack.pop()
+                    n++
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const nx = x + dx
+                        const ny = y + dy
+                        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || g[ny][nx] === '.' || seen[ny][nx] >= 0) continue
+                        seen[ny][nx] = id
+                        stack.push([nx, ny])
+                    }
+                }
+                sizes.push(n)
+            }
+        const main = sizes.indexOf(Math.max(...sizes))
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] !== '.' && seen[r][c] !== main) g[r][c] = '.'
+        return g.map((row) => row.join(''))
+    }
+
+    // Agua: un lago arriba, un río que serpentea por el medio con 3 puentes y dos estanques
+    const WATER_GRID = buildGrid(({ rect, blob, set }) => {
+        rect(0, 0, 52, 3)
+        for (const [c, r] of [[4, 4], [5, 4], [17, 4], [18, 4], [19, 4], [33, 4], [34, 4], [47, 4], [48, 4]]) set(c, r, '.')
+        for (let c = 0; c < COLS; c++) {
+            const mid = Math.round(18 + Math.sin(c / 6) * 3)
+            for (let r = mid - 1; r <= mid + 1; r++) set(c, r, [10, 26, 42].includes(c) || [11, 27, 43].includes(c) ? '=' : '.')
+        }
+        blob(11, 29, 3)
+        blob(41, 30, 3)
+        blob(26, 33, 2)
+    })
+
+    // Naturaleza: matorrales de espinas sueltos y un cerco de espinas con dos huecos
+    const NATURE_GRID = buildGrid(({ rect, blob }) => {
+        rect(0, 0, 52, 1)
+        for (const [c, r, rad] of [[8, 8, 3], [44, 9, 3], [15, 22, 2], [37, 24, 3], [7, 31, 2], [46, 31, 2], [26, 4, 2]]) blob(c, r, rad)
+        rect(25, 8, 27, 13)
+        rect(25, 17, 27, 25)
+        rect(25, 29, 27, 34)
+        rect(16, 14, 19, 15)
+        rect(33, 26, 36, 27)
+    })
+
+    // Rayo: grietas electrificadas en zigzag que cruzan la arena, con huecos para pasar
+    const LIGHTNING_GRID = buildGrid(({ set, rect }) => {
+        rect(0, 0, 52, 2)
+        const crack = (c0, r0, steps, dir, gaps) => {
+            let c = c0
+            let r = r0
+            for (let i = 0; i < steps; i++) {
+                if (!gaps.includes(i)) {
+                    set(c, r, '.')
+                    set(c + 1, r, '.')
+                }
+                c += dir
+                r += i % 4 < 2 ? 1 : 0 // zigzag: baja de a escalones
+            }
+        }
+        crack(3, 6, 30, 1, [9, 10, 20, 21])
+        crack(49, 8, 30, -1, [7, 8, 18, 19, 26])
+        crack(10, 22, 34, 1, [6, 7, 16, 17, 27, 28])
+        rect(22, 16, 30, 16)
+        rect(22, 16, 22, 19)
+        rect(30, 16, 30, 19)
+    })
+
+    // Sombra: pozos de vacío y un borde que se desarma abajo
+    const SHADOW_GRID = buildGrid(({ blob, rect, set }) => {
+        rect(0, 0, 52, 2)
+        for (const [c, r, rad] of [[12, 10, 4], [41, 10, 4], [26, 19, 3], [12, 28, 3], [41, 28, 3]]) blob(c, r, rad)
+        rect(0, 35, 52, 36)
+        for (let c = 0; c < COLS; c += 3) set(c, 34, '.')
+        rect(0, 3, 1, 34)
+        rect(51, 3, 52, 34)
+    })
+
+    const MAPS = {
+        FIRE: { grid: GRID, bridges: BRIDGES },
+        WATER: { grid: WATER_GRID, bridges: [] },
+        NATURE: { grid: NATURE_GRID, bridges: [] },
+        LIGHTNING: { grid: LIGHTNING_GRID, bridges: [] },
+        SHADOW: { grid: SHADOW_GRID, bridges: [] },
+    }
+    let active = 'FIRE'
+    /** Cambia la arena activa (la que usan las colisiones). */
+    function setMap(id) {
+        if (MAPS[id]) active = id
+        return active
+    }
+    const currentMap = () => active
+
     /** ¿Se puede pisar el punto (x, y)? */
-    function isWalkable(x, y) {
+    function isWalkable(x, y, mapId = active) {
         if (!(x >= 0 && x < 1 && y >= 0 && y < MAP_H)) return false
-        return GRID[Math.floor((y / MAP_H) * ROWS)][Math.floor(x * COLS)] === '#'
+        return MAPS[mapId].grid[Math.floor((y / MAP_H) * ROWS)][Math.floor(x * COLS)] !== '.'
     }
 
     /** ¿Un campeón de tamaño size puede pararse con su esquina en (x, y)? Se miran los pies. */
-    function canStand(x, y, size) {
+    function canStand(x, y, size, mapId = active) {
         const fy = y + size * 0.92
         const cx = x + size / 2
         const half = size * 0.3
-        return isWalkable(cx, fy) && isWalkable(cx - half, fy) && isWalkable(cx + half, fy)
+        return isWalkable(cx, fy, mapId) && isWalkable(cx - half, fy, mapId) && isWalkable(cx + half, fy, mapId)
     }
 
     /** Mueve de (x, y) hacia (nx, ny) sin entrar en la lava; si choca, se desliza por el borde. */
@@ -89,8 +209,29 @@
             const y = rand() * (MAP_H - size)
             if (canStand(x, y, size)) return { x, y }
         }
-        return { x: 0.1, y: 0.4 } // piedra de la izquierda
+        return nearestSpot(0.1, 0.4, size)
     }
 
-    return { IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, isWalkable, canStand, slide, randomSpot }
+    /**
+     * El punto pisable más cercano a (x, y): sirve para mover a quien quedó encima de un peligro
+     * cuando cambia la arena. Busca en anillos cada vez más grandes; es determinista.
+     */
+    function nearestSpot(x, y, size, mapId = active) {
+        if (canStand(x, y, size, mapId)) return { x, y }
+        const step = 1 / COLS / 2
+        for (let ring = 1; ring < 120; ring++) {
+            for (let i = 0; i < ring * 8; i++) {
+                const a = (i / (ring * 8)) * Math.PI * 2
+                const nx = Math.min(Math.max(x + Math.cos(a) * ring * step, 0), 1 - size)
+                const ny = Math.min(Math.max(y + Math.sin(a) * ring * step, 0), MAP_H - size)
+                if (canStand(nx, ny, size, mapId)) return { x: nx, y: ny }
+            }
+        }
+        return { x, y }
+    }
+
+    return {
+        IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, MAPS,
+        setMap, currentMap, isWalkable, canStand, slide, randomSpot, nearestSpot,
+    }
 })
