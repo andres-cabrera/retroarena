@@ -370,14 +370,49 @@ input:focus-visible + .champion-card {
 }
 
 /* ---------- Mapa ---------- */
-#map {
-    display: block;
-    max-width: 100%;
+/* El canvas dibuja el mapa, sombras y auras; los GIF van encima en el DOM para que sigan animados */
+.map-wrap {
+    position: relative;
+    /* sale del ancho de la columna para usar todo el ancho de la ventana */
+    /* la pantalla es flex centrada: si es más ancho que la columna, desborda parejo a ambos lados */
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    flex-shrink: 0;
     border-radius: var(--radius);
     border: 3px solid var(--gold);
     box-shadow: 0 0 0 4px var(--red-dark), 0 0 40px rgba(232, 67, 58, 0.35), var(--shadow);
-    image-rendering: pixelated;
+    overflow: hidden;
+}
+
+#map {
+    display: block;
+    max-width: 100%;
     touch-action: none;
+}
+
+.map-sprites {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.map-sprite img,
+.map-sprite span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+}
+
+.map-sprite img {
+    image-rendering: pixelated;
+}
+
+.map-sprite span {
+    font-family: 'Press Start 2P', monospace;
+    white-space: nowrap;
+    text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000;
 }
 
 .dpad {
@@ -427,7 +462,53 @@ input:focus-visible + .champion-card {
     align-items: center;
 }
 
+.fighter-body {
+    position: relative;
+    display: grid;
+    place-items: center;
+}
+
+/* Aura de poder: aparece desde el nivel 2 y crece con cada nivel (--aura) */
+.aura {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(clamp(80px, 20vw, 130px) * (1 + var(--aura, 1) * 0.6));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% -50%;
+    background: radial-gradient(circle, rgba(var(--aura-rgb), 0.6) 0%, rgba(var(--aura-rgb), 0.25) 45%, rgba(var(--aura-rgb), 0) 70%);
+    box-shadow: 0 0 calc(20px * var(--aura, 1)) rgba(var(--aura-rgb), 0.5);
+    animation: aura-pulse 1.6s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.aura[hidden] {
+    display: none;
+}
+
+@keyframes aura-pulse {
+    0%, 100% { transform: scale(0.94); opacity: 0.85; }
+    50% { transform: scale(1.06); opacity: 1; }
+}
+
+.fighter-level {
+    display: inline-block;
+    color: var(--gold);
+}
+
+.fighter-level.level-up {
+    animation: level-up 0.9s ease-out;
+}
+
+@keyframes level-up {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.8); color: #fff; }
+    100% { transform: scale(1); }
+}
+
 .fighter img {
+    position: relative;
     width: clamp(80px, 20vw, 130px);
     height: clamp(80px, 20vw, 130px);
     object-fit: contain;

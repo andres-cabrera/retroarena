@@ -19,6 +19,8 @@ npm test         # tests
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
 **Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas.
+**Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena de fuego está dibujada con código, en pixel art (`public/arena-art.js`), a partir de la misma grilla que decide dónde se puede pisar; no usa imágenes de terceros y la lava se mueve. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
+**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que vencen; un empate vale medio nivel (dos empates suben uno). Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.
 
 ### Campeones y elementos
 
@@ -63,8 +65,11 @@ config.js          Configuración (variables de entorno)
 public/
   index.html       Pantallas: selección, búsqueda, mapa, combate
   styles.css       Estilos (variables CSS, responsive, reduced-motion)
+  arena-art.js     Dibujo de la arena en pixel art (navegador y Node)
   retro-arena.js   Cliente: modos, mapa, combate e IA de la CPU
-  assets/          Sprites (assets/champions/), mapa y vídeo de fondo
+  assets/          Sprites (assets/champions/), portada y vídeo de fondo
+scripts/
+  build-arena-art.js  Genera assets/arena-fire.png (npm run build:art)
 test/              Tests (lógica + WebSocket)
 ```
 

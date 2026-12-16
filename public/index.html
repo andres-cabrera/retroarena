@@ -10,10 +10,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
     <link rel="stylesheet" href="./styles.css" />
+    <script src="./terrain.js" defer></script>
+    <script src="./arena-art.js" defer></script>
     <script src="./retro-arena.js" defer></script>
 </head>
 <body>
-    <video class="bg-video" autoplay muted loop playsinline aria-hidden="true" poster="./assets/map-lava.jpg">
+    <video class="bg-video" autoplay muted loop playsinline aria-hidden="true" poster="./assets/arena-fire.png">
         <source src="./assets/background.mp4" type="video/mp4" />
     </video>
     <div class="bg-overlay" aria-hidden="true"></div>
@@ -61,7 +63,10 @@
         <section id="see-map" class="screen" aria-labelledby="title-map">
             <h2 id="title-map" class="game-title game-title--sm">Arena</h2>
             <p id="map-status" class="muted" aria-live="polite"></p>
-            <canvas id="map" aria-label="Game map"></canvas>
+            <div class="map-wrap">
+                <canvas id="map" aria-label="Game map"></canvas>
+                <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
+            </div>
             <div id="lan-info" class="panel lan-info" hidden>
                 <span class="muted">Invite players on your network:</span>
                 <code id="lan-url"></code>
@@ -84,15 +89,21 @@
 
             <div class="versus">
                 <div class="fighter">
-                    <img id="player-photo" alt="" />
+                    <div class="fighter-body">
+                        <div id="player-aura" class="aura" hidden></div>
+                        <img id="player-photo" alt="" />
+                    </div>
                     <p id="player-champion" class="fighter-name"></p>
-                    <p class="fighter-label">You</p>
+                    <p class="fighter-label">You · <span id="player-level" class="fighter-level">Lv 1</span></p>
                 </div>
                 <div class="vs">VS</div>
                 <div class="fighter">
-                    <img id="enemy-photo" alt="" />
+                    <div class="fighter-body">
+                        <div id="enemy-aura" class="aura" hidden></div>
+                        <img id="enemy-photo" alt="" />
+                    </div>
                     <p id="enemy-champion" class="fighter-name"></p>
-                    <p class="fighter-label">Enemy</p>
+                    <p class="fighter-label">Enemy · <span id="enemy-level" class="fighter-level">Lv 1</span></p>
                 </div>
             </div>
 
