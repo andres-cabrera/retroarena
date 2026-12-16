@@ -461,7 +461,7 @@ function updateSingleCombat(now, dt) {
     const res = Combat.step(state.projectiles, all, dt, now, Terrain.MAP_H)
     state.projectiles = res.projectiles
     for (const hit of res.hits) {
-        addDamageNumber(hit.projectile.x, hit.projectile.y, hit.damage, Combat.multiplier(hit.projectile.element, hit.target.element))
+        addDamageNumber(hit.target, hit.damage, Combat.multiplier(hit.projectile.element, hit.target.element))
         if (!hit.killed) continue
         const victim = hit.target
         const killer = all.find((c) => c.id === hit.projectile.owner)
@@ -572,7 +572,10 @@ function handleServerMessage(msg) {
             syncPlayers(msg.players)
             state.projectiles = msg.projectiles || []
             state.projectilesAt = performance.now()
-            for (const h of msg.hits || []) addDamageNumber(h.x, h.y, h.damage, h.mult)
+            for (const h of msg.hits || []) {
+                const target = [state.player, ...state.enemies].find((c) => c && c.id === h.target)
+                addDamageNumber(target || { x: h.x, y: h.y, size: 0, scale: 0 }, h.damage, h.mult)
+            }
             break
         case 'kill':
             setPlayerLevel(msg.level, `You defeated ${msg.victim}!`)
@@ -760,40 +763,50 @@ function updateUltimateButton(now) {
     dom.ultimateButton.classList.toggle('is-ready', charge >= 1 && !p.dead)
 }
 
-/** Número de daño que salta donde pegó la bola. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro. */
-function addDamageNumber(x, y, damage, mult) {
-    state.floaters.push({ x, y, damage, mult, at: performance.now(), drift: (Math.random() - 0.5) * 0.02 })
+/**
+ * Número de daño al estilo de los MMO clásicos: aparece justo arriba de la cabeza de quien recibió
+ * el golpe y sube derecho mientras se apaga. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro.
+ */
+function addDamageNumber(target, damage, mult) {
+    const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
+    state.floaters.push({
+        x: target.x + target.size / 2 + (Math.random() - 0.5) * 0.025, // un poco corrido para que no se encimen
+        y: head,
+        damage,
+        mult,
+        at: performance.now(),
+    })
     if (state.floaters.length > 60) state.floaters.shift()
 }
 
-// Ventaja: grande, dorado y con "!". Desventaja: chico y gris. Neutro: blanco.
+// Ventaja: dorado y apenas más grande. Desventaja: gris y algo más chico. Neutro: blanco.
 const DAMAGE_STYLE = {
-    advantage: { size: 1.6, color: '#ffd84a', suffix: '!' },
-    neutral: { size: 1, color: '#ffffff', suffix: '' },
-    disadvantage: { size: 0.75, color: '#a9a9b8', suffix: '' },
+    advantage: { size: 1.2, color: '#ffd84a' },
+    neutral: { size: 1, color: '#ffffff' },
+    disadvantage: { size: 0.85, color: '#a9a9b8' },
 }
-const FLOAT_MS = 900
+const FLOAT_MS = 1000
 
 function drawDamageNumbers({ world, camX, camY, time }) {
     state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
     if (!state.floaters.length) return
-    const base = Math.max(10, world * 0.022)
+    const base = Math.max(10, world * 0.017)
     ctx.save()
     ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
+    ctx.textBaseline = 'bottom'
     ctx.lineJoin = 'round'
     for (const f of state.floaters) {
         const t = (time - f.at) / FLOAT_MS
         const style = f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
-        const pop = t < 0.15 ? 0.7 + (t / 0.15) * 0.5 : 1.2 - Math.min(0.2, (t - 0.15) * 0.4) // salta y se asienta
+        const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
         const size = Math.round(base * style.size * pop)
-        const x = (f.x + f.drift * t) * world - camX
-        const y = (f.y - 0.05 * t) * world - camY // sube mientras se apaga
-        ctx.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4
-        ctx.font = `${size}px "Press Start 2P", monospace`
-        ctx.lineWidth = Math.max(2, size * 0.22)
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)'
-        const text = `${f.damage}${style.suffix}`
+        const x = Math.round(f.x * world - camX)
+        const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
+        ctx.globalAlpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45
+        ctx.font = `bold ${size}px "Press Start 2P", monospace`
+        const text = String(f.damage)
+        ctx.lineWidth = Math.max(3, size * 0.32)
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
         ctx.strokeText(text, x, y)
         ctx.fillStyle = style.color
         ctx.fillText(text, x, y)
