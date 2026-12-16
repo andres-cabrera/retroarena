@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const WebSocket = require('ws');
 const { createServer } = require('../server');
 const { Game, resolveBattle, sanitizeName } = require('../lib/game');
+const Terrain = require('../public/terrain.js');
 const { game: CFG } = require('../config');
 
 let server;
@@ -49,18 +50,51 @@ function client() {
   return { ws, wait, send, open, inbox };
 }
 
+/** Camino por las rocas y puentes (búsqueda en anchura sobre la grilla del terreno). */
+function pathOnTerrain(from, to) {
+  const size = CFG.championSize;
+  const { ROWS, COLS, MAP_H } = Terrain;
+  const cellOf = (p) => [Math.floor(((p.y + size * 0.92) / MAP_H) * ROWS), Math.floor((p.x + size / 2) * COLS)];
+  const cornerOf = ([r, c]) => ({ x: (c + 0.5) / COLS - size / 2, y: ((r + 0.5) / ROWS) * MAP_H - size * 0.92 });
+  const ok = (cell) => {
+    const p = cornerOf(cell);
+    return Terrain.canStand(p.x, p.y, size);
+  };
+  const start = cellOf(from);
+  const goal = cellOf(to);
+  const key = ([r, c]) => r * COLS + c;
+  const prev = new Map([[key(start), null]]);
+  const queue = [start];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur[0] === goal[0] && cur[1] === goal[1]) break;
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = [cur[0] + dr, cur[1] + dc];
+      if (next[0] < 0 || next[1] < 0 || next[0] >= ROWS || next[1] >= COLS) continue;
+      if (prev.has(key(next)) || !ok(next)) continue;
+      prev.set(key(next), cur);
+      queue.push(next);
+    }
+  }
+  const path = [to];
+  for (let cur = prev.get(key(goal)); cur; cur = prev.get(key(cur))) path.unshift(cornerOf(cur));
+  return path;
+}
+
 /** Camina en pasos cortos (como el cliente real) hasta llegar o hasta que empiece un combate. */
 async function walkTo(c, from, to) {
   let { x, y } = from;
   const step = 0.015; // 0.3 del mapa por segundo con un paso cada 50 ms
-  while (!c.inbox.some((m) => m.type === 'battle-start')) {
-    const dist = Math.hypot(to.x - x, to.y - y);
-    if (dist < 1e-6) break;
-    const k = Math.min(1, step / dist);
-    x += (to.x - x) * k;
-    y += (to.y - y) * k;
-    c.send({ type: 'move', x, y });
-    await new Promise((r) => setTimeout(r, 50));
+  for (const target of pathOnTerrain(from, to)) {
+    while (!c.inbox.some((m) => m.type === 'battle-start')) {
+      const dist = Math.hypot(target.x - x, target.y - y);
+      if (dist < 1e-6) break;
+      const k = Math.min(1, step / dist);
+      x += (target.x - x) * k;
+      y += (target.y - y) * k;
+      c.send({ type: 'move', x, y });
+      await new Promise((r) => setTimeout(r, 50));
+    }
   }
 }
 
@@ -123,7 +157,56 @@ test('move is capped: a client cannot teleport', () => {
   now += 50;
   game.move(player.id, { x: 0.8, y: 0.8 });
   const moved = Math.hypot(player.x, player.y);
-  assert.ok(moved > 0 && moved <= CFG.speed * 0.05 * 1.5 + 1e-9, `moved ${moved}`);
+  assert.ok(moved <= CFG.speed * 0.05 * 1.5 + 1e-9, `moved ${moved}`);
+});
+
+test('terrain: lava blocks, rocks and bridges do not', () => {
+  // puntos del mapa (píxeles de la imagen de 795x555; las dos coordenadas se dividen por el ancho)
+  const at = (px, py) => Terrain.isWalkable(px / 795, py / 795);
+  assert.equal(at(400, 20), false, 'lava de arriba');
+  assert.equal(at(255, 250), false, 'foso de lava izquierdo');
+  assert.equal(at(530, 330), false, 'foso de lava derecho');
+  assert.equal(at(410, 520), false, 'río de lava de abajo');
+  assert.equal(at(400, 270), true, 'plataforma central');
+  assert.equal(at(80, 300), true, 'piedra de la izquierda');
+  assert.equal(at(700, 300), true, 'piedra de la derecha');
+  assert.equal(at(530, 275), true, 'puente derecho');
+  for (let i = 0; i < 200; i++) {
+    const p = Terrain.randomSpot(CFG.championSize);
+    assert.ok(Terrain.canStand(p.x, p.y, CFG.championSize));
+  }
+});
+
+test('server never lets a player step into lava', () => {
+  let now = 1000;
+  const game = new Game(() => {}, () => now);
+  const { player } = game.join({ champion: 'Knight' });
+  assert.ok(Terrain.canStand(player.x, player.y, CFG.championSize), 'spawn on rocks');
+  // camina 2000 pasos en direcciones al azar: nunca termina parado en lava
+  for (let i = 0; i < 2000; i++) {
+    now += 50;
+    const a = Math.random() * Math.PI * 2;
+    game.move(player.id, { x: player.x + Math.cos(a) * 0.015, y: player.y + Math.sin(a) * 0.015 });
+    assert.ok(Terrain.canStand(player.x, player.y, CFG.championSize), `in lava at ${player.x},${player.y}`);
+  }
+});
+
+test('levels: everyone starts at 1 and the winner goes up one level', () => {
+  const sent = [];
+  const game = new Game((id, msg) => sent.push({ id, msg }));
+  const { player: a } = game.join({ champion: 'Sorceress' });
+  const { player: b } = game.join({ champion: 'Behemoth' });
+  assert.deepEqual(game.snapshot().map((p) => p.level), [1, 1]);
+  game.startBattle(a, b);
+  assert.equal(sent.find((s) => s.msg.type === 'battle-start').msg.opponent.level, 1);
+  game.submitAttacks(a.id, ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW']);
+  game.submitAttacks(b.id, ['NATURE', 'NATURE', 'NATURE', 'WATER', 'LIGHTNING']);
+  const resA = sent.find((s) => s.id === a.id && s.msg.type === 'battle-result').msg;
+  assert.equal(resA.result, 'win');
+  assert.equal(resA.yourLevel, 2);
+  assert.equal(resA.enemyLevel, 1);
+  const levels = Object.fromEntries(game.snapshot().map((p) => [p.champion, p.level]));
+  assert.deepEqual(levels, { Sorceress: 2, Behemoth: 1 });
 });
 
 test('multiplayer over WebSocket: join, see each other, collide, battle', async () => {
@@ -155,6 +238,8 @@ test('multiplayer over WebSocket: join, see each other, collide, battle', async 
   assert.equal(resA.result, 'win');
   assert.equal(resB.result, 'lose');
   assert.deepEqual(resB.enemyAttacks, resA.yourAttacks);
+  assert.equal(resA.yourLevel, 2);
+  assert.equal(resB.yourLevel, 1);
 
   // ambos reaparecen y el marcador se actualiza
   await Promise.all([a.wait('respawn'), b.wait('respawn')]);
@@ -213,4 +298,5 @@ test('client rules match the server rules (public/retro-arena.js vs config.js)',
     assert.deepEqual(list(m[1]), beats, `${el} beats`);
   }
   assert.equal(Number(src.match(/const SPEED = ([\d.]+)/)[1]), CFG.speed);
+  assert.equal(Number(src.match(/const SIZE = ([\d.]+)/)[1]), CFG.championSize);
 });

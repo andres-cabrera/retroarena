@@ -19,6 +19,8 @@ npm test         # tests
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
 **Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas.
+**Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. El mapa es más grande que la pantalla y la cámara sigue a tu campeón.
+**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que vencen. Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.
 
 ### Campeones y elementos
 

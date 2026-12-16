@@ -23,7 +23,7 @@ module.exports = {
       Knight: ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'],
       Reaper: ['SHADOW', 'SHADOW', 'SHADOW', 'LIGHTNING', 'NATURE'],
     },
-    speed: 0.35, // fracción del mapa por segundo (igual que SPEED en el cliente)
+    speed: 0.2, // fracción del mapa por segundo (igual que SPEED en el cliente)
     // Ciclo de 5 elementos: cada uno vence a 2 y pierde contra 2
     beats: {
       FIRE: ['NATURE', 'SHADOW'],
@@ -35,7 +35,7 @@ module.exports = {
     attacksPerBattle: 5,
     maxPlayers: toInt(process.env.MAX_PLAYERS, 16),
     tickMs: 50, // 20 actualizaciones por segundo
-    championSize: 0.16, // tamaño relativo al mapa (coordenadas normalizadas 0..1)
+    championSize: 0.08, // tamaño relativo al mapa (coordenadas normalizadas 0..1)
     spawnGraceMs: 2000, // inmunidad a colisiones tras aparecer
     battleTimeoutMs: toInt(process.env.BATTLE_TIMEOUT, 30000),
   },
