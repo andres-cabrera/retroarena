@@ -4,7 +4,7 @@
 const ATTACKS_PER_BATTLE = 5
 const SPEED = 0.2 // fracción del mapa por segundo
 const SIZE = 0.08 // tamaño del campeón relativo al mapa (igual que en el servidor)
-const ZOOM = 2 // el mapa mide 2 pantallas de ancho y de alto; la cámara sigue a tu campeón
+const ZOOM = 1.4 // la cámara muestra casi tres cuartos del mapa y sigue a tu campeón
 const SEND_MS = 50 // envío de posición en multijugador
 const SPAWN_GRACE_MS = 1500
 
@@ -519,7 +519,7 @@ function leaveMultiplayer() {
 
 // ================= 3. MAPA =================
 function resizeCanvas() {
-    const size = Math.min(window.innerWidth - 32, (window.innerHeight * 0.62) / Terrain.MAP_H, 820)
+    const size = Math.min(window.innerWidth - 32, (window.innerHeight * 0.74) / Terrain.MAP_H, 980)
     dom.canvas.width = Math.max(240, Math.floor(size))
     dom.canvas.height = Math.round(dom.canvas.width * Terrain.MAP_H) // misma forma que el mapa
 }
