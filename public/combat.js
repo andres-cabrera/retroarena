@@ -48,6 +48,9 @@
     const ULTIMATE_RANGE = 0.45 // llegan un poco más lejos que las normales
     const ULTIMATE_RADIUS = 0.013 // y son más grandes
     const ULTIMATE_CPU_RANGE = 0.18 // la CPU la usa cuando tiene un rival así de cerca
+    // Arena del elemento: los campeones de ese elemento pegan +10% y cargan el ultimate 10% más rápido
+    const MAP_DAMAGE_BONUS = 1.1
+    const MAP_ULTIMATE_BONUS = 1.1 // 15 s pasan a ser unos 13,6 s
 
     const clampLevel = (level) => Math.min(MAX_LEVEL, Math.max(1, Math.floor(level || 1)))
 
@@ -108,8 +111,28 @@
         return best ? Math.atan2(best.y - from.y, best.x - from.x) : null
     }
 
-    /** Crea una bola desde el campeón hacia el ángulo dado (radianes). */
-    function fire(shooter, angle, id, ultimate = false) {
+    /** ¿El campeón juega en la arena de su elemento? */
+    const hasMapBonus = (c, mapId) => Boolean(mapId) && c.element === mapId
+
+    /**
+     * Qué arena corresponde: la del elemento del campeón de nivel más alto.
+     * Si los de nivel más alto son de elementos distintos (empate), queda la arena actual.
+     */
+    function pickMap(champions, current) {
+        let top = 0
+        for (const c of champions) top = Math.max(top, c.level || 1)
+        const elements = new Set(champions.filter((c) => (c.level || 1) === top).map((c) => c.element))
+        return elements.size === 1 ? [...elements][0] : current
+    }
+
+    /** Con la bonificación de la arena el ultimate carga más rápido: adelanta su hora de listo. */
+    function chargeUltimate(c, dt, now, mapId) {
+        if (c.dead || !hasMapBonus(c, mapId) || !(c.nextUltimateAt > now)) return
+        c.nextUltimateAt = Math.max(now, c.nextUltimateAt - dt * 1000 * (MAP_ULTIMATE_BONUS - 1))
+    }
+
+    /** Crea una bola desde el campeón hacia el ángulo dado (radianes). mapId: arena activa (bonificación). */
+    function fire(shooter, angle, id, ultimate = false, mapId = null) {
         const from = bodyCenter(shooter)
         const p = {
             id,
@@ -128,6 +151,7 @@
             p.range = ULTIMATE_RANGE
             p.radius = ULTIMATE_RADIUS
         }
+        if (hasMapBonus(shooter, mapId)) p.power = (p.power || 1) * MAP_DAMAGE_BONUS
         return p
     }
 
@@ -137,13 +161,13 @@
      * Ultimate: si está cargado, lanza ULTIMATE_BALLS bolas en círculo y reinicia la recarga.
      * @returns {object[]|null} las bolas nuevas (ids desde firstId), o null si todavía no está listo
      */
-    function ultimate(shooter, now, firstId) {
+    function ultimate(shooter, now, firstId, mapId = null) {
         if (!canUltimate(shooter, now)) return null
         shooter.nextUltimateAt = now + ULTIMATE_COOLDOWN_MS
         const turn = (Math.PI * 2) / ULTIMATE_BALLS
         const offset = Math.random() * turn // cada ráfaga sale un poco girada
         const balls = []
-        for (let i = 0; i < ULTIMATE_BALLS; i++) balls.push(fire(shooter, offset + i * turn, firstId + i, true))
+        for (let i = 0; i < ULTIMATE_BALLS; i++) balls.push(fire(shooter, offset + i * turn, firstId + i, true, mapId))
         return balls
     }
 
@@ -232,6 +256,11 @@
         ULTIMATE_RANGE,
         ULTIMATE_RADIUS,
         ULTIMATE_CPU_RANGE,
+        MAP_DAMAGE_BONUS,
+        MAP_ULTIMATE_BONUS,
+        hasMapBonus,
+        pickMap,
+        chargeUltimate,
         clampLevel,
         maxHp,
         shotEveryMs,

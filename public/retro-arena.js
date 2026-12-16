@@ -76,21 +76,25 @@ const state = {
     sentY: null,
     camera: { x: 0, y: 0 },
     frame: 0,
+    mapId: 'FIRE', // arena activa: la del elemento del campeón de nivel más alto
+    mapTransition: null, // { from, to, at } mientras se dibuja el cambio de arena
 }
 
 // ================= UTILIDADES =================
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
 
-// La arena de fuego se dibuja con código (public/arena-art.js), en pixel art, a partir de la grilla
-// de terrain.js. Se arman unos cuadros con la lava en distintas posiciones para que fluya.
+// Las 5 arenas (una por elemento) se dibujan con código (public/arena-art.js), en pixel art, a partir de
+// la grilla de cada mapa en terrain.js. Se arman unos cuadros con la lava/agua/etc. en distintas posiciones.
 const ARENA_FRAMES = 4
 const ARENA_FRAME_MS = 220
-let arenaFrames = null
-function getArenaFrames() {
+const MAP_TRANSITION_MS = 900
+const arenaFramesCache = {}
+function getArenaFrames(mapId = state.mapId) {
+    let arenaFrames = arenaFramesCache[mapId]
     if (!arenaFrames) {
-        arenaFrames = []
+        arenaFrames = arenaFramesCache[mapId] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
-            const art = ArenaArt.render(Terrain, phase)
+            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, mapId)
             const canvas = document.createElement('canvas')
             canvas.width = art.width
             canvas.height = art.height
@@ -275,7 +279,7 @@ class Champion {
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
         const [label, bar, ult] = tag.children
-        const text = `${this.label} · Lv${this.level}`
+        const text = `${this.label} · Lv${this.level}${hasArenaBonus(this) ? ' · +10%' : ''}`
         if (label.textContent !== text) label.textContent = text
         label.style.color = color
         tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
@@ -367,6 +371,7 @@ function onSelectChampion() {
 
 // ================= 2A. UN JUGADOR (CPU) =================
 function startSinglePlayer() {
+    setArena('FIRE')
     state.player = new Champion(state.championName, { id: 'you', label: 'You' })
     state.enemies = spawnCpuEnemies()
     state.projectiles = []
@@ -446,11 +451,12 @@ function updateSingleCombat(now, dt) {
             continue
         }
         Combat.regen(c, dt, now)
+        Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         if (now >= c.nextShotAt) {
             const angle = Combat.aim(c, all, now)
             if (angle !== null) {
-                state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++))
+                state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++, false, state.mapId))
                 c.nextShotAt = now + Combat.shotEveryMs(c.level)
             }
         }
@@ -481,11 +487,42 @@ function updateSingleCombat(now, dt) {
             showMapMessage(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`)
         }
     }
+    // la arena sigue al campeón de nivel más alto (si hay empate en el nivel más alto, queda la actual)
+    const next = Combat.pickMap(all, state.mapId)
+    if (next !== state.mapId) changeMap(next, now, all)
 }
+
+/** Pone una arena sin animación (al empezar una partida o entrar al servidor). */
+function setArena(mapId) {
+    state.mapId = Terrain.setMap(mapId)
+    state.mapTransition = null
+}
+
+/**
+ * Cambia de arena con animación. Quien quede parado en lava/agua/vacío se corre al lugar pisable más cercano.
+ * champs: a quién mover (un jugador: todos; multijugador: solo a vos, al resto lo mueve el servidor).
+ */
+function changeMap(mapId, now, champs) {
+    if (!Terrain.MAPS[mapId] || mapId === state.mapId) return
+    const from = state.mapId
+    state.mapId = Terrain.setMap(mapId)
+    state.mapTransition = { from, to: mapId, at: now }
+    for (const c of champs) {
+        if (!c || Terrain.canStand(c.x, c.y, c.size)) continue
+        const spot = Terrain.nearestSpot(c.x, c.y, c.size)
+        c.x = spot.x
+        c.y = spot.y
+    }
+    const { icon, label } = ELEMENTS[mapId]
+    const mine = state.player?.element === mapId ? ' Your champion is boosted!' : ''
+    showMapMessage(`${icon} ${label} arena! ${label} champions: +10% damage, faster ultimate.${mine}`, 4000)
+}
+
+const hasArenaBonus = (c) => Boolean(c) && Combat.hasMapBonus(c, state.mapId)
 
 /** Lanza la ráfaga del ultimate si está cargado (en un jugador lo calcula el navegador). */
 function castUltimate(c, now) {
-    const balls = Combat.ultimate(c, now, state.nextProjectileId)
+    const balls = Combat.ultimate(c, now, state.nextProjectileId, state.mapId)
     if (!balls) return false
     state.nextProjectileId += balls.length
     state.projectiles.push(...balls)
@@ -558,6 +595,7 @@ function handleServerMessage(msg) {
             state.myId = msg.id
             dom.championButton.disabled = false
             dom.selectError.textContent = ''
+            setArena(Terrain.MAPS[msg.map] ? msg.map : 'FIRE')
             state.player = new Champion(state.championName, { id: msg.id, x: msg.x, y: msg.y, label: dom.nameInput.value || 'You' })
             state.enemies = []
             state.projectiles = []
@@ -569,6 +607,7 @@ function handleServerMessage(msg) {
             enterMap()
             break
         case 'state':
+            if (msg.map && msg.map !== state.mapId) changeMap(msg.map, performance.now(), [state.player])
             syncPlayers(msg.players)
             state.projectiles = msg.projectiles || []
             state.projectilesAt = performance.now()
@@ -583,6 +622,7 @@ function handleServerMessage(msg) {
         case 'eliminated':
             showMapMessage(`${msg.by || 'Someone'} defeated you 💀 Back in ${Math.round((msg.respawnMs || 3000) / 1000)} s…`)
             break
+        case 'relocate': // cambió la arena y estabas sobre algo que no se pisa
         case 'respawn':
             state.player.x = msg.x
             state.player.y = msg.y
@@ -694,16 +734,21 @@ function showMapMessage(text, ms = 3000) {
     updateMapStatus()
 }
 
+function arenaStatus() {
+    const { icon, label } = ELEMENTS[state.mapId]
+    return `Arena: ${icon} ${label}${hasArenaBonus(state.player) ? ' (+10% damage for you)' : ''}`
+}
+
 function updateMapStatus() {
     let text
     if (state.message && performance.now() < state.message.until) {
         text = state.message.text
     } else if (state.mode === 'single') {
-        text = `Defeated: ${state.kills} · Level ${state.player?.level || 1}`
+        text = `Defeated: ${state.kills} · Level ${state.player?.level || 1} · ${arenaStatus()}`
     } else {
         const others = state.enemies.length
         text = others
-            ? `${others + 1} players online · fireballs fire at whoever gets close, keep moving!`
+            ? `${others + 1} players online · ${arenaStatus()}`
             : 'You are alone in the arena. Share the link below!'
     }
     if (dom.mapStatus.textContent !== text) dom.mapStatus.textContent = text
@@ -892,6 +937,51 @@ function drawBridge(b, { world, camX, camY }) {
     ctx.strokeRect(x, y + h * 0.06, w, h * 0.88)
 }
 
+function drawArenaFrame(mapId, view) {
+    const frames = getArenaFrames(mapId)
+    const frame = frames[Math.floor(view.time / ARENA_FRAME_MS) % frames.length]
+    ctx.drawImage(frame, -view.camX, -view.camY, view.world, view.world * Terrain.MAP_H)
+}
+
+// Arena actual; durante un cambio, la nueva se abre en un círculo que crece desde el centro de la pantalla
+function drawArena(view) {
+    const { width, height } = dom.canvas
+    ctx.imageSmoothingEnabled = false // pixel art: píxeles nítidos al agrandar
+    drawArenaFrame(state.mapId, view)
+    const t = state.mapTransition
+    const k = t ? (view.time - t.at) / MAP_TRANSITION_MS : 1
+    if (t && k < 1) {
+        const ease = 1 - Math.pow(1 - Math.max(0, k), 3)
+        const cx = width / 2
+        const cy = height / 2
+        const r = Math.hypot(width, height) * 0.55 * ease
+        // la arena vieja queda afuera del círculo
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(0, 0, width, height)
+        ctx.arc(cx, cy, r, 0, Math.PI * 2, true)
+        ctx.clip('evenodd')
+        drawArenaFrame(t.from, view)
+        ctx.restore()
+        // borde brillante del color del elemento nuevo + destello general
+        const rgb = ArenaArt.ACCENT[t.to]
+        ctx.save()
+        ctx.lineWidth = Math.max(6, width * 0.012)
+        ctx.strokeStyle = `rgba(${rgb}, ${0.9 * (1 - ease * 0.5)})`
+        ctx.shadowColor = `rgba(${rgb}, 1)`
+        ctx.shadowBlur = 24
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+        ctx.fillStyle = `rgba(${rgb}, ${0.25 * (1 - ease)})`
+        ctx.fillRect(0, 0, width, height)
+    } else if (t) {
+        state.mapTransition = null
+    }
+    ctx.imageSmoothingEnabled = true
+}
+
 function draw() {
     const { width, height } = dom.canvas
     const p = state.player
@@ -906,11 +996,8 @@ function draw() {
         cssScale: dom.canvas.clientWidth / width || 1,
     }
     ctx.clearRect(0, 0, width, height)
-    const frames = getArenaFrames()
-    ctx.imageSmoothingEnabled = false // pixel art: píxeles nítidos al agrandar
-    ctx.drawImage(frames[Math.floor(view.time / ARENA_FRAME_MS) % frames.length], -camX, -camY, world, world * Terrain.MAP_H)
-    ctx.imageSmoothingEnabled = true
-    Terrain.BRIDGES.forEach((b) => drawBridge(b, view))
+    drawArena(view)
+    Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)

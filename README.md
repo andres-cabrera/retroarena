@@ -24,7 +24,11 @@ npm test         # tests
 **Números de daño:** cada golpe muestra el daño justo arriba de la cabeza de quien lo recibe y sube derecho mientras se apaga: dorado y apenas más grande si hubo ventaja de elemento, gris y más chico si hubo desventaja, blanco si es neutro. Al elegir campeón, cada tarjeta muestra contra qué elementos es fuerte y contra cuáles es débil.
 **Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +5% por cada nivel por encima del 1 (nivel 40 = ×2,95, unos 35 de daño neutro).
 **Ultimate (Espacio o botón ⚡):** una barrita debajo de la vida arranca en cero cada vez que el campeón aparece o reaparece y se carga en 15 s. Cuando está llena, Espacio lanza 12 bolas grandes en todas direcciones, cada una con 1,5 veces el daño normal y algo más de alcance. La CPU lo usa cuando tiene a alguien cerca. En la arena, Espacio no mueve la página.
-**Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena de fuego está dibujada con código, en pixel art (`public/arena-art.js`), a partir de la misma grilla que decide dónde se puede pisar; no usa imágenes de terceros y la lava se mueve. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
+**Arenas (5, una por elemento):** fuego (lava y puentes), agua (lago, río con puentes y estanques), naturaleza (pasto con matorrales de espinas), rayo (placas de metal con grietas electrificadas) y sombra (piedra violeta con pozos de vacío). Lo que no se pisa en cada una (lava, agua, espinas, grietas, vacío) bloquea igual que la lava; todo lo pisable está conectado. Están dibujadas con código, en pixel art (`public/arena-art.js`), a partir de la misma grilla de `public/terrain.js` que decide dónde se puede pisar; no usan imágenes de terceros y se animan. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
+
+**Cambio de arena:** la arena activa es la del elemento del campeón de nivel más alto. Si en el nivel más alto hay campeones de elementos distintos (empate), se queda la arena actual. Al cambiar, la nueva arena se abre en un círculo desde el centro con un destello del color del elemento, y quien quede parado sobre algo que no se pisa se corre al lugar pisable más cercano. En multijugador lo decide el servidor.
+
+**Bonificación de arena:** los campeones del mismo elemento que la arena activa hacen +10% de daño (bolas normales y ultimate) y cargan el ultimate un 10% más rápido (unos 13,6 s en vez de 15 s). Se ve en la etiqueta del campeón (`· +10%`) y en la línea de estado debajo del mapa.
 **Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan, hasta el nivel 40. Desde el nivel 2 el campeón tiene un aura de energía de su elemento (llamas que suben y titilan alrededor del cuerpo) que crece de a poco hasta el nivel 40.
 
 ### Campeones y elementos
@@ -73,7 +77,7 @@ public/
   arena-art.js     Dibujo de la arena en pixel art (navegador y Node)
   retro-arena.js   Cliente: modos, mapa, cámara, dibujo e IA de la CPU
   combat.js        Reglas del combate en tiempo real (compartidas con el servidor)
-  terrain.js       Lava, rocas y puentes (compartido con el servidor)
+  terrain.js       Las 5 arenas: dónde se pisa y dónde no (compartido con el servidor)
   assets/          Sprites (assets/champions/), portada y vídeo de fondo
 scripts/
   build-arena-art.js  Genera assets/arena-fire.png (npm run build:art)
@@ -91,9 +95,10 @@ Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca 
 | cliente → servidor | `{type:"join", name, champion}` | Entrar a la arena |
 | cliente → servidor | `{type:"move", x, y}` | Posición propia (normalizada 0–1) |
 | cliente → servidor | `{type:"ultimate"}` | Pide el ultimate; el servidor lo lanza solo si está cargado |
-| servidor → cliente | `welcome` | Tu id, posición inicial y jugadores |
-| servidor → cliente | `state` | Jugadores (con vida), bolas en vuelo y golpes del tick (`hits`: dónde, daño y multiplicador por elemento), 20 veces por segundo |
+| servidor → cliente | `welcome` | Tu id, posición inicial, arena activa (`map`) y jugadores |
+| servidor → cliente | `state` | Jugadores (con vida), bolas en vuelo y golpes del tick (`hits`: dónde, daño y multiplicador por elemento) y arena activa (`map`), 20 veces por segundo |
 | servidor → cliente | `kill`, `eliminated`, `respawn` | Eliminaste a alguien, te eliminaron, reapareciste |
+| servidor → cliente | `relocate` | Cambió la arena y estabas sobre algo que no se pisa: tu nueva posición |
 
 El servidor dispara por todos y calcula el daño, así que nadie puede hacer trampa con la vida ni con los disparos.
 

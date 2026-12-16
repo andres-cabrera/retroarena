@@ -93,22 +93,113 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
   }
 });
 
-test('the drawn arena matches the terrain: lava where you cannot walk, stone where you can', () => {
+test('the 5 drawn arenas match their terrain: hazard colors only where you cannot walk', () => {
   const ArenaArt = require('../public/arena-art.js');
-  const art = ArenaArt.render(Terrain, 0);
-  assert.equal(art.width, Terrain.COLS * ArenaArt.CELL);
-  assert.equal(art.height / art.width, Terrain.MAP_H, 'same proportions as the map');
-  for (let r = 0; r < Terrain.ROWS; r++) {
-    for (let c = 0; c < Terrain.COLS; c++) {
-      const x = c * ArenaArt.CELL + 2;
-      const y = r * ArenaArt.CELL + 2;
-      const i = (y * art.width + x) * 4;
-      const looksLikeLava = art.data[i + 2] < art.data[i + 1] * 0.75; // la lava es naranja, la piedra es gris
-      assert.equal(looksLikeLava, Terrain.GRID[r][c] === '.', `cell ${c},${r}`);
+  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), Object.keys(Combat.BEATS).sort(), 'one arena per element');
+  for (const [id, map] of Object.entries(Terrain.MAPS)) {
+    for (let phase = 0; phase < 4; phase++) {
+      const art = ArenaArt.render(map.grid, phase, id);
+      assert.equal(art.width, Terrain.COLS * ArenaArt.CELL);
+      assert.equal(art.height / art.width, Terrain.MAP_H, 'same proportions as the map');
+      // los colores de lo que no se pisa (lava, agua, espinas, grietas, vacío) y del suelo no se mezclan
+      const colors = { hazard: new Set(), ground: new Set() };
+      for (let r = 0; r < Terrain.ROWS; r++) {
+        for (let c = 0; c < Terrain.COLS; c++) {
+          if (map.grid[r][c] === '=') continue; // puentes de tablones
+          const kind = map.grid[r][c] === '.' ? 'hazard' : 'ground';
+          for (let dy = 0; dy < ArenaArt.CELL; dy++) {
+            for (let dx = 0; dx < ArenaArt.CELL; dx++) {
+              const i = ((r * ArenaArt.CELL + dy) * art.width + c * ArenaArt.CELL + dx) * 4;
+              colors[kind].add((art.data[i] << 16) | (art.data[i + 1] << 8) | art.data[i + 2]);
+            }
+          }
+        }
+      }
+      const mixed = [...colors.hazard].filter((rgb) => colors.ground.has(rgb));
+      assert.deepEqual(mixed, [], `${id} phase ${phase}`);
+    }
+    assert.deepEqual(ArenaArt.render(map.grid, 0, id).data, ArenaArt.render(map.grid, 0, id).data, `${id} always draws the same`);
+  }
+});
+
+test('every arena is fair: mostly walkable, all of it connected, and spawns work', () => {
+  for (const [id, map] of Object.entries(Terrain.MAPS)) {
+    const cells = [];
+    for (let r = 0; r < Terrain.ROWS; r++) for (let c = 0; c < Terrain.COLS; c++) if (map.grid[r][c] !== '.') cells.push([c, r]);
+    assert.ok(cells.length / (Terrain.ROWS * Terrain.COLS) > 0.6, `${id} has enough room`);
+    // todo lo pisable está conectado: nadie queda encerrado en una isla
+    const seen = new Set([cells[0].join()]);
+    const queue = [cells[0]];
+    while (queue.length) {
+      const [c, r] = queue.pop();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${c + dc},${r + dr}`;
+        if (!seen.has(key) && map.grid[r + dr]?.[c + dc] !== undefined && map.grid[r + dr][c + dc] !== '.') {
+          seen.add(key);
+          queue.push([c + dc, r + dr]);
+        }
+      }
+    }
+    assert.equal(seen.size, cells.length, `${id} is all connected`);
+    for (let i = 0; i < 50; i++) {
+      const spot = Terrain.nearestSpot(Math.random() * 0.95, Math.random() * (Terrain.MAP_H - 0.05), CFG.championSize, id);
+      assert.ok(Terrain.canStand(spot.x, spot.y, CFG.championSize, id), `${id} nearest spot is walkable`);
     }
   }
-  const again = ArenaArt.render(Terrain, 0);
-  assert.deepEqual(again.data, art.data, 'always draws the same arena');
+});
+
+test('the arena follows the highest level champion; a tie keeps the current arena', () => {
+  const c = (element, level) => ({ element, level });
+  assert.equal(Combat.pickMap([c('WATER', 3), c('FIRE', 2)], 'FIRE'), 'WATER');
+  assert.equal(Combat.pickMap([c('WATER', 3), c('WATER', 3), c('FIRE', 1)], 'FIRE'), 'WATER', 'same element at the top');
+  assert.equal(Combat.pickMap([c('WATER', 3), c('SHADOW', 3)], 'NATURE'), 'NATURE', 'tie: stays');
+  assert.equal(Combat.pickMap([], 'LIGHTNING'), 'LIGHTNING', 'nobody: stays');
+});
+
+test('arena bonus: +10% damage (shots and ultimate) and the ultimate charges 10% faster', () => {
+  const water = { id: 'w', element: 'WATER', level: 1, x: 0.4, y: 0.3, size: 0.05 };
+  assert.equal(Combat.fire(water, 0, 1, false, 'FIRE').power || 1, 1, 'no bonus in another arena');
+  const shot = Combat.fire(water, 0, 1, false, 'WATER');
+  assert.ok(Math.abs(shot.power - 1.1) < 1e-9);
+  assert.equal(Combat.damage('WATER', 'WATER', 1, shot.power), 13, '12 → 13 (neutral)');
+  const balls = Combat.ultimate({ ...water, nextUltimateAt: 0 }, 1000, 1, 'WATER');
+  assert.ok(balls.every((b) => Math.abs(b.power - Combat.ULTIMATE_POWER * 1.1) < 1e-9));
+  // carga del ultimate: 15 s normales; en su arena, unos 13,6 s
+  const timeToCharge = (mapId) => {
+    const ch = { ...water, nextUltimateAt: Combat.ULTIMATE_COOLDOWN_MS };
+    let now = 0;
+    while (ch.nextUltimateAt > now) { now += 50; Combat.chargeUltimate(ch, 0.05, now, mapId); }
+    return now;
+  };
+  assert.equal(timeToCharge('FIRE'), 15000);
+  const fast = timeToCharge('WATER');
+  assert.ok(fast > 13500 && fast < 13700, `charged in ${fast} ms`);
+});
+
+test('server: the arena changes with the top level and nobody is left standing on a hazard', () => {
+  let now = 1000;
+  const sent = [];
+  const game = new Game((id, msg) => sent.push({ id, msg }), () => now);
+  assert.equal(game.mapId, 'FIRE');
+  const a = game.join({ champion: 'Shaman' }).player; // agua
+  const b = game.join({ champion: 'Reaper' }).player; // sombra
+  game.update();
+  assert.equal(game.mapId, 'FIRE', 'tie at level 1: stays');
+  b.xp = 2 * XP.kill;
+  b.level = 3;
+  // lo paramos en un lugar que en la arena de sombra es vacío
+  const grid = Terrain.MAPS.SHADOW.grid;
+  let hole = null;
+  for (let r = 0; r < Terrain.ROWS && !hole; r++) for (let c = 0; c < Terrain.COLS; c++) if (grid[r][c] === '.' && r > 5 && c > 5) { hole = { c, r }; break; }
+  a.x = hole.c / Terrain.COLS - CFG.championSize / 2;
+  a.y = (hole.r + 0.5) / Terrain.COLS - CFG.championSize * 0.92;
+  now += 50;
+  game.update();
+  assert.equal(game.mapId, 'SHADOW');
+  assert.equal(Terrain.currentMap(), 'SHADOW');
+  for (const p of [a, b]) assert.ok(Terrain.canStand(p.x, p.y, CFG.championSize), `${p.champion} can stand`);
+  assert.ok(sent.some((s) => s.id === a.id && s.msg.type === 'relocate'), 'moved player is told');
+  new Game(() => {}); // vuelve a la arena de fuego para las demás pruebas
 });
 
 test('server never lets a player step into lava', () => {

@@ -57,7 +57,7 @@ function createServer() {
         playerId = player.id;
         sockets.set(playerId, ws);
         log(`+ ${player.name} (${player.champion}) joined · ${game.players.size} online`);
-        return send(playerId, { type: 'welcome', id: playerId, x: player.x, y: player.y, players: game.snapshot() });
+        return send(playerId, { type: 'welcome', id: playerId, x: player.x, y: player.y, map: game.mapId, players: game.snapshot() });
       }
       if (!playerId) return;
 
@@ -83,6 +83,7 @@ function createServer() {
       players: game.snapshot(),
       projectiles: game.projectilesSnapshot(),
       hits: game.hitsSnapshot(hits),
+      map: game.mapId,
     });
     for (const ws of sockets.values()) if (ws.readyState === ws.OPEN) ws.send(payload);
   }, config.game.tickMs);
