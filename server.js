@@ -77,8 +77,13 @@ function createServer() {
   // Bucle del juego: disparos, daño y difusión del estado
   const tick = setInterval(() => {
     if (!game.players.size) return;
-    game.update();
-    const payload = JSON.stringify({ type: 'state', players: game.snapshot(), projectiles: game.projectilesSnapshot() });
+    const hits = game.update();
+    const payload = JSON.stringify({
+      type: 'state',
+      players: game.snapshot(),
+      projectiles: game.projectilesSnapshot(),
+      hits: game.hitsSnapshot(hits),
+    });
     for (const ws of sockets.values()) if (ws.readyState === ws.OPEN) ws.send(payload);
   }, config.game.tickMs);
 

@@ -66,6 +66,7 @@ const state = {
     projectilesAt: 0, // multi: cuándo llegaron del servidor (para extrapolar)
     nextProjectileId: 1,
     bursts: [], // ondas del ultimate
+    floaters: [], // números de daño que saltan al pegar
     kills: 0,
     // multijugador
     ws: null,
@@ -309,9 +310,16 @@ function renderChampionCards() {
                 <img src="${sprite}" alt="${name}" width="120" height="120" style="scale:${Math.min(scale, 1.3)}" />
                 <span class="champion-name">${name}</span>
                 <span class="champion-element">${ELEMENTS[element].icon} ${ELEMENTS[element].label}</span>
+                <span class="champion-matchup is-strong" title="Deals ×1.5 damage to these">Strong vs ${strongAgainst(element).map(icons).join(' ')}</span>
+                <span class="champion-matchup is-weak" title="Takes ×1.5 damage from these">Weak vs ${weakAgainst(element).map(icons).join(' ')}</span>
             </label>`)
         .join('')
 }
+
+// Contra quién es fuerte (le hace ×1,5) y contra quién es débil (recibe ×1,5) cada elemento
+const strongAgainst = (element) => ELEMENTS[element].beats
+const weakAgainst = (element) => Object.keys(ELEMENTS).filter((k) => ELEMENTS[k].beats.includes(element))
+const icons = (key) => `<span title="${ELEMENTS[key].label}">${ELEMENTS[key].icon}</span>`
 
 // Tabla de reglas: qué vence a qué
 function renderRules() {
@@ -443,6 +451,7 @@ function updateSingleCombat(now, dt) {
     const res = Combat.step(state.projectiles, all, dt, now, Terrain.MAP_H)
     state.projectiles = res.projectiles
     for (const hit of res.hits) {
+        addDamageNumber(hit.projectile.x, hit.projectile.y, hit.damage, Combat.multiplier(hit.projectile.element, hit.target.element))
         if (!hit.killed) continue
         const victim = hit.target
         const killer = all.find((c) => c.id === hit.projectile.owner)
@@ -553,6 +562,7 @@ function handleServerMessage(msg) {
             syncPlayers(msg.players)
             state.projectiles = msg.projectiles || []
             state.projectilesAt = performance.now()
+            for (const h of msg.hits || []) addDamageNumber(h.x, h.y, h.damage, h.mult)
             break
         case 'kill':
             setPlayerLevel(msg.level, `You defeated ${msg.victim}!`)
@@ -740,6 +750,47 @@ function updateUltimateButton(now) {
     dom.ultimateButton.classList.toggle('is-ready', charge >= 1 && !p.dead)
 }
 
+/** Número de daño que salta donde pegó la bola. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro. */
+function addDamageNumber(x, y, damage, mult) {
+    state.floaters.push({ x, y, damage, mult, at: performance.now(), drift: (Math.random() - 0.5) * 0.02 })
+    if (state.floaters.length > 60) state.floaters.shift()
+}
+
+// Ventaja: grande, dorado y con "!". Desventaja: chico y gris. Neutro: blanco.
+const DAMAGE_STYLE = {
+    advantage: { size: 1.6, color: '#ffd84a', suffix: '!' },
+    neutral: { size: 1, color: '#ffffff', suffix: '' },
+    disadvantage: { size: 0.75, color: '#a9a9b8', suffix: '' },
+}
+const FLOAT_MS = 900
+
+function drawDamageNumbers({ world, camX, camY, time }) {
+    state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
+    if (!state.floaters.length) return
+    const base = Math.max(10, world * 0.022)
+    ctx.save()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    for (const f of state.floaters) {
+        const t = (time - f.at) / FLOAT_MS
+        const style = f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
+        const pop = t < 0.15 ? 0.7 + (t / 0.15) * 0.5 : 1.2 - Math.min(0.2, (t - 0.15) * 0.4) // salta y se asienta
+        const size = Math.round(base * style.size * pop)
+        const x = (f.x + f.drift * t) * world - camX
+        const y = (f.y - 0.05 * t) * world - camY // sube mientras se apaga
+        ctx.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4
+        ctx.font = `${size}px "Press Start 2P", monospace`
+        ctx.lineWidth = Math.max(2, size * 0.22)
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)'
+        const text = `${f.damage}${style.suffix}`
+        ctx.strokeText(text, x, y)
+        ctx.fillStyle = style.color
+        ctx.fillText(text, x, y)
+    }
+    ctx.restore()
+}
+
 // Onda de energía que sale del campeón al tirar el ultimate
 function drawBursts({ world, camX, camY, time }) {
     const all = [state.player, ...state.enemies]
@@ -844,6 +895,7 @@ function draw() {
     p.draw('#ffd34d', view)
     drawProjectiles(view)
     drawBursts(view)
+    drawDamageNumbers(view)
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()

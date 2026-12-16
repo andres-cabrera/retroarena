@@ -326,6 +326,28 @@ test('server: a kill gives the killer one level, the victim respawns with full l
   assert.equal(XP.kill, 2, 'one level per kill');
 });
 
+test('server: every hit is reported for the damage numbers, with the element multiplier', () => {
+  let now = 5000;
+  const game = new Game(() => {}, () => now);
+  const { player: a } = game.join({ champion: 'Sorceress' }); // fuego
+  const { player: b } = game.join({ champion: 'Behemoth' }); // naturaleza: el fuego le gana
+  const { player: c } = game.join({ champion: 'Shaman' }); // agua: le gana al fuego
+  Object.assign(a, { x: 0.3, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
+  Object.assign(b, { x: 0.4, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
+  Object.assign(c, { x: 0.2, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
+  game.lastUpdate = now;
+  game.projectiles.push(Combat.fire(a, 0, 90), Combat.fire(a, Math.PI, 91));
+  const all = [];
+  for (let i = 0; i < 40 && all.length < 2; i++) {
+    now += 50;
+    all.push(...game.hitsSnapshot(game.update()));
+  }
+  const byTarget = Object.fromEntries(all.map((h) => [h.target, h]));
+  assert.deepEqual([byTarget[b.id].damage, byTarget[b.id].mult], [18, 1.5], 'advantage');
+  assert.deepEqual([byTarget[c.id].damage, byTarget[c.id].mult], [6, 0.5], 'disadvantage');
+  assert.ok(typeof byTarget[b.id].x === 'number' && typeof byTarget[b.id].y === 'number', 'where it hit');
+});
+
 test('multiplayer over WebSocket: join, see each other, life and fireballs in the state', async () => {
   const a = client();
   const b = client();
@@ -342,6 +364,7 @@ test('multiplayer over WebSocket: join, see each other, life and fireballs in th
   assert.deepEqual(st.players.map((p) => p.name).sort(), ['Ana', 'Beto']);
   for (const p of st.players) assert.equal(p.maxHp, 100);
   assert.ok(Array.isArray(st.projectiles), 'fireballs travel in the state');
+  assert.ok(Array.isArray(st.hits), 'hits travel in the state for the damage numbers');
 
   // si B se desconecta, A deja de verlo
   b.ws.close();

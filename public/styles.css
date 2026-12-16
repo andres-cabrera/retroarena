@@ -185,7 +185,21 @@ body {
 
 button:focus-visible,
 .champion-card:focus-visible,
-input:focus-visible + .champion-card {
+input:focus-visible + .champion-matchup {
+    font-size: 0.55rem;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.champion-matchup.is-strong {
+    color: #7dff8a;
+}
+
+.champion-matchup.is-weak {
+    color: #ff8a80;
+}
+
+.champion-card {
     outline: 3px solid var(--blue);
     outline-offset: 3px;
 }
