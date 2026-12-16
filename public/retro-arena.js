@@ -378,9 +378,13 @@ function updateSingleCombat(now, dt) {
             continue
         }
         Combat.regen(c, dt, now)
+        // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         if (now >= c.nextShotAt) {
-            state.projectiles.push(Combat.fire(c, Math.random() * Math.PI * 2, state.nextProjectileId++))
-            c.nextShotAt = now + Combat.SHOT_EVERY_MS
+            const angle = Combat.aim(c, all, now)
+            if (angle !== null) {
+                state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++))
+                c.nextShotAt = now + Combat.SHOT_EVERY_MS
+            }
         }
     }
 
@@ -599,7 +603,7 @@ function updateMapStatus() {
     } else {
         const others = state.enemies.length
         text = others
-            ? `${others + 1} players online · fireballs fly on their own, keep moving!`
+            ? `${others + 1} players online · fireballs fire at whoever gets close, keep moving!`
             : 'You are alone in the arena. Share the link below!'
     }
     if (dom.mapStatus.textContent !== text) dom.mapStatus.textContent = text

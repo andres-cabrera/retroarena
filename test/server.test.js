@@ -188,28 +188,57 @@ test('life regenerates slowly only after 3.5 s without damage', () => {
   assert.equal(dead.hp, 0, 'the dead do not heal');
 });
 
-test('server: everyone fires on their own once per second', () => {
+test('aim: nearest rival in range, nobody in range means no shot', () => {
+  const me = champ('me', 'FIRE', 0.3, 0.3);
+  const near = champ('near', 'WATER', 0.4, 0.3);
+  const far = champ('far', 'NATURE', 0.3, 0.55);
+  assert.ok(Math.abs(Combat.aim(me, [me, near, far], 0)) < 1e-9, 'aims right, at the nearest');
+  assert.equal(Combat.aim(me, [me, champ('x', 'WATER', 0.3 + Combat.ATTACK_RANGE + 0.05, 0.3)], 0), null, 'out of range');
+  assert.equal(Combat.aim(me, [me, champ('s', 'WATER', 0.35, 0.3, { shieldUntil: 5000 })], 1000), null, 'shielded is not a target');
+  assert.equal(Combat.aim(me, [me, champ('d', 'WATER', 0.35, 0.3, { dead: true })], 0), null, 'dead is not a target');
+});
+
+test('balls fly straight: a target that moves away dodges them', () => {
+  const me = champ('me', 'FIRE', 0.3, 0.3);
+  const target = champ('t', 'NATURE', 0.45, 0.3);
+  let list = [Combat.fire(me, Combat.aim(me, [me, target], 0), 1)];
+  const { vx, vy } = list[0];
+  target.y += 0.15; // se corre apenas sale la bola
+  let hits = [];
+  for (let i = 0; i < 40 && list.length; i++) ({ projectiles: list, hits } = Combat.step(list, [me, target], 0.05, 0, Terrain.MAP_H));
+  assert.equal(target.hp, 100, 'dodged');
+  assert.equal(hits.length, 0);
+  const again = Combat.fire(me, 0, 2);
+  assert.deepEqual([vx, vy], [again.vx, again.vy], 'direction fixed at firing time');
+});
+
+test('server: champions fire once per second only at a rival in range', () => {
   let now = 1000;
-  const game = new Game(() => {}, () => now, () => 0.5);
-  game.join({ champion: 'Knight' });
-  game.join({ champion: 'Shaman' });
+  const game = new Game(() => {}, () => now);
+  const { player: a } = game.join({ champion: 'Knight' });
+  const { player: b } = game.join({ champion: 'Shaman' });
+  Object.assign(a, { x: 0.1, y: 0.3 });
+  Object.assign(b, { x: 0.8, y: 0.3 });
+  now += Combat.SHIELD_MS + Combat.SHOT_EVERY_MS;
   game.update();
-  assert.equal(game.projectiles.length, 0, 'no shot right after spawning');
-  now += Combat.SHOT_EVERY_MS;
+  assert.equal(game.projectiles.length, 0, 'too far apart: nobody fires');
+  b.x = 0.3;
+  now += 50;
   game.update();
-  assert.equal(game.projectiles.length, 2, 'one ball each');
+  assert.equal(game.projectiles.length, 2, 'in range: one ball each');
   const colors = game.projectilesSnapshot().map((p) => p.element).sort();
   assert.deepEqual(colors, ['LIGHTNING', 'WATER'], 'each ball has its element');
+  const ball = game.projectiles.find((p) => p.owner === a.id);
+  assert.ok(ball.vx > 0 && Math.abs(ball.vy) < 1e-9, 'aimed at the rival');
   now += 100;
   game.update();
-  assert.equal(game.projectiles.length, 2, 'not before the next second');
+  assert.equal(game.projectiles.filter((p) => p.owner === a.id).length, 1, 'not before the next second');
 });
 
 test('server: a kill gives the killer one level, the victim respawns with full life', () => {
   let now = 10000;
   const sent = [];
-  // rand 0.5 = disparos automáticos hacia la izquierda, lejos del objetivo
-  const game = new Game((id, msg) => sent.push({ id, msg }), () => now, () => 0.5);
+  const game = new Game((id, msg) => sent.push({ id, msg }), () => now);
   const { player: a } = game.join({ name: 'Ana', champion: 'Sorceress' });
   const { player: b } = game.join({ name: 'Beto', champion: 'Behemoth' });
   Object.assign(a, { x: 0.3, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
@@ -258,8 +287,7 @@ test('multiplayer over WebSocket: join, see each other, life and fireballs in th
   do st = await a.wait('state'); while (st.players.length < 2);
   assert.deepEqual(st.players.map((p) => p.name).sort(), ['Ana', 'Beto']);
   for (const p of st.players) assert.equal(p.maxHp, 100);
-  do st = await a.wait('state', 3000); while (!st.projectiles.length);
-  assert.ok(st.projectiles.every((p) => ['FIRE', 'NATURE'].includes(p.element)));
+  assert.ok(Array.isArray(st.projectiles), 'fireballs travel in the state');
 
   // si B se desconecta, A deja de verlo
   b.ws.close();

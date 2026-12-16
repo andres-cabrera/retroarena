@@ -18,7 +18,7 @@ npm test         # tests
 ## Cómo jugar
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
-**Combate en tiempo real:** cada campeón dispara solo, una vez por segundo, una bola de su elemento hacia una dirección al azar. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
+**Combate en tiempo real:** cada campeón dispara solo, una vez por segundo, una bola de su elemento al rival más cercano, siempre que haya uno a tiro (a 0,3 del ancho del mapa, más o menos media pantalla). Si no hay nadie cerca, no dispara. La bola apunta adonde estaba el rival al disparar y sigue recta, así que moverse la esquiva. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
 **Vida:** 100 en nivel 1 y +15 por nivel (nivel 5 = 160). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
 **Regeneración:** tras 3,5 s sin recibir daño, la vida se recupera lento: un 3% de la vida máxima por segundo (unos 33 s de 0 a lleno).
 **Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +10% por cada nivel por encima del 1.

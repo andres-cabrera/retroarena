@@ -1,5 +1,5 @@
 // combat.js - Combate en tiempo real, compartido por el servidor (Node) y el navegador.
-// Cada campeón dispara solo una bola de su elemento hacia una dirección al azar.
+// Cada campeón dispara solo una bola de su elemento al rival más cercano, si hay uno a tiro.
 // El daño usa el ciclo de elementos: ventaja = más daño, desventaja = menos.
 ;(function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory()
@@ -32,7 +32,8 @@
     const DISADVANTAGE = 0.5 // el elemento del rival vence al tuyo
     const LEVEL_BONUS = 0.1 // +10% de daño por cada nivel por encima del 1
     const PROJECTILE_SPEED = 0.32 // fracción del mapa por segundo
-    const PROJECTILE_RANGE = 0.6 // distancia que recorre antes de apagarse
+    const ATTACK_RANGE = 0.3 // solo dispara si hay un rival a esta distancia (media pantalla, aprox.)
+    const PROJECTILE_RANGE = 0.4 // distancia que recorre la bola antes de apagarse
     const PROJECTILE_RADIUS = 0.009
     const RESPAWN_MS = 3000
     const SHIELD_MS = 1500 // invulnerable al reaparecer
@@ -67,6 +68,26 @@
     /** Centro del cuerpo del campeón (desde ahí sale la bola). */
     function bodyCenter(c) {
         return { x: c.x + c.size / 2, y: c.y + c.size * 0.2 }
+    }
+
+    /**
+     * Ángulo hacia el rival vivo más cercano dentro de ATTACK_RANGE, o null si no hay nadie a tiro.
+     * Los que tienen el escudo de reaparición no cuentan como blanco.
+     */
+    function aim(shooter, champions, now) {
+        const from = bodyCenter(shooter)
+        let best = null
+        let bestDist = ATTACK_RANGE
+        for (const c of champions) {
+            if (c.id === shooter.id || !canBeHit(c, now)) continue
+            const to = bodyCenter(c)
+            const d = Math.hypot(to.x - from.x, to.y - from.y)
+            if (d <= bestDist) {
+                best = to
+                bestDist = d
+            }
+        }
+        return best ? Math.atan2(best.y - from.y, best.x - from.x) : null
     }
 
     /** Crea una bola desde el campeón hacia el ángulo dado (radianes). */
@@ -144,6 +165,7 @@
         DISADVANTAGE,
         LEVEL_BONUS,
         PROJECTILE_SPEED,
+        ATTACK_RANGE,
         PROJECTILE_RANGE,
         PROJECTILE_RADIUS,
         RESPAWN_MS,
@@ -154,6 +176,7 @@
         levelUp,
         multiplier,
         damage,
+        aim,
         fire,
         hits,
         step,
