@@ -1,18 +1,18 @@
 // terrain.js - Zonas transitables del mapa (lo comparten el navegador y el servidor)
-// Mapa: assets/map-fire.webp (795x555). Coordenadas normalizadas: x de 0 a 1 y y de 0 a MAP_H
-// (las dos en la misma escala, la del ancho). Grilla de 53x37 celdas de 15 px:
+// Mapa de 795x555 unidades. Coordenadas normalizadas: x de 0 a 1 y y de 0 a MAP_H
+// (las dos en la misma escala, la del ancho). Grilla de 53x37 celdas de 15 unidades:
 // '#' = piso de piedra, rocas o puentes; '.' = lava (no se puede pasar).
-// Se generó a partir de los colores del mapa; las islas de roca rodeadas de lava cuentan como lava.
+// El dibujo de la arena (public/arena-art.js) sale de esta misma grilla, así lo que se ve es lo que se pisa.
 ;(function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory()
     else root.Terrain = factory()
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict'
 
-    const IMAGE = { src: './assets/map-fire.webp', width: 795, height: 555 }
+    const IMAGE = { width: 795, height: 555 } // tamaño del mapa en unidades (53x37 celdas de 15)
     const MAP_H = IMAGE.height / IMAGE.width
 
-    // Puentes agregados por el juego (se dibujan sobre la imagen): en píxeles de la imagen
+    // Puentes agregados por el juego (se dibujan sobre la arena): en unidades del mapa
     const BRIDGES = [
         { x: 505, y: 252, w: 60, h: 48 }, // plataforma central <-> lado derecho
     ].map((b) => ({ x: b.x / IMAGE.width, y: b.y / IMAGE.width, w: b.w / IMAGE.width, h: b.h / IMAGE.width }))

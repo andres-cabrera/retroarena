@@ -177,6 +177,24 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
   }
 });
 
+test('the drawn arena matches the terrain: lava where you cannot walk, stone where you can', () => {
+  const ArenaArt = require('../public/arena-art.js');
+  const art = ArenaArt.render(Terrain, 0);
+  assert.equal(art.width, Terrain.COLS * ArenaArt.CELL);
+  assert.equal(art.height / art.width, Terrain.MAP_H, 'same proportions as the map');
+  for (let r = 0; r < Terrain.ROWS; r++) {
+    for (let c = 0; c < Terrain.COLS; c++) {
+      const x = c * ArenaArt.CELL + 2;
+      const y = r * ArenaArt.CELL + 2;
+      const i = (y * art.width + x) * 4;
+      const looksLikeLava = art.data[i + 2] < art.data[i + 1] * 0.75; // la lava es naranja, la piedra es gris
+      assert.equal(looksLikeLava, Terrain.GRID[r][c] === '.', `cell ${c},${r}`);
+    }
+  }
+  const again = ArenaArt.render(Terrain, 0);
+  assert.deepEqual(again.data, art.data, 'always draws the same arena');
+});
+
 test('server never lets a player step into lava', () => {
   let now = 1000;
   const game = new Game(() => {}, () => now);
