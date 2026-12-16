@@ -1,6 +1,6 @@
 # Retro Arena
 
-Juego retro de combate por elementos. Tiene dos modos: **1 Player** contra la CPU y **Multiplayer** en tiempo real para quienes estén en la misma red local.
+Juego retro de combate por elementos en tiempo real. Tiene dos modos: **1 Player** contra la CPU y **Multiplayer** en tiempo real para quienes estén en la misma red local.
 
 ## Requisitos
 
@@ -18,19 +18,21 @@ npm test         # tests
 ## Cómo jugar
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
-**Combate:** eliges 5 ataques en orden y gana quien se lleve más rondas.
+**Combate en tiempo real:** cada campeón dispara solo, una vez por segundo, una bola de su elemento hacia una dirección al azar. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
+**Vida:** 100 en nivel 1 y +15 por nivel (nivel 5 = 160). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
+**Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +10% por cada nivel por encima del 1.
 **Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
-**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que vencen; un empate vale medio nivel (dos empates suben uno). Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.
+**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan. Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.
 
 ### Campeones y elementos
 
-| Campeón | Elemento | Ataques |
-|---------|----------|---------|
-| Sorceress | 🔥 Fire | 🔥🔥🔥 🌿🌑 |
-| Shaman | 💧 Water | 💧💧💧 🌑🔥 |
-| Behemoth | 🌿 Nature | 🌿🌿🌿 💧⚡ |
-| Knight | ⚡ Lightning | ⚡⚡⚡ 🔥💧 |
-| Reaper | 🌑 Shadow | 🌑🌑🌑 ⚡🌿 |
+| Campeón | Elemento |
+|---------|----------|
+| Sorceress | 🔥 Fire |
+| Shaman | 💧 Water |
+| Behemoth | 🌿 Nature |
+| Knight | ⚡ Lightning |
+| Reaper | 🌑 Shadow |
 
 Cada elemento vence a 2 y pierde contra 2, así que ninguno domina:
 
@@ -42,17 +44,17 @@ Cada elemento vence a 2 y pierde contra 2, así que ninguno domina:
 | ⚡ Lightning | 💧 Water, 🔥 Fire | 🌿 🌑 |
 | 🌑 Shadow | 🌿 Nature, ⚡ Lightning | 🔥 💧 |
 
-Cada campeón tiene 3 ataques de su elemento y 2 que contrarrestan sus debilidades. Las reglas están definidas en `config.js` (servidor) y en `public/retro-arena.js` (cliente).
+Las reglas del combate (elementos, vida, daño y disparos) están en `public/combat.js`, que usan igual el servidor y el navegador.
 
 ### 1 Player
-Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven por el mapa. Para ganar hay que derrotarlos a todos.
+Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven y disparan por el mapa. Los eliminados reaparecen, así que la arena nunca se vacía: suma eliminaciones y niveles.
 
 ### Multiplayer (red local)
 1. En un equipo, ejecuta `npm start`. La consola muestra el link de red, por ejemplo `Network: http://192.168.1.20:8080`.
 2. El resto de jugadores de la misma red (wifi o cable) abre ese link en su navegador, también desde el móvil.
 3. Cada uno elige **Multiplayer**, escribe su nombre y elige campeón.
-4. Todos comparten el mismo mapa en tiempo real. Cuando dos jugadores se tocan empieza un combate entre ellos; al terminar, los dos reaparecen en otro punto del mapa.
-5. El marcador muestra las victorias de cada jugador. El link para invitar aparece debajo del mapa.
+4. Todos comparten el mismo mapa en tiempo real y todos disparan solos. El servidor decide los disparos, el daño y las eliminaciones.
+5. El marcador muestra las eliminaciones de cada jugador. El link para invitar aparece debajo del mapa.
 
 > Si los demás no logran conectarse, revisa que el firewall del equipo que hace de servidor permita conexiones entrantes de Node.js en ese puerto. En Windows aparece un aviso la primera vez: marca "Private networks".
 
@@ -60,12 +62,14 @@ Te enfrentas a los otros 4 campeones, controlados por la CPU, que se mueven por 
 
 ```
 server.js          Servidor HTTP + WebSocket (/ws) y archivos estáticos de public/
-lib/game.js        Lógica del multijugador: jugadores, colisiones y combates
+lib/game.js        Lógica del multijugador: jugadores, movimiento, disparos y daño
 config.js          Configuración (variables de entorno)
 public/
-  index.html       Pantallas: selección, búsqueda, mapa, combate
+  index.html       Pantallas: modo, selección de campeón y arena
   styles.css       Estilos (variables CSS, responsive, reduced-motion)
-  retro-arena.js   Cliente: modos, mapa, combate e IA de la CPU
+  retro-arena.js   Cliente: modos, mapa, cámara, dibujo e IA de la CPU
+  combat.js        Reglas del combate en tiempo real (compartidas con el servidor)
+  terrain.js       Lava, rocas y puentes (compartido con el servidor)
   assets/          Sprites (assets/champions/), mapa y vídeo de fondo
 test/              Tests (lógica + WebSocket)
 ```
@@ -80,15 +84,14 @@ Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca 
 |-----------|---------|-------------|
 | cliente → servidor | `{type:"join", name, champion}` | Entrar a la arena |
 | cliente → servidor | `{type:"move", x, y}` | Posición propia (normalizada 0–1) |
-| cliente → servidor | `{type:"attacks", attacks:[5]}` | Ataques del combate |
 | servidor → cliente | `welcome` | Tu id, posición inicial y jugadores |
-| servidor → cliente | `state` | Todos los jugadores (20 veces por segundo) |
-| servidor → cliente | `battle-start`, `opponent-ready`, `battle-result`, `battle-cancel`, `respawn` | Ciclo del combate |
+| servidor → cliente | `state` | Jugadores (con vida) y bolas en vuelo, 20 veces por segundo |
+| servidor → cliente | `kill`, `eliminated`, `respawn` | Eliminaste a alguien, te eliminaron, reapareciste |
 
-El servidor es quien detecta los choques, así que dos jugadores nunca ven resultados distintos. Si un rival no responde en 30 s o se desconecta, el combate se cancela.
+El servidor dispara por todos y calcula el daño, así que nadie puede hacer trampa con la vida ni con los disparos.
 
 HTTP: `GET /health` (estado) y `GET /info` (links de la red local).
 
 ## Variables de entorno
 
-Ver `.env.example`: `PORT`, `HOST`, `NODE_ENV`, `MAX_PLAYERS`, `BATTLE_TIMEOUT`.
+Ver `.env.example`: `PORT`, `HOST`, `NODE_ENV`, `MAX_PLAYERS`.

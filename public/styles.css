@@ -398,7 +398,7 @@ input:focus-visible + .champion-card {
 }
 
 .map-sprite img,
-.map-sprite span {
+.map-sprite .map-tag {
     position: absolute;
     top: 0;
     left: 0;
@@ -409,10 +409,44 @@ input:focus-visible + .champion-card {
     image-rendering: pixelated;
 }
 
-.map-sprite span {
+.map-tag {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35em;
+}
+
+.map-tag span {
     font-family: 'Press Start 2P', monospace;
     white-space: nowrap;
     text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000;
+}
+
+/* Barra de vida debajo del nombre */
+.hp-bar {
+    width: 6em;
+    height: 0.7em;
+    min-height: 5px;
+    padding: 1px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 3px;
+}
+
+.hp-bar > div {
+    height: 100%;
+    width: 100%;
+    border-radius: 2px;
+    background: #4cdc5a;
+    transition: width 0.15s ease-out, background-color 0.2s;
+}
+
+.hp-bar[data-level="mid"] > div {
+    background: #ffcf3a;
+}
+
+.hp-bar[data-level="low"] > div {
+    background: #ff4b3a;
 }
 
 .dpad {

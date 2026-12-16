@@ -62,10 +62,6 @@ function createServer() {
       if (!playerId) return;
 
       if (msg.type === 'move') return game.move(playerId, msg);
-      if (msg.type === 'attacks') {
-        const { error } = game.submitAttacks(playerId, msg.attacks);
-        if (error) send(playerId, { type: 'error', error });
-      }
     });
 
     ws.on('close', () => {
@@ -77,11 +73,11 @@ function createServer() {
     });
   });
 
-  // Bucle del juego: colisiones + difusión del estado
+  // Bucle del juego: disparos, daño y difusión del estado
   const tick = setInterval(() => {
     if (!game.players.size) return;
-    game.detectCollisions();
-    const payload = JSON.stringify({ type: 'state', players: game.snapshot() });
+    game.update();
+    const payload = JSON.stringify({ type: 'state', players: game.snapshot(), projectiles: game.projectilesSnapshot() });
     for (const ws of sockets.values()) if (ws.readyState === ws.OPEN) ws.send(payload);
   }, config.game.tickMs);
 
