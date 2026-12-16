@@ -81,15 +81,25 @@ const state = {
 // ================= UTILIDADES =================
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
 
-const imageCache = {}
-function loadImage(src) {
-    if (!imageCache[src]) {
-        imageCache[src] = new Image()
-        imageCache[src].src = src
+// La arena de fuego se dibuja con código (public/arena-art.js), en pixel art, a partir de la grilla
+// de terrain.js. Se arman unos cuadros con la lava en distintas posiciones para que fluya.
+const ARENA_FRAMES = 4
+const ARENA_FRAME_MS = 220
+let arenaFrames = null
+function getArenaFrames() {
+    if (!arenaFrames) {
+        arenaFrames = []
+        for (let phase = 0; phase < ARENA_FRAMES; phase++) {
+            const art = ArenaArt.render(Terrain, phase)
+            const canvas = document.createElement('canvas')
+            canvas.width = art.width
+            canvas.height = art.height
+            canvas.getContext('2d').putImageData(new ImageData(art.data, art.width, art.height), 0, 0)
+            arenaFrames.push(canvas)
+        }
     }
-    return imageCache[src]
+    return arenaFrames
 }
-const mapBackground = loadImage(Terrain.IMAGE.src)
 
 function showScreen(name) {
     Object.entries(screens).forEach(([key, el]) => el.classList.toggle('is-active', key === name))
@@ -883,14 +893,11 @@ function draw() {
         cssScale: dom.canvas.clientWidth / width || 1,
     }
     ctx.clearRect(0, 0, width, height)
-    if (mapBackground.complete && mapBackground.naturalWidth) {
-        ctx.imageSmoothingEnabled = true // el mapa se agranda: mejor suavizado
-        ctx.drawImage(mapBackground, -camX, -camY, world, world * Terrain.MAP_H)
-        Terrain.BRIDGES.forEach((b) => drawBridge(b, view))
-    } else {
-        ctx.fillStyle = '#2a0c0c'
-        ctx.fillRect(0, 0, width, height)
-    }
+    const frames = getArenaFrames()
+    ctx.imageSmoothingEnabled = false // pixel art: píxeles nítidos al agrandar
+    ctx.drawImage(frames[Math.floor(view.time / ARENA_FRAME_MS) % frames.length], -camX, -camY, world, world * Terrain.MAP_H)
+    ctx.imageSmoothingEnabled = true
+    Terrain.BRIDGES.forEach((b) => drawBridge(b, view))
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)

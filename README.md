@@ -24,7 +24,7 @@ npm test         # tests
 **Números de daño:** cada golpe hace saltar el daño sobre quien lo recibe: grande, dorado y con "!" si hubo ventaja de elemento, chico y gris si hubo desventaja, blanco si es neutro. Al elegir campeón, cada tarjeta muestra contra qué elementos es fuerte y contra cuáles es débil.
 **Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +5% por cada nivel por encima del 1 (nivel 40 = ×2,95, unos 35 de daño neutro).
 **Ultimate (Espacio o botón ⚡):** una barrita debajo de la vida arranca en cero cada vez que el campeón aparece o reaparece y se carga en 15 s. Cuando está llena, Espacio lanza 12 bolas grandes en todas direcciones, cada una con 1,5 veces el daño normal y algo más de alcance. La CPU lo usa cuando tiene a alguien cerca. En la arena, Espacio no mueve la página.
-**Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
+**Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena de fuego está dibujada con código, en pixel art (`public/arena-art.js`), a partir de la misma grilla que decide dónde se puede pisar; no usa imágenes de terceros y la lava se mueve. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
 **Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan, hasta el nivel 40. Desde el nivel 2 el campeón tiene un aura de energía de su elemento (llamas que suben y titilan alrededor del cuerpo) que crece de a poco hasta el nivel 40.
 
 ### Campeones y elementos
@@ -70,10 +70,13 @@ config.js          Configuración (variables de entorno)
 public/
   index.html       Pantallas: modo, selección de campeón y arena
   styles.css       Estilos (variables CSS, responsive, reduced-motion)
+  arena-art.js     Dibujo de la arena en pixel art (navegador y Node)
   retro-arena.js   Cliente: modos, mapa, cámara, dibujo e IA de la CPU
   combat.js        Reglas del combate en tiempo real (compartidas con el servidor)
   terrain.js       Lava, rocas y puentes (compartido con el servidor)
-  assets/          Sprites (assets/champions/), mapa y vídeo de fondo
+  assets/          Sprites (assets/champions/), portada y vídeo de fondo
+scripts/
+  build-arena-art.js  Genera assets/arena-fire.png (npm run build:art)
 test/              Tests (lógica + WebSocket)
 ```
 
