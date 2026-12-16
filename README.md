@@ -20,6 +20,7 @@ npm test         # tests
 **Controles:** flechas / WASD o la cruceta en pantalla.
 **Combate en tiempo real:** cada campeón dispara solo, una vez por segundo, una bola de su elemento hacia una dirección al azar. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
 **Vida:** 100 en nivel 1 y +15 por nivel (nivel 5 = 160). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
+**Regeneración:** tras 3,5 s sin recibir daño, la vida se recupera lento: un 3% de la vida máxima por segundo (unos 33 s de 0 a lleno).
 **Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +10% por cada nivel por encima del 1.
 **Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
 **Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan. Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.

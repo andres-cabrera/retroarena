@@ -377,6 +377,7 @@ function updateSingleCombat(now, dt) {
             }
             continue
         }
+        Combat.regen(c, dt, now)
         if (now >= c.nextShotAt) {
             state.projectiles.push(Combat.fire(c, Math.random() * Math.PI * 2, state.nextProjectileId++))
             c.nextShotAt = now + Combat.SHOT_EVERY_MS

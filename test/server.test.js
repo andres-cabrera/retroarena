@@ -174,6 +174,20 @@ test('a champion with the spawn shield takes no damage', () => {
   assert.equal(target.hp, 100);
 });
 
+test('life regenerates slowly only after 3.5 s without damage', () => {
+  const c = champ('a', 'FIRE', 0.3, 0.3, { hp: 50, lastHitAt: 1000 });
+  Combat.regen(c, 1, 1000 + 3000);
+  assert.equal(c.hp, 50, 'not yet: hit 3 s ago');
+  Combat.regen(c, 1, 1000 + 3500);
+  assert.equal(c.hp, 53, '3% of max life per second');
+  c.hp = 99.5;
+  Combat.regen(c, 1, 10000);
+  assert.equal(c.hp, 100, 'never above max');
+  const dead = champ('b', 'FIRE', 0.3, 0.3, { hp: 0, dead: true });
+  Combat.regen(dead, 1, 10000);
+  assert.equal(dead.hp, 0, 'the dead do not heal');
+});
+
 test('server: everyone fires on their own once per second', () => {
   let now = 1000;
   const game = new Game(() => {}, () => now, () => 0.5);

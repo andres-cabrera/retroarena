@@ -36,6 +36,8 @@
     const PROJECTILE_RADIUS = 0.009
     const RESPAWN_MS = 3000
     const SHIELD_MS = 1500 // invulnerable al reaparecer
+    const REGEN_DELAY_MS = 3500 // tiempo sin recibir daño antes de empezar a curarse
+    const REGEN_PER_SECOND = 0.03 // se recupera el 3% de la vida máxima por segundo
 
     /** Vida máxima según el nivel: 100 en nivel 1, +15 por nivel (nivel 5 = 160). */
     function maxHp(level) {
@@ -94,6 +96,13 @@
         )
     }
 
+    /** Regeneración lenta: tras 3,5 s sin recibir daño recupera un 3% de la vida máxima por segundo. */
+    function regen(c, dt, now) {
+        if (c.dead || c.hp >= c.maxHp) return
+        if (now - (c.lastHitAt ?? -Infinity) < REGEN_DELAY_MS) return
+        c.hp = Math.min(c.maxHp, c.hp + c.maxHp * REGEN_PER_SECOND * dt)
+    }
+
     const canBeHit = (c, now) => !c.dead && now >= (c.shieldUntil || 0)
 
     /**
@@ -116,6 +125,7 @@
             }
             const dmg = damage(p.element, target.element, p.level)
             target.hp = Math.max(0, target.hp - dmg)
+            target.lastHitAt = now
             const killed = target.hp === 0
             if (killed) target.dead = true
             events.push({ projectile: p, target, damage: dmg, killed })
@@ -138,6 +148,8 @@
         PROJECTILE_RADIUS,
         RESPAWN_MS,
         SHIELD_MS,
+        REGEN_DELAY_MS,
+        REGEN_PER_SECOND,
         maxHp,
         levelUp,
         multiplier,
@@ -145,5 +157,6 @@
         fire,
         hits,
         step,
+        regen,
     }
 })
