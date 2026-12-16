@@ -209,6 +209,23 @@ test('levels: everyone starts at 1 and the winner goes up one level', () => {
   assert.deepEqual(levels, { Sorceress: 2, Behemoth: 1 });
 });
 
+test('levels: two ties are worth one level', () => {
+  const game = new Game(() => {});
+  const { player: a } = game.join({ champion: 'Knight' });
+  const { player: b } = game.join({ champion: 'Knight' });
+  const same = ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'];
+  const tie = () => {
+    game.startBattle(a, b);
+    game.submitAttacks(a.id, same);
+    game.submitAttacks(b.id, same);
+  };
+  tie();
+  assert.deepEqual(game.snapshot().map((p) => p.level), [1, 1], 'one tie: still level 1');
+  tie();
+  assert.deepEqual(game.snapshot().map((p) => p.level), [2, 2], 'two ties: level 2');
+  assert.deepEqual(game.snapshot().map((p) => p.wins), [0, 0], 'ties are not wins');
+});
+
 test('multiplayer over WebSocket: join, see each other, collide, battle', async () => {
   const a = client();
   const b = client();
@@ -299,4 +316,8 @@ test('client rules match the server rules (public/retro-arena.js vs config.js)',
   }
   assert.equal(Number(src.match(/const SPEED = ([\d.]+)/)[1]), CFG.speed);
   assert.equal(Number(src.match(/const SIZE = ([\d.]+)/)[1]), CFG.championSize);
+  const { XP } = require('../lib/game');
+  const clientXp = src.match(/const XP = \{ win: (\d+), tie: (\d+), lose: (\d+) \}/);
+  assert.ok(clientXp, 'XP not found in client');
+  assert.deepEqual({ win: +clientXp[1], tie: +clientXp[2], lose: +clientXp[3] }, XP);
 });

@@ -133,7 +133,11 @@ const AURA_COLORS = {
 }
 
 /** Radio del aura relativo al tamaño del campeón: 0 en nivel 1, crece con cada nivel. */
-const auraScale = (level) => (level < 2 ? 0 : Math.min(0.75 + (level - 2) * 0.22, 2.2))
+const auraScale = (level) => (level < 2 ? 0 : Math.min(0.85 + (level - 2) * 0.4, 3))
+
+// Experiencia: ganar da 2 puntos y empatar 1 (dos empates = una victoria); un nivel cada 2 puntos
+const XP = { win: 2, tie: 1, lose: 0 }
+const levelFromXp = (xp) => 1 + Math.floor(xp / 2)
 
 class Champion {
     constructor(name, { id = null, label = name, x, y, level = 1 } = {}) {
@@ -185,7 +189,7 @@ class Champion {
         if (aura) {
             const rgb = AURA_COLORS[this.element]
             const pulse = 1 + Math.sin(view.time / 260 + this.x * 10) * 0.08
-            const r = s * aura * pulse
+            const r = s * this.scale * (0.55 + 0.45 * aura) * pulse // relativo al sprite dibujado
             const cy = py + s - (s * this.scale) / 2 // centro del cuerpo dibujado
             const glow = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r)
             glow.addColorStop(0, `rgba(${rgb}, 0.55)`)
@@ -781,10 +785,15 @@ function finishBattle(result) {
     endBattle(messages[result], result)
 
     if (state.mode === 'single') {
+        const before = state.player.level
+        state.player.xp = (state.player.xp || 0) + XP[result]
+        setPlayerLevel(levelFromXp(state.player.xp))
+        const levelUp = state.player.level > before ? ` Level up: Lv ${state.player.level}!` : ''
         if (result === 'win') {
             state.enemies = state.enemies.filter((e) => e !== state.currentEnemy)
-            setPlayerLevel(state.player.level + 1)
-            dom.score.textContent = `Victory! 🏆 Level up: Lv ${state.player.level}`
+            dom.score.textContent = `Victory! 🏆${levelUp}`
+        } else if (result === 'tie') {
+            dom.score.textContent = `It's a tie! +½ level.${levelUp}`
         }
         if (result === 'win' && !state.enemies.length) {
             dom.score.textContent = 'You cleared the arena! 🏆'
