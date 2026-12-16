@@ -2,9 +2,9 @@
 
 // ================= CONFIG =================
 const ATTACKS_PER_BATTLE = 5
-const SPEED = 0.2 // fracción del mapa por segundo
-const SIZE = 0.08 // tamaño del campeón relativo al mapa (igual que en el servidor)
-const ZOOM = 1 // se ve el mapa entero, de lado a lado
+const SPEED = 0.125 // fracción del mapa por segundo
+const SIZE = 0.05 // tamaño del campeón relativo al mapa (igual que en el servidor)
+const ZOOM = 1.6 // la arena mide 1.6 pantallas de alto; la cámara sigue a tu campeón
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
 const SEND_MS = 50 // envío de posición en multijugador
 const SPAWN_GRACE_MS = 1500
@@ -342,7 +342,7 @@ function spawnCpuEnemies() {
 }
 
 // Los enemigos aparecen lejos de vos para no chocarlos al instante
-const tooClose = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.25
+const tooClose = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.16
 
 function updateCpuEnemies(dt) {
     state.enemies.forEach((e) => {
@@ -521,9 +521,12 @@ function leaveMultiplayer() {
 
 // ================= 3. MAPA =================
 function resizeCanvas() {
-    const size = Math.min(window.innerWidth - 32, (window.innerHeight * 0.74) / Terrain.MAP_H, 980)
-    dom.canvas.width = Math.max(240, Math.floor(size))
-    dom.canvas.height = Math.round(dom.canvas.width * Terrain.MAP_H) // misma forma que el mapa
+    // la escala del mundo sale del alto disponible, así los campeones mantienen su tamaño;
+    // el ancho usa toda la ventana para ver más arena a los costados
+    const base = Math.max(240, Math.floor(Math.min(window.innerWidth - 40, (window.innerHeight * 0.74) / Terrain.MAP_H, 980)))
+    state.worldBase = base
+    dom.canvas.height = Math.round(base * Terrain.MAP_H)
+    dom.canvas.width = Math.max(240, Math.floor(Math.min(window.innerWidth - 40, base * ZOOM, 1600)))
 }
 
 function updateMapStatus() {
@@ -612,10 +615,10 @@ function drawBridge(b, { world, camX, camY }) {
 function draw() {
     const { width, height } = dom.canvas
     const p = state.player
-    const world = width * ZOOM
+    const world = (state.worldBase || width) * ZOOM
     // la cámara sigue a tu campeón sin salirse del mapa
-    const camX = clamp((p.x + p.size / 2) * world - width / 2, 0, world - width)
-    const camY = clamp((p.y + p.size / 2) * world - height / 2, 0, world * Terrain.MAP_H - height)
+    const camX = clamp((p.x + p.size / 2) * world - width / 2, 0, Math.max(0, world - width))
+    const camY = clamp((p.y + p.size / 2) * world - height / 2, 0, Math.max(0, world * Terrain.MAP_H - height))
     const view = {
         world, camX, camY,
         time: performance.now(),
