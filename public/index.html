@@ -61,27 +61,31 @@
 
         <!-- 3. Mapa -->
         <section id="see-map" class="screen" aria-labelledby="title-map">
-            <h2 id="title-map" class="game-title game-title--sm">Arena</h2>
-            <p id="map-status" class="muted" aria-live="polite"></p>
+            <!-- En la partida la pantalla queda fija: barra arriba, mapa y una línea de ayuda; sin scroll -->
+            <div class="map-bar">
+                <h2 id="title-map" class="game-title game-title--sm">Arena</h2>
+                <p id="map-status" class="muted" aria-live="polite"></p>
+                <button id="leave-button" class="btn btn-ghost btn-sm" type="button">Main menu</button>
+            </div>
             <div class="map-wrap">
                 <canvas id="map" aria-label="Game map"></canvas>
                 <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
+                <ol id="scoreboard" class="scoreboard" aria-label="Players online" hidden></ol>
+                <!-- controles chiquitos y semitransparentes sobre el mapa, abajo a la derecha -->
+                <div class="dpad" aria-label="Movement controls">
+                    <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
+                    <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
+                    <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
+                    <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
+                    <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
+                </div>
             </div>
-            <div id="lan-info" class="panel lan-info" hidden>
-                <span class="muted">Invite players on your network:</span>
+            <div id="lan-info" class="lan-info" hidden>
+                <span class="muted">Invite:</span>
                 <code id="lan-url"></code>
                 <button id="copy-link" class="btn btn-ghost btn-sm" type="button">Copy</button>
             </div>
-            <p class="hint">Move with arrow keys / WASD or the buttons below. Everyone fires on their own at the nearest rival in range. Balls fly straight, so move to dodge! When the small bar under your life is full, press <kbd>Space</kbd> (or ⚡) for your ultimate.</p>
-            <div class="dpad" aria-label="Movement controls">
-                <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
-                <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
-                <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
-                <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
-                <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
-            </div>
-            <ol id="scoreboard" class="panel scoreboard" aria-label="Players online" hidden></ol>
-            <button id="leave-button" class="btn btn-ghost btn-sm" type="button">Main menu</button>
+            <p class="hint">Arrows / WASD or the buttons on the map to move · everyone fires on their own · <kbd>Space</kbd> or ⚡ for your ultimate when its bar is full</p>
         </section>
 
     </main>
