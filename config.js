@@ -15,6 +15,15 @@ module.exports = {
 
   game: {
     champions: ['Sorceress', 'Shaman', 'Behemoth', 'Knight', 'Reaper'],
+    // Ataques de cada campeón (igual que CHAMPIONS en public/retro-arena.js)
+    championAttacks: {
+      Sorceress: ['FIRE', 'FIRE', 'FIRE', 'NATURE', 'SHADOW'],
+      Shaman: ['WATER', 'WATER', 'WATER', 'SHADOW', 'FIRE'],
+      Behemoth: ['NATURE', 'NATURE', 'NATURE', 'WATER', 'LIGHTNING'],
+      Knight: ['LIGHTNING', 'LIGHTNING', 'LIGHTNING', 'FIRE', 'WATER'],
+      Reaper: ['SHADOW', 'SHADOW', 'SHADOW', 'LIGHTNING', 'NATURE'],
+    },
+    speed: 0.35, // fracción del mapa por segundo (igual que SPEED en el cliente)
     // Ciclo de 5 elementos: cada uno vence a 2 y pierde contra 2
     beats: {
       FIRE: ['NATURE', 'SHADOW'],
