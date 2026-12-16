@@ -4,7 +4,8 @@
 const ATTACKS_PER_BATTLE = 5
 const SPEED = 0.2 // fracción del mapa por segundo
 const SIZE = 0.08 // tamaño del campeón relativo al mapa (igual que en el servidor)
-const ZOOM = 1.4 // la cámara muestra casi tres cuartos del mapa y sigue a tu campeón
+const ZOOM = 1.15 // la cámara muestra casi todo el mapa y sigue a tu campeón
+const SPRITE_ZOOM = 1.6 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
 const SEND_MS = 50 // envío de posición en multijugador
 const SPAWN_GRACE_MS = 1500
 
@@ -180,6 +181,7 @@ class Champion {
     // Sombra y aura van en el canvas (debajo); el GIF va en el DOM para que siga animado
     draw(color, view) {
         const s = this.size * view.world
+        const vs = this.scale * SPRITE_ZOOM // tamaño dibujado, relativo a la caja de colisión
         const px = this.x * view.world - view.camX
         const py = this.y * view.world - view.camY
         const cx = px + s / 2
@@ -189,8 +191,8 @@ class Champion {
         if (aura) {
             const rgb = AURA_COLORS[this.element]
             const pulse = 1 + Math.sin(view.time / 260 + this.x * 10) * 0.08
-            const r = s * this.scale * (0.55 + 0.45 * aura) * pulse // relativo al sprite dibujado
-            const cy = py + s - (s * this.scale) / 2 // centro del cuerpo dibujado
+            const r = s * vs * (0.55 + 0.45 * aura) * pulse // relativo al sprite dibujado
+            const cy = py + s - (s * vs) / 2 // centro del cuerpo dibujado
             const glow = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r)
             glow.addColorStop(0, `rgba(${rgb}, 0.55)`)
             glow.addColorStop(0.6, `rgba(${rgb}, 0.22)`)
@@ -229,7 +231,7 @@ class Champion {
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
         this.el.dataset.frame = view.frame
-        const d = s * this.scale // apoyado en los pies y centrado
+        const d = s * vs // apoyado en los pies y centrado
         const k = view.cssScale
         const img = this.el.firstChild
         img.style.width = img.style.height = `${d * k}px`
@@ -239,8 +241,8 @@ class Champion {
         const text = `${this.label} · Lv${this.level}${this.inBattle ? ' ⚔' : ''}`
         if (tag.textContent !== text) tag.textContent = text
         tag.style.color = color
-        tag.style.fontSize = `${Math.max(8, s * 0.11) * k}px`
-        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - s * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
+        tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
+        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
     }
 
     overlaps(other) {
