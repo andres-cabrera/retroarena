@@ -62,6 +62,7 @@ function createServer() {
       if (!playerId) return;
 
       if (msg.type === 'move') return game.move(playerId, msg);
+      if (msg.type === 'ultimate') return game.ultimate(playerId);
     });
 
     ws.on('close', () => {

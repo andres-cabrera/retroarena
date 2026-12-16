@@ -449,6 +449,47 @@ input:focus-visible + .champion-card {
     background: #ff4b3a;
 }
 
+.ult-bar {
+    width: 6em;
+    height: 0.38em;
+    min-height: 3px;
+    margin-top: 2px;
+    padding: 1px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+}
+
+.ult-bar > div {
+    height: 100%;
+    width: 0;
+    border-radius: 2px;
+    background: #6fb8ff;
+}
+
+.ult-bar.is-ready > div {
+    background: #fff26b;
+    box-shadow: 0 0 6px #fff26b;
+    animation: ult-ready 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes ult-ready {
+    to { filter: brightness(1.6); }
+}
+
+.dpad-btn.dpad-ult {
+    grid-column: 3;
+    grid-row: 1;
+    background:
+        linear-gradient(to top, rgba(111, 184, 255, 0.5) var(--charge, 0%), transparent var(--charge, 0%)),
+        linear-gradient(180deg, #3b1d24, #22090f);
+}
+
+.dpad-btn.dpad-ult.is-ready {
+    background: rgba(255, 242, 107, 0.35);
+    box-shadow: 0 0 12px rgba(255, 242, 107, 0.8);
+}
+
 .dpad {
     display: grid;
     grid-template-columns: repeat(3, 64px);

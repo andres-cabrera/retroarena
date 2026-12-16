@@ -24,13 +24,15 @@
         Reaper: 'SHADOW',
     }
 
+    const MAX_LEVEL = 40
     const BASE_HP = 100 // vida en nivel 1
-    const HP_PER_LEVEL = 15 // vida extra por cada nivel
-    const SHOT_EVERY_MS = 1000 // un disparo por segundo
+    const HP_PER_LEVEL = 7 // vida extra por cada nivel (nivel 40 = 373)
+    const SHOT_EVERY_MS = 2000 // en nivel 1 dispara cada 2 s...
+    const SHOT_EVERY_MS_MAX_LEVEL = 800 // ...y en nivel 40 cada 0,8 s
     const BASE_DAMAGE = 12
     const ADVANTAGE = 1.5 // tu elemento vence al del rival
     const DISADVANTAGE = 0.5 // el elemento del rival vence al tuyo
-    const LEVEL_BONUS = 0.1 // +10% de daño por cada nivel por encima del 1
+    const LEVEL_BONUS = 0.05 // +5% de daño por cada nivel por encima del 1 (nivel 40 = x2,95)
     const PROJECTILE_SPEED = 0.32 // fracción del mapa por segundo
     const ATTACK_RANGE = 0.3 // solo dispara si hay un rival a esta distancia (media pantalla, aprox.)
     const PROJECTILE_RANGE = 0.4 // distancia que recorre la bola antes de apagarse
@@ -39,14 +41,31 @@
     const SHIELD_MS = 1500 // invulnerable al reaparecer
     const REGEN_DELAY_MS = 3500 // tiempo sin recibir daño antes de empezar a curarse
     const REGEN_PER_SECOND = 0.03 // se recupera el 3% de la vida máxima por segundo
+    // Ultimate (tecla Espacio): una ráfaga de bolas en todas direcciones
+    const ULTIMATE_COOLDOWN_MS = 15000 // se recarga en 15 s
+    const ULTIMATE_FIRST_MS = 5000 // al empezar la partida está listo a los 5 s
+    const ULTIMATE_BALLS = 12 // una bola cada 30 grados
+    const ULTIMATE_POWER = 1.5 // cada bola hace 1,5 veces el daño de una normal
+    const ULTIMATE_RANGE = 0.45 // llegan un poco más lejos que las normales
+    const ULTIMATE_RADIUS = 0.013 // y son más grandes
+    const ULTIMATE_CPU_RANGE = 0.18 // la CPU la usa cuando tiene un rival así de cerca
 
-    /** Vida máxima según el nivel: 100 en nivel 1, +15 por nivel (nivel 5 = 160). */
+    const clampLevel = (level) => Math.min(MAX_LEVEL, Math.max(1, Math.floor(level || 1)))
+
+    /** Vida máxima según el nivel: 100 en nivel 1, +7 por nivel (nivel 10 = 163, nivel 40 = 373). */
     function maxHp(level) {
-        return BASE_HP + HP_PER_LEVEL * (Math.max(1, level || 1) - 1)
+        return BASE_HP + HP_PER_LEVEL * (clampLevel(level) - 1)
+    }
+
+    /** Cada cuánto dispara el ataque principal: 2 s en nivel 1, baja parejo hasta 0,8 s en nivel 40. */
+    function shotEveryMs(level) {
+        const t = (clampLevel(level) - 1) / (MAX_LEVEL - 1)
+        return Math.round(SHOT_EVERY_MS - (SHOT_EVERY_MS - SHOT_EVERY_MS_MAX_LEVEL) * t)
     }
 
     /** Al subir de nivel crece la vida máxima y se suma esa diferencia a la vida actual. */
     function levelUp(c, newLevel) {
+        newLevel = clampLevel(newLevel)
         const gain = maxHp(newLevel) - maxHp(c.level)
         c.level = newLevel
         c.maxHp = maxHp(newLevel)
@@ -60,9 +79,9 @@
         return 1
     }
 
-    function damage(attacker, defender, attackerLevel) {
-        const level = Math.max(1, attackerLevel || 1)
-        return Math.round(BASE_DAMAGE * multiplier(attacker, defender) * (1 + LEVEL_BONUS * (level - 1)))
+    function damage(attacker, defender, attackerLevel, power = 1) {
+        const level = clampLevel(attackerLevel)
+        return Math.round(BASE_DAMAGE * multiplier(attacker, defender) * (1 + LEVEL_BONUS * (level - 1)) * power)
     }
 
     /** Centro del cuerpo del campeón (desde ahí sale la bola). */
@@ -91,9 +110,9 @@
     }
 
     /** Crea una bola desde el campeón hacia el ángulo dado (radianes). */
-    function fire(shooter, angle, id) {
+    function fire(shooter, angle, id, ultimate = false) {
         const from = bodyCenter(shooter)
-        return {
+        const p = {
             id,
             owner: shooter.id,
             element: shooter.element,
@@ -104,11 +123,45 @@
             vy: Math.sin(angle) * PROJECTILE_SPEED,
             traveled: 0,
         }
+        if (ultimate) {
+            p.big = true
+            p.power = ULTIMATE_POWER
+            p.range = ULTIMATE_RANGE
+            p.radius = ULTIMATE_RADIUS
+        }
+        return p
+    }
+
+    const canUltimate = (c, now) => !c.dead && now >= (c.nextUltimateAt || 0)
+
+    /**
+     * Ultimate: si está cargado, lanza ULTIMATE_BALLS bolas en círculo y reinicia la recarga.
+     * @returns {object[]|null} las bolas nuevas (ids desde firstId), o null si todavía no está listo
+     */
+    function ultimate(shooter, now, firstId) {
+        if (!canUltimate(shooter, now)) return null
+        shooter.nextUltimateAt = now + ULTIMATE_COOLDOWN_MS
+        const turn = (Math.PI * 2) / ULTIMATE_BALLS
+        const offset = Math.random() * turn // cada ráfaga sale un poco girada
+        const balls = []
+        for (let i = 0; i < ULTIMATE_BALLS; i++) balls.push(fire(shooter, offset + i * turn, firstId + i, true))
+        return balls
+    }
+
+    /** La CPU tira su ultimate cuando está cargado y tiene un rival cerca. */
+    function cpuWantsUltimate(c, champions, now) {
+        if (!canUltimate(c, now)) return false
+        const from = bodyCenter(c)
+        return champions.some((o) => {
+            if (o.id === c.id || !canBeHit(o, now)) return false
+            const to = bodyCenter(o)
+            return Math.hypot(to.x - from.x, to.y - from.y) <= ULTIMATE_CPU_RANGE
+        })
     }
 
     // El sprite se dibuja más alto que la caja de los pies, así que el cuerpo que recibe golpes sube un poco
     function hits(p, c) {
-        const r = PROJECTILE_RADIUS
+        const r = p.radius || PROJECTILE_RADIUS
         return (
             p.x + r > c.x + c.size * 0.1 &&
             p.x - r < c.x + c.size * 0.9 &&
@@ -138,13 +191,13 @@
             p.x += p.vx * dt
             p.y += p.vy * dt
             p.traveled += PROJECTILE_SPEED * dt
-            if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > mapH || p.traveled > PROJECTILE_RANGE) continue
+            if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > mapH || p.traveled > (p.range || PROJECTILE_RANGE)) continue
             const target = champions.find((c) => c.id !== p.owner && canBeHit(c, now) && hits(p, c))
             if (!target) {
                 keep.push(p)
                 continue
             }
-            const dmg = damage(p.element, target.element, p.level)
+            const dmg = damage(p.element, target.element, p.level, p.power || 1)
             target.hp = Math.max(0, target.hp - dmg)
             target.lastHitAt = now
             const killed = target.hp === 0
@@ -157,9 +210,11 @@
     return {
         BEATS,
         CHAMPION_ELEMENT,
+        MAX_LEVEL,
         BASE_HP,
         HP_PER_LEVEL,
         SHOT_EVERY_MS,
+        SHOT_EVERY_MS_MAX_LEVEL,
         BASE_DAMAGE,
         ADVANTAGE,
         DISADVANTAGE,
@@ -172,12 +227,24 @@
         SHIELD_MS,
         REGEN_DELAY_MS,
         REGEN_PER_SECOND,
+        ULTIMATE_COOLDOWN_MS,
+        ULTIMATE_FIRST_MS,
+        ULTIMATE_BALLS,
+        ULTIMATE_POWER,
+        ULTIMATE_RANGE,
+        ULTIMATE_RADIUS,
+        ULTIMATE_CPU_RANGE,
+        clampLevel,
         maxHp,
+        shotEveryMs,
         levelUp,
         multiplier,
         damage,
         aim,
         fire,
+        ultimate,
+        canUltimate,
+        cpuWantsUltimate,
         hits,
         step,
         regen,

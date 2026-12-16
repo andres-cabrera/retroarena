@@ -18,12 +18,13 @@ npm test         # tests
 ## Cómo jugar
 
 **Controles:** flechas / WASD o la cruceta en pantalla.
-**Combate en tiempo real:** cada campeón dispara solo, una vez por segundo, una bola de su elemento al rival más cercano, siempre que haya uno a tiro (a 0,3 del ancho del mapa, más o menos media pantalla). Si no hay nadie cerca, no dispara. La bola apunta adonde estaba el rival al disparar y sigue recta, así que moverse la esquiva. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
-**Vida:** 100 en nivel 1 y +15 por nivel (nivel 5 = 160). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
+**Combate en tiempo real:** cada campeón dispara solo una bola de su elemento al rival más cercano, siempre que haya uno a tiro. En nivel 1 dispara cada 2 s y se acelera parejo con cada nivel hasta 0,8 s en el nivel 40 (nivel 10 ≈ 1,7 s, nivel 20 ≈ 1,4 s). Tiene que haber un rival a 0,3 del ancho del mapa, más o menos media pantalla). Si no hay nadie cerca, no dispara. La bola apunta adonde estaba el rival al disparar y sigue recta, así que moverse la esquiva. Las bolas vuelan sobre la lava y dañan a cualquier otro campeón que toquen. Hay que moverse para esquivarlas.
+**Vida:** 100 en nivel 1 y +7 por nivel (nivel 10 = 163, nivel 20 = 233, nivel 40 = 373). Una barra bajo el nombre muestra la vida. Quien llega a 0 queda eliminado y reaparece a los 3 s con la vida llena y 1,5 s de escudo.
 **Regeneración:** tras 3,5 s sin recibir daño, la vida se recupera lento: un 3% de la vida máxima por segundo (unos 33 s de 0 a lleno).
-**Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +10% por cada nivel por encima del 1.
+**Daño:** 12 por bola; ×1,5 si tu elemento vence al del rival, ×0,5 si el suyo vence al tuyo, y +5% por cada nivel por encima del 1 (nivel 40 = ×2,95, unos 35 de daño neutro).
+**Ultimate (Espacio o botón ⚡):** una barrita debajo de la vida se carga en 15 s (la primera vez, a los 5 s). Cuando está llena, Espacio lanza 12 bolas grandes en todas direcciones, cada una con 1,5 veces el daño normal y algo más de alcance. La CPU lo usa cuando tiene a alguien cerca. En la arena, Espacio no mueve la página.
 **Arena:** la lava no se puede cruzar; se camina por la piedra, las rocas y los puentes. La arena es mucho más grande que la pantalla: la vista usa todo el ancho de la ventana y la cámara sigue a tu campeón.
-**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan. Desde el nivel 2 el campeón tiene un aura de su elemento, más grande con cada nivel.
+**Niveles:** todos empiezan en nivel 1 y suben uno por cada rival que eliminan, hasta el nivel 40. Desde el nivel 2 el campeón tiene un aura de energía de su elemento (llamas que suben y titilan alrededor del cuerpo) que crece de a poco hasta el nivel 40.
 
 ### Campeones y elementos
 
@@ -85,6 +86,7 @@ Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca 
 |-----------|---------|-------------|
 | cliente → servidor | `{type:"join", name, champion}` | Entrar a la arena |
 | cliente → servidor | `{type:"move", x, y}` | Posición propia (normalizada 0–1) |
+| cliente → servidor | `{type:"ultimate"}` | Pide el ultimate; el servidor lo lanza solo si está cargado |
 | servidor → cliente | `welcome` | Tu id, posición inicial y jugadores |
 | servidor → cliente | `state` | Jugadores (con vida) y bolas en vuelo, 20 veces por segundo |
 | servidor → cliente | `kill`, `eliminated`, `respawn` | Eliminaste a alguien, te eliminaron, reapareciste |

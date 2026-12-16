@@ -126,16 +126,68 @@ test('damage follows the elements: more with advantage, less with disadvantage',
   assert.equal(Combat.damage('FIRE', 'WATER', 1), 6, 'water beats fire: x0.5');
   assert.equal(Combat.damage('FIRE', 'LIGHTNING', 1), 6, 'lightning beats fire: x0.5');
   assert.equal(Combat.damage('FIRE', 'FIRE', 1), 12, 'same element: neutral');
-  assert.equal(Combat.damage('FIRE', 'NATURE', 3), 22, '+10% per level above 1');
+  assert.equal(Combat.damage('FIRE', 'NATURE', 3), 20, '+5% per level above 1');
+  assert.equal(Combat.damage('FIRE', 'FIRE', 40), 35, 'level 40: x2.95');
+  assert.equal(Combat.damage('FIRE', 'FIRE', 99), 35, 'nothing above level 40');
+});
+
+test('the main attack starts every 2 s and gets faster with each level, up to level 40', () => {
+  assert.equal(Combat.shotEveryMs(1), 2000);
+  assert.equal(Combat.shotEveryMs(40), 800);
+  assert.equal(Combat.shotEveryMs(99), 800, 'capped at level 40');
+  for (let l = 2; l <= 40; l++) assert.ok(Combat.shotEveryMs(l) < Combat.shotEveryMs(l - 1), `faster at ${l}`);
 });
 
 test('life grows with the level', () => {
   assert.equal(Combat.maxHp(1), 100);
-  assert.equal(Combat.maxHp(2), 115);
-  assert.equal(Combat.maxHp(5), 160);
+  assert.equal(Combat.maxHp(2), 107);
+  assert.equal(Combat.maxHp(40), 373);
+  assert.equal(Combat.maxHp(41), 373, 'max level is 40');
   const c = { level: 1, hp: 40, maxHp: 100, dead: false };
   Combat.levelUp(c, 2);
-  assert.deepEqual([c.level, c.hp, c.maxHp], [2, 55, 115], 'level up adds the extra life');
+  assert.deepEqual([c.level, c.hp, c.maxHp], [2, 47, 107], 'level up adds the extra life');
+  Combat.levelUp(c, 45);
+  assert.equal(c.level, 40, 'never above 40');
+});
+
+test('ultimate: 12 big balls in every direction, 1.5x damage, then 15 s to recharge', () => {
+  const me = champ('me', 'FIRE', 0.5, 0.3, { nextUltimateAt: 0 });
+  assert.ok(Combat.canUltimate(me, 0));
+  const balls = Combat.ultimate(me, 1000, 10);
+  assert.equal(balls.length, 12);
+  assert.deepEqual(balls.map((b) => b.id), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  const angles = balls.map((b) => Math.atan2(b.vy, b.vx)).sort((a, b) => a - b);
+  for (let i = 1; i < angles.length; i++) assert.ok(Math.abs(angles[i] - angles[i - 1] - Math.PI / 6) < 1e-9, 'every 30 degrees');
+  assert.equal(Combat.ultimate(me, 1000 + Combat.ULTIMATE_COOLDOWN_MS - 1, 30), null, 'still recharging');
+  assert.ok(Combat.ultimate(me, 1000 + Combat.ULTIMATE_COOLDOWN_MS, 30), 'ready again after 15 s');
+
+  const target = champ('t', 'FIRE', 0.62, 0.3);
+  const ball = Combat.fire(me, 0, 1, true);
+  let list = [ball];
+  for (let i = 0; i < 40 && list.length; i++) ({ projectiles: list } = Combat.step(list, [me, target], 0.05, 0, Terrain.MAP_H));
+  assert.equal(target.hp, 100 - 18, 'neutral ultimate ball: 12 x 1.5');
+
+  // la CPU lo usa solo con un rival cerca
+  const cpu = champ('cpu', 'WATER', 0.5, 0.3, { nextUltimateAt: 0 });
+  assert.equal(Combat.cpuWantsUltimate(cpu, [cpu, champ('far', 'FIRE', 0.9, 0.3)], 0), false);
+  assert.equal(Combat.cpuWantsUltimate(cpu, [cpu, champ('near', 'FIRE', 0.6, 0.3)], 0), true);
+});
+
+test('server: the ultimate is decided by the server and respects the recharge', () => {
+  let now = 1000;
+  const game = new Game(() => {}, () => now);
+  const { player: a } = game.join({ champion: 'Knight' });
+  assert.equal(game.ultimate(a.id), null, 'not charged at the start');
+  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_FIRST_MS);
+  now += Combat.ULTIMATE_FIRST_MS;
+  assert.equal(game.ultimate(a.id).length, 12);
+  assert.equal(game.projectiles.length, 12);
+  assert.ok(game.projectilesSnapshot().every((p) => p.big && p.element === 'LIGHTNING'));
+  assert.equal(game.ultimate(a.id), null, 'spamming Space does nothing');
+  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_COOLDOWN_MS);
+  a.dead = true;
+  now += Combat.ULTIMATE_COOLDOWN_MS;
+  assert.equal(game.ultimate(a.id), null, 'not while dead');
 });
 
 const champ = (id, element, x, y, extra = {}) => ({
@@ -212,7 +264,7 @@ test('balls fly straight: a target that moves away dodges them', () => {
   assert.deepEqual([vx, vy], [again.vx, again.vy], 'direction fixed at firing time');
 });
 
-test('server: champions fire once per second only at a rival in range', () => {
+test('server: champions fire on their own only at a rival in range, every 2 s at level 1', () => {
   let now = 1000;
   const game = new Game(() => {}, () => now);
   const { player: a } = game.join({ champion: 'Knight' });
@@ -232,7 +284,7 @@ test('server: champions fire once per second only at a rival in range', () => {
   assert.ok(ball.vx > 0 && Math.abs(ball.vy) < 1e-9, 'aimed at the rival');
   now += 100;
   game.update();
-  assert.equal(game.projectiles.filter((p) => p.owner === a.id).length, 1, 'not before the next second');
+  assert.equal(game.projectiles.filter((p) => p.owner === a.id).length, 1, 'not before the next shot');
 });
 
 test('server: a kill gives the killer one level, the victim respawns with full life', () => {
@@ -251,7 +303,7 @@ test('server: a kill gives the killer one level, the victim respawns with full l
   }
   assert.ok(b.dead, 'Beto is eliminated');
   assert.equal(a.level, 2, 'Ana goes up one level');
-  assert.equal(a.maxHp, 115);
+  assert.equal(a.maxHp, 107);
   assert.equal(a.wins, 1);
   assert.equal(sent.find((s) => s.id === a.id && s.msg.type === 'kill').msg.level, 2);
   assert.equal(sent.find((s) => s.id === b.id && s.msg.type === 'eliminated').msg.by, 'Ana');

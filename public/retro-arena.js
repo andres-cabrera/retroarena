@@ -42,6 +42,7 @@ const dom = {
     selectError: $('select-error'),
     mapTitle: $('title-map'),
     mapStatus: $('map-status'),
+    ultimateButton: $('ultimate-button'),
     lanInfo: $('lan-info'),
     lanUrl: $('lan-url'),
     copyLink: $('copy-link'),
@@ -64,6 +65,7 @@ const state = {
     projectiles: [], // bolas en vuelo
     projectilesAt: 0, // multi: cuándo llegaron del servidor (para extrapolar)
     nextProjectileId: 1,
+    bursts: [], // ondas del ultimate
     kills: 0,
     // multijugador
     ws: null,
@@ -103,8 +105,8 @@ const AURA_COLORS = {
     SHADOW: '178, 107, 255',
 }
 
-/** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece de a poco hasta el nivel 12. */
-const auraScale = (level) => (level < 2 ? 0 : 1 + Math.min(level - 2, 10) * 0.18)
+/** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece parejo hasta 2,9 en el nivel 40 (el máximo). */
+const auraScale = (level) => (level < 2 ? 0 : 1 + (Math.min(level, Combat.MAX_LEVEL) - 2) * 0.05)
 
 /**
  * Aura de energía que envuelve al campeón: llamas que suben desde los pies y titilan.
@@ -166,7 +168,7 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
 
 // Experiencia: eliminar a un rival da 2 puntos; un nivel cada 2 puntos (igual que el servidor)
 const XP = { kill: 2 }
-const levelFromXp = (xp) => 1 + Math.floor(xp / 2)
+const levelFromXp = (xp) => Combat.clampLevel(1 + Math.floor(xp / XP.kill))
 
 class Champion {
     constructor(name, { id = null, label = name, x, y, level = 1 } = {}) {
@@ -190,6 +192,7 @@ class Champion {
         this.respawnAt = 0
         this.shieldUntil = 0
         this.nextShotAt = 0
+        this.nextUltimateAt = 0
         this.seed = Math.random() * 10 // para que las auras no titilen todas iguales
         this.el = null
     }
@@ -243,7 +246,10 @@ class Champion {
             const bar = document.createElement('div')
             bar.className = 'hp-bar'
             bar.appendChild(document.createElement('div'))
-            tag.append(label, bar)
+            const ult = document.createElement('div') // carga del ultimate, debajo de la vida
+            ult.className = 'ult-bar'
+            ult.appendChild(document.createElement('div'))
+            tag.append(label, bar, ult)
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
@@ -257,7 +263,7 @@ class Champion {
         const shielded = (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
-        const [label, bar] = tag.children
+        const [label, bar, ult] = tag.children
         const text = `${this.label} · Lv${this.level}`
         if (label.textContent !== text) label.textContent = text
         label.style.color = color
@@ -266,6 +272,10 @@ class Champion {
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
         bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
+        // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (Espacio)
+        const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / Combat.ULTIMATE_COOLDOWN_MS, 0, 1)
+        ult.firstChild.style.width = `${charge * 100}%`
+        ult.classList.toggle('is-ready', charge >= 1)
         tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
     }
 
@@ -347,6 +357,7 @@ function startSinglePlayer() {
     for (const c of [state.player, ...state.enemies]) {
         c.shieldUntil = now + Combat.SHIELD_MS
         c.nextShotAt = now + Math.random() * Combat.SHOT_EVERY_MS // no disparan todos a la vez
+        c.nextUltimateAt = now + Combat.ULTIMATE_FIRST_MS + (c === state.player ? 0 : Math.random() * 4000)
     }
     dom.mapTitle.textContent = 'Survive the arena'
     dom.lanInfo.hidden = true
@@ -410,7 +421,7 @@ function updateSingleCombat(now, dt) {
                 c.maxHp = Combat.maxHp(c.level)
                 c.hp = c.maxHp
                 c.shieldUntil = now + Combat.SHIELD_MS
-                c.nextShotAt = now + Combat.SHOT_EVERY_MS
+                c.nextShotAt = now + Combat.shotEveryMs(c.level)
                 if (c === state.player) updateMapStatus()
             }
             continue
@@ -421,9 +432,11 @@ function updateSingleCombat(now, dt) {
             const angle = Combat.aim(c, all, now)
             if (angle !== null) {
                 state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++))
-                c.nextShotAt = now + Combat.SHOT_EVERY_MS
+                c.nextShotAt = now + Combat.shotEveryMs(c.level)
             }
         }
+        // la CPU tira su ultimate cuando está cargado y tiene a alguien cerca
+        if (c !== state.player && Combat.cpuWantsUltimate(c, all, now)) castUltimate(c, now)
     }
 
     const res = Combat.step(state.projectiles, all, dt, now, Terrain.MAP_H)
@@ -448,6 +461,30 @@ function updateSingleCombat(now, dt) {
             showMapMessage(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`)
         }
     }
+}
+
+/** Lanza la ráfaga del ultimate si está cargado (en un jugador lo calcula el navegador). */
+function castUltimate(c, now) {
+    const balls = Combat.ultimate(c, now, state.nextProjectileId)
+    if (!balls) return false
+    state.nextProjectileId += balls.length
+    state.projectiles.push(...balls)
+    state.bursts.push({ id: c.id, element: c.element, at: now })
+    return true
+}
+
+/** Tecla Espacio o botón ⚡: tu ultimate. En multijugador lo pide al servidor, que decide. */
+function useUltimate() {
+    const p = state.player
+    const now = performance.now()
+    if (!p || !Combat.canUltimate(p, now)) return
+    if (state.mode === 'single') {
+        castUltimate(p, now)
+        return
+    }
+    wsSend({ type: 'ultimate' })
+    p.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // el próximo estado del servidor lo corrige
+    state.bursts.push({ id: p.id, element: p.element, at: now })
 }
 
 // ================= 2B. MULTIJUGADOR (LAN, WebSocket) =================
@@ -574,6 +611,7 @@ function applyServerStats(champ, p) {
     if (typeof p.maxHp === 'number') champ.maxHp = p.maxHp
     champ.dead = Boolean(p.dead)
     champ.shielded = Boolean(p.shielded)
+    if (typeof p.ultimateIn === 'number') champ.nextUltimateAt = performance.now() + p.ultimateIn
 }
 
 function renderScoreboard(players) {
@@ -688,14 +726,48 @@ function gameLoop(now) {
 
     draw()
     updateMapStatus()
+    updateUltimateButton(now)
     state.rafId = requestAnimationFrame(gameLoop)
 }
 
-// Bolas de energía del color de cada elemento, con estela
+// Botón ⚡ (para el celular): se ve cargando y se ilumina cuando está listo
+function updateUltimateButton(now) {
+    const p = state.player
+    const charge = p ? clamp(1 - ((p.nextUltimateAt || 0) - now) / Combat.ULTIMATE_COOLDOWN_MS, 0, 1) : 0
+    const pct = `${Math.round(charge * 100)}%`
+    if (dom.ultimateButton.style.getPropertyValue('--charge') !== pct) dom.ultimateButton.style.setProperty('--charge', pct)
+    dom.ultimateButton.classList.toggle('is-ready', charge >= 1 && !p.dead)
+}
+
+// Onda de energía que sale del campeón al tirar el ultimate
+function drawBursts({ world, camX, camY, time }) {
+    const all = [state.player, ...state.enemies]
+    state.bursts = state.bursts.filter((b) => time - b.at < 450)
+    for (const b of state.bursts) {
+        const c = all.find((x) => x && x.id === b.id)
+        if (!c) continue
+        const t = (time - b.at) / 450
+        const x = (c.x + c.size / 2) * world - camX
+        const y = (c.y + c.size * 0.2) * world - camY
+        const rgb = AURA_COLORS[b.element] || '255, 255, 255'
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = `rgba(${rgb}, ${0.9 * (1 - t)})`
+        ctx.lineWidth = Math.max(2, world * 0.012 * (1 - t))
+        ctx.beginPath()
+        ctx.arc(x, y, world * (0.02 + 0.12 * t), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+    }
+}
+
+// Bolas de energía del color de cada elemento, con estela (las del ultimate son más grandes)
 function drawProjectiles({ world, camX, camY }) {
     const ahead = state.mode === 'multi' ? Math.min((performance.now() - state.projectilesAt) / 1000, 0.1) : 0
-    const r = Math.max(3, Combat.PROJECTILE_RADIUS * world)
+    const small = Math.max(3, Combat.PROJECTILE_RADIUS * world)
+    const big = Math.max(4, Combat.ULTIMATE_RADIUS * world)
     for (const pr of state.projectiles) {
+        const r = pr.big ? big : small
         const x = (pr.x + pr.vx * ahead) * world - camX
         const y = (pr.y + pr.vy * ahead) * world - camY
         if (x < -40 || y < -40 || x > dom.canvas.width + 40 || y > dom.canvas.height + 40) continue
@@ -770,6 +842,7 @@ function draw() {
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)
+    drawBursts(view)
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()
@@ -784,20 +857,36 @@ const KEY_DIRS = {
     ArrowRight: 'right', d: 'right', D: 'right',
 }
 
+const isSpace = (e) => e.code === 'Space' || e.key === ' '
+const inArena = () => Boolean(state.rafId) && screens.map.classList.contains('is-active')
+
 function setupControls() {
     window.addEventListener('keydown', (e) => {
+        // Espacio en la arena: ultimate, sin bajar la página ni "apretar" el botón que tenga el foco
+        if (isSpace(e) && inArena() && e.target !== dom.nameInput) {
+            e.preventDefault()
+            if (!e.repeat) useUltimate()
+            return
+        }
         const dir = KEY_DIRS[e.key]
         if (!dir || !state.rafId || e.target === dom.nameInput) return
         e.preventDefault()
         state.pressed.add(dir)
     })
     window.addEventListener('keyup', (e) => {
+        if (isSpace(e) && inArena() && e.target !== dom.nameInput) e.preventDefault()
         const dir = KEY_DIRS[e.key]
         if (dir) state.pressed.delete(dir)
     })
     window.addEventListener('blur', () => state.pressed.clear())
 
-    document.querySelectorAll('.dpad-btn').forEach((btn) => {
+    dom.ultimateButton.addEventListener('pointerdown', (e) => {
+        e.preventDefault() // no toma el foco, así Espacio sigue siendo el ultimate
+        useUltimate()
+    })
+    dom.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault())
+
+    document.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
         const dir = btn.dataset.dir
         const release = () => { state.pressed.delete(dir); btn.classList.remove('is-pressed') }
         btn.addEventListener('pointerdown', (e) => {
