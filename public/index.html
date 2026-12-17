@@ -9,16 +9,20 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797476100" />
-    <script src="./terrain.js?v=1797476100" defer></script>
-    <script src="./arena-art.js?v=1797476100" defer></script>
-    <script src="./combat.js?v=1797476100" defer></script>
-    <script src="./retro-arena.js?v=1797476100" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797477000" />
+    <script src="./terrain.js?v=1797477000" defer></script>
+    <script src="./arena-art.js?v=1797477000" defer></script>
+    <script src="./audio.js?v=1797477000" defer></script>
+    <script src="./combat.js?v=1797477000" defer></script>
+    <script src="./retro-arena.js?v=1797477000" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
     <canvas id="bg-arena" class="bg-arena" aria-hidden="true"></canvas>
     <div class="bg-overlay" aria-hidden="true"></div>
+
+    <!-- sonido sí / no (tecla M); se recuerda entre visitas -->
+    <button id="sound-button" class="sound-button" type="button" aria-label="Sound on or off (M)" aria-pressed="true">🔊</button>
 
     <main class="app">
         <!-- 0. Modo de juego -->
@@ -74,7 +78,8 @@
                     <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                     <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
                     <span id="element-button" class="dpad-btn dpad-elem" role="img" aria-label="Your element and orb buff">✨</span>
-                    <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
+                    <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (F)">⚡</button>
+                    <button id="parry-button" class="dpad-btn dpad-parry" type="button" aria-label="Parry (Space)">🛡️</button>
                     <button id="roll-button" class="dpad-btn dpad-roll" type="button" aria-label="Roll (Shift)">🌀</button>
                 </div>
             </div>
@@ -83,7 +88,7 @@
                 <div id="xp-fill" class="xp-fill"></div>
                 <span id="xp-text" class="xp-text"></span>
             </div>
-            <p class="hint">Arrows / WASD to move · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · orbs: +50% damage for 12 s · 🔥›🌿›⚡›💧›🔥 +50% · match the arena for +20%</p>
+            <p class="hint">Arrows / WASD to move · <kbd>F</kbd> or ⚡ ultimate · <kbd>Space</kbd> or 🛡️ parry · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · orbs: +50% damage for 12 s · 🔥›🌿›⚡›💧›🔥 +50% · match the arena for +20%</p>
         </section>
 
     </main>

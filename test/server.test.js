@@ -423,7 +423,7 @@ test('gear: each level up pauses Play and offers 3 pieces with different element
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   // la regla del elemento del equipo, aislada del cliente
   const fn = CLIENT.slice(CLIENT.indexOf('function gearElementOf'), CLIENT.indexOf('/** 3 piezas'));
   const gearElementOf = new Function('KNIGHT', `${fn}; return gearElementOf`)({ element: 'HOLY' });
@@ -439,4 +439,28 @@ test('buff orbs: +50% damage for 12 s, shots take the orb element and the aura s
   assert.match(CLIENT, /state\.waves && this === state\.player \? 0/, 'no aura in Play without a buff');
   assert.equal(Combat.ADVANTAGE, 1.5);
   assert.equal(Combat.DISADVANTAGE, 0.75);
+});
+
+test('sound: calm music and effects made with Web Audio, starting on the first interaction, with a remembered mute', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  assert.match(html, /<script src="\.\/audio\.js[^"]*" defer><\/script>/);
+  assert.match(html, /id="sound-button"/);
+  assert.match(audio, /localStorage\?\.setItem\(KEY/, 'mute is remembered');
+  assert.match(audio, /addEventListener\?\.\('pointerdown', first, true\)/, 'starts on the first interaction');
+  assert.doesNotMatch(audio, /new Audio\(|\.mp3|\.ogg|\.wav/, 'no third-party audio files');
+  for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
+  assert.match(CLIENT, /sound\?\.step\(\)/);
+  assert.match(CLIENT, /if \(c === state\.player\) sound\?\.shot\(/);
+});
+
+test('controls: F is the ultimate, Space is the parry (0.25 s window, 10 s to 4 s cooldown like the roll)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /id="parry-button"/);
+  assert.match(html, /<kbd>F<\/kbd> or ⚡ ultimate/);
+  assert.match(CLIENT, /if \(!e\.repeat\) parry\(\)/);
+  assert.match(CLIENT, /e\.key === 'f' \|\| e\.key === 'F'\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
+  assert.match(CLIENT, /const PARRY = \{ ms: 250,/);
+  assert.match(CLIENT, /const parryCooldown = \(level\) => rollCooldown\(level\)/);
+  assert.match(CLIENT, /className = 'roll-bar parry-bar'/);
 });

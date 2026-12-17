@@ -60,6 +60,14 @@ const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (DEMO.maxLevel - 1), 0, 1)
     return Math.round(ROLL.cooldownMs[0] - (ROLL.cooldownMs[0] - ROLL.cooldownMs[1]) * t)
 }
+// Sonido (public/audio.js): música tranquila y efectos generados con Web Audio. Si no está, todo sigue sin sonido.
+const sound = typeof Sound !== 'undefined' ? Sound : null
+// Parry (Espacio o el botón 🛡️): 0,25 s en los que una bola enemiga que te llega se devuelve al enemigo más
+// cercano, con +50% de daño. Recarga igual que la rodada: 10 s en el nivel 1, baja parejo hasta 4 s en el 10,
+// con una barrita celeste debajo de la amarilla de la rodada.
+const PARRY = { ms: 250, reach: 0.075, power: 1.5, hitstopMs: 70, fxMs: 450 }
+const parryCooldown = (level) => rollCooldown(level)
+const STEP_MS = 300 // un paso cada 0,3 s mientras camina (dos por vuelta de la animación de correr)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
     const a = [...list]
@@ -130,6 +138,7 @@ const dom = {
     gearCards: $('gear-pick-cards'),
     gearBar: $('gear-bar'),
     rollButton: $('roll-button'),
+    parryButton: $('parry-button'),
     leaveButton: $('leave-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
@@ -590,7 +599,10 @@ class Champion {
             const rollBar = document.createElement('div') // recarga de la rodada, debajo del ultimate
             rollBar.className = 'roll-bar'
             rollBar.appendChild(document.createElement('div'))
-            tag.append(label, bar, ult, rollBar)
+            const parryBar = document.createElement('div') // recarga del parry, debajo de la rodada (celeste)
+            parryBar.className = 'roll-bar parry-bar'
+            parryBar.appendChild(document.createElement('div'))
+            tag.append(label, bar, ult, rollBar, parryBar)
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
@@ -621,7 +633,7 @@ class Champion {
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
         tag.hidden = this.dead
-        const [label, bar, ult, rollBar] = tag.children
+        const [label, bar, ult, rollBar, parryBar] = tag.children
         const mine = state.waves && ELEMENTS[this.element] ? ` · ${ELEMENTS[this.element].icon}` : ''
         const buffed = buff ? ` · ${ELEMENTS[buff.element].icon}+${BUFF_PCT}%` : ''
         const text = `${this.label} · Lv${this.level}${mine}${buffed}${hasArenaBonus(this) ? ` · +${BONUS_PCT}%` : ''}`
@@ -632,7 +644,7 @@ class Champion {
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
         bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
-        // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (Espacio)
+        // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / Combat.ULTIMATE_COOLDOWN_MS, 0, 1)
         ult.firstChild.style.width = `${charge * 100}%`
         ult.classList.toggle('is-ready', charge >= 1)
@@ -642,6 +654,12 @@ class Champion {
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
         rollBar.firstChild.style.width = `${rollCharge * 100}%`
         rollBar.classList.toggle('is-ready', rollCharge >= 1)
+        // barrita celeste del parry, igual que la de la rodada
+        parryBar.hidden = Boolean(state.demo)
+        const parryCd = this.parryCd || parryCooldown(this.level)
+        const parryCharge = clamp(1 - ((this.nextParryAt || 0) - view.time) / parryCd, 0, 1)
+        parryBar.firstChild.style.width = `${parryCharge * 100}%`
+        parryBar.classList.toggle('is-ready', parryCharge >= 1)
         tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
     }
 
@@ -730,16 +748,20 @@ function updateCombat(now, dt) {
             const angle = aimed !== null && c === state.player && !state.demo ? c.face : aimed
             if (angle !== null) {
                 state.projectiles.push(...boosted(c, now, [Combat.fire(armed(c, now), angle, state.nextProjectileId++, false, state.mapId)]))
+                if (c === state.player) sound?.shot(shotElementOf(c, now))
                 c.act('attack', now, angle)
                 c.nextShotAt = now + Combat.shotEveryMs(c.level) * (c.foe ? FOE.shotSlow : 1)
             }
         }
     }
 
+    parryProjectiles(now, dt)
     const res = Combat.step(state.projectiles, all, dt, now, Terrain.MAP_H)
     state.projectiles = res.projectiles
     for (const hit of res.hits) {
         addDamageNumber(hit.target, hit.damage, Combat.multiplier(hit.projectile.element, hit.target.element))
+        if (hit.target === state.player) sound?.hurt()
+        else if (hit.killed && hit.projectile.owner === state.player?.id) sound?.pop()
         if (!hit.killed) continue
         const victim = hit.target
         const killer = all.find((c) => c.id === hit.projectile.owner)
@@ -1192,6 +1214,7 @@ function giveBuff(element, now) {
     const p = state.player
     if (!p || !ELEMENTS[element]) return
     p.buff = { element, until: now + BUFF.ms }
+    sound?.pickup()
     const { icon, label } = ELEMENTS[element]
     const arena = element === state.mapId ? ` · +${BONUS_PCT}% more in this arena!` : ''
     showMapMessage(`${icon} ${label} buff: +${BUFF_PCT}% damage for ${BUFF.ms / 1000} s${arena}`, 2500)
@@ -1280,6 +1303,7 @@ function pickGear(i) {
     p.gear[opt.slot] = { element: opt.element, at: state.gearAt }
     p.element = gearElementOf(p.gear)
     state.picks = Math.max(0, state.picks - 1)
+    sound?.pickup()
     closeGearPick()
     updateGearBar()
     const slot = GEAR_SLOTS[opt.slot]
@@ -1426,6 +1450,7 @@ function castUltimate(c, now) {
     state.nextProjectileId += balls.length
     state.projectiles.push(...boosted(c, now, balls))
     state.bursts.push({ id: c.id, element: shooter.element, at: now })
+    if (c === state.player) sound?.ultimate()
     c.act('ultimate', now)
     return true
 }
@@ -1441,6 +1466,126 @@ function roll() {
     p.rollCd = rollCooldown(p.level)
     p.nextRollAt = now + p.rollCd
     p.shieldUntil = Math.max(p.shieldUntil || 0, p.rollUntil) // las bolas lo atraviesan
+    sound?.roll()
+}
+
+/** Espacio o botón 🛡️: abre la ventana de parry (no en la demo). */
+function parry() {
+    const p = state.player
+    if (state.demo || !p || p.dead || !inArena() || state.choice) return
+    const now = clock()
+    if (now < (p.nextParryAt || 0)) return
+    p.parryUntil = now + PARRY.ms
+    p.parried = false
+    p.parryCd = parryCooldown(p.level)
+    p.nextParryAt = now + p.parryCd
+    sound?.swing()
+}
+
+/**
+ * Durante la ventana de parry, cada bola enemiga que está por pegarte (cerca y viniendo hacia vos) se devuelve:
+ * pasa a ser tuya, sale hacia el enemigo más cercano (o rebota para atrás) y pega +50%.
+ */
+function parryProjectiles(now, dt) {
+    const p = state.player
+    if (!p || p.dead || now >= (p.parryUntil || 0)) return
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size * 0.2
+    let got = 0
+    for (const pr of state.projectiles) {
+        if (pr.owner === p.id || (pr.team && pr.team === p.team)) continue
+        const dx = cx - pr.x
+        const dy = cy - pr.y
+        const dist = Math.hypot(dx, dy)
+        const speed = Math.hypot(pr.vx, pr.vy) || 0.0001
+        const coming = (pr.vx * dx + pr.vy * dy) / (speed * (dist || 0.0001)) > 0.2
+        if (dist > PARRY.reach + speed * dt || !coming) continue
+        // hacia el enemigo vivo más cercano; si no hay, de vuelta por donde vino
+        const foe = state.enemies.filter((e) => !e.dead && !e.dummy).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+        const angle = foe ? Math.atan2(foe.y + foe.size * 0.2 - pr.y, foe.x + foe.size / 2 - pr.x) : Math.atan2(-pr.vy, -pr.vx)
+        pr.vx = Math.cos(angle) * speed
+        pr.vy = Math.sin(angle) * speed
+        pr.owner = p.id
+        pr.team = p.team
+        pr.level = Math.max(pr.level || 1, p.level)
+        pr.power = (pr.power || 1) * PARRY.power
+        pr.traveled = 0
+        pr.reflected = true
+        got++
+    }
+    if (!got) return
+    // salió bien: destello, sonido y una pausa mínima
+    p.parried = true
+    p.parryUntil = now // una sola vez por ventana
+    p.shieldUntil = Math.max(p.shieldUntil || 0, now + 120) // no te come la bola que ya estaba encima
+    state.parryFx = { at: now, x: p.x + p.size / 2, y: p.y + p.size / 2, n: got }
+    state.hitstopUntil = performance.now() + PARRY.hitstopMs
+    sound?.parry()
+}
+
+/** Anillo de la ventana de parry y destello con "PARRY!" cuando sale bien. */
+function drawParry(view) {
+    const p = state.player
+    if (!p) return
+    const s = p.size * view.world
+    const cx = Math.round((p.x + p.size / 2) * view.world - view.camX)
+    const cy = Math.round((p.y + p.size * 0.35) * view.world - view.camY)
+    const u = Math.max(2, Math.round(s / 12))
+    if (!p.dead && view.time < (p.parryUntil || 0)) {
+        const k = 1 - (p.parryUntil - view.time) / PARRY.ms
+        ctx.save()
+        ctx.strokeStyle = `rgba(255, 244, 200, ${0.85 - k * 0.5})`
+        ctx.lineWidth = u
+        ctx.setLineDash([u * 2, u])
+        ctx.beginPath()
+        ctx.arc(cx, cy, PARRY.reach * view.world * (0.8 + k * 0.2), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+    }
+    const fx = state.parryFx
+    if (!fx) return
+    const t = (view.time - fx.at) / PARRY.fxMs
+    if (t >= 1) {
+        state.parryFx = null
+        return
+    }
+    const x = Math.round(fx.x * view.world - view.camX)
+    const y = Math.round(fx.y * view.world - view.camY)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = `rgba(255, 255, 255, ${1 - t})`
+    ctx.lineWidth = u * 2
+    ctx.beginPath()
+    ctx.arc(x, y, s * (0.6 + t * 1.6), 0, Math.PI * 2)
+    ctx.stroke()
+    // chispas en cruz
+    ctx.fillStyle = `rgba(255, 230, 140, ${1 - t})`
+    for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2
+        const r = s * (0.5 + t * 1.3)
+        ctx.fillRect(Math.round(x + Math.cos(a) * r - u), Math.round(y + Math.sin(a) * r - u), u * 2, u * 2)
+    }
+    ctx.restore()
+    ctx.save()
+    ctx.font = `${Math.max(10, Math.round(s * 0.32))}px "Press Start 2P", monospace`
+    ctx.textAlign = 'center'
+    ctx.fillStyle = `rgba(0, 0, 0, ${1 - t})`
+    ctx.fillText('PARRY!', x + 2, y - s * (0.9 + t * 0.4) + 2)
+    ctx.fillStyle = `rgba(255, 244, 200, ${1 - t})`
+    ctx.fillText('PARRY!', x, y - s * (0.9 + t * 0.4))
+    ctx.restore()
+}
+
+// Botón 🛡️: se va llenando mientras se recarga el parry
+function updateParryButton(now) {
+    const btn = dom.parryButton
+    const p = state.player
+    if (!btn || !p) return
+    const left = (p.nextParryAt || 0) - now
+    const pct = left > 0 ? `${Math.round((1 - left / (p.parryCd || parryCooldown(p.level))) * 100)}%` : '100%'
+    if (btn.style.getPropertyValue('--charge') !== pct) btn.style.setProperty('--charge', pct)
+    btn.classList.toggle('is-locked', left > 0)
+    btn.classList.toggle('is-active', now < (p.parryUntil || 0))
 }
 
 // Botón 🌀: se va llenando mientras se recarga
@@ -1454,7 +1599,7 @@ function updateRollButton(now) {
     btn.classList.toggle('is-locked', left > 0)
 }
 
-/** Tecla Espacio o botón ⚡: tu ultimate. */
+/** Tecla F o botón ⚡: tu ultimate. */
 function useUltimate() {
     const p = state.player
     const now = clock()
@@ -1520,7 +1665,7 @@ function pauseMap() {
 
 function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
-    if (state.choice) {
+    if (state.choice || ts < (state.hitstopUntil || 0)) {
         state.pausedMs += ts - state.lastFrame
         state.lastFrame = ts
         draw()
@@ -1552,6 +1697,14 @@ function gameLoop(ts) {
         const x0 = p.x
         const y0 = p.y
         const free = p.move(dt)
+        // pasos: uno cada STEP_MS mientras camina (no rodando)
+        const walking = (p.vx || p.vy) && Math.hypot(p.x - x0, p.y - y0) > 0 && now >= (p.rollUntil || 0)
+        if (walking && now >= (p.stepAt || 0)) {
+            p.stepAt = now + STEP_MS
+            sound?.step()
+        } else if (!walking) {
+            p.stepAt = Math.max(p.stepAt || 0, now + 90) // al arrancar a caminar, el primer paso suena enseguida
+        }
         // en la demo, si apenas avanzó (se está arrastrando contra un borde), cuenta como trabado
         if (state.demo && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
     }
@@ -1565,6 +1718,7 @@ function gameLoop(ts) {
     updateElementButton(now)
     updateXpBar()
     updateRollButton(now)
+    updateParryButton(now)
     state.rafId = requestAnimationFrame(gameLoop)
 }
 
@@ -1816,6 +1970,7 @@ function draw() {
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)
+    drawParry(view)
     drawBursts(view)
     drawDamageNumbers(view)
     // quita del DOM a los campeones que ya no están en el mapa
@@ -1837,10 +1992,21 @@ const inArena = () => Boolean(state.rafId) && screens.map.classList.contains('is
 
 function setupControls() {
     window.addEventListener('keydown', (e) => {
-        // Espacio en la arena: ultimate, sin bajar la página ni "apretar" el botón que tenga el foco
+        // Espacio en la arena: parry, sin bajar la página ni "apretar" el botón que tenga el foco
         if (isSpace(e) && inArena() && !state.choice) {
             e.preventDefault()
+            if (!e.repeat) parry()
+            return
+        }
+        // F: ultimate
+        if ((e.key === 'f' || e.key === 'F') && inArena() && !state.choice) {
+            e.preventDefault()
             if (!e.repeat) useUltimate()
+            return
+        }
+        // M: sonido sí / no
+        if ((e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey) {
+            sound?.toggle()
             return
         }
         // Shift: rodada
@@ -1869,10 +2035,17 @@ function setupControls() {
     window.addEventListener('blur', () => state.pressed.clear())
 
     dom.ultimateButton.addEventListener('pointerdown', (e) => {
-        e.preventDefault() // no toma el foco, así Espacio sigue siendo el ultimate
+        e.preventDefault() // no toma el foco, así Espacio sigue siendo el parry
         useUltimate()
     })
     dom.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault())
+    if (dom.parryButton) {
+        dom.parryButton.addEventListener('pointerdown', (e) => {
+            e.preventDefault()
+            parry()
+        })
+        dom.parryButton.addEventListener('contextmenu', (e) => e.preventDefault())
+    }
     if (dom.rollButton) {
         dom.rollButton.addEventListener('pointerdown', (e) => {
             e.preventDefault()
@@ -1924,6 +2097,7 @@ function setPlayerLevel(level, reason) {
         state.xp = 0
     }
     showMapMessage(`Lv ${level} · ${reason}`)
+    if (gained > 0) sound?.levelUp()
     queueGearPicks(gained) // en Play, una pieza por cada nivel ganado
 }
 
@@ -2083,7 +2257,30 @@ const heroKnight = (() => {
 })()
 
 // ================= INICIO =================
+/** Botón 🔊/🔇 arriba a la derecha (en el menú y en la partida); se recuerda entre visitas. */
+function setupSoundButton() {
+    const btn = $('sound-button')
+    if (!btn) return
+    if (!sound) {
+        btn.hidden = true
+        return
+    }
+    const paint = (muted) => {
+        btn.textContent = muted ? '🔇' : '🔊'
+        btn.setAttribute('aria-pressed', String(!muted))
+        btn.title = muted ? 'Sound off (M)' : 'Sound on (M)'
+    }
+    paint(sound.muted)
+    sound.onChange(paint)
+    btn.addEventListener('click', (e) => {
+        e.preventDefault()
+        sound.toggle()
+        btn.blur() // que Espacio siga siendo el parry
+    })
+}
+
 function init() {
+    setupSoundButton()
     heroKnight.start()
     menuBackground.start()
     setupControls()
