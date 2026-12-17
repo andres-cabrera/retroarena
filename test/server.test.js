@@ -301,7 +301,7 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const CAMERA_ZOOM = +src.match(/const CAMERA_ZOOM = ([\d.]+)/)[1];
   assert.ok(CAMERA_ZOOM > 0.7 && CAMERA_ZOOM < 1, 'the camera is a little farther than before');
   const VIEW = { byH: 2.23 };
-  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\), camK = 1\) => \{[\s\S]*?\n\})/)[1]);
+  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\), camK = 1, free = false\) => \{[\s\S]*?\n\})/)[1]);
   for (const [w, h] of [[360, 600], [360, 800], [390, 700], [800, 1200], [1280, 640], [1500, 760], [1900, 900]]) {
     // arena con bordes: el mapa siempre llena la pantalla
     const world = worldScale(w, h, false);
@@ -318,6 +318,17 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const full = worldScale(1890, 974, true), windowed = worldScale(1890, 830, true);
   assert.ok(Math.abs(full - 1848) < 10, `fullscreen stays as before (${full})`);
   assert.ok(Math.abs(974 / full - 830 / windowed) < 0.01, 'same map height in view, windowed or fullscreen');
+  // Andres: con el zoom de Chrome al 25% nadie tiene que ver más mapa (sería ventaja): en la compu el mundo es
+  // proporcional a la vista con cualquier zoom, también pasando WORLD_MAX
+  for (const k of [0.87, 1]) {
+    const ref = 830 / worldScale(1544, 830, true, k, true);
+    for (const z of [0.5, 0.67, 1, 1.5, 2, 3, 4]) {
+      const h = Math.round(830 * z), w = Math.round(1544 * z);
+      assert.ok(Math.abs(h / worldScale(w, h, true, k, true) - ref) < 0.002, `same view at browser zoom ${Math.round(100 / z)}% (${k})`);
+    }
+  }
+  assert.ok(worldScale(1544 * 4, 830 * 4, true, 0.87, true) > WORLD_MAX, 'at 25% the world grows past the old cap');
+  assert.match(src, /state\.camFree = !touch/);
   assert.match(src, /spotNear\(spawnRange\(\), \[\]\)/, 'rats are born farther when the view is wider');
   assert.ok(!src.includes('spotNear(FOE.spawn'), 'every spawn uses the view');
   // un solo cálculo de cámara para todos los modos (demos, prueba, VIP, New Game+), también al cambiar de mapa y en el fondo
@@ -1309,7 +1320,7 @@ test('en la compu el mapa no pasa de la proporción de 1920x1080 en pantalla com
   assert.match(CLIENT, /display-mode: fullscreen/);
   assert.match(CLIENT, /window\.outerHeight >= \(window\.screen\?\.height \?\? Infinity\) - 1 && window\.outerWidth >= \(window\.screen\?\.width \?\? Infinity\) - 1/);
   // Andres: en ventana la cámara un poco más lejos, como al 67%; pantalla completa y celulares igual
-  assert.match(CLIENT, /windowK: 0\.92/);
+  assert.match(CLIENT, /windowK: 0\.87/);
   assert.match(CLIENT, /state\.camK = touch \|\| full \? 1 : VIEW\.windowK/);
   assert.match(CLIENT, /Math\.min\(w, h\) \* VIEW\.byH \* camK/);
   // el personaje es un paladín; 3 espadas en triángulo con la mitad del daño por espada

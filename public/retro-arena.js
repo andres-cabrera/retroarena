@@ -21,9 +21,14 @@ const ENABLE_DEMO_PLAY = false // demo jugable (se abría con 10 toques)
 // ancha y baja (1920 con las pestañas del navegador) mandaba el ancho y se acercaba. Andres: que se vea como en
 // pantalla completa a 1920 × 1080, que queda igual que antes. Con la vista más ancha se ve más mapa a los costados,
 // y las ratas nacen más lejos en la misma proporción (spawnK), así siguen saliendo fuera de la pantalla.
-const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.86, windowK: 0.92 } // en ventana: hasta las líneas amarillas de Andres (1453x780, 1,86)
-const worldScale = (w, h, wrap = Terrain.wraps(), camK = 1) => {
-    if (wrap) return Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * VIEW.byH * camK, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM)
+const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.86, windowK: 0.87 } // en ventana: hasta las líneas amarillas de Andres (1453x780, 1,86)
+// free (la compu): sin WORLD_MIN/WORLD_MAX, el mundo es siempre proporcional a la vista. Andres: con el zoom de Chrome
+// al 25% la vista crecía en px pero el mundo se frenaba en WORLD_MAX y se veía media arena: eso era ventaja.
+const worldScale = (w, h, wrap = Terrain.wraps(), camK = 1, free = false) => {
+    if (wrap) {
+        const z = Math.max(Math.min(w, h) * VIEW.byH * camK, (h / Terrain.MAP_H) * 1.15)
+        return Math.round((free ? z : Math.min(WORLD_MAX, Math.max(WORLD_MIN, z))) * CAMERA_ZOOM)
+    }
     const base = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM
     return Math.round(Math.max(base, w * 1.02, (h / Terrain.MAP_H) * 1.02))
 }
@@ -4468,7 +4473,7 @@ function drawFood(view) {
 /** Pone una arena sin animación (al empezar una partida). */
 function setArena(mapId) {
     state.mapId = Terrain.setMap(mapId)
-    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1) // misma cámara en todos los mapas y modos
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1, Boolean(state.camFree)) // misma cámara en todos los mapas y modos
     state.mapTransition = null
     paintFrame(false)
 }
@@ -4495,7 +4500,7 @@ function changeMap(mapId, now, champs) {
     if (!Terrain.MAPS[mapId] || mapId === state.mapId) return
     const from = state.mapId
     state.mapId = Terrain.setMap(mapId)
-    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1) // misma cámara en todos los mapas y modos
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1, Boolean(state.camFree)) // misma cámara en todos los mapas y modos
     state.mapTransition = { from, to: mapId, at: now }
     paintFrame(true)
     for (const c of champs) {
@@ -4613,7 +4618,9 @@ function resizeCanvas() {
     // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
     // pantalla completa y celulares quedan igual
     state.camK = touch || full ? 1 : VIEW.windowK
-    state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1)
+    // en la compu se ve lo mismo del mapa con cualquier zoom del navegador (nadie gana viendo más alejando el zoom)
+    state.camFree = !touch
+    state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1, Boolean(state.camFree))
 }
 
 // Un aviso (eliminación, subida de nivel) se muestra unos segundos y luego vuelve el estado normal
@@ -5186,7 +5193,7 @@ function drawArena(view) {
 function draw() {
     const { width, height } = dom.canvas
     const p = state.player
-    const world = state.world || worldScale(width, height, undefined, state.camK || 1)
+    const world = state.world || worldScale(width, height, undefined, state.camK || 1, Boolean(state.camFree))
     // tu campeón queda siempre en el centro, también en los bordes: afuera de la arena se ve el vacío
     // temblor chiquito cuando cae un rayo del cielo
     const shook = clock() - (state.shakeAt ?? -1e9)
