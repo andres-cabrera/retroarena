@@ -706,3 +706,9 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   I18n.set('es');
   assert.equal(I18n.t('level.final.num'), 'Nivel final');
 });
+
+test('your knight has a golden ring on the ground, in Play and in the demo', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(js, /function drawHeroRing\(cx, feet, s, time\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
+  assert.match(js, /if \(!this\.dead && this === state\.player\) drawHeroRing\(cx, feet, s, view\.time\)/);
+});

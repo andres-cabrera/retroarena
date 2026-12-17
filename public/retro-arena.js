@@ -344,6 +344,35 @@ const AURA_COLORS = {
     PLAIN: '150, 120, 96', // rata común
 }
 
+/**
+ * Anillo de tu caballero en el piso: brillo dorado suave y un óvalo que late despacio. Solo se ve
+ * (no hace nada); es tenue para no tapar a las ratas que pasan por encima. s: tamaño en pantalla.
+ */
+function drawHeroRing(cx, feet, s, time) {
+    const rgb = AURA_COLORS.HOLY
+    const pulse = 0.5 + 0.5 * Math.sin(time / 380)
+    ctx.save()
+    ctx.translate(cx, feet)
+    ctx.scale(1, 0.3)
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 0.8)
+    glow.addColorStop(0, `rgba(${rgb}, ${0.22 + 0.08 * pulse})`)
+    glow.addColorStop(1, `rgba(${rgb}, 0)`)
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.arc(0, 0, s * 0.8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+    ctx.save()
+    ctx.strokeStyle = `rgba(${rgb}, ${0.45 + 0.3 * pulse})`
+    ctx.lineWidth = Math.max(1.5, s * 0.035)
+    ctx.shadowColor = `rgba(${rgb}, 0.9)`
+    ctx.shadowBlur = s * 0.15
+    ctx.beginPath()
+    ctx.ellipse(cx, feet, s * (0.58 + 0.04 * pulse), s * (0.17 + 0.012 * pulse), 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+}
+
 /** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece parejo hasta 2,9 en el nivel 40 (el máximo). */
 const auraScale = (level) => (level < 2 ? 0 : 1 + (Math.min(level, Combat.MAX_LEVEL) - 2) * 0.05)
 
@@ -683,7 +712,10 @@ class Champion {
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
         if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000)
 
-        // en Play el caballero no tiene aura; en la demo, según el nivel
+        // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
+        if (!this.dead && this === state.player) drawHeroRing(cx, feet, s, view.time)
+
+        // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
         const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
