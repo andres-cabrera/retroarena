@@ -36,7 +36,34 @@ ANIMS = [
     ('ultimate', 'MeleeSpin'),  # al lanzar el ultimate
     ('hit', 'TakeDamage'),
     ('die', 'Die'),
+    ('roll', 'Rolling'),  # rodada con Shift
 ]
+# En estas animaciones el personaje se corre dentro del cuadro; el juego ya lo mueve, así que cada cuadro
+# se centra en horizontal y se apoya en la misma línea que el primero (sin que se corte en los bordes)
+RECENTER = {'roll'}
+
+
+def recenter(src, d):
+    """Devuelve una copia de la fila d de la hoja con cada cuadro centrado y apoyado en la línea del primero."""
+    out = src.copy()
+    rows = slice(d * CELL, (d + 1) * CELL)
+    base = None
+    for f in range(src.shape[1] // CELL):
+        cols = slice(f * CELL, (f + 1) * CELL)
+        cell = src[rows, cols]
+        ys, xs = np.nonzero(cell[..., 3] > 8)
+        if not len(xs):
+            continue
+        if base is None:
+            base = ys.max()
+        dx = CELL // 2 - (xs.min() + xs.max()) // 2
+        dy = base - ys.max()
+        moved = np.zeros_like(cell)
+        y0, y1 = max(0, dy), min(CELL, CELL + dy)
+        x0, x1 = max(0, dx), min(CELL, CELL + dx)
+        moved[y0:y1, x0:x1] = cell[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        out[rows, cols] = moved
+    return out
 # Etapas de la armadura (paleta genérica de caballero sagrado):
 #   1 la original del pack · 2 acero pulido · 3 blanca con ribetes dorados · 4 dorada
 STAGES = [1, 2, 3, 4]
@@ -84,6 +111,8 @@ def main():
         for ai, (name, _) in enumerate(ANIMS):
             src = stage(sheets[name], n)
             for d in range(8):
+                if name in RECENTER:
+                    src = recenter(src, d)
                 for fi, f in enumerate(FRAMES):
                     x0, y0 = f * CELL + CROP[0], d * CELL + CROP[1]
                     cell = Image.fromarray(src[y0:y0 + CROP[3] - CROP[1], x0:x0 + CROP[2] - CROP[0]])

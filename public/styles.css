@@ -371,6 +371,32 @@ button:focus-visible {
     animation: ult-ready 0.6s ease-in-out infinite alternate;
 }
 
+.roll-bar {
+    width: 6em;
+    height: 0.38em;
+    min-height: 3px;
+    margin-top: 2px;
+    padding: 1px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+}
+
+.roll-bar[hidden] {
+    display: none;
+}
+
+.roll-bar > div {
+    height: 100%;
+    width: 0;
+    border-radius: 2px;
+    background: var(--gold);
+}
+
+.roll-bar.is-ready > div {
+    box-shadow: 0 0 6px var(--gold);
+}
+
 @keyframes ult-ready {
     to { filter: brightness(1.6); }
 }
@@ -390,7 +416,7 @@ button:focus-visible {
 
 .dpad {
     display: grid;
-    grid-template-columns: repeat(3, 64px);
+    grid-template-columns: repeat(4, 64px);
     grid-template-rows: repeat(2, 64px);
     gap: 8px;
     user-select: none;
@@ -840,7 +866,7 @@ body.in-game #see-map {
     right: 10px;
     bottom: 10px;
     z-index: 3;
-    grid-template-columns: repeat(3, 34px);
+    grid-template-columns: repeat(4, 34px);
     grid-template-rows: repeat(2, 34px);
     gap: 4px;
     opacity: 0.6;
@@ -888,8 +914,25 @@ body.in-game #see-map {
     filter: grayscale(0.6);
 }
 
-body.is-demo .dpad-elem {
+body.is-demo .dpad-elem,
+body.is-demo .dpad-roll {
     visibility: hidden;
+}
+
+/* botón de rodada: se llena de abajo hacia arriba mientras se recarga */
+.dpad-btn.dpad-roll {
+    grid-column: 4;
+    grid-row: 2;
+}
+
+.map-wrap .dpad-btn.dpad-roll {
+    background:
+        linear-gradient(to top, rgba(255, 255, 255, 0.3) var(--charge, 100%), transparent var(--charge, 100%)),
+        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
+}
+
+.map-wrap .dpad-btn.dpad-roll.is-locked {
+    filter: grayscale(0.6);
 }
 
 .map-wrap .dpad-btn.is-pressed,
@@ -901,7 +944,7 @@ body.is-demo .dpad-elem {
 /* En pantallas táctiles, un poco más grandes para el dedo */
 @media (pointer: coarse) {
     .map-wrap .dpad {
-        grid-template-columns: repeat(3, 40px);
+        grid-template-columns: repeat(4, 40px);
         grid-template-rows: repeat(2, 40px);
     }
     .map-wrap .dpad-btn { font-size: 14px; }

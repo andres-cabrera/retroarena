@@ -36,6 +36,13 @@ const BONUS_PCT = Math.round((Combat.MAP_DAMAGE_BONUS - 1) * 100)
 const ARENA_WARN_MS = 3000 // el marco titila con el color que viene 3 s antes de que cambie la arena
 const SWAP_MS = 5000 // después de cambiar de elemento con la tecla o el botón, 5 s hasta poder cambiar de nuevo
 const SWAP_PICK_MS = 900 // mientras tocás seguido podés ir pasando de elemento; el bloqueo arranca al soltar
+// Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
+// La recarga baja con el nivel: 10 s en el nivel 1 y 4 s en el máximo (nivel 10)
+const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
+const rollCooldown = (level) => {
+    const t = clamp(((level || 1) - 1) / (DEMO.maxLevel - 1), 0, 1)
+    return Math.round(ROLL.cooldownMs[0] - (ROLL.cooldownMs[0] - ROLL.cooldownMs[1]) * t)
+}
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 
 // Sprites: el caballero del pack "2D HD Character Knight" (Small Scale Interactive, licencia comercial),
@@ -53,13 +60,14 @@ const SHEET = {
         ultimate: { row: 3, ms: 70 }, // al lanzar el ultimate (giro)
         hit: { row: 4, ms: 45 },
         die: { row: 5, ms: 110 },
+        roll: { row: 6, ms: 50 }, // rodada del pack (8 cuadros en 0,4 s)
     },
 }
 // La armadura mejora con el nivel: 1 la original, 2 acero pulido, 3 blanca y dorada (con alas), 4 dorada (alas grandes)
 const ARMOR_STAGES = [1, 5, 15, 30] // nivel desde el que se ve cada etapa
 const WINGS_FROM = 15
 const stageFor = (level) => ARMOR_STAGES.filter((from) => level >= from).length
-const sheetOf = (stage) => `./assets/champions/knight-${stage}.png`
+const sheetOf = (stage) => `./assets/champions/knight-${stage}.png?v=roll` // ?v: que el navegador baje la hoja nueva (con la rodada)
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
@@ -91,6 +99,7 @@ const dom = {
     mapStatus: $('map-status'),
     ultimateButton: $('ultimate-button'),
     elementButton: $('element-button'),
+    rollButton: $('roll-button'),
     leaveButton: $('leave-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
@@ -403,6 +412,7 @@ class Champion {
         this.sheet = sheetOf(this.stage)
         this.scale = 1 // solo afecta al dibujo, no a la colisión
         this.dir = 2 // mirando hacia abajo (fila S)
+        this.face = Math.PI / 2 // ángulo hacia donde miró por última vez (para el disparo en Play)
         this.movingUntil = 0
         this.attackAt = -1e9 // cuándo disparó, lanzó el ultimate o recibió un golpe (para animar)
         this.castAt = -1e9
@@ -460,6 +470,11 @@ class Champion {
             if (since(this.deadSince) > animMs('die') + 400) return null // ya cayó: no se dibuja más
             name = 'die'
             t0 = this.deadSince
+        } else if (now < (this.rollUntil || 0)) {
+            // rodando: la animación de rodada del pack, hacia donde se tira
+            this.dir = dirRow(this.rollAngle || 0)
+            const n = Math.floor((now - (this.rollUntil - ROLL.ms)) / (ROLL.ms / SHEET.frames))
+            return { row: SHEET.anims.roll.row * 8 + this.dir, frame: clamp(n, 0, SHEET.frames - 1) }
         } else if (since(this.castAt) < animMs('ultimate')) {
             name = 'ultimate'
             t0 = this.castAt
@@ -503,6 +518,20 @@ class Champion {
         const aura = this.dead ? 0 : auraScale(this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
+        // rodando: estela de polvo en cuadraditos detrás de los pies
+        if (!this.dead && view.time < (this.rollUntil || 0)) {
+            const t = clamp(1 - (this.rollUntil - view.time) / ROLL.ms, 0, 1)
+            const ax = Math.cos(this.rollAngle || 0)
+            const ay = Math.sin(this.rollAngle || 0)
+            for (let i = 1; i <= 6; i++) {
+                const back = i * s * 0.3 * (0.4 + t)
+                const r = Math.round(s * (0.05 + 0.025 * i) * (0.7 + t * 0.6))
+                const wob = Math.sin(i * 2.1 + this.seed) * s * 0.12
+                ctx.fillStyle = `rgba(214, 196, 164, ${(1 - i / 7) * (1 - t * 0.7) * 0.55})`
+                ctx.fillRect(Math.round(cx - ax * back - ay * wob - r / 2), Math.round(feet - ay * back + ax * wob - r / 2 - i * s * 0.02), r, r)
+            }
+        }
+
         ctx.fillStyle = 'rgba(0,0,0,.35)'
         ctx.beginPath()
         ctx.ellipse(cx, feet, s * 0.35, s * 0.08, 0, 0, Math.PI * 2)
@@ -524,7 +553,10 @@ class Champion {
             const ult = document.createElement('div') // carga del ultimate, debajo de la vida
             ult.className = 'ult-bar'
             ult.appendChild(document.createElement('div'))
-            tag.append(label, bar, ult)
+            const rollBar = document.createElement('div') // recarga de la rodada, debajo del ultimate
+            rollBar.className = 'roll-bar'
+            rollBar.appendChild(document.createElement('div'))
+            tag.append(label, bar, ult, rollBar)
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
@@ -550,11 +582,12 @@ class Champion {
         img.style.backgroundPosition = `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`
         img.style.transform = `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - h * SHEET.feet) * k}px)`
         // parpadea mientras tiene el escudo de reaparición
-        const shielded = (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
+        const rolling = view.time < (this.rollUntil || 0)
+        const shielded = !rolling && (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
         tag.hidden = this.dead
-        const [label, bar, ult] = tag.children
+        const [label, bar, ult, rollBar] = tag.children
         const mine = state.waves && ELEMENTS[this.element] ? ` · ${ELEMENTS[this.element].icon}` : ''
         const text = `${this.label} · Lv${this.level}${mine}${hasArenaBonus(this) ? ` · +${BONUS_PCT}%` : ''}`
         if (label.textContent !== text) label.textContent = text
@@ -568,6 +601,12 @@ class Champion {
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / Combat.ULTIMATE_COOLDOWN_MS, 0, 1)
         ult.firstChild.style.width = `${charge * 100}%`
         ult.classList.toggle('is-ready', charge >= 1)
+        // barrita amarilla de la rodada: se va llenando mientras se recarga (no en la demo)
+        rollBar.hidden = Boolean(state.demo)
+        const rollCd = this.rollCd || rollCooldown(this.level)
+        const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
+        rollBar.firstChild.style.width = `${rollCharge * 100}%`
+        rollBar.classList.toggle('is-ready', rollCharge >= 1)
         tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
     }
 
@@ -651,7 +690,9 @@ function updateCombat(now, dt) {
         Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         if (now >= c.nextShotAt) {
-            const angle = Combat.aim(c, all, now)
+            const aimed = Combat.aim(c, all, now)
+            // en Play tu disparo sale hacia donde miraste por última vez; la demo y los enemigos apuntan solos
+            const angle = aimed !== null && c === state.player && !state.demo ? c.face : aimed
             if (angle !== null) {
                 state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++, false, state.mapId))
                 c.act('attack', now, angle)
@@ -1260,6 +1301,30 @@ function castUltimate(c, now) {
     return true
 }
 
+/** Tecla Shift o botón 🌀: rodada hacia donde mirás, inmune al daño mientras dura (no en la demo). */
+function roll() {
+    const p = state.player
+    if (state.demo || !p || p.dead || !inArena()) return
+    const now = performance.now()
+    if (now < (p.nextRollAt || 0)) return
+    p.rollAngle = p.face ?? Math.PI / 2
+    p.rollUntil = now + ROLL.ms
+    p.rollCd = rollCooldown(p.level)
+    p.nextRollAt = now + p.rollCd
+    p.shieldUntil = Math.max(p.shieldUntil || 0, p.rollUntil) // las bolas lo atraviesan
+}
+
+// Botón 🌀: se va llenando mientras se recarga
+function updateRollButton(now) {
+    const btn = dom.rollButton
+    const p = state.player
+    if (!btn || !p) return
+    const left = (p.nextRollAt || 0) - now
+    const pct = left > 0 ? `${Math.round((1 - left / (p.rollCd || rollCooldown(p.level))) * 100)}%` : '100%'
+    if (btn.style.getPropertyValue('--charge') !== pct) btn.style.setProperty('--charge', pct)
+    btn.classList.toggle('is-locked', left > 0)
+}
+
 /** Tecla Espacio o botón ⚡: tu ultimate. */
 function useUltimate() {
     const p = state.player
@@ -1336,8 +1401,14 @@ function gameLoop(now) {
         const dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
         const dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
         const len = Math.hypot(dx, dy) || 1
+        if (dx || dy) p.face = Math.atan2(dy, dx) // recuerda hacia dónde miraste por última vez
         p.vx = (dx / len) * SPEED
         p.vy = (dy / len) * SPEED
+        // rodando: sale disparado hacia donde miraba y no lo controla hasta terminar
+        if (now < (p.rollUntil || 0)) {
+            p.vx = Math.cos(p.rollAngle) * ROLL.speed
+            p.vy = Math.sin(p.rollAngle) * ROLL.speed
+        }
     }
     if (!p.dead) {
         const x0 = p.x
@@ -1355,6 +1426,7 @@ function gameLoop(now) {
     updateUltimateButton(now)
     updateElementButton(now)
     updateXpBar()
+    updateRollButton(now)
     state.rafId = requestAnimationFrame(gameLoop)
 }
 
@@ -1633,6 +1705,12 @@ function setupControls() {
             if (!e.repeat) useUltimate()
             return
         }
+        // Shift: rodada
+        if (e.key === 'Shift' && inArena()) {
+            e.preventDefault()
+            if (!e.repeat) roll()
+            return
+        }
         // E: el próximo elemento; 1-5: uno directo (solo en Play)
         if (state.waves && inArena() && !e.repeat) {
             if (e.key === 'e' || e.key === 'E') return swapElement()
@@ -1656,6 +1734,13 @@ function setupControls() {
         useUltimate()
     })
     dom.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault())
+    if (dom.rollButton) {
+        dom.rollButton.addEventListener('pointerdown', (e) => {
+            e.preventDefault()
+            roll()
+        })
+        dom.rollButton.addEventListener('contextmenu', (e) => e.preventDefault())
+    }
     if (dom.elementButton) {
         dom.elementButton.addEventListener('pointerdown', (e) => {
             e.preventDefault()

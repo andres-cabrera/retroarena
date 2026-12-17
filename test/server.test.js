@@ -331,6 +331,7 @@ test('armor stages and wings follow the level; every stage sheet exists with the
   const dir = path.join(__dirname, '../public/assets/champions');
   const frameW = +CLIENT.match(/frameW: (\d+)/)[1];
   const frameH = +CLIENT.match(/frameH: (\d+)/)[1];
+  const SHEET_ANIMS = Object.fromEntries([...CLIENT.slice(CLIENT.indexOf("anims: {"), CLIENT.indexOf("},\n}", CLIENT.indexOf("anims: {"))).matchAll(/(\w+): \{ row: (\d+)/g)].map((m) => [m[1], +m[2]]));
   const frames = +CLIENT.match(/frames: (\d+)/)[1];
   const pngSize = (file) => {
     const b = fs.readFileSync(path.join(dir, file));
@@ -338,7 +339,7 @@ test('armor stages and wings follow the level; every stage sheet exists with the
     return [b.readUInt32BE(16), b.readUInt32BE(20)];
   };
   for (let n = 1; n <= ARMOR_STAGES.length; n++) {
-    assert.deepEqual(pngSize(`knight-${n}.png`), [frameW * frames, frameH * 6 * 8], `stage ${n} sheet`);
+    assert.deepEqual(pngSize(`knight-${n}.png`), [frameW * frames, frameH * Object.keys(SHEET_ANIMS).length * 8], `stage ${n} sheet`);
   }
   assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png']);
 });
@@ -398,4 +399,13 @@ test('menu knight shows the max-level look: full wings and an animated aura', ()
   const hero = CLIENT.slice(CLIENT.indexOf('const heroKnight'));
   assert.match(hero, /drawWings\(/);
   assert.match(hero, /drawEnergyAura\(/);
+});
+
+test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at level 1 down to 4 s at level 10, pack roll animation', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /id="roll-button"/);
+  assert.match(CLIENT, /cooldownMs: \[10000, 4000\]/);
+  assert.match(CLIENT, /roll: \{ row: 6/);
+  assert.match(CLIENT, /p\.shieldUntil = Math\.max\(p\.shieldUntil \|\| 0, p\.rollUntil\)/, 'shots pass through while rolling');
+  assert.match(CLIENT, /c === state\.player && !state\.demo \? c\.face : aimed/, 'your shot goes where you last faced');
 });
