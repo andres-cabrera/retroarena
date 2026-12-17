@@ -1264,3 +1264,20 @@ body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
     border: 1px solid var(--panel-border);
     border-radius: 4px;
 }
+
+/* set Excellent en la tira de equipo: cuántas piezas tenés y la chance de daño excelente */
+.exc-badge {
+    display: inline-grid;
+    place-items: center;
+    height: 20px;
+    padding: 0 5px;
+    font-size: 9px;
+    color: #6ff2f6;
+    background: rgba(6, 12, 20, 0.6);
+    border: 1px solid rgba(70, 224, 230, 0.85);
+    white-space: nowrap;
+}
+.exc-badge.is-empty {
+    opacity: 0.55;
+    border-style: dashed;
+}

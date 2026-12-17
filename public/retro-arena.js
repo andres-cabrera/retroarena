@@ -250,6 +250,7 @@ const state = {
     demo: null, // modo demo: el caballero juega solo (ver DEMO)
     waves: null, // modo Play: oleadas de enemigos (ver FOE)
     food: [], // comida para juntar y curarse (modo Play)
+    loot: [], // piezas del set Excellent tiradas en el piso (modo Play)
     picks: 0, // subidas de nivel con pieza por elegir
     choice: null, // piezas que se ofrecen ahora (la partida queda en pausa)
     pausedMs: 0, // tiempo total en pausa (ver clock)
@@ -372,7 +373,12 @@ const WING_UNIT = 78 / 1.35 // d medido en píxeles del sprite
 const WING_STEPS = 24
 const WING_FPS = 12
 let wingBuiltAt = -1
-const WING_FILL = [[14, 8, 18], [26, 13, 32], [40, 19, 44], [58, 24, 52], [78, 30, 58]]
+// Alas de murciélago (diseño propio): membrana azul noche y violeta con borde de bronce, huesos de cobre y púas.
+const WING_MEMBRANE = [[16, 16, 36], [24, 24, 54], [34, 32, 76], [46, 42, 100]]
+const WING_RIM = [[118, 66, 32], [146, 86, 40]] // borde de bronce: late suave con el aleteo
+const WING_BONE = [196, 118, 50]
+const WING_BONE_TIP = [240, 178, 96]
+const WING_DARK = [10, 8, 18]
 const wingCache = new Map()
 
 function wingSprite(size, step) {
@@ -382,42 +388,45 @@ function wingSprite(size, step) {
     const d = WING_UNIT
     const L = d * 0.62 * size
     const phase = (step / WING_STEPS) * Math.PI * 2
-    const flap = Math.sin(phase) * 0.09
-    const bright = Math.sin(phase * 2) > 0 // el borde late suave entre dos rojos
-    const curve = (p0, p1, p2, out) => {
-        for (let i = 0; i <= 10; i++) {
-            const t = i / 10
-            const u = 1 - t
-            out.push([u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]])
-        }
-    }
-    const feathers = [] // { pts, root, tip }, de arriba (cerca del hombro) hacia abajo
-    const bones = []
+    const flap = Math.sin(phase) * 0.1
+    const bright = Math.sin(phase * 2) > 0
+    const polys = [] // membrana de cada ala
+    const bones = [] // [desde, hasta, púa] en coordenadas del sprite
     for (const side of [-1, 1]) {
         const cos = Math.cos(-flap)
         const sin = Math.sin(-flap)
-        const T = ([x, y]) => [side * (d * 0.06 + x * cos - y * sin), x * sin + y * cos]
-        const wx = Math.cos(-0.72) * L * 0.48
-        const wy = Math.sin(-0.72) * L * 0.48
-        for (let i = 0; i < 7; i++) {
-            const k = i / 6 // 0 cerca del hombro, 1 en la muñeca
-            const rx = wx * (0.15 + 0.85 * k)
-            const ry = wy * (0.15 + 0.85 * k)
-            const ang = 0.55 - k * 1.55 + flap * (1 - k)
-            const len = L * (0.42 + 0.58 * k) * (i % 2 ? 0.9 : 1)
-            const half = Math.max(len * 0.11, 1.6)
-            const ca = Math.cos(ang)
-            const sa = Math.sin(ang)
-            const pts = []
-            curve([rx - sa * half, ry + ca * half], [rx + ca * len * 0.55 - sa * half * 1.4, ry + sa * len * 0.55 + ca * half * 1.4], [rx + ca * len, ry + sa * len], pts)
-            curve([rx + ca * len, ry + sa * len], [rx + ca * len * 0.5 + sa * half * 0.6, ry + sa * len * 0.5 - ca * half * 0.6], [rx + sa * half, ry - ca * half], pts)
-            feathers.push({ pts: pts.map(T), root: T([rx, ry]), tip: T([rx + ca * len, ry + sa * len]), order: i })
+        const T = ([x, y]) => [side * (d * 0.07 + x * cos - y * sin), x * sin + y * cos]
+        const at = (o, ang, len) => [o[0] + Math.cos(ang) * len, o[1] + Math.sin(ang) * len]
+        const S = [0, 0]
+        const W = at(S, -0.95, L * 0.42) // muñeca, arriba y hacia afuera
+        const thumb = at(W, -1.85, L * 0.16) // garra corta que sale para arriba
+        // 4 dedos desde la muñeca: el de arriba largo, el de abajo cae hacia la cadera; se abren un poco al aletear
+        const fingers = [[-0.62, 0.64], [-0.02, 0.7], [0.56, 0.6], [1.08, 0.5]].map(([ang, len], i) => at(W, ang + flap * (0.4 + i * 0.25), L * len))
+        const B = [d * 0.02, L * 0.3] // donde la membrana se junta con la espalda
+        const pts = [S, W]
+        const edge = (p0, p2, depth) => { // borde festoneado entre dos puntas, con una púa chica en el medio
+            const mid = [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2]
+            const c = [mid[0] + (W[0] - mid[0]) * depth, mid[1] + (W[1] - mid[1]) * depth]
+            for (let i = 1; i <= 12; i++) {
+                const t = i / 12
+                const u = 1 - t
+                const q = [u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]]
+                if (i === 6) { // púa: sale hacia afuera desde el fondo de la curva
+                    const vx = q[0] - W[0], vy = q[1] - W[1], n = Math.hypot(vx, vy) || 1
+                    pts.push([q[0] - (vx / n) * L * 0.03, q[1] - (vy / n) * L * 0.03], [q[0] + (vx / n) * L * 0.09, q[1] + (vy / n) * L * 0.09], [q[0] + (vx / n) * L * 0.0, q[1]])
+                } else pts.push(q)
+            }
         }
-        bones.push([T([0, 0]), T([wx, wy]), T([wx + Math.cos(-1.25) * L * 0.34, wy + Math.sin(-1.25) * L * 0.34])])
+        const inner = fingers.map((f) => [W[0] + (f[0] - W[0]) * 0.93, W[1] + (f[1] - W[1]) * 0.93]) // la membrana no llega a la punta: el hueso sobresale
+        pts.push(inner[0])
+        for (let i = 0; i < inner.length - 1; i++) edge(inner[i], inner[i + 1], 0.27)
+        edge(inner[inner.length - 1], B, 0.22)
+        polys.push(pts.map(T))
+        bones.push([T(S), T(W)], [T(W), T(thumb), true])
+        for (const f of fingers) bones.push([T(W), T(f), true])
     }
-    feathers.sort((a, b) => b.order - a.order) // las del hombro quedan arriba
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-    for (const pt of [...feathers.flatMap((f) => f.pts), ...bones.flat()]) {
+    for (const pt of [...polys.flat(), ...bones.flatMap(([a, b]) => [a, b])]) {
         minX = Math.min(minX, pt[0]); minY = Math.min(minY, pt[1])
         maxX = Math.max(maxX, pt[0]); maxY = Math.max(maxY, pt[1])
     }
@@ -434,58 +443,42 @@ function wingSprite(size, step) {
         }
         return hit
     }
-    // qué pluma (la de más arriba) cubre cada píxel
-    const label = new Int16Array(w * h).fill(-1)
-    for (const f of feathers) {
-        f.box = f.pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity])
-    }
+    const mem = new Uint8Array(w * h) // 1 si es membrana
     for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
             const x = px + ox + 0.5
             const y = py + oy + 0.5
-            for (let f = feathers.length - 1; f >= 0; f--) {
-                const [x0, y0, x1, y1] = feathers[f].box
-                if (x < x0 || x > x1 || y < y0 || y > y1) continue
-                if (inside(feathers[f].pts, x, y)) { label[py * w + px] = f; break }
-            }
+            if (polys.some((poly) => inside(poly, x, y))) mem[py * w + px] = 1
         }
     }
+    const at = (px, py) => (px < 0 || py < 0 || px >= w || py >= h ? 0 : mem[py * w + px])
     const data = new Uint8ClampedArray(w * h * 4)
     const put = (px, py, [r, g, b], a = 255) => {
         if (px < 0 || py < 0 || px >= w || py >= h) return
         const o = (py * w + px) * 4
         data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = a
     }
-    const edge = bright ? [226, 58, 80] : [184, 36, 60]
+    const ring = (px, py) => !at(px - 1, py) || !at(px + 1, py) || !at(px, py - 1) || !at(px, py + 1)
     for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
-            const f = label[py * w + px]
-            if (f < 0) continue
-            const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
-                const qx = px + dx
-                const qy = py + dy
-                return qx < 0 || qy < 0 || qx >= w || qy >= h ? -1 : label[qy * w + qx]
-            })
-            // contorno de afuera: rojo donde le da la luz (arriba), casi negro en el resto, como el sprite
-            if (n[3] === -1) { put(px, py, edge); continue }
-            if (n.includes(-1)) { put(px, py, [8, 3, 10]); continue }
-            if (n.some((m) => m !== f)) { put(px, py, [10, 4, 12]); continue } // separación entre plumas
-            const { root, tip } = feathers[f]
-            const vx = tip[0] - root[0]
-            const vy = tip[1] - root[1]
-            const along = ((px + ox + 0.5 - root[0]) * vx + (py + oy + 0.5 - root[1]) * vy) / (vx * vx + vy * vy)
-            put(px, py, WING_FILL[Math.max(0, Math.min(WING_FILL.length - 1, Math.floor(along * WING_FILL.length)))])
+            if (!at(px, py)) continue
+            if (ring(px, py)) { put(px, py, WING_DARK); continue } // contorno oscuro
+            // segunda línea hacia adentro: borde de bronce
+            if (ring(px - 1, py) || ring(px + 1, py) || ring(px, py - 1) || ring(px, py + 1)) { put(px, py, WING_RIM[bright ? 1 : 0]); continue }
+            // membrana: más clara cerca de la muñeca y de arriba, más oscura hacia el borde y abajo
+            const x = Math.abs(px + ox) / (L * 0.9)
+            const y = (py + oy + L * 0.5) / (L * 1.1)
+            const k = Math.max(0, Math.min(WING_MEMBRANE.length - 1, Math.floor((1 - 0.55 * y - 0.45 * x) * WING_MEMBRANE.length)))
+            put(px, py, WING_MEMBRANE[k])
         }
     }
-    // hueso del ala y púa de la muñeca: 2 píxeles oscuros con una línea roja encima
+    // huesos: sombra oscura de 2 píxeles y encima una línea de cobre; las púas terminan más claras
     const line = ([x0, y0], [x1, y1], fn) => {
         const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))
-        for (let i = 0; i <= steps; i++) fn(Math.floor(x0 + ((x1 - x0) * i) / steps) - ox, Math.floor(y0 + ((y1 - y0) * i) / steps) - oy)
+        for (let i = 0; i <= steps; i++) fn(Math.floor(x0 + ((x1 - x0) * i) / steps) - ox, Math.floor(y0 + ((y1 - y0) * i) / steps) - oy, i / steps)
     }
-    for (const [a, b, c] of bones) {
-        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => { put(x, y, [16, 8, 20]); put(x + 1, y, [16, 8, 20]); put(x, y + 1, [16, 8, 20]) })
-        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => put(x, y, bright ? [150, 40, 58] : [118, 30, 48]))
-    }
+    for (const [p, q] of bones) line(p, q, (x, y) => { put(x, y, WING_DARK); put(x + 1, y, WING_DARK); put(x, y + 1, WING_DARK) })
+    for (const [p, q, spike] of bones) line(p, q, (x, y, t) => put(x, y, spike && t > 0.82 ? WING_BONE_TIP : WING_BONE))
     let canvas = null
     if (typeof document !== 'undefined' && typeof ImageData !== 'undefined') {
         canvas = document.createElement('canvas')
@@ -773,6 +766,9 @@ function startGame(mode = 'single', ng = null) {
     state.kills = 0
     state.xp = 0
     state.food = []
+    state.loot = []
+    state.excAt = 0 // cuándo cayó la última pieza Excellent
+    state.player.exc = {}
     state.picks = 0
     closeGearPick()
     state.player.gear = {}
@@ -861,9 +857,9 @@ function updateCombat(now, dt) {
 }
 
 /** Un golpe (bola, espada o contacto) que ya descontó vida: número, sonido y, si mató, experiencia y reaparición. */
-function landHit(target, damage, killed, ownerId, mult, now) {
+function landHit(target, damage, killed, ownerId, mult, now, excellent = false) {
     const all = [state.player, ...state.enemies]
-    addDamageNumber(target, damage, mult)
+    addDamageNumber(target, damage, mult, excellent)
     if (target === state.player) sound?.hurt()
     else if (killed && ownerId === state.player?.id) sound?.pop()
     if (!killed) return
@@ -873,6 +869,8 @@ function landHit(target, damage, killed, ownerId, mult, now) {
         victim.respawnAt = now + Combat.RESPAWN_MS
         victim.diedAt = now
         state.projectiles = state.projectiles.filter((pr) => pr.owner !== victim.id)
+        // en Play, una rata que mataste puede soltar comida y, muy rara vez, una pieza Excellent
+        if (killer && killer === state.player && victim.foe && state.waves) { maybeDropFood(victim, now); maybeDropExcellent(victim, now) }
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
@@ -886,7 +884,6 @@ function landHit(target, damage, killed, ownerId, mult, now) {
                 state.xp = lv >= max ? 0 : xp
             } else if (killer === state.player) {
                 state.kills++
-                if (victim.foe) maybeDropFood(victim, now)
                 setPlayerLevel(level, `You defeated ${victim.label}!`)
             } else if (!killer.foe && level !== killer.level) {
                 Combat.levelUp(killer, level)
@@ -930,7 +927,8 @@ function swordRules(p, now) {
         let da = Math.abs(Math.atan2(dy, dx) - angle)
         if (da > Math.PI) da = Math.PI * 2 - da
         if (d > reach(e) || (da > MELEE.arc / 2 && d > e.size * 0.5)) continue
-        const dmg = Combat.damage(p.element, e.element, p.level, power)
+        const excellent = Math.random() < excChance(p)
+        const dmg = Combat.damage(p.element, e.element, p.level, power * (excellent ? EXC.power : 1))
         e.hp = Math.max(0, e.hp - dmg)
         e.lastHitAt = now
         const killed = e.hp === 0
@@ -941,7 +939,7 @@ function swordRules(p, now) {
             const ny = clamp(e.y + (dy / d) * 0.012, 0, Terrain.height() - e.size)
             Object.assign(e, Terrain.slide(e.x, e.y, nx, ny, e.size))
         }
-        landHit(e, dmg, killed, p.id, 1, now)
+        landHit(e, dmg, killed, p.id, 1, now, excellent)
     }
 }
 
@@ -1324,6 +1322,26 @@ const FOOD = {
     lowHp: 0.3, // con menos del 30% de vida…
     lowBonus: 0.006, // …cada rata tiene un poquito más de chance de soltarla
 }
+// Daño excelente: cada golpe de espada tiene una chance chica de pegar mucho más (número verde).
+// El set Excellent (5 piezas) sube esa chance; cada pieza cae muy rara vez de una rata muerta, nunca seguida
+// (pasa al menos cooldownMs entre una y otra) y nunca una que ya tenés en la partida. Se junta sola al acercarte.
+const EXC = {
+    chance: 0.04, // 4% de base
+    power: 1.8, // el golpe excelente pega 1,8 veces
+    per: 0.03, // +3% de chance por cada pieza del set
+    drop: 0.0012, // chance de que una rata muerta suelte una pieza (más o menos 1 a 3 por partida)
+    firstMs: 60000, // ninguna antes del minuto
+    cooldownMs: 90000, // y entre una y otra, al menos un minuto y medio
+    pick: 0.06,
+}
+const EXC_SET = {
+    helm: 'Excellent Helm',
+    armor: 'Excellent Armor',
+    gloves: 'Excellent Gloves',
+    pants: 'Excellent Pants',
+    boots: 'Excellent Boots',
+}
+const excChance = (p) => EXC.chance + EXC.per * Object.keys((p && p.exc) || {}).length
 
 const rgbShade = (rgb, k) => `rgb(${rgb.split(',').map((v) => Math.round(Math.min(255, Number(v) * k))).join(', ')})`
 
@@ -1952,6 +1970,28 @@ function waveRules(now, dt) {
         state.food = state.food.filter((f) => f !== got)
         eatFood(now)
     }
+    // piezas Excellent: se juntan solas al acercarte
+    const item = state.loot.find((l) => Math.hypot(l.x - cx, l.y - cy) < EXC.pick)
+    if (item) {
+        state.loot = state.loot.filter((l) => l !== item)
+        p.exc = { ...p.exc, [item.piece]: true }
+        sound?.pickup()
+        const pct = Math.round(excChance(p) * 100)
+        showMapMessage(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, 3000)
+        updateGearBar()
+    }
+}
+
+/** Muy de vez en cuando, una rata muerta suelta una pieza del set Excellent que todavía no tenés. */
+function maybeDropExcellent(victim, now) {
+    const p = state.player
+    if (!p || !state.waves || !state.match) return
+    if (now - state.match.at < EXC.firstMs || (state.excAt && now - state.excAt < EXC.cooldownMs)) return
+    const owned = new Set([...Object.keys(p.exc || {}), ...state.loot.map((l) => l.piece)])
+    const left = Object.keys(EXC_SET).filter((k) => !owned.has(k))
+    if (!left.length || Math.random() >= EXC.drop) return
+    state.excAt = now
+    state.loot.push({ piece: randomOf(left), x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10 })
 }
 
 function addFood(x, y, now) {
@@ -2082,7 +2122,62 @@ function updateGearBar() {
         return lv
             ? `<span class="gear-slot" title="${slot.label} Lv ${lv}: ${slot.text(lv * slot.per, lv)}">${slot.icon}<b>${lv}</b></span>`
             : `<span class="gear-slot is-empty" title="${slot.label}">${slot.icon}</span>`
-    }).join('')
+    }).join('') + excBadge(p)
+}
+
+/** En la tira de equipo: cuántas piezas Excellent tenés y la chance de daño excelente. */
+function excBadge(p) {
+    const n = Object.keys(p.exc || {}).length
+    const names = Object.keys(p.exc || {}).map((k) => EXC_SET[k]).join(', ') || 'none yet'
+    return `<span class="exc-badge${n ? '' : ' is-empty'}" title="Excellent set (${n}/5): ${names}. Excellent damage chance ${Math.round(excChance(p) * 100)}%">✦${n}/5 · ${Math.round(excChance(p) * 100)}%</span>`
+}
+
+// Piezas del set Excellent en pixel art (diseño propio): acero claro con brillo celeste.
+// 1 contorno, 2 acero, 3 brillo, 4 sombra, 5 gema/adorno celeste
+const EXC_ART = {
+    helm: ['...55...', '..1111..', '.122231.', '12222341', '11111111', '12224241', '12424241', '.111111.'],
+    armor: ['11....11', '1211112.', '12222221', '12355221', '12255241', '.122224.', '.122241.', '..1111..'],
+    gloves: ['.1.1.1..', '121212..', '1222221.', '12222221', '12232241', '.1555541', '.122241.', '..1111..'],
+    pants: ['11111111', '15555551', '12222241', '1222.241', '1223.241', '122..241', '122..241', '111..111'],
+    boots: ['.1111...', '.1231...', '.1221...', '.1221...', '.12241..', '.1222111', '.1555551', '.1111111'],
+}
+const EXC_COLORS = { 1: '#16222e', 2: '#b9c9d8', 3: '#f2f8ff', 4: '#6f8396', 5: '#46e0e6' }
+function drawLoot(view) {
+    const u = Math.max(2, Math.round((SIZE * view.world) / 16))
+    for (const l of state.loot) {
+        const x = Math.round(l.x * view.world - view.camX)
+        const y = Math.round(l.y * view.world - view.camY)
+        if (x < -80 || y < -60 || x > dom.canvas.width + 80 || y > dom.canvas.height + 60) continue
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, u * 8)
+        const pulse = 0.35 + 0.15 * Math.sin(view.time / 250 + l.seed)
+        glow.addColorStop(0, `rgba(70, 224, 230, ${pulse})`)
+        glow.addColorStop(1, 'rgba(70, 224, 230, 0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - u * 8, y - u * 8, u * 16, u * 16)
+        const rows = EXC_ART[l.piece]
+        for (let r = 0; r < rows.length; r++) {
+            for (let c = 0; c < rows[r].length; c++) {
+                const ch = rows[r][c]
+                if (ch === '.') continue
+                ctx.fillStyle = EXC_COLORS[ch]
+                ctx.fillRect(x + (c - 4) * u, y + (r - 4) * u, u, u)
+            }
+        }
+        // nombre en el piso: cartel oscuro y letra celeste, arriba de la pieza
+        const name = EXC_SET[l.piece]
+        const fs = Math.max(11, Math.round(u * 4.2))
+        ctx.save()
+        ctx.font = `700 ${fs}px ${DAMAGE_FONT}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        const w = ctx.measureText(name).width + fs * 0.8
+        const ty = y - u * 4 - fs
+        ctx.fillStyle = 'rgba(6, 12, 20, 0.72)'
+        ctx.fillRect(Math.round(x - w / 2), Math.round(ty - fs * 0.65), Math.round(w), Math.round(fs * 1.3))
+        ctx.fillStyle = '#6ff2f6'
+        ctx.fillText(name, x, ty)
+        ctx.restore()
+    }
 }
 
 /** Comida en pixel art (diseño propio): una pata de pollo que flota apenas; titila cuando está por desaparecer. */
@@ -2384,7 +2479,7 @@ function updateUltimateButton(now) {
  * Número de daño al estilo de los MMO clásicos: aparece justo arriba de la cabeza de quien recibió
  * el golpe y sube derecho mientras se apaga. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro.
  */
-function addDamageNumber(target, damage, mult) {
+function addDamageNumber(target, damage, mult, excellent = false) {
     if ('hitAt' in target) target.hitAt = clock() // se sacude al recibir el golpe
     const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
     state.floaters.push({
@@ -2393,6 +2488,7 @@ function addDamageNumber(target, damage, mult) {
         damage,
         mult,
         hurt: target === state.player, // al caballero: rojo; a los enemigos: amarillo anaranjado
+        excellent, // golpe excelente: verde y más grande
         at: clock(),
     })
     if (state.floaters.length > 60) state.floaters.shift()
@@ -2405,13 +2501,14 @@ function addHealNumber(target, healed, now) {
     if (state.floaters.length > 60) state.floaters.shift()
 }
 
-// Colores al estilo de los MMO clásicos: el daño que hacés es amarillo anaranjado (arriba más amarillo, abajo más
-// naranja), el que recibís es rojo. Ventaja: un poco más grande y brillante. Desventaja: más chico y apagado.
+// Colores al estilo de los MMO clásicos: el daño que hacés es naranja dorado, el excelente verde lima y el que
+// recibís rojo. Ventaja: un poco más grande y brillante. Desventaja: más chico y apagado.
 const DAMAGE_STYLE = {
-    advantage: { size: 1.2, top: '#fff27a', bottom: '#ffa01e' },
-    neutral: { size: 1, top: '#ffe04a', bottom: '#ff8a1a' },
-    disadvantage: { size: 0.85, top: '#e8c878', bottom: '#c0782c' },
+    advantage: { size: 1.2, top: '#ffbc3a', bottom: '#ffa82a' },
+    neutral: { size: 1, top: '#ffaa2a', bottom: '#ff9a1a' }, // naranja dorado, casi plano
+    disadvantage: { size: 0.85, top: '#d49a50', bottom: '#c88a40' },
     hurt: { size: 1, top: '#ff7a5a', bottom: '#d81e1e' },
+    excellent: { size: 1.3, top: '#6dff45', bottom: '#14cc1e' }, // daño excelente: verde lima fuerte
 }
 const FLOAT_MS = 1000
 // Fuente de los números de daño: Oswald Bold (propia del repo, SIL OFL). Hasta que cargue no se dibujan números,
@@ -2435,18 +2532,18 @@ function drawDamageNumbers({ world, camX, camY, time }) {
     ctx.lineJoin = 'round'
     for (const f of state.floaters) {
         const t = (time - f.at) / FLOAT_MS
-        const style = f.hurt ? DAMAGE_STYLE.hurt : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
+        const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
         const size = Math.round(base * style.size * pop)
         const x = Math.round(f.x * world - camX)
         const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
         ctx.globalAlpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45
         ctx.font = `700 ${size}px ${DAMAGE_FONT}`
-        const text = String(f.damage)
-        ctx.lineWidth = Math.max(3, size * 0.2)
+        const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
+        ctx.lineWidth = Math.max(2, size * 0.15) // borde negro fino
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
         ctx.strokeText(text, x, y)
-        if (f.heal) ctx.fillStyle = '#7dff6a'
+        if (f.heal) ctx.fillStyle = '#7fe6ff' // curación: celeste
         else {
             const g = ctx.createLinearGradient(0, y - size, 0, y)
             g.addColorStop(0, style.top)
@@ -2454,6 +2551,14 @@ function drawDamageNumbers({ world, camX, camY, time }) {
             ctx.fillStyle = g
         }
         ctx.fillText(text, x, y)
+        if (f.excellent) { // cartelito chico arriba del número
+            const small = Math.max(9, Math.round(size * 0.42))
+            ctx.font = `700 ${small}px ${DAMAGE_FONT}`
+            ctx.lineWidth = Math.max(2, small * 0.25)
+            ctx.strokeText('EXCELLENT', x, y - size * 0.95)
+            ctx.fillStyle = '#9dff7a'
+            ctx.fillText('EXCELLENT', x, y - size * 0.95)
+        }
     }
     ctx.restore()
 }
@@ -2647,6 +2752,7 @@ function draw() {
     drawArenaEdge(view)
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
     drawFood(view)
+    drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)

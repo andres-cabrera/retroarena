@@ -493,7 +493,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /heal: 0\.3,/);
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
-  assert.match(CLIENT, /if \(victim\.foe\) maybeDropFood\(victim, now\)/, 'rats can drop food');
+  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
   assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Only chicken legs heal you/);
@@ -504,7 +504,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(css, /font-family: 'Oswald';[\s\S]*src: url\('\.\/assets\/fonts\/oswald-700\.woff2'\)/, 'damage numbers use a self-hosted Oswald Bold');
   assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/fonts/OFL.txt')), 'the Oswald license ships with the font');
   assert.doesNotMatch(css + CLIENT, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'nothing is loaded from Google');
-  assert.match(CLIENT, /neutral: \{ size: 1, top: '#ffe04a', bottom: '#ff8a1a' \}/, 'normal damage is yellow-orange');
+  assert.match(CLIENT, /neutral: \{ size: 1, top: '#ffaa2a', bottom: '#ff9a1a' \}/, 'normal damage is a flat golden orange');
   assert.match(CLIENT, /if \(state\.waves && !p\.dead\) p\.hp = Math\.max\(1, Math\.round\(p\.maxHp \* ratio\)\)/, 'leveling up does not heal in Play');
   assert.match(CLIENT, /boosted\(c, now, \[Combat\.fire\(armed\(c, now\)/);
   assert.match(CLIENT, /state\.waves && this === state\.player\) \? 0/, 'no aura in Play');
@@ -542,4 +542,17 @@ test('the menu has a short How to play section with the controls and the goal', 
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
   for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'grows every minute', 'Lv 5']) assert.ok(howto.includes(words), words);
+});
+
+test('excellent damage: a small base chance, raised by the Excellent set that drops very rarely and is picked up by walking near', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(CLIENT, /chance: 0\.04, \/\/ 4% de base/);
+  assert.match(CLIENT, /const excellent = Math\.random\(\) < excChance\(p\)/, 'every sword hit rolls for excellent damage');
+  assert.match(CLIENT, /excellent: \{ size: 1\.3, top: '#6dff45', bottom: '#14cc1e' \}/, 'excellent damage is green');
+  assert.match(CLIENT, /if \(f\.heal\) ctx\.fillStyle = '#7fe6ff'/, 'healing is light blue so it does not look like excellent damage');
+  for (const name of ['Excellent Helm', 'Excellent Armor', 'Excellent Gloves', 'Excellent Pants', 'Excellent Boots']) assert.match(CLIENT, new RegExp(`'${name}'`));
+  assert.match(CLIENT, /cooldownMs: 90000,/, 'never two pieces back to back');
+  assert.match(CLIENT, /filter\(\(k\) => !owned\.has\(k\)\)/, 'never a piece you already have');
+  assert.match(CLIENT, /function drawLoot/, 'the piece lies on the ground with its name above it');
+  assert.match(html, /Excellent set/);
 });
