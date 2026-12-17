@@ -1130,6 +1130,12 @@ test('el cartel de entrada del mapa va en su propio lienzo, encima de nombres y 
   assert.match(CLIENT, /const introCtx = dom\.intro\?\.getContext\?\.\('2d'\) \|\| null/);
 });
 
+test('daño recibido: número rojo chiquito sobre el caballero, en el lienzo de arriba, golpes seguidos sumados', () => {
+  assert.match(CLIENT, /if \(target === state\.player\) return addHurtNumber\(target, damage\)/);
+  assert.match(CLIENT, /const HURT = \{ mergeMs: 260, ms: 750, size: 0\.72, rise: 0\.035, max: 6 \}/);
+  assert.match(CLIENT, /overlayBegin\(\)\n    drawHurtNumbers\(view\)\n    drawMapIntro\(\)/);
+});
+
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
   assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');
@@ -1265,8 +1271,10 @@ test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
 
 test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destello que corta', () => {
   assert.match(CLIENT, /const swordK = \(c\) => 1 \+ gearLv\(c, 'weapon'\) \* MELEE\.perLv/);
-  assert.match(CLIENT, /fxR: 1\.25, perLv: 0\.1 \}/);
-  assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* swordK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
+  assert.match(CLIENT, /fxR: 1\.25, perLv: 0\.1, minK/);
+  assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* slashK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
+  assert.match(CLIENT, /minK: 0\.75, curve: 1\.3, slow: 0\.4 \}/, 'slash is half size without a sword and grows to the same max');
+  assert.match(CLIENT, /const power = MELEE\.power \* slow \* powerOf\(p, now, 'sword'\)/, 'slower swings hit harder: same damage per second');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
   assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
   assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 1\.5, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);

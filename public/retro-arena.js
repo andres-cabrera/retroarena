@@ -157,9 +157,16 @@ const BLADES = {
 const GEAR_MAX = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
 const gearBonus = (c, slot) => gearLv(c, slot) * GEAR_SLOTS[slot].per
-const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // alcance y tamaño del tajo
+const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // escala de la estocada de luz con la espada del equipo
+// tajo en arco: más chico sin espada (un cuarto menos que antes; a la mitad, Nueva partida se volvía el doble de difícil) y crece en cada nivel de la espada hasta el tamaño del máximo,
+// que queda igual (Andres). El alcance del daño es el mismo que se ve.
+// espadazo más lento sin espada (Andres: en los niveles bajos iba muy rápido) y cada nivel de la espada lo acelera
+// hasta la velocidad de siempre en el máximo (y en la demo); cada golpe pega en proporción, así el daño por segundo
+// no cambia
+const swingSlow = (c) => 1 + MELEE.slow * (1 - (state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX)
+const slashK = (c) => MELEE.minK + (1 + GEAR_MAX * MELEE.perLv - MELEE.minK) * Math.pow((state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX, MELEE.curve)
 // Espada (ataque principal en Play): tajo automático al enemigo más cercano que esté a su alcance
-const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
+const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1, minK: 0.75, curve: 1.3, slow: 0.4 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
 // Escala de poder (Andres: que al máximo se note, con daños de miles): encima de lo de siempre, todo tu daño y tu
 // vida crecen un 10% por nivel, hasta el 40 (donde topean las estadísticas). Las ratas, los titanes y la copia oscura
 // nacen con la escala de tu nivel en ese momento (vida y mordida), así la dificultad queda igual que antes en
@@ -1383,7 +1390,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
 function swordRules(p, now) {
     if (p.dead || now < (p.nextSwingAt || 0) || hexed(p, 'WATER', now)) return // congelado: no ataca
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    const reach = (e) => MELEE.reach * swordK(p) + e.size * 0.35
+    const reach = (e) => MELEE.reach * slashK(p) + e.size * 0.35
     let best = null
     let bestD = Infinity
     for (const e of state.enemies) {
@@ -1397,11 +1404,12 @@ function swordRules(p, now) {
     if (!best) return
     const angle = Math.atan2(best.y + best.size / 2 - pc.y, best.x + best.size / 2 - pc.x)
     p.face = angle
-    p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
-    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: swordK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX) }
+    const slow = swingSlow(p)
+    p.nextSwingAt = now + (MELEE.everyMs * slow * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
+    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: slashK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX) }
     p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
-    const power = MELEE.power * powerOf(p, now, 'sword')
+    const power = MELEE.power * slow * powerOf(p, now, 'sword') // más lento, pero cada golpe pega más: mismo daño por segundo
     const cut = new Set()
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
@@ -3553,13 +3561,15 @@ function drawWingFx({ world, camX, camY, time }) {
  */
 const introCtx = dom.intro?.getContext?.('2d') || null
 let introShown = false
+/** Deja listo el lienzo de arriba (cartel del mapa y daño recibido): mismo tamaño que el mapa y limpio si se usó. */
+function overlayBegin() {
+    if (!introCtx) return
+    const { width: w, height: h } = dom.canvas
+    if (dom.intro.width !== w || dom.intro.height !== h) { dom.intro.width = w; dom.intro.height = h; introShown = true }
+    if (introShown) { introCtx.clearRect(0, 0, w, h); introShown = false }
+}
 function drawMapIntro() {
     const ic = introCtx || ctx
-    if (introCtx) {
-        const { width: w, height: h } = dom.canvas
-        if (dom.intro.width !== w || dom.intro.height !== h) { dom.intro.width = w; dom.intro.height = h; introShown = true }
-        if (introShown) { introCtx.clearRect(0, 0, w, h); introShown = false }
-    }
     const it = state.mapIntro
     if (!it) return
     const cfg = MAP_INTRO[it.map]
@@ -4751,6 +4761,7 @@ function updateUltimateButton(now) {
  */
 function addDamageNumber(target, damage, mult, excellent = false) {
     if ('hitAt' in target) target.hitAt = clock() // se sacude al recibir el golpe
+    if (target === state.player) return addHurtNumber(target, damage)
     const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
     state.floaters.push({
         x: target.x + target.size / 2 + (Math.random() - 0.5) * 0.025, // un poco corrido para que no se encimen
@@ -4762,6 +4773,59 @@ function addDamageNumber(target, damage, mult, excellent = false) {
         at: clock(),
     })
     if (state.floaters.length > 60) state.floaters.shift()
+}
+
+/**
+ * Daño que recibe el caballero (Andres): número rojo chiquito sobre su cuerpo, más chico que el daño que hace. Va en
+ * el lienzo de arriba para que no lo tape el sprite. Los golpes muy seguidos se suman en el mismo número.
+ */
+const HURT = { mergeMs: 260, ms: 750, size: 0.72, rise: 0.035, max: 6 }
+function addHurtNumber(target, damage) {
+    const now = clock()
+    const last = state.floaters.findLast?.((f) => f.hurt) || null
+    if (last && now - last.at < HURT.mergeMs) {
+        last.damage += damage
+        last.at = now - 40 // se renueva sin volver a saltar
+        return
+    }
+    if (state.floaters.filter((f) => f.hurt).length >= HURT.max) state.floaters.splice(state.floaters.findIndex((f) => f.hurt), 1)
+    state.floaters.push({
+        x: target.x + target.size * (0.3 + Math.random() * 0.4),
+        y: target.y + target.size * 0.15, // sobre el pecho, debajo del nombre y la barra de vida
+        damage,
+        mult: 1,
+        hurt: true,
+        at: now,
+    })
+}
+
+function drawHurtNumbers({ world, camX, camY, time }) {
+    if (!damageFont.ready || !state.floaters?.some((f) => f.hurt)) return
+    const c = introCtx || ctx
+    introShown = true
+    const base = Math.max(9, world * 0.0166 * HURT.size)
+    c.save()
+    c.textAlign = 'center'
+    c.textBaseline = 'bottom'
+    c.lineJoin = 'round'
+    for (const f of state.floaters) {
+        if (!f.hurt) continue
+        const t = (time - f.at) / HURT.ms
+        if (t < 0 || t >= 1) continue
+        const pop = t < 0.1 ? 1.2 - (t / 0.1) * 0.2 : 1
+        const size = Math.round(base * pop)
+        const x = Math.round(f.x * world - camX)
+        const y = Math.round((f.y - HURT.rise * t) * world - camY)
+        c.globalAlpha = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5
+        c.font = `700 ${size}px ${DAMAGE_FONT}`
+        const text = `-${Math.round(f.damage).toLocaleString('en-US')}`
+        c.lineWidth = Math.max(2, size * 0.18)
+        c.strokeStyle = 'rgba(0, 0, 0, 0.9)'
+        c.strokeText(text, x, y)
+        c.fillStyle = '#ff3b30'
+        c.fillText(text, x, y)
+    }
+    c.restore()
 }
 
 /** Número verde "+N" sobre el caballero al comer. */
@@ -4801,6 +4865,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
     ctx.textBaseline = 'bottom'
     ctx.lineJoin = 'round'
     for (const f of state.floaters) {
+        if (f.hurt) continue // el daño recibido va aparte, chiquito y arriba del sprite (ver drawHurtNumbers)
         const t = (time - f.at) / FLOAT_MS
         const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
@@ -5155,6 +5220,8 @@ function draw() {
     drawMinimap(view)
     placeTopBadge(view.time)
     drawBossBar()
+    overlayBegin()
+    drawHurtNumbers(view)
     drawMapIntro()
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
