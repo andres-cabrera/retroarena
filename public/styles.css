@@ -143,6 +143,24 @@ body {
     fill: var(--gold);
     filter: drop-shadow(0.07em 0.07em 0 var(--red-dark)) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(255, 196, 77, 0.45));
 }
+.game-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2em;
+}
+.game-logo .logo-words { display: block; }
+/* alas propias a los costados (misma paleta que las Wings of Paladin, estiradas hacia afuera); la derecha es la izquierda espejada */
+.game-logo .logo-wing {
+    height: 2.1em;
+    width: auto;
+    flex-shrink: 1;
+    min-width: 0;
+    object-fit: contain; /* si falta lugar se achica sin deformarse */
+    image-rendering: pixelated;
+    filter: drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6));
+}
+.game-logo .logo-wing--right { transform: scaleX(-1); }
 .game-logo .logo-horde {
     margin-top: 0.22em;
     fill: var(--red);
@@ -1732,6 +1750,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 @media (max-height: 520px) {
     .menu-screen .mode-desc { display: none; }
     .game-logo .logo-word { display: inline-block; margin: 0 0.2em; vertical-align: middle; }
+    .game-logo .logo-words { display: flex; align-items: center; }
+    .game-logo .logo-wing { height: 1.4em; }
 }
 .menu-screen .mode-card[hidden] { display: none; }
 

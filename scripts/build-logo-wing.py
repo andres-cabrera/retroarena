@@ -1,0 +1,69 @@
+# Ala propia para el logo TITAN HORDE: plumas en punta como las Wings of Paladin del juego (azul noche a violeta,
+# Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing.png
+# borde de bronce), pero estirada hacia el costado en vez de en diagonal. Sale el ala izquierda (apunta a la izquierda);
+# la derecha es la misma espejada con CSS.
+import math, sys
+from PIL import Image
+FILL=[(22,20,48),(32,30,70),(44,40,96),(58,52,124),(76,66,150)]
+EDGE=(226,150,72); OUTLINE=(8,6,16); GAP=(10,8,22); BONED=(14,10,22); BONE=(170,102,46)
+L=float(sys.argv[1]) if len(sys.argv)>1 else 60
+def curve(p0,p1,p2,out):
+    for i in range(11):
+        t=i/10;u=1-t
+        out.append((u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0],u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]))
+feathers=[]
+wx,wy=L*0.6,-L*0.3   # muñeca: lejos hacia el costado y apenas más arriba que el hombro
+N=9
+for i in range(N):
+    k=i/(N-1)
+    rx,ry=wx*(0.05+0.95*k),wy*(0.05+0.95*k)
+    ang=1.35-k*1.4          # de caída suave (cerca del cuerpo) a casi horizontal (la punta)
+    ln=L*(0.38+0.62*k)*(0.9 if i%2 else 1)
+    if i==N-1: ln*=1.08
+    half=max(ln*0.12,1.6)
+    ca,sa=math.cos(ang),math.sin(ang)
+    pts=[]
+    curve((rx-sa*half,ry+ca*half),(rx+ca*ln*0.55-sa*half*1.4,ry+sa*ln*0.55+ca*half*1.4),(rx+ca*ln,ry+sa*ln),pts)
+    curve((rx+ca*ln,ry+sa*ln),(rx+ca*ln*0.5+sa*half*0.6,ry+sa*ln*0.5-ca*half*0.6),(rx+sa*half,ry-ca*half),pts)
+    feathers.append(dict(pts=pts,root=(rx,ry),tip=(rx+ca*ln,ry+sa*ln),order=i))
+bone=[(0,0),(wx,wy),(wx+math.cos(-0.35)*L*0.22,wy+math.sin(-0.35)*L*0.22)]
+feathers.sort(key=lambda f:-f['order'])
+xs=[p[0] for f in feathers for p in f['pts']]+[b[0] for b in bone]; ys=[p[1] for f in feathers for p in f['pts']]+[b[1] for b in bone]
+ox=math.floor(min(xs))-2; oy=math.floor(min(ys))-2; w=math.ceil(max(xs))-ox+3; h=math.ceil(max(ys))-oy+3
+def inside(pts,x,y):
+    hit=False;j=len(pts)-1
+    for i in range(len(pts)):
+        xi,yi=pts[i];xj,yj=pts[j]
+        if (yi>y)!=(yj>y) and x<(xj-xi)*(y-yi)/(yj-yi)+xi: hit=not hit
+        j=i
+    return hit
+label=[[-1]*w for _ in range(h)]
+for py in range(h):
+    for px in range(w):
+        x,y=px+ox+0.5,py+oy+0.5
+        for fi in range(len(feathers)-1,-1,-1):
+            if inside(feathers[fi]['pts'],x,y): label[py][px]=fi;break
+img=Image.new('RGBA',(w,h),(0,0,0,0)); P=img.load()
+for py in range(h):
+    for px in range(w):
+        f=label[py][px]
+        if f<0: continue
+        n=[label[py+dy][px+dx] if 0<=px+dx<w and 0<=py+dy<h else -1 for dx,dy in ((1,0),(-1,0),(0,1),(0,-1))]
+        if n[3]==-1: P[px,py]=EDGE+(255,);continue
+        if -1 in n: P[px,py]=OUTLINE+(255,);continue
+        if any(m!=f for m in n): P[px,py]=GAP+(255,);continue
+        r,t=feathers[f]['root'],feathers[f]['tip'];vx,vy=t[0]-r[0],t[1]-r[1]
+        al=((px+ox+0.5-r[0])*vx+(py+oy+0.5-r[1])*vy)/(vx*vx+vy*vy)
+        P[px,py]=FILL[max(0,min(len(FILL)-1,int(al*len(FILL))))]+(255,)
+def line(a,b,fn):
+    st=math.ceil(max(abs(b[0]-a[0]),abs(b[1]-a[1])))
+    for i in range(st+1): fn(math.floor(a[0]+(b[0]-a[0])*i/st)-ox,math.floor(a[1]+(b[1]-a[1])*i/st)-oy)
+def put(x,y,c):
+    if 0<=x<w and 0<=y<h: P[x,y]=c+(255,)
+for p,q in ((bone[0],bone[1]),(bone[1],bone[2])):
+    line(p,q,lambda x,y:(put(x,y,BONED),put(x+1,y,BONED),put(x,y+1,BONED)))
+for p,q in ((bone[0],bone[1]),(bone[1],bone[2])):
+    line(p,q,lambda x,y:put(x,y,BONE))
+img=img.transpose(Image.FLIP_LEFT_RIGHT)  # apunta a la izquierda; el hombro queda a la derecha
+print(w,h,'shoulder_y',-oy)
+img.save(sys.argv[2] if len(sys.argv)>2 else 'public/assets/icons/logo-wing.png')
