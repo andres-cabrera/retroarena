@@ -898,29 +898,6 @@ body.in-game #see-map {
     background: rgba(255, 242, 107, 0.45);
 }
 
-.dpad-btn.dpad-elem {
-    grid-column: 1;
-    grid-row: 1;
-}
-
-/* indicador de elemento: muestra el tuyo (o el del orbe) y el bufo se va vaciando de arriba hacia abajo */
-.map-wrap .dpad-btn.dpad-elem {
-    display: grid;
-    place-items: center;
-    cursor: default;
-    border-color: rgba(var(--el-rgb, 255, 255, 255), 0.8);
-    background:
-        linear-gradient(to top, rgba(var(--el-rgb, 255, 255, 255), 0.45) var(--charge, 100%), transparent var(--charge, 100%)),
-        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
-}
-
-.map-wrap .dpad-btn.dpad-elem.is-locked {
-    filter: none;
-}
-.map-wrap .dpad-btn.dpad-elem:active {
-    transform: none;
-}
-
 /* ---------- Equipo (Play) ---------- */
 /* tira arriba a la izquierda: tu elemento, las 7 piezas (vacías en gris) y el ciclo de ventajas */
 .gear-bar {
@@ -1044,6 +1021,13 @@ body.in-game #see-map {
     font-size: 30px;
     line-height: 1.1;
 }
+/* íconos en pixel art propio (el casco): del tamaño de un emoji, sin suavizar */
+.pix-icon {
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -0.15em;
+    image-rendering: pixelated;
+}
 .gear-elem {
     position: absolute;
     right: -12px;
@@ -1082,7 +1066,6 @@ body.in-game #see-map {
     .gear-icon { font-size: 24px; }
 }
 
-body.is-demo .dpad-elem,
 body.is-demo .dpad-roll {
     visibility: hidden;
 }
@@ -1190,13 +1173,39 @@ body.in-game .map-bar { padding-right: 40px; }
 
 
 /* ---------- Partida de 10 minutos ---------- */
-.match-timer {
-    font-size: 11px;
-    color: #ffd86b;
+/* Reloj y ratas eliminadas: arriba al centro del mapa, grande y siempre a la vista */
+.match-hud {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 12px 6px;
+    background: rgba(10, 6, 14, 0.72);
+    border: 2px solid rgba(255, 216, 107, 0.55);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+    pointer-events: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
-body.is-demo .match-timer { display: none; }
+.match-hud[hidden] { display: none; }
+.match-timer {
+    font-size: clamp(14px, 2.4vw, 20px);
+    color: #ffd86b;
+    text-shadow: 2px 2px 0 #000;
+}
+.kill-count {
+    font-size: clamp(9px, 1.4vw, 11px);
+    color: #f2e6d0;
+    text-shadow: 1px 1px 0 #000;
+}
+body.is-demo .match-hud { display: none; }
+/* el equipo (arriba a la izquierda) no se mete debajo del reloj */
+body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
 .match-end { z-index: 6; }
 .match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
 .match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }

@@ -404,10 +404,10 @@ test('teams: foes of one wave never aim at or hit each other', () => {
   assert.equal(b.hp, 50);
 });
 
-test('play mode: a meadow that grows, plain rats and special elemental rats with effects, buff orbs', () => {
+test('play mode: a meadow that grows, plain rats and special elemental rats with effects, food', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
-  assert.match(html, /id="element-button"/, 'element and buff indicator');
+  assert.doesNotMatch(html, /id="element-button"/, 'no buff indicator anymore');
   assert.doesNotMatch(CLIENT, /function swapElement/, 'no manual element switch anymore');
   assert.match(CLIENT, /class Foe/);
   assert.match(CLIENT, /function spawnPack/);
@@ -422,7 +422,7 @@ test('play mode: a meadow that grows, plain rats and special elemental rats with
   for (const el of ['WATER', 'FIRE', 'NATURE', 'LIGHTNING', 'SHADOW']) assert.match(CLIENT, new RegExp(`\\n    ${el}: \\{ icon: `), `${el} effect`);
   assert.match(CLIENT, /if \(e\.special\) applyHex\(p, e\.element, now\)/, 'special rats leave their effect when they bite');
   assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'the arena bonus stays for later levels');
-  assert.match(CLIENT, /function spawnOrb/);
+  assert.doesNotMatch(CLIENT, /function spawnOrb|const BUFF =/, 'no buff orbs anymore');
   assert.match(CLIENT, /const ARENA_WARN_MS = 3000/);
   assert.match(CLIENT, /function warnArena/);
   assert.match(css, /\.map-wrap\.frame-warn/);
@@ -452,6 +452,9 @@ test('match: 10 minutes, then the Slime King; beating it wins and unlocks New Ga
   assert.match(html, /data-mode="single"[^]*New Game/);
   assert.match(html, /class="mode-card is-locked"[^]*Beat the game on normal to unlock/, 'New Game+ is locked until you win');
   assert.match(html, /id="match-timer"/);
+  // reloj y ratas eliminadas arriba al centro del mapa, siempre a la vista
+  assert.match(html, /class="map-wrap">[^]*id="match-hud"[^]*id="match-timer"[^]*id="kill-count"/, 'the timer sits on the map');
+  assert.match(CLIENT, /\$\{fmtTime\(MATCH\.bossAt\)\}/, 'the timer counts up to 10:00');
 });
 
 test('menu knight shows the max-level look: full wings and an animated aura', () => {
@@ -483,11 +486,23 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.doesNotMatch(CLIENT, /function gearElementOf/, 'gear has no element anymore');
 });
 
-test('buff orbs: +50% damage for 12 s, shots take the orb element and the aura shows only while buffed', () => {
-  assert.match(CLIENT, /const BUFF = \{ ms: 12000, power: 1\.5 \}/);
-  assert.match(CLIENT, /giveBuff\(got\.element, now\)/);
+test('food: the only way to heal in Play, rare, a little more likely with low life', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(CLIENT, /if \(!state\.waves\) Combat\.regen\(c, dt, now\)/, 'no passive regen in Play');
+  assert.match(CLIENT, /const FOOD = \{/);
+  assert.match(CLIENT, /heal: 0\.3,/);
+  assert.match(CLIENT, /lowHp: 0\.3,/);
+  assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
+  assert.match(CLIENT, /if \(victim\.foe\) maybeDropFood\(victim, now\)/, 'rats can drop food');
+  assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
+  assert.match(CLIENT, /function drawFood/);
+  assert.match(html, /Only chicken legs heal you/);
+  assert.match(CLIENT, /mercyMs: 500,/, 'a short pause between bites since life does not heal by itself');
+  assert.match(CLIENT, /helmet: \{ icon: HELM_ICON,/, 'the helmet is an original pixel-art knight helm, not an emoji');
+  assert.doesNotMatch(CLIENT, /⛑/);
+  assert.match(CLIENT, /if \(state\.waves && !p\.dead\) p\.hp = Math\.max\(1, Math\.round\(p\.maxHp \* ratio\)\)/, 'leveling up does not heal in Play');
   assert.match(CLIENT, /boosted\(c, now, \[Combat\.fire\(armed\(c, now\)/);
-  assert.match(CLIENT, /state\.waves && this === state\.player \? 0/, 'no aura in Play without a buff');
+  assert.match(CLIENT, /state\.waves && this === state\.player\) \? 0/, 'no aura in Play');
   assert.equal(Combat.ADVANTAGE, 1.5);
   assert.equal(Combat.DISADVANTAGE, 0.75);
 });

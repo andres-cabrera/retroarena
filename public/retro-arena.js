@@ -40,7 +40,7 @@ const KNIGHT = { name: 'Knight', element: 'HOLY' }
 // La bonificación del escenario (ARENA_FOE: las ratas de su elemento pegan el doble) queda para los próximos niveles.
 // Los enemigos no disparan: te persiguen y te sacan vida mientras te tocan.
 // Vos atacás solo con la espada al más cercano; el rayo de luz se desbloquea como pieza al subir de nivel.
-// Los orbes del mapa dan +50% de daño por BUFF.ms, con aura dorada.
+// La vida no se recupera sola en Play: solo comiendo la comida (FOOD) que aparece muy de vez en cuando.
 const ELEMENT_IDS = Object.keys(ELEMENTS)
 const ARENA_FOE = { power: 2 } // +100%: las ratas del elemento del escenario pegan el doble
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
@@ -61,15 +61,15 @@ const HEX = {
 // Cada minuto (del 1 al steps) los bordes se corren hacia afuera, con una animación de ms y un aviso.
 const GROW = { steps: 8, ms: 1800 }
 const ARENA_WARN_MS = 3000 // el marco titila con el color que viene 3 s antes de que cambie la arena
-const BUFF = { ms: 12000, power: 1.5 } // orbe: 12 s de +50% de daño
-const BUFF_PCT = Math.round((BUFF.power - 1) * 100)
 // Equipo: cada subida de nivel ofrece 3 piezas; cada una da una mejora y se puede subir hasta GEAR_MAX.
 const pctOf = (v) => Math.round(v * 100)
+// Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
+const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
     weapon: { icon: '⚔️', label: 'Sword', per: 0.15, text: (v) => `+${pctOf(v)}% sword damage` },
     bolt: { icon: '✨', label: 'Light bolt', per: 0.2, text: (v, lv) => (lv <= 1 ? 'shoots light at the nearest enemy' : `light bolt +${pctOf(v - 0.2)}% damage`) },
     shield: { icon: '🛡️', label: 'Shield', per: 0.08, text: (v) => `-${pctOf(v)}% damage taken` },
-    helmet: { icon: '⛑️', label: 'Helmet', per: 0.1, text: (v) => `ultimate recharges ${pctOf(v)}% faster` },
+    helmet: { icon: HELM_ICON, text_icon: '', label: 'Helmet', per: 0.1, text: (v) => `ultimate recharges ${pctOf(v)}% faster` },
     armor: { icon: '🧥', label: 'Armor', per: 0.15, text: (v) => `+${pctOf(v)}% max life` },
     gloves: { icon: '🧤', label: 'Gloves', per: 0.12, text: (v) => `+${pctOf(v)}% attack speed` },
     pants: { icon: '👖', label: 'Pants', per: 0.1, text: (v) => `roll recharges ${pctOf(v)}% faster` },
@@ -208,7 +208,6 @@ const dom = {
     mapTitle: $('title-map'),
     mapStatus: $('map-status'),
     ultimateButton: $('ultimate-button'),
-    elementButton: $('element-button'),
     gearPick: $('gear-pick'),
     gearCards: $('gear-pick-cards'),
     gearBar: $('gear-bar'),
@@ -216,6 +215,8 @@ const dom = {
     leaveButton: $('leave-button'),
     skipButton: $('skip-button'),
     matchTimer: $('match-timer'),
+    matchHud: $('match-hud'),
+    killCount: $('kill-count'),
     matchEnd: $('match-end'),
     endTitle: $('match-end-title'),
     endText: $('match-end-text'),
@@ -248,7 +249,7 @@ const state = {
     mapTransition: null, // { from, to, at } mientras se dibuja el cambio de arena
     demo: null, // modo demo: el caballero juega solo (ver DEMO)
     waves: null, // modo Play: oleadas de enemigos (ver FOE)
-    orbs: [], // orbes de bufo para juntar (modo Play)
+    food: [], // comida para juntar y curarse (modo Play)
     picks: 0, // subidas de nivel con pieza por elegir
     choice: null, // piezas que se ofrecen ahora (la partida queda en pausa)
     pausedMs: 0, // tiempo total en pausa (ver clock)
@@ -640,10 +641,9 @@ class Champion {
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
         if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000)
 
-        // en Play el aura aparece solo con el bufo de un orbe, del color de su elemento; en la demo, según el nivel
-        const buff = buffOf(this, view.time)
-        const aura = this.dead ? 0 : buff ? Math.max(1, auraScale(this.level)) : state.waves && this === state.player ? 0 : auraScale(this.level)
-        if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[buff ? buff.element : this.element], view.time / 1000, this.seed)
+        // en Play el caballero no tiene aura; en la demo, según el nivel
+        const aura = this.dead || (state.waves && this === state.player) ? 0 : auraScale(this.level)
+        if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         // rodando: estela de polvo en cuadraditos detrás de los pies
         if (!this.dead && view.time < (this.rollUntil || 0)) {
@@ -718,8 +718,7 @@ class Champion {
         const tag = this.el.lastChild
         tag.hidden = this.dead
         const [label, bar, ult, rollBar] = tag.children
-        const buffed = buff ? ` · ✨+${BUFF_PCT}%` : ''
-        const text = `${this.label} · Lv${this.level}${buffed}`
+        const text = `${this.label} · Lv${this.level}`
         if (label.textContent !== text) label.textContent = text
         label.style.color = color
         tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
@@ -773,13 +772,12 @@ function startGame(mode = 'single', ng = null) {
     state.projectiles = []
     state.kills = 0
     state.xp = 0
-    state.orbs = []
+    state.food = []
     state.picks = 0
     closeGearPick()
     state.player.gear = {}
-    state.player.buff = null
     const now = clock()
-    state.waves = demo ? null : { n: 0, spawned: 0, nextAt: now + 800, orbAt: now + 6000 }
+    state.waves = demo ? null : { n: 0, spawned: 0, nextAt: now + 800, foodAt: now + FOOD.firstMs }
     state.match = demo ? null : { at: now, boss: false, warned: false }
     if (state.ng) state.player.wingsAt = Math.max(1, now) // New Game+: arrancás con las alas
     state.wingFx = 0
@@ -829,7 +827,7 @@ function updateCombat(now, dt) {
             continue
         }
         if (c.dummy || c.foe) continue // los muñecos y los enemigos no disparan
-        Combat.regen(c, dt, now)
+        if (!state.waves) Combat.regen(c, dt, now) // en Play la vida solo se recupera comiendo
         Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         const play = c === state.player && !state.demo
@@ -888,6 +886,7 @@ function landHit(target, damage, killed, ownerId, mult, now) {
                 state.xp = lv >= max ? 0 : xp
             } else if (killer === state.player) {
                 state.kills++
+                if (victim.foe) maybeDropFood(victim, now)
                 setPlayerLevel(level, `You defeated ${victim.label}!`)
             } else if (!killer.foe && level !== killer.level) {
                 Combat.levelUp(killer, level)
@@ -985,8 +984,10 @@ function contactRules(now) {
         if (!e.foe || e.dead) continue
         const d = Math.hypot(e.x + e.size / 2 - pc.x, e.y + e.size / 2 - pc.y)
         if (d > touchDist(e, p) * 1.15 || now < (e.biteAt || 0)) continue
+        if (now < (p.mercyUntil || 0)) continue // recién mordido: un instante en que no te vuelven a morder
         e.biteAt = now + FOE.tickMs
         if (!Combat.canBeHit(p, now)) continue // rodando o recién reaparecido: no te toca
+        p.mercyUntil = now + FOE.mercyMs
         const arena = hasArenaBonus(e)
         const power = (arena ? ARENA_FOE.power : 1) * (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))
         const dmg = Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power) * FOE.touch))
@@ -1288,8 +1289,9 @@ const FOE = {
     speed: SPEED * 0.6,
     spawn: [0.34, 0.46], // aparecen lejos, fuera de la pantalla
     hpFactor: 0.22, // vida relativa a un campeón de su nivel
-    touch: 0.3, // cada toque saca esta fracción de un golpe normal de su nivel...
+    touch: 0.13, // cada toque saca esta fracción de un golpe normal de su nivel (poco, porque la vida no se cura sola)...
     tickMs: 500, // ...cada medio segundo mientras te toca
+    mercyMs: 500, // y después de una mordida hay 0,5 s en que ninguna otra rata te muerde
     puffMs: 700, // animación al morir
     far: 0.75, // si quedan más lejos que esto, reaparecen del otro lado (para que no se pierdan)
 }
@@ -1306,7 +1308,22 @@ const HORDE = {
     bigEvery: 9, // uno de cada tantos es una rata grande: más vida, da más experiencia
     duringBoss: 0.5, // con el jefe en el mapa, la mitad de manadas
 }
-const ORB = { every: 7000, max: 3, lifeMs: 20000, near: [0.14, 0.32], warnNear: [0.1, 0.2], pick: 0.045 }
+// Comida: la única forma de curarse en Play. Muy rara: aparece sola en el campo cada tanto y alguna rata la suelta
+// al morir (las especiales y las grandes un poco más). Con poca vida (bajo lowHp) hay una chance extra, chica.
+const FOOD = {
+    firstMs: 60000, // la primera en el campo, al minuto
+    everyMs: 90000, // después, una cada minuto y medio en el campo
+    max: 2, // como mucho 2 en el mapa a la vez
+    lifeMs: 25000, // si no la juntás, desaparece
+    near: [0.16, 0.34],
+    pick: 0.045,
+    heal: 0.3, // cura el 30% de la vida máxima
+    drop: 0.0015, // chance de que una rata común la suelte
+    dropSpecial: 0.03,
+    dropBig: 0.008,
+    lowHp: 0.3, // con menos del 30% de vida…
+    lowBonus: 0.006, // …cada rata tiene un poquito más de chance de soltarla
+}
 
 const rgbShade = (rgb, k) => `rgb(${rgb.split(',').map((v) => Math.round(Math.min(255, Number(v) * k))).join(', ')})`
 
@@ -1688,7 +1705,7 @@ function drawBossBar() {
     const w = Math.min(width * 0.6, 420 * (state.dpr || 1))
     const h = Math.max(6, Math.round(width * 0.012))
     const x = Math.round((width - w) / 2)
-    const y = Math.round(h * 2.6)
+    const y = Math.round(80 * (state.dpr || 1)) // debajo del reloj de la partida
     ctx.save()
     ctx.fillStyle = 'rgba(0,0,0,.6)'
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4)
@@ -1726,13 +1743,17 @@ function matchRules(now) {
     if (m.winAt && now >= m.winAt) endMatch(now, true)
 }
 
+/** Reloj de la partida: cuenta para arriba hasta los 10:00 (cuando llega el jefe) y abajo, las ratas eliminadas. */
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
-    const left = m ? MATCH.bossAt - (now - m.at) : 0
+    if (dom.matchHud) dom.matchHud.hidden = !m
+    const t = m ? Math.max(0, now - m.at) : 0
     const ng = state.ng ? ` · NG+${state.ng > 1 ? state.ng : ''}` : ''
-    const text = !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(now - m.at)}${ng}` : `⏱ ${fmtTime(left)}${ng}`
+    const text = !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(t)}${ng}` : `⏱ ${fmtTime(Math.min(t, MATCH.bossAt))} / ${fmtTime(MATCH.bossAt)}${ng}`
     if (dom.matchTimer.textContent !== text) dom.matchTimer.textContent = text
+    const kills = m ? `💀 ${state.kills}` : ''
+    if (dom.killCount && dom.killCount.textContent !== kills) dom.killCount.textContent = kills
 }
 
 /** Botón de prueba ⏩: adelanta el reloj hasta 5 s antes de que llegue el jefe. */
@@ -1890,7 +1911,7 @@ function growRules(now) {
     }
 }
 
-/** Oleadas y orbes de bufo (solo en Play). */
+/** Oleadas y comida (solo en Play). */
 function waveRules(now, dt) {
     const w = state.waves
     if (!w || !state.match) return
@@ -1914,44 +1935,57 @@ function waveRules(now, dt) {
         if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) < FOE.far) continue
         Object.assign(e, spotNear(FOE.spawn, []))
     }
-    // orbes: aparecen cada tanto cerca y se juntan pasando por encima (bufo de +50% de daño)
-    state.orbs = state.orbs.filter((o) => now - o.at < ORB.lifeMs)
-    if (now >= w.orbAt) {
-        w.orbAt = now + ORB.every
-        if (state.orbs.length < ORB.max) spawnOrb('HOLY', now)
+    // comida: muy de vez en cuando aparece en el campo; se junta pasando por encima y cura
+    state.food = state.food.filter((f) => now - f.at < FOOD.lifeMs)
+    if (now >= w.foodAt) {
+        w.foodAt = now + FOOD.everyMs
+        if (state.food.length < FOOD.max) {
+            const spot = spotNear(FOOD.near, state.food.map((f) => ({ x: f.x - SIZE / 2, y: f.y - SIZE / 2 })))
+            addFood(spot.x + SIZE / 2, spot.y + SIZE / 2, now)
+        }
     }
     if (!p || p.dead) return
     const cx = p.x + p.size / 2
     const cy = p.y + p.size / 2
-    const got = state.orbs.find((o) => Math.hypot(o.x - cx, o.y - cy) < ORB.pick)
+    const got = state.food.find((f) => Math.hypot(f.x - cx, f.y - cy) < FOOD.pick)
     if (got) {
-        state.orbs = state.orbs.filter((o) => o !== got)
-        giveBuff(got.element, now)
+        state.food = state.food.filter((f) => f !== got)
+        eatFood(now)
     }
 }
 
-function spawnOrb(element, now, range = ORB.near) {
-    const spot = spotNear(range, state.orbs.map((o) => ({ x: o.x - SIZE / 2, y: o.y - SIZE / 2 })))
-    state.orbs.push({ element, x: spot.x + SIZE / 2, y: spot.y + SIZE / 2, at: now, seed: Math.random() * 10 })
+function addFood(x, y, now) {
+    if (state.food.length >= FOOD.max + 1) return
+    state.food.push({ x, y, at: now, seed: Math.random() * 10 })
 }
 
-/** Orbe juntado: durante BUFF.ms pegás +50% (espada, rayo y ultimate) y te envuelve un aura dorada. */
-function giveBuff(_element, now) {
+/** Una rata muerta por el caballero puede soltar comida: muy rara; un poco más si es especial o grande, o si tenés poca vida. */
+function maybeDropFood(victim, now) {
+    const p = state.player
+    if (!p || !state.waves) return
+    let chance = victim.special ? FOOD.dropSpecial : victim.big ? FOOD.dropBig : FOOD.drop
+    if (p.hp < p.maxHp * FOOD.lowHp) chance += FOOD.lowBonus
+    if (Math.random() < chance) addFood(victim.x + victim.size / 2, victim.y + victim.size / 2, now)
+}
+
+/** Comida juntada: cura FOOD.heal de la vida máxima (sin pasarse). */
+function eatFood(now) {
     const p = state.player
     if (!p) return
-    p.buff = { element: 'HOLY', until: now + BUFF.ms }
+    const before = p.hp
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * FOOD.heal)
+    const healed = Math.round(p.hp - before)
     sound?.pickup()
-    showMapMessage(`✨ Power orb: +${BUFF_PCT}% damage for ${BUFF.ms / 1000} s`, 2500)
+    if (healed > 0) addHealNumber(p, healed, now)
+    showMapMessage(`🍗 Chicken: +${healed} HP`, 1800)
 }
 
-/** El bufo activo del jugador, si tiene uno. */
-const buffOf = (c, now) => (c && c.buff && now < c.buff.until ? c.buff : null)
 /** Elemento de las bolas del caballero: luz (no tiene elemento). */
 const shotElementOf = (c) => c.element
 const armed = (c) => c
-/** Multiplicador de daño del caballero: bufo del orbe y, para la espada, la pieza Espada. */
-const powerOf = (c, now, kind) => (buffOf(c, now) ? BUFF.power : 1) * (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1)
-/** Con bufo, las bolas pegan +50%; las del rayo de luz, además, lo que sume su pieza. */
+/** Multiplicador de daño del caballero: para la espada, la pieza Espada. */
+const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1)
+/** Las bolas del rayo de luz pegan lo que sume su pieza. */
 function boosted(c, now, balls, kind = 'bolt') {
     if (c !== state.player) return balls
     const k = powerOf(c, now, 'ult') * (kind === 'bolt' ? 1 + Math.max(0, gearBonus(c, 'bolt') - GEAR_SLOTS.bolt.per) : 1)
@@ -2022,7 +2056,7 @@ function pickGear(i) {
     updateGearBar()
     const slot = GEAR_SLOTS[opt.slot]
     const lv = p.gear[opt.slot]
-    showMapMessage(`${slot.icon} ${slot.label}${lv > 1 ? ` Lv ${lv}` : ''}: ${slot.text(lv * slot.per, lv)}`, 3000)
+    showMapMessage(`${slot.text_icon ?? slot.icon} ${slot.label}${lv > 1 ? ` Lv ${lv}` : ''}: ${slot.text(lv * slot.per, lv)}`, 3000)
     if (state.picks) openGearPick()
 }
 
@@ -2051,50 +2085,46 @@ function updateGearBar() {
     }).join('')
 }
 
-// Indicador del bufo del orbe: se va vaciando mientras dura
-function updateElementButton(now) {
-    const btn = dom.elementButton
-    const p = state.player
-    if (!btn || !p) return
-    const buff = buffOf(p, now)
-    if (btn.textContent !== '✨') btn.textContent = '✨'
-    const pct = buff ? `${Math.round(((buff.until - now) / BUFF.ms) * 100)}%` : '0%'
-    if (btn.style.getPropertyValue('--charge') !== pct) btn.style.setProperty('--charge', pct)
-    btn.classList.toggle('is-locked', !buff)
-    btn.style.setProperty('--el-rgb', AURA_COLORS.HOLY)
-}
-
-/** Orbes en pixel art: una gema que flota y brilla; titila cuando está por desaparecer. */
-function drawOrbs(view) {
-    const u = Math.max(2, Math.round((SIZE * view.world) / 12))
-    for (const o of state.orbs) {
-        const x = Math.round(o.x * view.world - view.camX)
-        const y = Math.round(o.y * view.world - view.camY)
+/** Comida en pixel art (diseño propio): una pata de pollo que flota apenas; titila cuando está por desaparecer. */
+const FOOD_ART = [
+    // pata de pollo: la carne arriba a la izquierda y el hueso, con su punta redonda, abajo a la derecha
+    '..1111.......',
+    '.122221......',
+    '12232221.....',
+    '122322221....',
+    '1222222221...',
+    '.122222221...',
+    '..1222221....',
+    '...111114.44.',
+    '.........4445',
+    '.........4455',
+    '..........55.',
+]
+const FOOD_COLORS = { 1: '#5a2a14', 2: '#c0682f', 3: '#f0b07a', 4: '#f2ead8', 5: '#b9ae94' }
+function drawFood(view) {
+    const u = Math.max(2, Math.round((SIZE * view.world) / 16))
+    for (const f of state.food) {
+        const x = Math.round(f.x * view.world - view.camX)
+        const y = Math.round(f.y * view.world - view.camY)
         if (x < -40 || y < -40 || x > dom.canvas.width + 40 || y > dom.canvas.height + 40) continue
-        const left = ORB.lifeMs - (view.time - o.at)
-        if (left < 3000 && Math.floor(view.time / 150) % 2) continue
-        const rgb = AURA_COLORS[o.element]
-        const bob = Math.round(Math.sin(view.time / 260 + o.seed) * 1.5) * u
+        const left = FOOD.lifeMs - (view.time - f.at)
+        if (left < 4000 && Math.floor(view.time / 150) % 2) continue
+        const bob = Math.round(Math.sin(view.time / 300 + f.seed) * 1) * u
         const glow = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, u * 7)
-        glow.addColorStop(0, `rgba(${rgb}, 0.55)`)
-        glow.addColorStop(1, `rgba(${rgb}, 0)`)
+        glow.addColorStop(0, 'rgba(140, 255, 120, 0.4)')
+        glow.addColorStop(1, 'rgba(140, 255, 120, 0)')
         ctx.fillStyle = glow
         ctx.fillRect(x - u * 7, y + bob - u * 7, u * 14, u * 14)
         ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.fillRect(x - u * 2, y + u * 4, u * 4, u)
-        const px = (dx, dy, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + dx * u, y + bob + dy * u, w * u, h * u) }
-        px(-1, -4, 2, 1, rgbShade(rgb, 1.4)) // rombo, de arriba a abajo
-        px(-2, -3, 4, 1, `rgb(${rgb})`)
-        px(-3, -2, 6, 2, `rgb(${rgb})`)
-        px(-2, 0, 4, 1, rgbShade(rgb, 0.7))
-        px(-1, 1, 2, 1, rgbShade(rgb, 0.5))
-        px(-2, -2, 1, 1, '#ffffff') // brillo
-        ctx.save()
-        ctx.font = `${Math.max(9, u * 4)}px sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'bottom'
-        ctx.fillText('✨', x, y + bob - u * 5)
-        ctx.restore()
+        ctx.fillRect(x - u * 3, y + u * 4, u * 6, u)
+        for (let r = 0; r < FOOD_ART.length; r++) {
+            for (let c = 0; c < FOOD_ART[r].length; c++) {
+                const ch = FOOD_ART[r][c]
+                if (ch === '.') continue
+                ctx.fillStyle = FOOD_COLORS[ch]
+                ctx.fillRect(x + (c - 6) * u, y + bob + (r - 6) * u, u, u)
+            }
+        }
     }
 }
 
@@ -2118,7 +2148,7 @@ function paintFrame(flash) {
     wrap.classList.add('frame-flash')
 }
 
-/** Aviso de cambio de arena: el marco titila con el color que viene y, en Play, aparece un orbe de ese elemento cerca. */
+/** Aviso de cambio de arena: el marco titila con el color que viene. */
 function warnArena(next, now) {
     const wrap = document.querySelector('.map-wrap')
     if (wrap) {
@@ -2316,7 +2346,6 @@ function gameLoop(ts) {
     draw()
     updateMapStatus()
     updateUltimateButton(now)
-    updateElementButton(now)
     updateXpBar()
     updateRollButton(now)
     state.rafId = requestAnimationFrame(gameLoop)
@@ -2368,6 +2397,13 @@ function addDamageNumber(target, damage, mult) {
     if (state.floaters.length > 60) state.floaters.shift()
 }
 
+/** Número verde "+N" sobre el caballero al comer. */
+function addHealNumber(target, healed, now) {
+    const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
+    state.floaters.push({ x: target.x + target.size / 2, y: head, damage: `+${healed}`, mult: 1, heal: true, at: now })
+    if (state.floaters.length > 60) state.floaters.shift()
+}
+
 // Ventaja: dorado y apenas más grande. Desventaja: gris y algo más chico. Neutro: blanco.
 const DAMAGE_STYLE = {
     advantage: { size: 1.2, color: '#ffd84a' },
@@ -2397,7 +2433,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
         ctx.lineWidth = Math.max(3, size * 0.32)
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
         ctx.strokeText(text, x, y)
-        ctx.fillStyle = style.color
+        ctx.fillStyle = f.heal ? '#7dff6a' : style.color
         ctx.fillText(text, x, y)
     }
     ctx.restore()
@@ -2591,7 +2627,7 @@ function draw() {
     drawArena(view)
     drawArenaEdge(view)
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
-    drawOrbs(view)
+    drawFood(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)
@@ -2709,8 +2745,12 @@ function stepLevel(delta) {
 function setPlayerLevel(level, reason) {
     const gained = level - state.player.level
     if (level !== state.player.level) {
-        Combat.levelUp(state.player, level)
-        fitGearHp(state.player)
+        const p = state.player
+        const ratio = p.maxHp ? p.hp / p.maxHp : 1
+        Combat.levelUp(p, level)
+        // en Play subir de nivel no cura: la barra queda en la misma proporción (solo la comida cura)
+        if (state.waves && !p.dead) p.hp = Math.max(1, Math.round(p.maxHp * ratio))
+        fitGearHp(p)
         state.xp = 0
     }
     showMapMessage(`Lv ${level} · ${reason}`)

@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797481200" />
+    <link rel="stylesheet" href="./styles.css?v=1797483000" />
     <script src="./terrain.js?v=1797481200" defer></script>
     <script src="./arena-art.js?v=1797481200" defer></script>
     <script src="./audio.js?v=1797480500" defer></script>
     <script src="./combat.js?v=1797481200" defer></script>
-    <script src="./retro-arena.js?v=1797481200" defer></script>
+    <script src="./retro-arena.js?v=1797483000" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -59,7 +59,7 @@
                     <li><b>Ultimate:</b> <kbd>Space</kbd> or ⚡ when its bar is full.</li>
                     <li><b>Roll:</b> <kbd>Shift</kbd> or 🌀. You can't be hurt while rolling.</li>
                     <li><b>Gear:</b> each level up, pick 1 of 3 pieces (<kbd>1</kbd>-<kbd>3</kbd>). Each one goes up to Lv 5. The Light bolt shoots by itself.</li>
-                    <li><b>Orbs ✨:</b> +50% damage for a while.</li>
+                    <li><b>Life 🍗:</b> it does not heal by itself. Only chicken legs heal you (+30% HP): they are rare, show up in the field now and then or drop from a rat, a bit more often when your life is low.</li>
                     <li><b>Map:</b> a calm meadow with trees. It starts small and grows every minute, so you can go further out.</li>
                     <li><b>Special rats:</b> most rats are plain. Now and then one shows up in an element's color, and its bite leaves an effect: 💧 ice freezes you, 🔥 fire burns for a few seconds, 🌿 thorns slow you, ⚡ lightning slows your sword, 🌑 darkness blinds you.</li>
                     <li><b>Goal:</b> survive 10 minutes. Then the Slime King 👑 comes: beat it to win and earn your wings. If you die, the run ends.</li>
@@ -74,8 +74,6 @@
             <div class="map-bar">
                 <h2 id="title-map" class="game-title game-title--sm">Arena</h2>
                 <p id="map-status" class="muted" aria-live="polite"></p>
-                <!-- reloj: cuánto falta para el jefe -->
-                <span id="match-timer" class="match-timer" aria-label="Time until the boss"></span>
                 <!-- para probar la armadura y las alas mientras no hay enemigos: salta entre etapas -->
                 <div class="level-test" role="group" aria-label="Try armor levels">
                     <button id="level-down" class="btn btn-ghost btn-sm" type="button" aria-label="Previous armor">−</button>
@@ -88,6 +86,11 @@
             <div class="map-wrap">
                 <canvas id="map" aria-label="Game map"></canvas>
                 <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
+                <!-- reloj de la partida y ratas eliminadas (Play): arriba al centro, siempre a la vista -->
+                <div id="match-hud" class="match-hud" hidden>
+                    <span id="match-timer" class="match-timer" aria-label="Match time"></span>
+                    <span id="kill-count" class="kill-count" aria-label="Rats defeated"></span>
+                </div>
                 <!-- tu equipo (Play): cada pieza con su nivel -->
                 <div id="gear-bar" class="gear-bar" hidden></div>
                 <!-- al subir de nivel (Play): la partida se pausa y elegís una de 3 piezas -->
@@ -115,7 +118,6 @@
                     <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
                     <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                     <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
-                    <span id="element-button" class="dpad-btn dpad-elem" role="img" aria-label="Your element and orb buff">✨</span>
                     <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
                     <button id="roll-button" class="dpad-btn dpad-roll" type="button" aria-label="Roll (Shift)">🌀</button>
                 </div>
@@ -125,7 +127,7 @@
                 <div id="xp-fill" class="xp-fill"></div>
                 <span id="xp-text" class="xp-text"></span>
             </div>
-            <p class="hint">Arrows / WASD to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · ✨ orbs: +50% damage · colored rats leave effects (ice freezes, fire burns)</p>
+            <p class="hint">Arrows / WASD to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)</p>
         </section>
 
     </main>
