@@ -952,8 +952,8 @@ body.in-game #see-map {
     width: 20px;
     height: 20px;
     font-size: 12px;
-    background: rgba(var(--el-rgb), 0.35);
-    border: 1px solid rgba(var(--el-rgb), 0.95);
+    background: rgba(255, 216, 107, 0.25);
+    border: 1px solid rgba(255, 216, 107, 0.9);
 }
 .gear-slot.is-empty {
     opacity: 0.3;
@@ -961,11 +961,17 @@ body.in-game #see-map {
     background: transparent;
     border: 1px dashed rgba(255, 255, 255, 0.4);
 }
-.gear-cycle {
-    margin-left: 4px;
-    font-size: 11px;
-    letter-spacing: -1px;
-    opacity: 0.85;
+.gear-slot { position: relative; }
+.gear-slot b {
+    position: absolute;
+    right: -3px;
+    bottom: -4px;
+    font-size: 8px;
+    line-height: 1;
+    padding: 1px 2px;
+    color: #22090f;
+    background: #ffd86b;
+    border-radius: 2px;
 }
 
 /* elección al subir de nivel: tapa el mapa (la partida queda en pausa) */
@@ -1153,3 +1159,47 @@ body.is-demo .dpad-roll {
 
 /* en la demo el caballero juega solo: no hacen falta los botones de prueba de armadura */
 body.is-demo .level-test { display: none; }
+
+/* ---------- Sonido ---------- */
+/* botón 🔊/🔇 fijo arriba a la derecha, chiquito, en el menú y en la partida */
+.sound-button {
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    z-index: 20;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--text);
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(59, 29, 36, 0.85), rgba(34, 9, 15, 0.85));
+    border: 2px solid #000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 0 rgba(0, 0, 0, 0.6);
+    opacity: 0.75;
+    touch-action: manipulation;
+}
+.sound-button:hover,
+.sound-button:focus-visible { opacity: 1; outline: none; }
+.sound-button:active { transform: translateY(2px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.sound-button[hidden] { display: none; }
+/* en la partida, la barra de arriba deja lugar al botón */
+body.in-game .map-bar { padding-right: 40px; }
+
+
+/* ---------- Partida de 10 minutos ---------- */
+.match-timer {
+    font-size: 11px;
+    color: #ffd86b;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+body.is-demo .match-timer { display: none; }
+.match-end { z-index: 6; }
+.match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
+.match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.knight-switch { margin-top: 10px; }
+.mode-card[hidden] { display: none; }
+.mode-card.is-locked { opacity: 0.45; filter: grayscale(1); cursor: not-allowed; }
+.mode-card.is-locked:hover, .mode-card.is-locked:focus-visible { transform: none; }

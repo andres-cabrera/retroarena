@@ -344,10 +344,21 @@ test('armor stages and wings follow the level; every stage sheet exists with the
     assert.equal(b.toString('ascii', 1, 4), 'PNG', `${file} is a PNG`);
     return [b.readUInt32BE(16), b.readUInt32BE(20)];
   };
-  for (let n = 1; n <= ARMOR_STAGES.length; n++) {
-    assert.deepEqual(pngSize(`knight-${n}.png`), [frameW * frames, frameH * Object.keys(SHEET_ANIMS).length * 8], `stage ${n} sheet`);
+  for (const skin of ['knight', 'paladin']) {
+    for (let n = 1; n <= ARMOR_STAGES.length; n++) {
+      assert.deepEqual(pngSize(`${skin}-${n}.png`), [frameW * frames, frameH * Object.keys(SHEET_ANIMS).length * 8], `${skin} stage ${n} sheet`);
+    }
   }
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png', 'paladin-1.png', 'paladin-2.png', 'paladin-3.png', 'paladin-4.png']);
+});
+
+test('the illuminated paladin is the default look, with a golden glow by armor stage; the classic armor stays as an option', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(CLIENT, /paladin: \{ file: 'paladin', label: 'Paladin', glow: \[null(, \[\d+, [\d.]+\]){4}\] \}/);
+  assert.match(CLIENT, /classic: \{ file: 'knight', label: 'Classic', glow: null \}/);
+  assert.match(CLIENT, /: 'paladin' \} catch \(e\) \{ return 'paladin' \}/, 'paladin by default, also for an old saved choice');
+  assert.match(html, /id="knight-button"[^>]*>Armor: Paladin ⇄</);
+  assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin.py')));
 });
 
 test('demo mode: the knight plays by itself against practice dummies', () => {
@@ -355,7 +366,7 @@ test('demo mode: the knight plays by itself against practice dummies', () => {
   assert.match(html, /data-mode="demo"/);
   assert.match(CLIENT, /class Dummy/);
   assert.match(CLIENT, /function demoThink/);
-  assert.match(CLIENT, /if \(c\.dummy\) continue/, 'dummies never shoot');
+  assert.match(CLIENT, /if \(c\.dummy \|\| c\.foe\) continue/, 'dummies and foes never shoot');
   assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
   assert.match(CLIENT, /function demoBlocked/, 'the demo knight gets around walls and edges');
   assert.match(CLIENT, /arenaMs: \d+/, 'the demo rotates the arenas');
@@ -386,19 +397,44 @@ test('teams: foes of one wave never aim at or hit each other', () => {
   assert.equal(b.hp, 50);
 });
 
-test('play mode: waves of elemental foes, gear element, buff orbs, and a 3 s warning before the arena changes', () => {
+test('play mode: hordes of elemental rats, buff orbs, and a 3 s warning before the arena changes', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(html, /id="element-button"/, 'element and buff indicator');
   assert.doesNotMatch(CLIENT, /function swapElement/, 'no manual element switch anymore');
   assert.match(CLIENT, /class Foe/);
-  assert.match(CLIENT, /function spawnWave/);
+  assert.match(CLIENT, /function spawnPack/);
+  assert.match(CLIENT, /function spawnRing/);
+  assert.match(CLIENT, /const PLAY_ARENA_MS = 30000/, 'the arena changes element every 30 s');
+  assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'rats of the arena element deal double damage');
   assert.match(CLIENT, /function spawnOrb/);
   assert.match(CLIENT, /const ARENA_WARN_MS = 3000/);
   assert.match(CLIENT, /function warnArena/);
   assert.match(css, /\.map-wrap\.frame-warn/);
   assert.match(CLIENT, /this\.team = 'foes'/);
-  assert.equal(Combat.MAP_DAMAGE_BONUS, 1.2, 'matching the arena: +20% damage');
+  // ratas del pack de luizmelo (CC0): una hoja por elemento, 4 filas de cuadros de 70x24
+  const foes = path.join(__dirname, '../public/assets/foes');
+  assert.deepEqual(fs.readdirSync(foes).sort(), ['rat-fire.png', 'rat-lightning.png', 'rat-nature.png', 'rat-shadow.png', 'rat-water.png']);
+  for (const f of fs.readdirSync(foes)) {
+    const b = fs.readFileSync(path.join(foes, f));
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [70 * 12, 24 * 4], f);
+  }
+  assert.match(CLIENT, /drawRat\(/);
+  const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+  assert.match(readme, /luizmelo[^\n]*CC0/, 'the rats are credited');
+});
+
+test('match: 10 minutes, then the Slime King; beating it wins and unlocks New Game+, dying ends the match', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(CLIENT, /const MATCH = \{ bossAt: 10 \* 60 \* 1000,/);
+  assert.match(CLIENT, /name: 'Slime King'/);
+  assert.match(CLIENT, /function bossDefeated/);
+  assert.match(CLIENT, /function endMatch/);
+  assert.match(CLIENT, /if \(c === state\.player && state\.match\) continue/, 'no respawn in a match');
+  assert.match(CLIENT, /if \(state\.ng\) state\.player\.wingsAt = Math\.max\(1, now\)/, 'New Game+ starts with wings');
+  assert.match(html, /data-mode="single"[^]*New Game/);
+  assert.match(html, /class="mode-card is-locked"[^]*Beat the game on normal to unlock/, 'New Game+ is locked until you win');
+  assert.match(html, /id="match-timer"/);
 });
 
 test('menu knight shows the max-level look: full wings and an animated aura', () => {
@@ -413,23 +449,21 @@ test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at le
   assert.match(CLIENT, /cooldownMs: \[10000, 4000\]/);
   assert.match(CLIENT, /roll: \{ row: 6/);
   assert.match(CLIENT, /p\.shieldUntil = Math\.max\(p\.shieldUntil \|\| 0, p\.rollUntil\)/, 'shots pass through while rolling');
-  assert.match(CLIENT, /c === state\.player && !state\.demo \? c\.face : aimed/, 'your shot goes where you last faced');
+  assert.match(CLIENT, /play && state\.enemies\.some\(\(e\) => !e\.dead\) \? c\.face : null/, 'the light bolt goes where you last faced when nobody is in range');
 });
 
-test('gear: each level up pauses Play and offers 3 pieces with different elements; your element is the one you wear most', () => {
+test('gear: each level up pauses Play and offers 3 pieces; each piece gives a stat and goes up to Lv 5', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /id="gear-pick"/);
   assert.match(html, /id="gear-bar"/);
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
-  // la regla del elemento del equipo, aislada del cliente
-  const fn = CLIENT.slice(CLIENT.indexOf('function gearElementOf'), CLIENT.indexOf('/** 3 piezas'));
-  const gearElementOf = new Function('KNIGHT', `${fn}; return gearElementOf`)({ element: 'HOLY' });
-  assert.equal(gearElementOf({}), 'HOLY', 'no gear: light, neutral');
-  assert.equal(gearElementOf({ a: { element: 'FIRE', at: 1 }, b: { element: 'FIRE', at: 2 }, c: { element: 'WATER', at: 3 } }), 'FIRE', 'most worn');
-  assert.equal(gearElementOf({ a: { element: 'FIRE', at: 1 }, c: { element: 'WATER', at: 3 } }), 'WATER', 'tie: newest piece');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /const GEAR_MAX = 5/);
+  assert.match(CLIENT, /bolt: \{ icon: '✨', label: 'Light bolt'/, 'the light bolt is a gear piece');
+  assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
+  assert.doesNotMatch(CLIENT, /function gearElementOf/, 'gear has no element anymore');
 });
 
 test('buff orbs: +50% damage for 12 s, shots take the orb element and the aura shows only while buffed', () => {
@@ -439,4 +473,27 @@ test('buff orbs: +50% damage for 12 s, shots take the orb element and the aura s
   assert.match(CLIENT, /state\.waves && this === state\.player \? 0/, 'no aura in Play without a buff');
   assert.equal(Combat.ADVANTAGE, 1.5);
   assert.equal(Combat.DISADVANTAGE, 0.75);
+});
+
+test('sound: calm music and effects made with Web Audio, starting on the first interaction, with a remembered mute', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  assert.match(html, /<script src="\.\/audio\.js[^"]*" defer><\/script>/);
+  assert.match(html, /id="sound-button"/);
+  assert.match(audio, /localStorage\?\.setItem\(KEY/, 'mute is remembered');
+  assert.match(audio, /GESTURES = \['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]/, 'starts on the first interaction, also on touch screens');
+  assert.match(audio, /ac\.state === 'running'\) \{\s*GESTURES\.forEach\(\(type\) => root\.removeEventListener/, 'keeps trying until the audio really runs');
+  assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
+  assert.doesNotMatch(audio, /new Audio\(|\.mp3|\.ogg|\.wav/, 'no third-party audio files');
+  for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
+  assert.match(CLIENT, /sound\?\.step\(\)/);
+  assert.match(CLIENT, /if \(c === state\.player\) sound\?\.shot\(/);
+});
+
+test('controls: Space is the ultimate and there is no parry anymore', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.doesNotMatch(html, /id="parry-button"/);
+  assert.match(html, /<kbd>Space<\/kbd> or ⚡ ultimate/);
+  assert.match(CLIENT, /if \(isSpace\(e\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
+  assert.doesNotMatch(CLIENT, /const PARRY = /);
 });
