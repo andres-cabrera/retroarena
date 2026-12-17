@@ -62,7 +62,7 @@ body {
 
 .bg-arena {
     image-rendering: pixelated; /* pixel art nítido */
-    background: url('./assets/arena-fire.png') center / cover no-repeat; /* mientras arranca */
+    background: #0d0709; /* mientras arranca: oscuro liso (antes asomaba una arena de fuego vieja) */
 }
 
 .bg-overlay {

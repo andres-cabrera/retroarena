@@ -78,10 +78,9 @@ public/
   retro-arena.js   Cliente: mapa, cámara, caballero, armadura y alas
   combat.js        Reglas del combate: vida, daño, niveles y elementos
   terrain.js       Las 8 arenas: dónde se pisa y dónde no (la pradera y la oscuridad grande, sin bordes: dan la vuelta)
-  assets/          Sprites (champions/: una hoja por etapa de armadura; foes/: rata común y ratas por elemento) y portada
+  assets/          Sprites (champions/: una hoja por etapa de armadura; foes/: rata común y ratas por elemento)
   audio.js         Sonido: música y efectos con Web Audio
 scripts/
-  build-arena-art.js  Genera assets/arena-fire.png (npm run build:art)
   build-champions.py  Genera las 4 etapas del caballero a partir del pack
   build-paladin.py    Arma el paladín iluminado a partir de las hojas del caballero
   build-rats.py       Arma las ratas de cada elemento a partir del pack de luizmelo

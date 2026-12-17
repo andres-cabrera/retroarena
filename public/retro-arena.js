@@ -2709,6 +2709,7 @@ function paintFrame(flash) {
     const wrap = document.querySelector('.map-wrap')
     if (!wrap) return
     wrap.dataset.arena = themeOf(state.mapId)
+    menuBackground.refresh() // el fondo de la página pasa a ser el mapa de la partida
     wrap.classList.remove('frame-warn')
     delete wrap.dataset.next
     if (!flash) return
@@ -3408,6 +3409,7 @@ const menuBackground = (() => {
         canvas.width = Math.max(1, Math.round(window.innerWidth))
         canvas.height = Math.max(1, Math.round(window.innerHeight))
         last = ''
+        if (inGame()) paintGame()
     }
 
     // la arena cubre la pantalla como un object-fit: cover
@@ -3474,9 +3476,20 @@ const menuBackground = (() => {
     }
 
     // quieto con la pestaña oculta y durante la partida (ahí el fondo casi no se ve)
-    const running = () => Boolean(bg) && !document.hidden && !screens.map.classList.contains('is-active')
+    const inGame = () => screens.map.classList.contains('is-active')
+    const running = () => Boolean(bg) && !document.hidden && !inGame()
+
+    // En la partida, lo que asoma alrededor del mapa (arriba y abajo) es el mismo mapa que se juega
+    // (pradera en New Game, oscuridad en la demo), quieto, y no la arena del menú que haya quedado.
+    function paintGame() {
+        if (!bg || !Terrain.MAPS[state.mapId]) return
+        bg.imageSmoothingEnabled = false
+        paint(state.mapId, 0)
+        last = 'game'
+    }
 
     function refresh() {
+        if (bg && inGame()) paintGame()
         if (running() && !raf) {
             since = performance.now() - Math.min(performance.now() - since, SHOW_MS - 1500) // al volver no arranca a mitad de un cambio
             raf = requestAnimationFrame(frame)

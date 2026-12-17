@@ -668,3 +668,14 @@ test('two languages: Spanish by default, an ES / EN switch in the menu and in Op
   assert.match(CLIENT, /function setupLanguage\(refresh\)/);
   assert.equal(I18N.L('Victory!', '¡Victoria!'), '¡Victoria!');
 });
+
+test('in a match the page background is the map being played, never the old fire arena', () => {
+  const dir = path.join(__dirname, '../public');
+  const css = fs.readFileSync(path.join(dir, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(dir, 'retro-arena.js'), 'utf8');
+  assert.doesNotMatch(css, /arena-fire\.png/);
+  assert.equal(fs.existsSync(path.join(dir, 'assets/arena-fire.png')), false);
+  assert.match(js, /function paintGame\(\)[\s\S]*?paint\(state\.mapId, 0\)/);
+  assert.match(js, /if \(bg && inGame\(\)\) paintGame\(\)/);
+  assert.match(js, /menuBackground\.refresh\(\) \/\/ el fondo de la página pasa a ser el mapa de la partida/);
+});
