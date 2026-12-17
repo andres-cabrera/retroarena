@@ -774,6 +774,7 @@ test('the sword swing plays a real sword strike, the light bolt keeps the shield
 test('trial: the wings turn with the knight (narrower and toward the back in profile), easy to switch off', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   assert.match(js, /const WING_TURN = true/);
+  assert.match(js, /const WING_SIDE_NARROW = 0\.2 /, 'in profile they keep 80% of their width');
   assert.match(js, /function drawWings\(c, cx, sy, d, size, t, dir = 2\)/);
   assert.match(js, /lookWings\(this\.level\), view\.time \/ 1000, this\.dir\)/);
 });

@@ -575,6 +575,7 @@ function wingSprite(size, step) {
 // Prueba: las alas giran con el caballero. De frente o de espaldas se ven abiertas; de perfil se angostan
 // (la del otro lado queda escondida) y se corren hacia la espalda. Para volver a como estaba: WING_TURN = false.
 const WING_TURN = true
+const WING_SIDE_NARROW = 0.2 // de perfil quedan al 80% del ancho (al 50% se veían demasiado finas)
 function drawWings(c, cx, sy, d, size, t, dir = 2) {
     if (!size) return
     const step = Math.floor(t * WING_FPS) % WING_STEPS
@@ -598,7 +599,7 @@ function drawWings(c, cx, sy, d, size, t, dir = 2) {
     if (Math.abs(hx) > 0.01) {
         c.save()
         c.translate(cx - hx * d * 0.07, sy) // hacia la espalda
-        c.scale(1 - 0.5 * Math.abs(hx), 1) // de perfil, angostas
+        c.scale(1 - WING_SIDE_NARROW * Math.abs(hx), 1) // de perfil, un poco más angostas
         c.drawImage(sprite.canvas, Math.round(sprite.ox * px), Math.round(sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
         c.restore()
     } else {
