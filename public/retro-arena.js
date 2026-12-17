@@ -1212,7 +1212,7 @@ function startGame(mode = 'single', ng = null) {
     state.food = []
     state.gems = [] // experiencia en el piso (ver gemRules)
     state.magnets = []
-    state.magnetAt = demo ? clock() + 20000 : 0 // demo: el primer imán a los 20 s
+    state.magnetAt = clock() + MAGNET.firstMs // el primer imán (igual en todos los modos)
     state.gemChain = { n: 0, at: -1e9 }
     state.strikes = [] // rayos del cielo que están cayendo
     state.dashes = [] // estelas del salto de rayo
@@ -1356,7 +1356,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
         victim.diedAt = now
         state.projectiles = state.projectiles.filter((pr) => pr.owner !== victim.id)
         // en Play, una rata que mataste puede soltar comida y, muy rara vez, una pieza Excellent
-        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now); maybeDropMagnet(victim, now) }
+        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now) }
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
@@ -1431,26 +1431,29 @@ function swordRules(p, now) {
 }
 
 /**
- * Estocada de luz (Andres, con su dibujo; diseño propio): con cada espadazo, ráfagas de viento y luz nacen detrás del
- * caballero, abiertas en abanico, y viajan hacia él hasta cerrarse en su espalda; ahí sale una estocada recta hacia
- * adelante. Las ráfagas y la estocada cortan una vez a cada enemigo por donde pasan, con STAB.power del daño del
- * tajo. Con la espada del equipo hay más ráfagas (3 sin espada, 7 en nivel 5, y siempre 7 en la Demo automática) y
- * más largas (×1,5 en nivel 5).
+ * Estocada de luz (Andres, con su dibujo; diseño propio): con cada espadazo sale una estocada recta hacia adelante.
+ * Con la espada al máximo (nivel 5, y siempre en la Demo automática) se suma una corriente de viento eléctrico: muchas
+ * ráfagas largas en zigzag nacen detrás del caballero, abiertas en abanico, y viajan hacia él hasta cerrarse en su
+ * espalda justo cuando sale la estocada. Estocada y ráfagas cortan una vez a cada enemigo por donde pasan, con
+ * STAB.power del daño del tajo; la estocada es más corta que el alcance de las ráfagas.
  */
-const STAB = { ms: 460, meet: 0.55, spread: 1.15, len: 2.6, width: 0.009, power: 0.4, raysMin: 3, raysMax: 7, tail: 0.45 }
+const STAB = { ms: 460, meet: 0.55, spread: 1.5, len: 4.2, stab: 1.6, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
+const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
+const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
 function stabRays(p, angle) {
-    const lv = state.demo ? GEAR_MAX : gearLv(p, 'weapon')
-    const n = Math.round(STAB.raysMin + ((STAB.raysMax - STAB.raysMin) * lv) / GEAR_MAX)
-    const len = MELEE.reach * swordK(p) * STAB.len
-    const spread = STAB.spread * (0.55 + 0.45 * (n - 1) / (STAB.raysMax - 1))
-    const back = angle + Math.PI
+    const reach = MELEE.reach * swordK(p)
     const rays = []
-    for (let i = 0; i < n; i++) {
-        const k = n === 1 ? 0.5 : i / (n - 1)
-        const mid = 1 - Math.abs(k - 0.5) * 2 // 1 en el centro, 0 en los bordes
-        rays.push({ a: back - spread / 2 + spread * k + (Math.random() - 0.5) * 0.06, len: len * (0.72 + 0.28 * mid) * (0.92 + Math.random() * 0.16), lag: Math.random() * 0.12 })
+    if (stabMax(p)) {
+        const n = STAB.rays
+        const len = reach * STAB.len
+        const back = angle + Math.PI
+        for (let i = 0; i < n; i++) {
+            const k = i / (n - 1)
+            const mid = 1 - Math.abs(k - 0.5) * 2 // 1 en el centro, 0 en los bordes
+            rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
+        }
     }
-    rays.push({ a: angle, len: len * 0.9, forward: true }) // la estocada hacia adelante
+    rays.push({ a: angle, len: reach * STAB.stab, forward: true }) // la estocada hacia adelante
     return rays
 }
 
@@ -1965,9 +1968,10 @@ function drawMelee(view) {
 }
 
 /**
- * Dibujo de la estocada de luz: cada ráfaga es una estela fina blanca con brillo celeste que viaja desde lejos, detrás
- * del caballero, hasta su espalda (con un poco de retraso cada una, para que se vean llegar); cuando se cierran sale
- * la estocada hacia adelante, rápida, y se apaga.
+ * Dibujo de la estocada de luz: la estocada es una estela blanca con brillo celeste que sale rápida hacia adelante y se
+ * apaga. Las ráfagas (solo al máximo) son una corriente eléctrica: cada una es un rayo en zigzag que se redibuja en cada
+ * cuadro (por eso tiembla y parpadea), con halo celeste, núcleo blanco y chispitas, que viaja desde lejos, detrás del
+ * caballero, hasta su espalda; ahí hay un destello cuando se cierran.
  */
 function drawStab(view) {
     const st = state.stab
@@ -1982,64 +1986,99 @@ function drawStab(view) {
     const y = st.y * world - view.camY
     const start = MELEE.reach * st.k * 0.25 * world
     const w = Math.max(2, STAB.width * world)
+    let gusts = false
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
     for (const r of st.rays) {
         const c = Math.cos(r.a)
         const s = Math.sin(r.a)
         const far = start + r.len * world
-        let head
-        let tail
-        let fade
         if (r.forward) {
             // la estocada: sale cuando llegan las ráfagas
             const u = (t - STAB.meet) / (1 - STAB.meet)
             if (u <= 0) continue
-            head = start + (far - start) * Math.min(1, u * 2.2)
-            tail = start + (far - start) * Math.max(0, u * 1.4 - 0.4)
-            fade = 1 - Math.max(0, u - 0.45) / 0.55
-        } else {
-            // la ráfaga: viaja de lejos hacia la espalda
-            const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
-            if (u <= 0) continue
-            head = far - (far - start) * Math.min(1, u)
-            tail = Math.min(far, head + (far - start) * STAB.tail)
-            fade = u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25
+            const head = start + (far - start) * Math.min(1, u * 2.2)
+            const tail = start + (far - start) * Math.max(0, u * 1.4 - 0.4)
+            const fade = 1 - Math.max(0, u - 0.45) / 0.55
+            const hx = x + c * head
+            const hy = y + s * head
+            const tx = x + c * tail
+            const ty = y + s * tail
+            const ww = w * 1.3
+            ctx.fillStyle = `rgba(120, 190, 255, ${0.5 * fade})`
+            ctx.beginPath()
+            ctx.moveTo(hx - s * ww * 1.4, hy + c * ww * 1.4)
+            ctx.lineTo(tx, ty)
+            ctx.lineTo(hx + s * ww * 1.4, hy - c * ww * 1.4)
+            ctx.closePath()
+            ctx.fill()
+            ctx.fillStyle = `rgba(240, 250, 255, ${0.95 * fade})`
+            ctx.beginPath()
+            ctx.moveTo(hx - s * ww * 0.45, hy + c * ww * 0.45)
+            ctx.lineTo(tx, ty)
+            ctx.lineTo(hx + s * ww * 0.45, hy - c * ww * 0.45)
+            ctx.closePath()
+            ctx.fill()
+            ctx.fillStyle = `rgba(215, 238, 255, ${0.85 * fade})`
+            ctx.fillRect(hx - ww * 0.7, hy - ww * 0.7, ww * 1.4, ww * 1.4)
+            continue
         }
-        const hx = x + c * head // punta brillante
-        const hy = y + s * head
-        const tx = x + c * tail
-        const ty = y + s * tail
-        const ww = r.forward ? w * 1.5 : w
-        // brillo celeste, ancho en la punta y afinado hacia la cola
-        ctx.fillStyle = `rgba(120, 190, 255, ${0.5 * fade})`
-        ctx.beginPath()
-        ctx.moveTo(hx - s * ww * 1.4, hy + c * ww * 1.4)
-        ctx.lineTo(tx, ty)
-        ctx.lineTo(hx + s * ww * 1.4, hy - c * ww * 1.4)
-        ctx.closePath()
-        ctx.fill()
-        ctx.fillStyle = `rgba(240, 250, 255, ${0.95 * fade})`
-        ctx.beginPath()
-        ctx.moveTo(hx - s * ww * 0.45, hy + c * ww * 0.45)
-        ctx.lineTo(tx, ty)
-        ctx.lineTo(hx + s * ww * 0.45, hy - c * ww * 0.45)
-        ctx.closePath()
-        ctx.fill()
-        ctx.fillStyle = `rgba(215, 238, 255, ${0.85 * fade})`
-        ctx.fillRect(hx - ww * 0.7, hy - ww * 0.7, ww * 1.4, ww * 1.4)
+        // la ráfaga eléctrica: viaja de lejos hacia la espalda
+        gusts = true
+        const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
+        if (u <= 0) continue
+        const head = far - (far - start) * Math.min(1, u)
+        const tail = Math.min(far, head + (far - start) * STAB.tail)
+        if (tail - head < 2) continue
+        const flick = 0.75 + Math.random() * 0.25 // parpadeo
+        const fade = (u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25) * flick
+        // puntos del zigzag: rectos en la punta, más quebrados hacia la cola
+        const pts = []
+        for (let i = 0; i <= ZAP.segs; i++) {
+            const f = i / ZAP.segs
+            const along = head + (tail - head) * f
+            const off = i === 0 ? 0 : (Math.random() - 0.5) * 2 * w * (0.5 + ZAP.jag * f)
+            pts.push([x + c * along - s * off, y + s * along + c * off])
+        }
+        const path = () => {
+            ctx.beginPath()
+            ctx.moveTo(pts[0][0], pts[0][1])
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
+        }
+        path()
+        ctx.strokeStyle = `rgba(90, 170, 255, ${0.35 * fade})` // halo
+        ctx.lineWidth = w * 2.6
+        ctx.stroke()
+        ctx.strokeStyle = `rgba(170, 225, 255, ${0.7 * fade})`
+        ctx.lineWidth = w * 1.2
+        ctx.stroke()
+        ctx.strokeStyle = `rgba(250, 253, 255, ${0.95 * fade})` // núcleo
+        ctx.lineWidth = Math.max(1, w * 0.45)
+        ctx.stroke()
+        // chispitas que saltan de la corriente
+        ctx.fillStyle = `rgba(225, 245, 255, ${0.9 * fade})`
+        for (let k = 0; k < ZAP.sparks; k++) {
+            const q = pts[1 + Math.floor(Math.random() * (pts.length - 1))]
+            const sz = w * (0.5 + Math.random() * 0.6)
+            ctx.fillRect(q[0] + (Math.random() - 0.5) * w * 4 - sz / 2, q[1] + (Math.random() - 0.5) * w * 4 - sz / 2, sz, sz)
+        }
+        // punta brillante
+        const pw = w * 0.9
+        ctx.fillRect(pts[0][0] - pw, pts[0][1] - pw, pw * 2, pw * 2)
     }
     // destello en la espalda cuando se cierran las ráfagas
-    const m = 1 - Math.abs(t - STAB.meet) / 0.12
+    const m = gusts ? 1 - Math.abs(t - STAB.meet) / 0.12 : 0
     if (m > 0) {
         const bx = x - Math.cos(st.angle) * start
         const by = y - Math.sin(st.angle) * start
-        const g = ctx.createRadialGradient(bx, by, 0, bx, by, w * 5)
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, w * 6)
         g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * m})`)
         g.addColorStop(1, 'rgba(120, 190, 255, 0)')
         ctx.fillStyle = g
         ctx.beginPath()
-        ctx.arc(bx, by, w * 5, 0, Math.PI * 2)
+        ctx.arc(bx, by, w * 6, 0, Math.PI * 2)
         ctx.fill()
     }
     ctx.restore()
@@ -2084,7 +2123,8 @@ function drawSlashSpikes(x, y, r, a0, sweep, t) {
 // hacia atrás y salen volando hacia el caballero, como un imán; cada una suena con un tono un poco más agudo que la
 // anterior si las juntás seguidas. De vez en cuando aparece un imán 🧲: al tocarlo, todas las gemas del mapa vienen.
 const GEM = {
-    magnet: 0.11, // radio en el que empiezan a volar hacia vos (dos caballeros: lo que matás con la espada se junta solo)
+    magnet: 0.05, // radio en el que empiezan a volar hacia vos: hay que pasar cerca (antes 0,11 y lo que matabas con la espada se juntaba solo, sin verse en el piso)
+    restMs: 600, // recién caída, la gema queda en el piso al menos esto antes de volar (salvo con el imán o el jefe)
     pick: 0.022, // se juntan al llegar acá
     hop: 0.18, // salto hacia atrás al empezar a volar
     accel: 3.2, // aceleración hacia vos
@@ -2094,10 +2134,9 @@ const GEM = {
     tiers: { small: '#5fd8ff', mid: '#6dff8a', big: '#ff5d8f' }, // celeste, verde y rosa: según el bicho
 }
 const MAGNET = {
-    firstMs: 90000, // en Play, el primero puede salir desde el minuto y medio
-    cooldownMs: 75000, // y después, como mucho uno cada 75 s
-    drop: 1 / 500, // chance de que lo suelte cada bicho que matás
-    demoEveryMs: 40000, // en la demo aparece uno cerca del caballero cada 40 s
+    // igual en todos los modos (Andres: las gemas y el imán son mecánica básica del juego)
+    firstMs: 30000, // el primero aparece a los 30 s
+    everyMs: 45000, // y después uno cerca del caballero cada 45 s (si no hay otro en el piso)
     lifeMs: 40000, // si no lo agarrás, desaparece
     pick: 0.05,
 }
@@ -2181,10 +2220,10 @@ function masterLine() {
 function gemRules(now, dt) {
     const p = state.player
     if (!p || !state.gems) return
-    // imanes: aparecen (demo: cada tanto, cerca; Play: los suelta algún bicho) y se van si no los agarrás
+    // imanes: aparecen cada tanto cerca del caballero, en todos los modos, y se van si no los agarrás
     state.magnets = state.magnets.filter((m) => now - m.at < MAGNET.lifeMs)
-    if (state.demo && !state.demo.manual && !state.magnets.length && now >= (state.magnetAt || 0)) {
-        state.magnetAt = now + MAGNET.demoEveryMs
+    if (!p.dead && !state.over && !state.magnets.length && now >= (state.magnetAt || 0)) {
+        state.magnetAt = now + MAGNET.everyMs
         const a = Math.random() * Math.PI * 2
         const spot = Terrain.nearestSpot(p.x + Math.cos(a) * 0.14, p.y + Math.sin(a) * 0.14, SIZE)
         state.magnets.push({ x: spot.x + SIZE / 2, y: spot.y + SIZE / 2, at: now, seed: Math.random() * 10, magnet: true })
@@ -2206,7 +2245,7 @@ function gemRules(now, dt) {
         const dx = cx - g.x
         const dy = cy - g.y
         const d = Math.hypot(dx, dy) || 1e-6
-        if (!g.fly && d < GEM.magnet) { g.fly = true; g.speed = -GEM.hop } // saltito hacia atrás y sale volando
+        if (!g.fly && d < GEM.magnet && now - g.at >= GEM.restMs) { g.fly = true; g.speed = -GEM.hop } // saltito hacia atrás y sale volando
         if (g.fly) {
             g.speed = Math.min(GEM.maxSpeed, g.speed + GEM.accel * dt)
             const step = Math.min(d, g.speed * dt)
@@ -4161,15 +4200,6 @@ function maybeDropExcellent(victim, now) {
     if (!left.length || Math.random() >= EXC.drop) return
     state.excAt = now
     state.loot.push({ piece: randomOf(left), x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10 })
-}
-
-/** En Play, muy de vez en cuando un bicho suelta un imán 🧲 (uno por vez, con espera entre uno y otro). */
-function maybeDropMagnet(victim, now) {
-    if (!state.match || state.magnets.length || now - state.match.at < MAGNET.firstMs) return
-    if (state.magnetAt && now - state.magnetAt < MAGNET.cooldownMs) return
-    if (Math.random() >= MAGNET.drop) return
-    state.magnetAt = now
-    state.magnets.push({ x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10, magnet: true })
 }
 
 function addFood(x, y, now) {

@@ -546,7 +546,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /heal: 0\.3,/);
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
-  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\); maybeDropMagnet\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
+  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
   assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Solo los muslos de pollo te curan/);
@@ -1125,7 +1125,10 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
   assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');
-  assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems fly to you when close');
+  assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet && now - g\.at >= GEM\.restMs\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems rest on the floor, then fly to you when close');
+  assert.match(CLIENT, /magnet: 0\.05,/, 'you walk near to pick them up, in every mode');
+  assert.match(CLIENT, /if \(!p\.dead && !state\.over && !state\.magnets\.length && now >= \(state\.magnetAt \|\| 0\)\) \{/, 'the magnet spawns in every mode');
+  assert.doesNotMatch(CLIENT, /maybeDropMagnet/);
   assert.match(CLIENT, /sound\?\.gem\?\.\(c\.n\)/, 'chained pickup sound');
   assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
   assert.match(audio, /gem\(n = 0\) \{/);
@@ -1258,7 +1261,9 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
   assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* swordK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
   assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
-  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 1\.15, len: 2\.6, width: 0\.009, power: 0\.4, raysMin: 3, raysMax: 7, tail: 0\.45 \}/);
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 1\.5, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
+  assert.match(CLIENT, /const stabMax = \(p\) => state\.demo \|\| gearLv\(p, 'weapon'\) >= GEAR_MAX/, 'electric gusts only at max sword or in the demo');
+  assert.match(CLIENT, /if \(stabMax\(p\)\) \{/);
   assert.doesNotMatch(CLIENT, /drawBackFlash/, 'no more arc behind the knight');
   assert.match(CLIENT, /b\.radius = Combat\.PROJECTILE_RADIUS \* \(1 \+ LIGHT_ORB\.perLv \* lv\)/, 'light bolts grow');
   assert.match(CLIENT, /if \(pr\.fancy\) drawLightOrb/);
