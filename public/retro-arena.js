@@ -9,23 +9,25 @@ const WORLD_MIN = 1000 // px: en un celular la arena mide unas 2,5 pantallas de 
 const WORLD_MAX = 2600
 /** Tamaño en px del ancho del mundo para una vista de w × h. */
 const worldScale = (w, h) => Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)))
+// Idioma: español por defecto, inglés con el selector ES / EN (public/i18n.js). L('English', 'Español')
+const L = (en, es) => (globalThis.I18n ? globalThis.I18n.L(en, es) : es)
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
 
 // Ciclo de 4 elementos (en public/combat.js): fuego > naturaleza > rayo > agua > fuego (+50% contra el débil)
 // Sombra queda afuera por ahora: se guarda para los jefes.
 const ELEMENTS = {
-    FIRE: { icon: '🔥', label: 'Fire', beats: Combat.BEATS.FIRE },
-    WATER: { icon: '💧', label: 'Water', beats: Combat.BEATS.WATER },
-    NATURE: { icon: '🌿', label: 'Nature', beats: Combat.BEATS.NATURE },
-    LIGHTNING: { icon: '⚡', label: 'Lightning', beats: Combat.BEATS.LIGHTNING },
-    SHADOW: { icon: '🌑', label: 'Dark', beats: [] },
+    FIRE: { icon: '🔥', get label() { return L('Fire', 'Fuego') }, beats: Combat.BEATS.FIRE },
+    WATER: { icon: '💧', get label() { return L('Water', 'Agua') }, beats: Combat.BEATS.WATER },
+    NATURE: { icon: '🌿', get label() { return L('Nature', 'Naturaleza') }, beats: Combat.BEATS.NATURE },
+    LIGHTNING: { icon: '⚡', get label() { return L('Lightning', 'Rayo') }, beats: Combat.BEATS.LIGHTNING },
+    SHADOW: { icon: '🌑', get label() { return L('Dark', 'Oscuridad') }, beats: [] },
 }
 // Nombres de las arenas: una por elemento y la neutra, donde arranca toda partida (sin bonificación)
 const ARENAS = {
-    NEUTRAL: { icon: '🏛️', label: 'Neutral' },
-    ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon, label }]) => [k, { icon, label }])),
-    MEADOW: { icon: '🌳', label: 'Meadow' }, // nivel 1 de New Game: pradera grande con árboles que da la vuelta
-    DARK: { icon: '🌑', label: 'Dark' }, // la oscuridad grande que da la vuelta (la demo)
+    NEUTRAL: { icon: '🏛️', get label() { return L('Neutral', 'Neutral') } },
+    ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon }]) => [k, { icon, get label() { return ELEMENTS[k].label } }])),
+    MEADOW: { icon: '🌳', get label() { return L('Meadow', 'Pradera') } }, // nivel 1 de New Game: pradera grande con árboles que da la vuelta
+    DARK: { icon: '🌑', get label() { return L('Dark', 'Oscuridad') } }, // la oscuridad grande que da la vuelta (la demo)
 }
 /** Tema de dibujo de una arena (cada mapa puede tener el suyo; si no, el de su nombre). */
 const themeOf = (mapId) => Terrain.MAPS[mapId]?.theme || mapId
@@ -54,11 +56,11 @@ const PLAIN = 'PLAIN' // la rata común no tiene elemento
 const SPECIAL = { firstMs: 20000, every: (m) => Math.max(6000, 18000 - 1300 * m), hp: 1.6, xp: 3 }
 // Lo que deja la mordida de una rata especial (dura ms; volver a morder lo renueva):
 const HEX = {
-    WATER: { icon: '❄️', label: 'Frozen', ms: 1400, immuneMs: 4000 }, // hielo: te congela (no te movés ni atacás); después, 4 s sin volver a congelarte
-    FIRE: { icon: '🔥', label: 'Burning', ms: 3000, tickMs: 500, pct: 0.015 }, // fuego: te quema 1,5% de tu vida máxima cada medio segundo
-    NATURE: { icon: '🌿', label: 'Tangled', ms: 2500, slow: 0.5 }, // espinas: caminás a la mitad
-    LIGHTNING: { icon: '⚡', label: 'Shocked', ms: 2500, swing: 2 }, // rayo: la espada tarda el doble entre golpes
-    SHADOW: { icon: '🌑', label: 'Blinded', ms: 3000, sight: 0.2 }, // oscuridad: ves solo un círculo alrededor tuyo
+    WATER: { icon: '❄️', get label() { return L('Frozen', 'Congelado') }, ms: 1400, immuneMs: 4000 }, // hielo: te congela (no te movés ni atacás); después, 4 s sin volver a congelarte
+    FIRE: { icon: '🔥', get label() { return L('Burning', 'En llamas') }, ms: 3000, tickMs: 500, pct: 0.015 }, // fuego: te quema 1,5% de tu vida máxima cada medio segundo
+    NATURE: { icon: '🌿', get label() { return L('Tangled', 'Enredado') }, ms: 2500, slow: 0.5 }, // espinas: caminás a la mitad
+    LIGHTNING: { icon: '⚡', get label() { return L('Shocked', 'Electrocutado') }, ms: 2500, swing: 2 }, // rayo: la espada tarda el doble entre golpes
+    SHADOW: { icon: '🌑', get label() { return L('Blinded', 'Cegado') }, ms: 3000, sight: 0.2 }, // oscuridad: ves solo un círculo alrededor tuyo
 }
 // La pradera mide Terrain.WIDE_K veces el mapa de siempre por lado; se arranca en el medio.
 // (Ya no se agranda: ahora es un mapa grande fijo que da la vuelta por los bordes, como Pac-Man; ver wrapWorld.)
@@ -70,17 +72,19 @@ const pctOf = (v) => Math.round(v * 100)
 // Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
 const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
-    weapon: { icon: '⚔️', label: 'Sword', per: 0.15, text: (v) => `+${pctOf(v)}% sword damage` },
-    bolt: { icon: '✨', label: 'Light bolt', per: 0.2, text: (v, lv) => (lv <= 1 ? 'shoots light at the nearest enemy' : `light bolt +${pctOf(v - 0.2)}% damage`) },
-    shield: { icon: '🛡️', label: 'Shield', per: 0.08, text: (v) => `-${pctOf(v)}% damage taken` },
-    helmet: { icon: HELM_ICON, text_icon: '', label: 'Helmet', per: 0.1, text: (v) => `ultimate recharges ${pctOf(v)}% faster` },
-    armor: { icon: '🧥', label: 'Armor', per: 0.15, text: (v) => `+${pctOf(v)}% max life` },
-    gloves: { icon: '🧤', label: 'Gloves', per: 0.12, text: (v) => `+${pctOf(v)}% attack speed` },
-    pants: { icon: '👖', label: 'Pants', per: 0.1, text: (v, lv) => (lv >= GEAR_MAX ? `roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash` : `roll recharges ${pctOf(v)}% faster${lv === GEAR_MAX - 1 ? ' (Lv 5: ⚡ lightning dash)' : ''}`) },
-    boots: { icon: '🥾', label: 'Boots', per: 0.08, text: (v) => `+${pctOf(v)}% move speed` },
+    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage`, `+${pctOf(v)}% de daño de la espada`) },
+    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`)) },
+    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`) },
+    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`ultimate recharges ${pctOf(v)}% faster`, `la ultimate se recarga ${pctOf(v)}% más rápido`) },
+    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`) },
+    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`) },
+    pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
+        ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`)
+        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.08, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
-    sky: { icon: '🌩️', label: "Heaven's Lightning", per: 0, late: true, text: (v, lv) => `${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s` },
-    blades: { icon: '🗡️', label: 'Radiant Blades', per: 0, late: true, text: (v, lv) => `${BLADES.count(lv)} swords of light circle you` },
+    sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`) },
+    blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`) },
 }
 // Poderes de late game (diseño propio): rayos que caen del cielo sobre los grupos de ratas y espadas de luz
 // que giran alrededor del paladín. Cada nivel suma rayos (y recarga más rápido) o espadas (y más radio).
@@ -137,7 +141,7 @@ const ngUnlocked = () => {
     return Math.max(0, saved, ngWon)
 }
 const BOSS = {
-    name: 'Slime King',
+    get name() { return L('Slime King', 'Rey Slime') },
     icon: '👑',
     element: 'SHADOW', // oscuridad: en el escenario oscuro pega el doble
     sizeK: 2.4, // tamaño respecto a una rata común
@@ -172,8 +176,8 @@ const clock = () => performance.now() - (state.pausedMs || 0)
 // defecto), y la armadura clásica. Se cambia con el botón del menú (queda guardado) o con ?knight=classic / ?knight=paladin.
 // glow: el resplandor dorado alrededor del paladín en cada etapa de armadura (radio en px, opacidad).
 const KNIGHT_SKINS = {
-    paladin: { file: 'paladin', label: 'Paladin', glow: [null, [3, 0.25], [5, 0.4], [7, 0.55], [10, 0.75]] },
-    classic: { file: 'knight', label: 'Classic', glow: null },
+    paladin: { file: 'paladin', get label() { return L('Paladin', 'Paladín') }, glow: [null, [3, 0.25], [5, 0.4], [7, 0.55], [10, 0.75]] },
+    classic: { file: 'knight', get label() { return L('Classic', 'Clásica') }, glow: null },
 }
 /** Resplandor sagrado del paladín según su etapa de armadura (nada con la armadura clásica). */
 const knightGlow = (stage) => {
@@ -799,7 +803,7 @@ function startGame(mode = 'single', ng = null) {
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
     // Demo: el caballero al máximo contra una horda enorme (ver DEMO). Play: hordas de ratas en la pradera.
     state.practice = {}
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Knight', 'Caballero') : L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
     state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
@@ -841,8 +845,13 @@ function startGame(mode = 'single', ng = null) {
     document.body.classList.toggle('is-demo', demo)
     updateMapStatus()
     enterMap()
-    if (demo) showMapMessage('Demo: max level knight vs. the whole horde', 3500)
-    else showMapMessage(state.ng ? `New Game+${state.ng > 1 ? state.ng : ''}: tougher hordes · the ${BOSS.name} comes at ${MATCH.bossAt / 60000}:00` : `Survive the horde · the ${BOSS.name} comes at ${MATCH.bossAt / 60000}:00`, 4500)
+    if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
+    else {
+        const at = `${MATCH.bossAt / 60000}:00`
+        showMapMessage(state.ng
+            ? L(`New Game+${state.ng > 1 ? state.ng : ''}: tougher hordes · the ${BOSS.name} comes at ${at}`, `Nueva partida+${state.ng > 1 ? state.ng : ''}: hordas más duras · el ${BOSS.name} llega a los ${at}`)
+            : L(`Survive the horde · the ${BOSS.name} comes at ${at}`, `Sobreviví a la horda · el ${BOSS.name} llega a los ${at}`), 4500)
+    }
 }
 
 /** Punto para reaparecer: pisable y lejos de los demás campeones vivos. */
@@ -942,14 +951,14 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
                 state.xp = lv >= max ? 0 : xp
             } else if (killer === state.player) {
                 state.kills++
-                setPlayerLevel(level, `You defeated ${victim.label}!`)
+                setPlayerLevel(level, L(`You defeated ${victim.label}!`, `¡Venciste a ${victim.label}!`))
             } else if (!killer.foe && level !== killer.level) {
                 Combat.levelUp(killer, level)
             }
         }
         if (victim.boss) bossDefeated(now)
         if (victim === state.player) {
-            showMapMessage(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`)
+            showMapMessage(L(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`, `${killer ? killer.label : 'Alguien'} te venció 💀 Volvés en ${Combat.RESPAWN_MS / 1000} s…`))
         }
     }
 }
@@ -1530,9 +1539,9 @@ const DEMO = {
 
 const demoStageText = (level) => {
     const msg = state.demo
-        ? { 3: 'Polished steel armor!', 5: 'White and gold armor, wings!', 8: 'Golden armor!', 10: 'Max level, full wings!' }
-        : { 6: 'Polished steel armor!', 14: 'White and gold armor!', 22: 'Golden armor!', 30: 'Max level!' }
-    return msg[level] || 'Level up!'
+        ? { 3: L('Polished steel armor!', '¡Armadura de acero pulido!'), 5: L('White and gold armor, wings!', '¡Armadura blanca y dorada, alas!'), 8: L('Golden armor!', '¡Armadura dorada!'), 10: L('Max level, full wings!', '¡Nivel máximo, alas completas!') }
+        : { 6: L('Polished steel armor!', '¡Armadura de acero pulido!'), 14: L('White and gold armor!', '¡Armadura blanca y dorada!'), 22: L('Golden armor!', '¡Armadura dorada!'), 30: L('Max level!', '¡Nivel máximo!') }
+    return msg[level] || L('Level up!', '¡Subiste de nivel!')
 }
 
 /** El caballero de la demo chocó contra un borde o un pozo: elige otra dirección para rodearlo. */
@@ -1683,11 +1692,11 @@ const EXC = {
     pick: 0.06,
 }
 const EXC_SET = {
-    helm: 'Excellent Helm',
-    armor: 'Excellent Armor',
-    gloves: 'Excellent Gloves',
-    pants: 'Excellent Pants',
-    boots: 'Excellent Boots',
+    get helm() { return L('Excellent Helm', 'Casco Excelente') },
+    get armor() { return L('Excellent Armor', 'Armadura Excelente') },
+    get gloves() { return L('Excellent Gloves', 'Guantes Excelentes') },
+    get pants() { return L('Excellent Pants', 'Pantalón Excelente') },
+    get boots() { return L('Excellent Boots', 'Botas Excelentes') },
 }
 const excChance = (p) => EXC.chance + EXC.per * Object.keys((p && p.exc) || {}).length
 
@@ -1718,7 +1727,7 @@ class Foe {
         this.team = 'foes'
         this.element = element
         this.special = special // rata especial: su mordida deja el efecto de su elemento (HEX)
-        this.label = ELEMENTS[element] ? `${ELEMENTS[element].label} rat` : 'Rat'
+        this.label = ELEMENTS[element] ? L(`${ELEMENTS[element].label} rat`, `rata de ${ELEMENTS[element].label.toLowerCase()}`) : L('Rat', 'una rata')
         this.level = level
         this.big = big
         this.size = SIZE * (big ? 1.35 : 1)
@@ -1998,7 +2007,7 @@ function spawnBoss(now) {
     boss.team = 'foes'
     state.enemies.push(boss)
     sound?.ultimate()
-    showMapMessage(`${BOSS.icon} The ${BOSS.name} is here! Beat it to earn your wings`, 5000)
+    showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to earn your wings`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar tus alas`), 5000)
 }
 
 /** El jefe te persigue y, cada tanto, se infla y embiste hacia donde estás (se esquiva con la rodada). */
@@ -2035,7 +2044,7 @@ function bossDefeated(now) {
     state.wingFx = now
     sound?.levelUp()
     sound?.pickup()
-    showMapMessage(`${BOSS.icon} ${BOSS.name} defeated! You earned your wings!`, 5000)
+    showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated! You earned your wings!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}! ¡Ganaste tus alas!`), 5000)
     for (const e of state.enemies) if (e.foe && !e.dead) { e.dead = true; e.diedAt = now } // la horda se deshace
 }
 
@@ -2101,12 +2110,12 @@ function matchRules(now) {
     sound?.music?.intensity?.(elapsed / MATCH.bossAt) // la música del nivel suma capas a medida que pasan los minutos
     if (!m.boss && !m.warned && elapsed >= MATCH.bossAt - MATCH.warnMs) {
         m.warned = true
-        showMapMessage(`${BOSS.icon} The ${BOSS.name} is coming…`, MATCH.warnMs)
+        showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is coming…`, `${BOSS.icon} Se acerca el ${BOSS.name}…`), MATCH.warnMs)
     }
     if (!m.boss && elapsed >= MATCH.bossAt) spawnBoss(now)
     if (!m.lateSaid && elapsed >= LATE.fromMs + LATE.sayMs) {
         m.lateSaid = true
-        showMapMessage("🌩️ New powers unlocked: Heaven's Lightning and Radiant Blades. Look for them when you level up!", 4000)
+        showMapMessage(L("🌩️ New powers unlocked: Heaven's Lightning and Radiant Blades. Look for them when you level up!", '🌩️ Nuevos poderes: Rayo celestial y Espadas radiantes. ¡Buscalos al subir de nivel!'), 4000)
     }
     bossRules(now)
     updateMatchTimer(now)
@@ -2138,6 +2147,9 @@ function skipAhead() {
     if (now - m.at < target) m.at = now - target
 }
 
+/** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
+const ngLabel = (n) => (n > 1 ? String(n) : '')
+
 /** Fin de la partida (ganada o perdida): se congela y muestra el resultado. */
 function endMatch(now, won) {
     const m = state.match
@@ -2146,12 +2158,12 @@ function endMatch(now, won) {
     closeGearPick()
     const p = state.player
     const time = fmtTime((won ? m.bossDoneAt : now - m.at) || 0)
-    dom.endTitle.textContent = won ? 'Victory!' : 'Defeated'
+    dom.endTitle.textContent = won ? L('Victory!', '¡Victoria!') : L('Defeated', 'Derrota')
     const lines = won
-        ? [`${BOSS.icon} You beat the ${BOSS.name} at ${time} and earned your wings`, `Lv ${p.level} · ${state.kills} rats defeated`, `New Game+${(state.ng || 0) + 1 > 1 ? (state.ng || 0) + 1 : ''} unlocked: start with wings, tougher hordes`]
-        : [`The horde got you at ${time}`, `Lv ${p.level} · ${state.kills} rats defeated`]
+        ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time} and earned your wings`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time} y ganaste tus alas`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: start with wings, tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: empezás con alas, hordas más duras`)]
+        : [L(`The horde got you at ${time}`, `La horda te atrapó a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`)]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
-    dom.againButton.textContent = won ? `New Game+${(state.ng || 0) + 1 > 1 ? (state.ng || 0) + 1 : ''} ✨` : 'Try again'
+    dom.againButton.textContent = won ? `${L('New Game+', 'Nueva partida+')}${ngLabel((state.ng || 0) + 1)} ✨` : L('Try again', 'Reintentar')
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
     dom.matchEnd.hidden = false
     updateNgCard()
@@ -2170,8 +2182,8 @@ function updateNgCard() {
     card.setAttribute('aria-disabled', String(!n))
     const set = (sel, text) => { const el = card.querySelector(sel); if (el) el.textContent = text }
     set('.mode-icon', n ? '✨' : '🔒')
-    set('.mode-name', `New Game+${n > 1 ? n : ''}`)
-    set('.mode-desc', n ? 'Start with wings, tougher hordes' : 'Beat the game on normal to unlock')
+    set('.mode-name', `${L('New Game+', 'Nueva partida+')}${ngLabel(n)}`)
+    set('.mode-desc', n ? L('Start with wings, tougher hordes', 'Empezás con alas, hordas más duras') : L('Beat the game on normal to unlock', 'Ganá la partida normal para desbloquearla'))
 }
 
 function hideMatchEnd() {
@@ -2243,7 +2255,7 @@ function spawnRing(now) {
         state.enemies.push(new Foe(w.n, level, element, spot))
         w.spawned = (w.spawned || 0) + 1
     }
-    showMapMessage('The horde surrounds you!', 2000)
+    showMapMessage(L('The horde surrounds you!', '¡La horda te rodea!'), 2000)
 }
 
 // ================= MAPA QUE DA LA VUELTA (modo Play) =================
@@ -2337,7 +2349,7 @@ function waveRules(now, dt) {
         p.exc = { ...p.exc, [item.piece]: true }
         sound?.pickup()
         const pct = Math.round(excChance(p) * 100)
-        showMapMessage(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, 3000)
+        showMapMessage(L(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, `✦ ¡${EXC_SET[item.piece]}! Chance de golpe excelente: ${pct}%`), 3000)
         updateGearBar()
     }
 }
@@ -2412,7 +2424,7 @@ function eatFood(now) {
     const healed = Math.round(p.hp - before)
     sound?.pickup()
     if (healed > 0) addHealNumber(p, healed, now)
-    showMapMessage(`🍗 Chicken: +${healed} HP`, 1800)
+    showMapMessage(L(`🍗 Chicken: +${healed} HP`, `🍗 Pollo: +${healed} de vida`), 1800)
 }
 
 /** Elemento de las bolas del caballero: luz (no tiene elemento). */
@@ -2472,12 +2484,12 @@ function openGearPick() {
         btn.innerHTML = `<span class="gear-key">${i + 1}</span>`
             + `<span class="gear-icon">${slot.icon}</span>`
             + `<span class="gear-name">${slot.label} ${lv > 1 ? `Lv ${lv}` : ''}</span>`
-            + `<span class="gear-note">${slot.text(lv * slot.per, lv)}${lv > 1 ? ' (upgrade)' : ' (new)'}</span>`
+            + `<span class="gear-note">${slot.text(lv * slot.per, lv)}${lv > 1 ? L(' (upgrade)', ' (mejora)') : L(' (new)', ' (nueva)')}</span>`
         btn.addEventListener('click', () => pickGear(i))
         dom.gearCards.appendChild(btn)
     })
     const title = dom.gearPick.querySelector('.gear-pick-title')
-    if (title) title.textContent = `Level ${p.level}! Pick one${state.picks > 1 ? ` (${state.picks} to pick)` : ''}`
+    if (title) title.textContent = L(`Level ${p.level}! Pick one${state.picks > 1 ? ` (${state.picks} to pick)` : ''}`, `¡Nivel ${p.level}! Elegí una${state.picks > 1 ? ` (te quedan ${state.picks})` : ''}`)
     dom.gearPick.hidden = false
     dom.gearCards.firstChild?.focus?.()
 }
@@ -2532,8 +2544,8 @@ function updateGearBar() {
 /** En la tira de equipo: cuántas piezas Excellent tenés y la chance de daño excelente. */
 function excBadge(p) {
     const n = Object.keys(p.exc || {}).length
-    const names = Object.keys(p.exc || {}).map((k) => EXC_SET[k]).join(', ') || 'none yet'
-    return `<span class="exc-badge${n ? '' : ' is-empty'}" title="Excellent set (${n}/5): ${names}. Excellent damage chance ${Math.round(excChance(p) * 100)}%">✦${n}/5 · ${Math.round(excChance(p) * 100)}%</span>`
+    const names = Object.keys(p.exc || {}).map((k) => EXC_SET[k]).join(', ') || L('none yet', 'ninguna todavía')
+    return `<span class="exc-badge${n ? '' : ' is-empty'}" title="${L(`Excellent set (${n}/5): ${names}. Excellent damage chance`, `Set Excelente (${n}/5): ${names}. Chance de golpe excelente`)} ${Math.round(excChance(p) * 100)}%">✦${n}/5 · ${Math.round(excChance(p) * 100)}%</span>`
 }
 
 // Piezas del set Excellent en pixel art (diseño propio): acero claro con brillo celeste.
@@ -2664,11 +2676,11 @@ function changeMap(mapId, now, champs) {
         c.y = spot.y
     }
     const { icon, label } = ARENAS[mapId]
-    if (state.demo) return showMapMessage(`${icon} ${label} arena`, 3000)
-    if (state.practice) return showMapMessage(`${icon} ${label} arena: ${label} rats deal double damage!`, 3000)
-    if (mapId === 'NEUTRAL') return showMapMessage(`${icon} Neutral arena: no bonus for anyone.`, 4000)
-    const mine = state.player?.element === mapId ? ' Your champion is boosted!' : ''
-    showMapMessage(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, 4000)
+    if (state.demo) return showMapMessage(L(`${icon} ${label} arena`, `${icon} Arena: ${label}`), 3000)
+    if (state.practice) return showMapMessage(L(`${icon} ${label} arena: ${label} rats deal double damage!`, `${icon} Arena: ${label}. ¡Las ratas de ${label.toLowerCase()} pegan el doble!`), 3000)
+    if (mapId === 'NEUTRAL') return showMapMessage(L(`${icon} Neutral arena: no bonus for anyone.`, `${icon} Arena neutral: nadie tiene ventaja.`), 4000)
+    const mine = state.player?.element === mapId ? L(' Your champion is boosted!', ' ¡Tu campeón sale reforzado!') : ''
+    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y ultimate más rápida.${mine}`), 4000)
 }
 
 /** Las ratas (y el jefe) del elemento del escenario pegan el doble; el caballero nunca. */
@@ -2753,7 +2765,9 @@ function showMapMessage(text, ms = 3000) {
 function arenaStatus() {
     const { icon, label } = ARENAS[state.mapId]
     // el elemento y su efecto: las ratas de ese elemento pegan el doble
-    return ELEMENTS[arenaElement()] ? `${icon} ${label} arena (${label} rats x2 damage)` : `${icon} ${label} arena`
+    return ELEMENTS[arenaElement()]
+        ? L(`${icon} ${label} arena (${label} rats x2 damage)`, `${icon} Arena: ${label} (las ratas de ${label.toLowerCase()} pegan x2)`)
+        : L(`${icon} ${label} arena`, `${icon} Arena: ${label}`)
 }
 
 function updateMapStatus() {
@@ -2859,7 +2873,7 @@ function updateXpBar() {
     if (dom.xpBar.style.getPropertyValue('--xp-rgb') !== rgb) dom.xpBar.style.setProperty('--xp-rgb', rgb)
     const got = max ? per : Math.min(per, Math.floor(state.xp || 0))
     const pct = Math.round((got / per) * 100)
-    const text = max ? `Lv ${p.level} · XP MAX` : `Lv ${p.level} · XP ${got}/${per} · next Lv ${p.level + 1}`
+    const text = max ? `Lv ${p.level} · XP MAX` : L(`Lv ${p.level} · XP ${got}/${per} · next Lv ${p.level + 1}`, `Lv ${p.level} · XP ${got}/${per} · próximo Lv ${p.level + 1}`)
     if (dom.xpText.textContent !== text) {
         dom.xpText.textContent = text
         dom.xpFill.style.width = `${pct}%`
@@ -2957,9 +2971,9 @@ function drawDamageNumbers({ world, camX, camY, time }) {
             const small = Math.max(9, Math.round(size * 0.42))
             ctx.font = `700 ${small}px ${DAMAGE_FONT}`
             ctx.lineWidth = Math.max(2, small * 0.25)
-            ctx.strokeText('EXCELLENT', x, y - size * 0.95)
+            ctx.strokeText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
             ctx.fillStyle = '#9dff7a'
-            ctx.fillText('EXCELLENT', x, y - size * 0.95)
+            ctx.fillText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
         }
     }
     ctx.restore()
@@ -3293,7 +3307,7 @@ function stepLevel(delta) {
     const steps = levelSteps()
     const next = delta > 0 ? steps.find((l) => l > p.level) : [...steps].reverse().find((l) => l < p.level)
     if (!next) return
-    setPlayerLevel(next, next === 1 ? 'Original armor' : demoStageText(next))
+    setPlayerLevel(next, next === 1 ? L('Original armor', 'Armadura original') : demoStageText(next))
 }
 
 function setPlayerLevel(level, reason) {
@@ -3540,15 +3554,32 @@ function setupSoundButton() {
     const paint = (muted) => {
         btn.textContent = muted ? '🔇' : '🔊'
         btn.setAttribute('aria-pressed', String(!muted))
-        btn.title = muted ? 'Sound off (M)' : 'Sound on (M)'
+        btn.title = muted ? L('Sound off (M)', 'Sonido apagado (M)') : L('Sound on (M)', 'Sonido prendido (M)')
     }
     paint(sound.muted)
     sound.onChange(paint)
+    globalThis.I18n?.onChange(() => paint(sound.muted))
     btn.addEventListener('click', (e) => {
         e.preventDefault()
         sound.toggle()
         btn.blur() // que Espacio siga siendo la ultimate
     })
+}
+
+/** Selector de idioma ES / EN (menú y Options): cambia todo al instante y queda guardado. */
+function setupLanguage(refresh) {
+    const i18n = globalThis.I18n
+    if (!i18n) {
+        document.querySelectorAll('.lang-switch').forEach((el) => (el.hidden = true))
+        return
+    }
+    document.querySelectorAll('[data-lang]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.preventDefault()
+        i18n.set(btn.dataset.lang)
+        btn.blur() // que Espacio siga siendo la ultimate
+    }))
+    i18n.onChange(refresh)
+    i18n.apply()
 }
 
 function init() {
@@ -3565,7 +3596,7 @@ function init() {
     // cambiar el look del caballero (armadura oscura / clásica): queda guardado y recarga
     const knightBtn = $('knight-button')
     if (knightBtn) {
-        knightBtn.textContent = `Armor: ${KNIGHT_SKINS[SKIN].label} ⇄`
+        knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
         knightBtn.addEventListener('click', () => {
             try { localStorage.setItem(KNIGHT_KEY, SKIN === 'paladin' ? 'classic' : 'paladin') } catch (e) { /* nada */ }
             location.reload()
@@ -3573,6 +3604,14 @@ function init() {
     }
     dom.againButton?.addEventListener('click', () => startGame('single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
+    // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
+    setupLanguage(() => {
+        updateNgCard()
+        if (knightBtn) knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
+        if (state.player) updateGearBar()
+        state.message = null
+        if (inArena()) updateMapStatus()
+    })
     dom.menuButton?.addEventListener('click', () => location.reload())
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada
     if (new URLSearchParams(location.search).has('demo')) startGame('demo')

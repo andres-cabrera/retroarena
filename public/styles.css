@@ -1316,3 +1316,23 @@ body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
 @media (max-width: 520px) {
     .volume-row { grid-template-columns: 7.5em 1fr 3.5em; font-size: 9px; }
 }
+
+/* ---------- Idioma: ES / EN (menú y opciones de la partida) ---------- */
+.lang-switch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-family: var(--font);
+    font-size: 10px;
+    color: var(--text);
+}
+.lang-switch > span { margin-right: 4px; }
+.lang-switch .btn { min-width: 3.4em; }
+.lang-switch .btn.is-active {
+    color: var(--gold);
+    border-color: var(--gold);
+    box-shadow: 0 0 8px rgba(255, 200, 80, 0.35);
+}
+.options-menu .lang-switch { margin: 0 auto 14px; }

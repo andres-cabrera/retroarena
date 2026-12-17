@@ -1,0 +1,142 @@
+/**
+ * Idiomas de RetroArena: español por defecto, con un selector ES / EN en el menú y en Options.
+ * La elección queda guardada entre visitas (localStorage 'retroarena.lang').
+ * - En el HTML: data-i18n (texto), data-i18n-html (texto con etiquetas), data-i18n-aria y data-i18n-title.
+ * - En el juego: I18n.L('English', 'Español') elige la frase según el idioma activo.
+ */
+;(function (root) {
+    'use strict'
+    const KEY = 'retroarena.lang'
+    const LANGS = ['es', 'en']
+    let lang = 'es'
+    try {
+        const saved = root.localStorage && root.localStorage.getItem(KEY)
+        if (LANGS.includes(saved)) lang = saved
+    } catch (e) { /* sin localStorage: queda en español */ }
+
+    const TEXT = {
+        'meta.description': { es: 'Retro Arena: juego de combate en tiempo real contra la horda', en: 'Retro Arena - Real-time elemental battle game' },
+        'sound.aria': { es: 'Sonido sí o no (M)', en: 'Sound on or off (M)' },
+        'hero.aria': { es: 'El caballero en su evolución completa', en: 'The knight, fully evolved' },
+        'mode.single.name': { es: 'Nueva partida', en: 'New Game' },
+        'mode.single.desc': { es: 'Sobreviví 10 minutos a la horda y vencé al jefe', en: 'Survive the horde 10 minutes and beat the boss' },
+        'mode.ng.name': { es: 'Nueva partida+', en: 'New Game+' },
+        'mode.ng.locked': { es: 'Ganá la partida normal para desbloquearla', en: 'Beat the game on normal to unlock' },
+        'mode.ng.open': { es: 'Empezás con alas, hordas más duras', en: 'Start with wings, tougher hordes' },
+        'mode.demo.name': { es: 'Demo', en: 'Demo' },
+        'mode.demo.desc': { es: 'Mirá al caballero jugar solo', en: 'Watch the knight play by itself' },
+        'volume.music': { es: '🎵 Música', en: '🎵 Music' },
+        'volume.sfx': { es: '💥 Efectos', en: '💥 Effects' },
+        'volume.music.aria': { es: 'Volumen de la música', en: 'Music volume' },
+        'volume.sfx.aria': { es: 'Volumen de los efectos', en: 'Sound effects volume' },
+        'lang.aria': { es: 'Idioma', en: 'Language' },
+        'lang.label': { es: '🌐 Idioma', en: '🌐 Language' },
+        'howto.title': { es: '📜 Cómo jugar', en: '📜 How to play' },
+        'howto.list': {
+            es: [
+                '<li><b>Moverte:</b> flechas, WASD o el pad en pantalla.</li>',
+                '<li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li>',
+                '<li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li>',
+                '<li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li>',
+                '<li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li>',
+                '<li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li>',
+                '<li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li>',
+                '<li><b>Mapa:</b> una pradera grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li>',
+                '<li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🌿 las espinas te frenan, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li>',
+                '<li><b>Objetivo:</b> sobreviví 10 minutos. Después llega el Rey Slime 👑: vencelo para ganar y conseguir tus alas. Si morís, la partida termina.</li>',
+                '<li><b>Poderes del final:</b> desde el minuto 5, al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li>',
+                '<li><b>Nueva partida+:</b> se desbloquea cuando ganás. Empezás con alas contra hordas más duras.</li>',
+                '<li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón de la armadura.</li>',
+                '<li><b>Créditos:</b> música "Epic", "Gothic Dark" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0).</li>',
+            ].join(''),
+            en: [
+                '<li><b>Move:</b> arrows, WASD or the on-screen pad.</li>',
+                '<li><b>Attack:</b> your sword swings by itself at the nearest enemy.</li>',
+                '<li><b>Ultimate:</b> <kbd>Space</kbd> or ⚡ when its bar is full.</li>',
+                '<li><b>Roll:</b> <kbd>Shift</kbd> or 🌀. You can\'t be hurt while rolling. With 👖 Pants at Lv 5 it becomes a ⚡ lightning dash: you teleport ahead and hurt every rat in your path.</li>',
+                '<li><b>Gear:</b> each level up, pick 1 of 3 pieces (<kbd>1</kbd>-<kbd>3</kbd>). Each one goes up to Lv 5. The Light bolt shoots by itself.</li>',
+                '<li><b>Excellent ✦:</b> some sword hits are excellent: green number, much more damage. Very rarely a rat drops a piece of the Excellent set (Helm, Armor, Gloves, Pants, Boots) with its name on the ground: walk near it to pick it up. Each piece raises the excellent chance.</li>',
+                '<li><b>Life 🍗:</b> it does not heal by itself. Only chicken legs heal you (+30% HP): they are rare, show up in the field now and then or drop from a rat, a bit more often when your life is low.</li>',
+                '<li><b>Map:</b> a big meadow with trees and no edges: walk out one side and you come back on the other, like Pac-Man. The minimap (top right) shows where you are.</li>',
+                '<li><b>Special rats:</b> most rats are plain. Now and then one shows up in an element\'s color, and its bite leaves an effect: 💧 ice freezes you, 🔥 fire burns for a few seconds, 🌿 thorns slow you, ⚡ lightning slows your sword, 🌑 darkness blinds you.</li>',
+                '<li><b>Goal:</b> survive 10 minutes. Then the Slime King 👑 comes: beat it to win and earn your wings. If you die, the run ends.</li>',
+                '<li><b>Late game powers:</b> from minute 5, level ups can offer 🌩️ Heaven\'s Lightning (bolts strike the thickest packs) and 🗡️ Radiant Blades (swords of light circle you).</li>',
+                '<li><b>New Game+:</b> unlocks when you win. You start with wings against tougher hordes.</li>',
+                '<li><b>Options:</b> ⚙️ or <kbd>Esc</kbd> during a match pauses it and lets you set the music and effects volume and the language, also here below the armor button.</li>',
+                '<li><b>Credits:</b> music "Epic", "Gothic Dark" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0).</li>',
+            ].join(''),
+        },
+        'map.levelTest.aria': { es: 'Probar niveles de armadura', en: 'Try armor levels' },
+        'map.levelDown.aria': { es: 'Armadura anterior', en: 'Previous armor' },
+        'map.levelUp.aria': { es: 'Armadura siguiente', en: 'Next armor' },
+        'map.armor': { es: 'Armadura', en: 'Armor' },
+        'map.skip.aria': { es: 'Saltar al jefe', en: 'Skip to the boss' },
+        'options.button': { es: '⚙️ Opciones', en: '⚙️ Options' },
+        'options.button.aria': { es: 'Opciones (Esc)', en: 'Options (Esc)' },
+        'menu.main': { es: 'Menú principal', en: 'Main menu' },
+        'map.canvas.aria': { es: 'Mapa del juego', en: 'Game map' },
+        'hud.time.aria': { es: 'Tiempo de partida', en: 'Match time' },
+        'hud.kills.aria': { es: 'Ratas eliminadas', en: 'Rats defeated' },
+        'pick.title': { es: '¡Subiste de nivel! Elegí una', en: 'Level up! Pick one' },
+        'pick.legend': { es: 'Cada pieza sube hasta Lv 5 · la espada pega sola', en: 'Each piece goes up to Lv 5 · the sword swings by itself' },
+        'options.title': { es: 'Opciones', en: 'Options' },
+        'options.resume': { es: 'Seguir', en: 'Resume' },
+        'options.legend': { es: 'El juego está en pausa · Esc para seguir', en: 'The game is paused · Esc to resume' },
+        'end.victory': { es: '¡Victoria!', en: 'Victory!' },
+        'end.again': { es: 'Reintentar', en: 'Try again' },
+        'dpad.aria': { es: 'Controles de movimiento', en: 'Movement controls' },
+        'dpad.up': { es: 'Arriba', en: 'Move up' },
+        'dpad.left': { es: 'Izquierda', en: 'Move left' },
+        'dpad.down': { es: 'Abajo', en: 'Move down' },
+        'dpad.right': { es: 'Derecha', en: 'Move right' },
+        'dpad.ult': { es: 'Ultimate (Espacio)', en: 'Ultimate (Space)' },
+        'dpad.roll': { es: 'Rodada (Shift)', en: 'Roll (Shift)' },
+        'xp.aria': { es: 'Experiencia', en: 'Experience' },
+        'hint': {
+            es: 'Flechas / WASD para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ ultimate · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
+            en: 'Arrows / WASD to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
+        },
+        'footer': { es: 'Hecho por andres-cabrera', en: 'Powered by andres-cabrera' },
+    }
+
+    const listeners = []
+    const t = (key) => {
+        const entry = TEXT[key]
+        return entry ? entry[lang] ?? entry.es : key
+    }
+    const L = (en, es) => (lang === 'en' ? en : es)
+
+    /** Pone el idioma activo en todo lo que tiene data-i18n y marca el botón ES / EN que corresponde. */
+    function apply(doc = root.document) {
+        if (!doc || !doc.querySelectorAll) return
+        if (doc.documentElement) doc.documentElement.lang = lang
+        doc.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n) })
+        doc.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml) })
+        doc.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)))
+        doc.querySelectorAll('[data-i18n-content]').forEach((el) => el.setAttribute('content', t(el.dataset.i18nContent)))
+        doc.querySelectorAll('[data-lang]').forEach((btn) => {
+            const on = btn.dataset.lang === lang
+            btn.classList.toggle('is-active', on)
+            btn.setAttribute('aria-pressed', String(on))
+        })
+    }
+
+    function set(next) {
+        if (!LANGS.includes(next) || next === lang) return
+        lang = next
+        try { root.localStorage && root.localStorage.setItem(KEY, lang) } catch (e) { /* nada */ }
+        apply()
+        listeners.forEach((fn) => fn(lang))
+    }
+
+    root.I18n = {
+        get lang() { return lang },
+        LANGS,
+        TEXT,
+        t,
+        L,
+        apply,
+        set,
+        onChange: (fn) => listeners.push(fn),
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : this)

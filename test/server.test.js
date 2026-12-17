@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 
 const CLIENT = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+require('../public/i18n.js'); // globalThis.I18n: los textos en español (por defecto) y en inglés
+const I18N = globalThis.I18n;
+const EN = Object.values(I18N.TEXT).map((e) => e.en).join('\n'); // todo el HTML en inglés
 const SIZE = Number(CLIENT.match(/const SIZE = ([\d.]+)/)[1]); // tamaño del campeón (coordenadas 0..1)
 const champ = (id, element, x, y, extra = {}) => ({
   id, element, x, y, size: SIZE, level: 1, hp: 100, maxHp: 100, dead: false, shieldUntil: 0, ...extra,
@@ -361,10 +364,10 @@ test('armor stages and wings follow the level; every stage sheet exists with the
 
 test('the illuminated paladin is the default look, with a golden glow by armor stage; the classic armor stays as an option', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.match(CLIENT, /paladin: \{ file: 'paladin', label: 'Paladin', glow: \[null(, \[\d+, [\d.]+\]){4}\] \}/);
-  assert.match(CLIENT, /classic: \{ file: 'knight', label: 'Classic', glow: null \}/);
+  assert.match(CLIENT, /paladin: \{ file: 'paladin', get label\(\) \{ return L\('Paladin', 'Paladín'\) \}, glow: \[null(, \[\d+, [\d.]+\]){4}\] \}/);
+  assert.match(CLIENT, /classic: \{ file: 'knight', get label\(\) \{ return L\('Classic', 'Clásica'\) \}, glow: null \}/);
   assert.match(CLIENT, /: 'paladin' \} catch \(e\) \{ return 'paladin' \}/, 'paladin by default, also for an old saved choice');
-  assert.match(html, /id="knight-button"[^>]*>Armor: Paladin ⇄</);
+  assert.match(html, /id="knight-button"[^>]*>Armadura: Paladín ⇄</);
   assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin.py')));
 });
 
@@ -458,13 +461,14 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
 test('match: 10 minutes, then the Slime King; beating it wins and unlocks New Game+, dying ends the match', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(CLIENT, /const MATCH = \{ bossAt: 10 \* 60 \* 1000,/);
-  assert.match(CLIENT, /name: 'Slime King'/);
+  assert.match(CLIENT, /get name\(\) \{ return L\('Slime King', 'Rey Slime'\) \}/);
   assert.match(CLIENT, /function bossDefeated/);
   assert.match(CLIENT, /function endMatch/);
   assert.match(CLIENT, /if \(c === state\.player && state\.match\) continue/, 'no respawn in a match');
   assert.match(CLIENT, /if \(state\.ng\) state\.player\.wingsAt = Math\.max\(1, now\)/, 'New Game+ starts with wings');
-  assert.match(html, /data-mode="single"[^]*New Game/);
-  assert.match(html, /class="mode-card is-locked"[^]*Beat the game on normal to unlock/, 'New Game+ is locked until you win');
+  assert.match(html, /data-mode="single"[^]*Nueva partida/);
+  assert.match(html, /class="mode-card is-locked"[^]*Ganá la partida normal para desbloquearla/, 'New Game+ is locked until you win');
+  assert.equal(I18N.TEXT['mode.ng.locked'].en, 'Beat the game on normal to unlock');
   assert.match(html, /id="match-timer"/);
   // reloj y ratas eliminadas arriba al centro del mapa, siempre a la vista
   assert.match(html, /class="map-wrap">[^]*id="match-hud"[^]*id="match-timer"[^]*id="kill-count"/, 'the timer sits on the map');
@@ -487,8 +491,8 @@ test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at le
 });
 
 test('late game powers: Heaven\'s Lightning and Radiant Blades, offered from minute 5, maxed in the demo', () => {
-  assert.match(CLIENT, /sky: \{ icon: '🌩️', label: "Heaven's Lightning", per: 0, late: true/);
-  assert.match(CLIENT, /blades: \{ icon: '🗡️', label: 'Radiant Blades', per: 0, late: true/);
+  assert.match(CLIENT, /sky: \{ icon: '🌩️', get label\(\) \{ return L\("Heaven's Lightning", 'Rayo celestial'\) \}, per: 0, late: true/);
+  assert.match(CLIENT, /blades: \{ icon: '🗡️', get label\(\) \{ return L\('Radiant Blades', 'Espadas radiantes'\) \}, per: 0, late: true/);
   assert.match(CLIENT, /const LATE = \{ fromMs: 5 \* 60 \* 1000/);
   assert.match(CLIENT, /late \|\| !GEAR_SLOTS\[slot\]\.late/, 'late powers stay out of the picks before minute 5');
   assert.match(CLIENT, /function skyRules\(p, now\)/);
@@ -510,7 +514,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
   assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
-  assert.match(CLIENT, /bolt: \{ icon: '✨', label: 'Light bolt'/, 'the light bolt is a gear piece');
+  assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
   assert.doesNotMatch(CLIENT, /function gearElementOf/, 'gear has no element anymore');
 });
@@ -525,7 +529,8 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
   assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
   assert.match(CLIENT, /function drawFood/);
-  assert.match(html, /Only chicken legs heal you/);
+  assert.match(html, /Solo los muslos de pollo te curan/);
+  assert.match(EN, /Only chicken legs heal you/);
   assert.match(CLIENT, /mercyMs: 500,/, 'a short pause between bites since life does not heal by itself');
   assert.match(CLIENT, /helmet: \{ icon: HELM_ICON,/, 'the helmet is an original pixel-art knight helm, not an emoji');
   assert.doesNotMatch(CLIENT, /⛑/);
@@ -597,7 +602,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
 test('controls: Space is the ultimate and there is no parry anymore', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.doesNotMatch(html, /id="parry-button"/);
-  assert.match(html, /<kbd>Space<\/kbd> or ⚡ ultimate/);
+  assert.match(html, /<kbd>Espacio<\/kbd> o ⚡ ultimate/);
+  assert.match(EN, /<kbd>Space<\/kbd> or ⚡ ultimate/);
   assert.match(CLIENT, /if \(isSpace\(e\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
   assert.doesNotMatch(CLIENT, /const PARRY = /);
 });
@@ -606,7 +612,10 @@ test('the menu has a short How to play section with the controls and the goal', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5']) assert.ok(howto.includes(words), words);
+  for (const words of ['Espacio', 'Shift', 'la espada pega sola', 'Rey Slime', 'Nueva partida+', 'el hielo te congela', 'como en Pac-Man', 'minimapa', 'Opciones', 'salto de rayo', 'Lv 5', 'PeriTune']) assert.ok(howto.includes(words), words);
+  const en = I18N.TEXT['howto.list'].en;
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'PeriTune']) assert.ok(en.includes(words), words);
+  assert.equal(howto.includes(I18N.TEXT['howto.list'].es), true, 'the menu shows the Spanish list until the script runs');
 });
 
 test('excellent damage: a small base chance, raised by the Excellent set that drops very rarely and is picked up by walking near', () => {
@@ -619,5 +628,23 @@ test('excellent damage: a small base chance, raised by the Excellent set that dr
   assert.match(CLIENT, /cooldownMs: 90000,/, 'never two pieces back to back');
   assert.match(CLIENT, /filter\(\(k\) => !owned\.has\(k\)\)/, 'never a piece you already have');
   assert.match(CLIENT, /function drawLoot/, 'the piece lies on the ground with its name above it');
-  assert.match(html, /Excellent set/);
+  assert.match(html, /set Excelente/);
+  assert.match(EN, /Excellent set/);
+});
+
+test('two languages: Spanish by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.equal(I18N.lang, 'es', 'Spanish by default');
+  assert.match(html, /<html lang="es">/);
+  assert.match(html, /<script src="\.\/i18n\.js[^"]*" defer><\/script>\s*<script src="\.\/terrain\.js/, 'the texts load before the game');
+  assert.equal((html.match(/data-lang="es"/g) || []).length, 2, 'ES in the menu and in Options');
+  assert.equal((html.match(/data-lang="en"/g) || []).length, 2, 'EN in the menu and in Options');
+  // cada texto marcado en el HTML tiene su versión en los dos idiomas
+  const keys = [...html.matchAll(/data-i18n(?:-html|-aria|-content)?="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(keys.length > 30);
+  for (const k of keys) assert.ok(I18N.TEXT[k] && I18N.TEXT[k].es && I18N.TEXT[k].en, k);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'retroarena\.lang'/, 'the choice is saved');
+  assert.match(CLIENT, /const L = \(en, es\) => \(globalThis\.I18n \? globalThis\.I18n\.L\(en, es\) : es\)/);
+  assert.match(CLIENT, /function setupLanguage\(refresh\)/);
+  assert.equal(I18N.L('Victory!', '¡Victoria!'), '¡Victoria!');
 });
