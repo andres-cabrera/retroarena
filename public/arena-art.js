@@ -153,6 +153,38 @@
             rim: [[255, 228, 80], [210, 170, 40]], // borde electrificado
             cliff: [[20, 22, 30], [28, 30, 40]],
         },
+        // Pradera (nivel 1): pasto con flores y árboles redondos; cada árbol deja su sombra abajo
+        MEADOW: {
+            round: true,
+            ground(x, y) {
+                const GRASS = [[62, 118, 46], [72, 134, 52], [84, 150, 58], [98, 166, 64], [116, 182, 72], [140, 198, 86]]
+                const n = noise(x, y, 10, 81) * 0.7 + noise(x, y, 3, 82) * 0.3
+                let c = pick(GRASS, 0.12 + n * 0.8)
+                const h = hash(x, y, 83)
+                if (h > 0.996) c = [250, 236, 120] // flores amarillas
+                else if (h > 0.992) c = [246, 246, 236] // margaritas
+                else if (h > 0.989) c = [214, 120, 190] // flores lilas
+                else if (h > 0.93 && y % 2 === 0) c = GRASS[5] // matas de pasto
+                return c
+            },
+            hazard(x, y, phase, edge) {
+                // copa del árbol: hojas en manchones, más claras arriba, con hojitas que se mueven
+                const LEAF = [[14, 46, 22], [20, 62, 28], [28, 80, 34], [38, 100, 40], [54, 122, 48], [80, 148, 60]]
+                // racimos de hojas: manchones redondos con el lado de arriba a la izquierda iluminado
+                const n = noise(x + (phase % 2), y, 2.5, 84) * 0.55 + noise(x, y, 6, 85) * 0.45
+                const lit = noise(x + 1, y + 1, 2.5, 84) - noise(x, y, 2.5, 84)
+                let t = 0.24 + n * 0.55 + (lit < -0.04 ? 0.22 : lit > 0.05 ? -0.12 : 0)
+                if (edge && edge.top) t += 0.35
+                if (edge && edge.bottom) t = 0.02
+                if (hash(x, y, 86) > 0.992) t = 0.99 // brillito de sol en las hojas
+                return pick(LEAF, t)
+            },
+            shore: [10, 34, 16], // contorno de la copa
+            shore2: [14, 46, 22],
+            rim: [[40, 86, 34], [46, 96, 38]], // pasto oscuro junto al árbol
+            cliff: [[34, 74, 30], [40, 86, 34]],
+            shade: [[30, 66, 28], [36, 78, 32]], // sombra del árbol sobre el pasto
+        },
         SHADOW: {
             ground: (x, y) => slabs([[30, 24, 40], [40, 32, 54], [52, 42, 68], [64, 52, 82], [78, 64, 98], [96, 80, 118]], x, y, 12),
             hazard(x, y, phase) {
@@ -184,9 +216,29 @@
         const height = rows * CELL
         const data = new Uint8ClampedArray(width * height * 4)
         const cell = (x, y) => grid[Math.floor(y / CELL)][Math.floor(x / CELL)]
-        const solid = (x, y) => {
+        let solid = (x, y) => {
             if (x < 0 || y < 0 || x >= width || y >= height) return true // el borde del mapa cuenta como piso
             return cell(x, y) !== '.'
+        }
+        if (th.round) {
+            // copas redondas: se suaviza la grilla (las esquinas de las celdas se recortan). Se mira cuánto
+            // peligro hay en un cuadrado de (2R+1)² píxeles con una tabla de sumas acumuladas.
+            const R = 4
+            const W1 = width + 1
+            const sum = new Uint32Array(W1 * (height + 1))
+            for (let y = 0; y < height; y++)
+                for (let x = 0, row = 0; x < width; x++) {
+                    row += solid(x, y) ? 0 : 1
+                    sum[(y + 1) * W1 + x + 1] = sum[y * W1 + x + 1] + row
+                }
+            const area = (x0, y0, x1, y1) => sum[y1 * W1 + x1] - sum[y0 * W1 + x1] - sum[y1 * W1 + x0] + sum[y0 * W1 + x0]
+            const mask = new Uint8Array(width * height)
+            for (let y = 0; y < height; y++)
+                for (let x = 0; x < width; x++) {
+                    const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(width, x + R + 1), y1 = Math.min(height, y + R + 1)
+                    mask[y * width + x] = !solid(x, y) && area(x0, y0, x1, y1) * 2 > (x1 - x0) * (y1 - y0) ? 1 : 0 // solo se recortan esquinas: nunca se dibuja un árbol donde se puede pisar
+                }
+            solid = (x, y) => x < 0 || y < 0 || x >= width || y >= height || !mask[y * width + x]
         }
         const hazardNear = (x, y, r) => {
             for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!solid(x + dx, y + dy)) return true
@@ -207,14 +259,19 @@
                 let c
                 if (solid(x, y)) {
                     if (cell(x, y) === '=' && th.crossing) c = th.crossing(x, y)
-                    else {
+                    else if (th.shade) {
+                        // árboles: sombra abajo y a la derecha de la copa, pasto oscuro alrededor
+                        c = th.ground(x, y, phase)
+                        if (!solid(x - 1, y - 2) || !solid(x - 2, y - 3) || !solid(x, y - 2)) c = th.shade[(x + y) % 2]
+                        if (hazardNear(x, y, 1)) c = th.rim[(x + y + phase) % 3 === 0 ? 0 : 1]
+                    } else {
                         c = th.ground(x, y, phase)
                         // donde el piso cae al peligro: cara del barranco abajo y borde alrededor
                         if (!solid(x, y + 1) || !solid(x, y + 2)) c = th.cliff[!solid(x, y + 1) ? 0 : 1]
                         if (hazardNear(x, y, 1)) c = th.rim[(x + y + phase) % 3 === 0 ? 0 : 1]
                     }
                 } else {
-                    c = th.hazard(x, y, phase)
+                    c = th.hazard(x, y, phase, { top: solid(x, y - 2), bottom: solid(x, y + 1) })
                     if (solidNear(x, y, 1)) c = th.shore
                     else if (solidNear(x, y, 2) && hash(x, y, 11 + phase) > 0.5) c = th.shore2
                 }
@@ -229,7 +286,7 @@
     }
 
     /** Colores principales de cada arena, para la transición y los avisos. */
-    const ACCENT = { NEUTRAL: '236, 226, 200', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
+    const ACCENT = { NEUTRAL: '236, 226, 200', MEADOW: '150, 220, 110', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
 
     return { CELL, THEMES: Object.keys(THEMES), ACCENT, render }
 })

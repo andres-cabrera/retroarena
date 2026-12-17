@@ -1,3 +1,13 @@
+/* Oswald Bold (Google Fonts, SIL Open Font License 1.1, ver assets/fonts/OFL.txt): servida desde el repo,
+   para los números de daño que salen arriba de la cabeza */
+@font-face {
+    font-family: 'Oswald';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('./assets/fonts/oswald-700.woff2') format('woff2');
+}
+
 :root {
     --bg: #14060a;
     --panel: rgba(20, 8, 14, 0.78);
@@ -225,6 +235,7 @@ button:focus-visible {
 .map-wrap[data-arena='NATURE'] { --frame-hi: #c8f59a; --frame: #5fc94a; --frame-lo: #1d5a1e; --frame-glow: 110, 220, 90; }
 .map-wrap[data-arena='LIGHTNING'] { --frame-hi: #fff6a8; --frame: #ffd93a; --frame-lo: #6b5410; --frame-glow: 255, 228, 80; }
 .map-wrap[data-arena='SHADOW'] { --frame-hi: #dcb8ff; --frame: #9b5cff; --frame-lo: #2e1056; --frame-glow: 178, 107, 255; }
+.map-wrap[data-arena='MEADOW'] { --frame-hi: #e6f7b0; --frame: #8a6a3e; --frame-lo: #3a2a14; --frame-glow: 150, 220, 110; }
 
 /* bisel interior (luz arriba a la izquierda, sombra abajo a la derecha) y remaches en las esquinas */
 .map-wrap::after {
@@ -897,29 +908,6 @@ body.in-game #see-map {
     background: rgba(255, 242, 107, 0.45);
 }
 
-.dpad-btn.dpad-elem {
-    grid-column: 1;
-    grid-row: 1;
-}
-
-/* indicador de elemento: muestra el tuyo (o el del orbe) y el bufo se va vaciando de arriba hacia abajo */
-.map-wrap .dpad-btn.dpad-elem {
-    display: grid;
-    place-items: center;
-    cursor: default;
-    border-color: rgba(var(--el-rgb, 255, 255, 255), 0.8);
-    background:
-        linear-gradient(to top, rgba(var(--el-rgb, 255, 255, 255), 0.45) var(--charge, 100%), transparent var(--charge, 100%)),
-        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
-}
-
-.map-wrap .dpad-btn.dpad-elem.is-locked {
-    filter: none;
-}
-.map-wrap .dpad-btn.dpad-elem:active {
-    transform: none;
-}
-
 /* ---------- Equipo (Play) ---------- */
 /* tira arriba a la izquierda: tu elemento, las 7 piezas (vacías en gris) y el ciclo de ventajas */
 .gear-bar {
@@ -1043,6 +1031,13 @@ body.in-game #see-map {
     font-size: 30px;
     line-height: 1.1;
 }
+/* íconos en pixel art propio (el casco): del tamaño de un emoji, sin suavizar */
+.pix-icon {
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -0.15em;
+    image-rendering: pixelated;
+}
 .gear-elem {
     position: absolute;
     right: -12px;
@@ -1081,7 +1076,6 @@ body.in-game #see-map {
     .gear-icon { font-size: 24px; }
 }
 
-body.is-demo .dpad-elem,
 body.is-demo .dpad-roll {
     visibility: hidden;
 }
@@ -1189,13 +1183,39 @@ body.in-game .map-bar { padding-right: 40px; }
 
 
 /* ---------- Partida de 10 minutos ---------- */
-.match-timer {
-    font-size: 11px;
-    color: #ffd86b;
+/* Reloj y ratas eliminadas: arriba al centro del mapa, grande y siempre a la vista */
+.match-hud {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 12px 6px;
+    background: rgba(10, 6, 14, 0.72);
+    border: 2px solid rgba(255, 216, 107, 0.55);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+    pointer-events: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
-body.is-demo .match-timer { display: none; }
+.match-hud[hidden] { display: none; }
+.match-timer {
+    font-size: clamp(14px, 2.4vw, 20px);
+    color: #ffd86b;
+    text-shadow: 2px 2px 0 #000;
+}
+.kill-count {
+    font-size: clamp(9px, 1.4vw, 11px);
+    color: #f2e6d0;
+    text-shadow: 1px 1px 0 #000;
+}
+body.is-demo .match-hud { display: none; }
+/* el equipo (arriba a la izquierda) no se mete debajo del reloj */
+body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
 .match-end { z-index: 6; }
 .match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
 .match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
@@ -1203,3 +1223,272 @@ body.is-demo .match-timer { display: none; }
 .mode-card[hidden] { display: none; }
 .mode-card.is-locked { opacity: 0.45; filter: grayscale(1); cursor: not-allowed; }
 .mode-card.is-locked:hover, .mode-card.is-locked:focus-visible { transform: none; }
+
+/* ---------- Instrucciones del menú ---------- */
+.howto {
+    width: min(560px, 92vw);
+    margin-top: 14px;
+    padding: 0 16px;
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-radius: var(--radius);
+}
+.howto summary {
+    padding: 12px 0;
+    font-size: 11px;
+    color: var(--gold);
+    cursor: pointer;
+    text-align: center;
+    list-style: none;
+}
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.howto[open] summary { border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.howto ul {
+    margin: 0;
+    padding: 12px 0 14px;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+    font-size: 9px;
+    line-height: 1.8;
+    text-align: left;
+}
+.howto b { color: var(--gold); font-weight: normal; }
+.howto kbd {
+    padding: 1px 4px;
+    font-family: var(--font);
+    font-size: 8px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+}
+
+/* set Excellent en la tira de equipo: cuántas piezas tenés y la chance de daño excelente */
+.exc-badge {
+    display: inline-grid;
+    place-items: center;
+    height: 20px;
+    padding: 0 5px;
+    font-size: 9px;
+    color: #6ff2f6;
+    background: rgba(6, 12, 20, 0.6);
+    border: 1px solid rgba(70, 224, 230, 0.85);
+    white-space: nowrap;
+}
+.exc-badge.is-empty {
+    opacity: 0.55;
+    border-style: dashed;
+}
+
+/* ---------- Volumen: música y efectos por separado (menú y opciones de la partida) ---------- */
+.menu-volume {
+    width: min(560px, 92vw);
+    margin-top: 12px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-radius: var(--radius);
+}
+.volume-sliders { display: grid; gap: 10px; }
+.volume-sliders[hidden] { display: none; }
+.volume-row {
+    display: grid;
+    grid-template-columns: 9em 1fr 4em;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font);
+    font-size: 10px;
+    color: var(--text);
+}
+.volume-row output { text-align: right; color: var(--gold); }
+.volume-row input[type="range"] {
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--gold);
+    background: transparent;
+}
+.options-menu .volume-sliders { width: min(420px, 80vw); margin: 6px auto 14px; }
+.options-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) {
+    .volume-row { grid-template-columns: 7.5em 1fr 3.5em; font-size: 9px; }
+}
+
+/* ---------- Idioma: ES / EN (menú y opciones de la partida) ---------- */
+.lang-switch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-family: var(--font);
+    font-size: 10px;
+    color: var(--text);
+}
+.lang-switch > span { margin-right: 4px; }
+.lang-switch .btn { min-width: 3.4em; }
+.lang-switch .btn.is-active {
+    color: var(--gold);
+    border-color: var(--gold);
+    box-shadow: 0 0 8px rgba(255, 200, 80, 0.35);
+}
+.options-menu .lang-switch { margin: 0 auto 14px; }
+
+/* ---------- Menú principal en una sola pantalla, sin scroll ----------
+   Todo queda a la vista: título, caballero, los 3 modos y los ajustes (volumen, idioma, armadura, cómo jugar).
+   El caballero ocupa el espacio que sobra (entre 64 y 280 px de alto), así en pantallas bajas se achica él
+   y no aparece la barra de scroll. Cómo jugar se abre en una ventana encima del menú. */
+body:not(.in-game) {
+    height: 100dvh;
+    overflow: hidden;
+}
+body:not(.in-game) .app {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: clamp(6px, 1.8vh, 20px) 12px clamp(4px, 1vh, 10px);
+    overflow-y: auto; /* solo por si una pantalla es diminuta: en las comunes no hace falta */
+}
+body:not(.in-game) .footer { padding: 2px 8px 6px; }
+.menu-screen.is-active {
+    flex: 1;
+    min-height: 0;
+    justify-content: center;
+    gap: clamp(6px, 1.5vh, 16px);
+}
+.menu-screen .game-title {
+    margin: 0;
+    font-size: clamp(18px, min(5.2vw, 5.4vh), 44px);
+    line-height: 1.15;
+}
+.menu-screen .hero-knight {
+    flex: 1 1 0;
+    height: 0;
+    min-height: 64px;
+    max-height: 280px;
+    width: min(340px, 86vw);
+    margin: 0 auto;
+}
+.menu-screen .modes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(8px, 1.4vw, 14px);
+    max-width: 780px;
+    flex-shrink: 0;
+}
+.menu-screen .mode-card {
+    gap: clamp(4px, 0.9vh, 10px);
+    padding: clamp(8px, 2vh, 22px) 10px;
+}
+.menu-screen .mode-card:hover { transform: translateY(-3px); }
+.menu-screen .mode-icon { font-size: clamp(22px, 4.6vh, 40px); line-height: 1.1; }
+.menu-screen .mode-name { font-size: clamp(11px, 1.9vh, 15px); line-height: 1.3; }
+.menu-screen .mode-desc { font-size: 9px; line-height: 1.6; }
+
+/* ajustes: volumen e idioma a la izquierda; armadura y cómo jugar a la derecha */
+.menu-settings {
+    width: min(780px, 100%);
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "volume knight"
+        "volume howto";
+    gap: 8px 12px;
+    align-items: center;
+}
+.menu-settings .menu-volume {
+    grid-area: volume;
+    width: auto;
+    margin: 0;
+    padding: 8px 14px;
+}
+.menu-settings .knight-switch { grid-area: knight; margin: 0; }
+.menu-settings .howto {
+    grid-area: howto;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+}
+.menu-settings .lang-switch { margin-top: 6px; justify-content: flex-start; }
+.menu-settings .volume-sliders { gap: 6px; }
+.menu-settings .knight-switch,
+.menu-settings .howto summary {
+    width: 100%;
+    min-width: 12em;
+    text-align: center;
+}
+/* el botón de Cómo jugar se ve igual que el de la armadura */
+.menu-settings .howto summary {
+    padding: 10px 14px;
+    font-size: 10px;
+    line-height: 1.6;
+    color: var(--gold);
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-radius: var(--radius);
+}
+.menu-settings .howto[open] summary { border-bottom: 2px solid var(--panel-border); }
+
+/* Cómo jugar: ventana encima del menú, con su propio scroll si el texto no entra */
+.howto-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(10, 3, 6, 0.8);
+}
+.howto-box {
+    width: min(640px, 94vw);
+    max-height: 88dvh;
+    overflow-y: auto;
+    padding: 14px 18px;
+    background: linear-gradient(180deg, rgba(60, 20, 26, 0.97), rgba(25, 8, 12, 0.98));
+    border: 3px solid var(--gold);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+.howto-heading { margin: 0 0 4px; font-size: 12px; color: var(--gold); text-align: center; }
+.howto-box ul { padding-top: 8px; }
+.howto-close { display: block; margin: 8px auto 0; }
+
+/* celulares y pantallas angostas: los modos en filas (ícono a la izquierda) y los ajustes uno debajo del otro */
+@media (max-width: 640px) {
+    .menu-screen .modes { grid-template-columns: 1fr; gap: 6px; }
+    .menu-screen .mode-card {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-areas: "icon name" "icon desc";
+        column-gap: 12px;
+        row-gap: 2px;
+        align-items: center;
+        text-align: left;
+        padding: clamp(6px, 1.2vh, 12px) 12px;
+    }
+    .menu-screen .mode-icon { grid-area: icon; font-size: clamp(22px, 3.6vh, 32px); }
+    .menu-screen .mode-name { grid-area: name; }
+    .menu-screen .mode-desc { grid-area: desc; font-size: 8px; line-height: 1.5; }
+    .menu-settings {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+            "volume volume"
+            "knight howto";
+        gap: 6px;
+    }
+    .menu-settings .knight-switch,
+    .menu-settings .howto summary { min-width: 0; padding: 8px 6px; font-size: 9px; }
+    .menu-settings .lang-switch { justify-content: center; }
+}
+/* pantallas muy bajas (celular acostado): sin descripciones de los modos ni márgenes grandes */
+@media (max-height: 520px) {
+    .menu-screen .mode-desc { display: none; }
+    .menu-screen .game-title span { display: inline; }
+    .menu-screen .game-title span::before { content: ' '; }
+}
+.menu-screen .mode-card[hidden] { display: none; }
