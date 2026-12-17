@@ -9,7 +9,7 @@ Uso:  python3 scripts/build-champions.py "<carpeta del pack>/Spritesheets/With s
 Necesita Pillow y numpy.
 
 Cada hoja original: 15 cuadros x 8 direcciones, celdas de 128 px.
-Filas del pack: 0 SE, 1 S, 2 SW, 3 W, 4 NW, 5 N, 6 NE, 7 E.
+Filas del pack: 0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE (y hacia abajo).
 Salida (public/assets/champions/<elemento>.png): una fila por animación y dirección, 8 cuadros por fila,
 en el orden de ANIMS; y <elemento>-card.png para la pantalla de selección.
 """
@@ -86,6 +86,7 @@ def main():
         q = sheet.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
         q.save(os.path.join(OUT, f'{element}.png'), optimize=True)
         # carta de selección: quieto, mirando al frente (fila S), sin achicar
+        # tarjeta: cuadro quieto en diagonal abajo-derecha (fila 1), la vista de tres cuartos
         card = tint(sheets['idle'], color)[1 * CELL + CROP[1]:1 * CELL + CROP[3], CROP[0]:CROP[2]]
         Image.fromarray(card).save(os.path.join(OUT, f'{element}-card.png'), optimize=True)
     meta = {'frameW': w, 'frameH': h, 'frames': len(FRAMES), 'anims': [n for n, _ in ANIMS]}

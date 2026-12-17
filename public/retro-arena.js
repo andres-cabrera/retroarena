@@ -51,7 +51,7 @@ const sheetOf = (element) => `./assets/champions/${element.toLowerCase()}.png`
 const cardOf = (element) => `./assets/champions/${element.toLowerCase()}-card.png`
 const animMs = (name) => SHEET.anims[name].ms * SHEET.frames
 /** Ángulo de pantalla (radianes, y hacia abajo) → fila de dirección del pack. */
-const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8 + 7) % 8)
+const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 
 // ================= DOM =================
 const $ = (id) => document.getElementById(id)
@@ -228,7 +228,7 @@ class Champion {
         this.element = CHAMPIONS[name].element
         this.sheet = sheetOf(this.element)
         this.scale = 1 // solo afecta al dibujo, no a la colisión
-        this.dir = 1 // mirando hacia abajo (fila S)
+        this.dir = 2 // mirando hacia abajo (fila S)
         this.movingUntil = 0
         this.attackAt = -1e9 // cuándo disparó, lanzó el ultimate o recibió un golpe (para animar)
         this.castAt = -1e9

@@ -528,3 +528,11 @@ test('projectile snapshot says who fired it', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../lib/game.js'), 'utf8');
   assert.match(src, /owner: p\.owner/);
 });
+
+test('champion direction rows follow the pack order E, SE, S, SW, W, NW, N, NE', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const dirRow = eval(src.match(/const dirRow = (\(angle\) => [^\n]+)/)[1]);
+  const q = Math.PI / 4;
+  // ángulos en pantalla (y hacia abajo): E, SE, S, SW, W, NW, N, NE
+  assert.deepEqual([0, q, 2 * q, 3 * q, Math.PI, -3 * q, -2 * q, -q].map(dirRow), [0, 1, 2, 3, 4, 5, 6, 7]);
+});
