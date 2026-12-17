@@ -400,12 +400,12 @@ button:focus-visible {
     opacity: 0.85;
 }
 
-/* Barra de vida debajo del nombre: la más alta, con la vida actual/máxima encima (Andres) */
+/* Barra de vida debajo del nombre: la más alta, con la vida actual/máxima encima (Andres; agrandadas ~30% a su pedido) */
 .hp-bar {
     position: relative;
-    width: 6.6em;
-    height: 1.05em;
-    min-height: 9px;
+    width: 8.6em;
+    height: 1.4em;
+    min-height: 12px;
     padding: 1px;
     background: rgba(0, 0, 0, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.7);
@@ -434,7 +434,7 @@ button:focus-visible {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.62em;
+    font-size: 0.8em;
     line-height: 1;
     color: #fff;
     text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000;
@@ -444,22 +444,22 @@ button:focus-visible {
 /* Debajo, en una fila y más finitas: 🌀 rodada (dorada, izquierda) y ⚡ ultimate (violeta, derecha), cada una con su ícono */
 .skill-bars {
     display: flex;
-    gap: 0.35em;
-    width: 6.6em;
-    margin-top: 1px;
+    gap: 0.45em;
+    width: 8.6em;
+    margin-top: 2px;
 }
 
 .skill-bar {
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 0.15em;
+    gap: 0.2em;
     min-width: 0;
 }
 
 .map-tag .skill-icon {
     font-family: system-ui, sans-serif;
-    font-size: 0.62em;
+    font-size: 0.85em;
     line-height: 1;
     text-shadow: none;
     filter: drop-shadow(0 0 1px #000);
@@ -467,8 +467,8 @@ button:focus-visible {
 
 .skill-track {
     flex: 1;
-    height: 0.42em;
-    min-height: 4px;
+    height: 0.62em;
+    min-height: 6px;
     padding: 1px;
     background: rgba(0, 0, 0, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.35);
