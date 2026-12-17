@@ -1045,11 +1045,15 @@ function updateCombat(now, dt) {
     if (next !== state.mapId) changeMap(next, now, all)
 }
 
+/** Qué sonido hace un enemigo al morir (ver death en audio.js): el jefe, su tipo de bicho o la rata (grande o élite más grave, la de color con su elemento). */
+const deathSound = (e) => (e.boss ? ['boss'] : e.kind && e.kind !== 'rat' ? [e.kind] : ['rat', { big: Boolean(e.big || e.elite), element: e.special ? e.element : null }])
+
 /** Un golpe (bola, espada o contacto) que ya descontó vida: número, sonido y, si mató, experiencia y reaparición. */
 function landHit(target, damage, killed, ownerId, mult, now, excellent = false) {
     const all = [state.player, ...state.enemies]
     addDamageNumber(target, damage, mult, excellent)
     if (target === state.player) sound?.hurt()
+    else if (killed && target.foe) sound?.death?.(...deathSound(target)) // cada bicho con su sonido al morir
     else if (killed && ownerId === state.player?.id) sound?.pop()
     else if (target.foe && !target.boss) sound?.squeak?.() // la rata golpeada chilla
     if (!killed) return

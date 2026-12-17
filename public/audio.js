@@ -758,10 +758,94 @@
         return true
     }
 
+    // ---------- muerte de los bichos ----------
+    // Cada enemigo tiene su sonido al morir, sintetizado acá (diseño propio, nada sacado de otros juegos), con un poco
+    // de variación de tono para que no canse. En las hordas: como mucho DEATH.voices sonando a la vez, uno cada
+    // DEATH.gapMs, y cada uno más bajito cuantos más ya suenan, así no satura ni pesa en el celular. El del jefe
+    // suena siempre. Va por el bus de efectos (respeta su volumen y el silencio).
+    const DEATH = { voices: 4, gapMs: 45 }
+    let deathEnds = []
+    let lastDeath = -1
+    // fn(t, k, v, opts) arma el sonido: k es la variación de tono, v el volumen; devuelve cuánto dura
+    const DEATH_SOUNDS = {
+        /** Rata: un chillido que cae y un golpe contra el piso. Las grandes y élite, más graves y con un gruñido. */
+        rat(t, k, v, { big, element } = {}) {
+            const p = big ? 0.7 : 1
+            const len = big ? 1.4 : 1
+            tone(sfxBus, { type: 'sawtooth', freq: 1700 * k * p, slideTo: 520 * k * p, at: t, dur: 0.22 * len, vol: 0.11 * v, attack: 0.005, filter: 3200 })
+            tone(sfxBus, { type: 'triangle', freq: 2300 * k * p, slideTo: 900 * k * p, at: t + 0.03, dur: 0.14 * len, vol: 0.06 * v, attack: 0.005, filter: 5000 })
+            hiss(sfxBus, { at: t + 0.04, dur: 0.09, vol: 0.2 * v, type: 'lowpass', freq: 900, freqTo: 200 })
+            if (big) tone(sfxBus, { type: 'sine', freq: 180 * k, slideTo: 70, at: t, dur: 0.25, vol: 0.18 * v, attack: 0.01 })
+            // la rata de color deja algo de su elemento al morir
+            if (element === 'FIRE') hiss(sfxBus, { at: t + 0.03, dur: 0.18, vol: 0.07 * v, type: 'highpass', freq: 3000 }) // chisporroteo
+            else if (element === 'WATER') tone(sfxBus, { type: 'sine', freq: 600 * k, slideTo: 1400 * k, at: t + 0.08, dur: 0.07, vol: 0.07 * v, attack: 0.004 }) // burbuja
+            else if (element === 'NATURE') hiss(sfxBus, { at: t + 0.03, dur: 0.12, vol: 0.06 * v, type: 'bandpass', freq: 1800, q: 3 }) // hojas
+            else if (element === 'LIGHTNING') {
+                tone(sfxBus, { type: 'square', freq: 2600, slideTo: 1200, at: t + 0.02, dur: 0.05, vol: 0.035 * v, attack: 0.002, filter: 6000 })
+                tone(sfxBus, { type: 'square', freq: 2900, slideTo: 1400, at: t + 0.08, dur: 0.05, vol: 0.03 * v, attack: 0.002, filter: 6000 })
+            } else if (element === 'SHADOW') {
+                tone(sfxBus, { type: 'sine', freq: 220, slideTo: 90, at: t + 0.02, dur: 0.3, vol: 0.08 * v, attack: 0.02 })
+                hiss(sfxBus, { at: t + 0.02, dur: 0.25, vol: 0.06 * v, type: 'lowpass', freq: 600 })
+            }
+            return big ? 0.35 : 0.25
+        },
+        /** Murciélago: dos chillidos muy agudos y un aleteo que se corta. */
+        bat(t, k, v) {
+            tone(sfxBus, { type: 'triangle', freq: 3400 * k, slideTo: 2400 * k, at: t, dur: 0.05, vol: 0.08 * v, attack: 0.003, filter: 7000 })
+            tone(sfxBus, { type: 'triangle', freq: 3000 * k, slideTo: 1500 * k, at: t + 0.06, dur: 0.09, vol: 0.07 * v, attack: 0.003, filter: 7000 })
+            hiss(sfxBus, { at: t + 0.02, dur: 0.12, vol: 0.08 * v, type: 'bandpass', freq: 1200, q: 1.5 })
+            return 0.18
+        },
+        /** Slime: un "splash" mojado, un glup que cae y dos burbujitas. */
+        slime(t, k, v) {
+            hiss(sfxBus, { at: t, dur: 0.16, vol: 0.22 * v, type: 'lowpass', freq: 1400, freqTo: 150 })
+            tone(sfxBus, { type: 'sine', freq: 420 * k, slideTo: 90, at: t, dur: 0.22, vol: 0.16 * v, attack: 0.01 })
+            tone(sfxBus, { type: 'sine', freq: 500 * k, slideTo: 1000 * k, at: t + 0.1, dur: 0.05, vol: 0.06 * v, attack: 0.004 })
+            tone(sfxBus, { type: 'sine', freq: 650 * k, slideTo: 1300 * k, at: t + 0.17, dur: 0.05, vol: 0.05 * v, attack: 0.004 })
+            return 0.26
+        },
+        /** Mímico: la madera del cofre que cruje, la tapa que se cierra de golpe, un quejido y unas monedas. */
+        mimic(t, k, v) {
+            hiss(sfxBus, { at: t, dur: 0.06, vol: 0.3 * v, type: 'bandpass', freq: 900, freqTo: 500, q: 4 })
+            hiss(sfxBus, { at: t + 0.07, dur: 0.08, vol: 0.25 * v, type: 'bandpass', freq: 700, q: 4 })
+            tone(sfxBus, { type: 'sine', freq: 140, slideTo: 50, at: t + 0.05, dur: 0.22, vol: 0.22 * v, attack: 0.004 })
+            tone(sfxBus, { type: 'sawtooth', freq: 160 * k, slideTo: 70 * k, at: t, dur: 0.35, vol: 0.07 * v, attack: 0.02, filter: 700 })
+            ring(t + 0.12, [2200 * k, 3300 * k], 0.25, 0.035 * v)
+            return 0.4
+        },
+        /** Paladín Titán: un rugido grave y largo, un golpe que retumba, la armadura que se raja y, al final, cae. */
+        boss(t, k, v) {
+            tone(sfxBus, { type: 'sawtooth', freq: 140, slideTo: 38, at: t, dur: 1.5, vol: 0.16 * v, attack: 0.06, filter: 650 })
+            tone(sfxBus, { type: 'sawtooth', freq: 147, slideTo: 40, at: t, dur: 1.5, vol: 0.1 * v, attack: 0.06, filter: 500 })
+            tone(sfxBus, { type: 'sine', freq: 80, slideTo: 28, at: t, dur: 1.2, vol: 0.35 * v, attack: 0.005 })
+            hiss(sfxBus, { at: t, dur: 1, vol: 0.3 * v, type: 'lowpass', freq: 3000, freqTo: 120 })
+            ring(t + 0.05, [620, 980, 1450, 2100], 0.9, 0.07 * v)
+            hiss(sfxBus, { at: t + 0.8, dur: 0.5, vol: 0.25 * v, type: 'lowpass', freq: 800, freqTo: 100 })
+            tone(sfxBus, { type: 'sine', freq: 90, slideTo: 35, at: t + 0.8, dur: 0.5, vol: 0.25 * v, attack: 0.005 })
+            return 1.6
+        },
+    }
+
+    /** Un bicho murió: su sonido (kind: rat, bat, slime, mimic o boss), respetando el límite de voces de la horda. */
+    function death(kind = 'rat', opts = {}) {
+        if (!ac || muted || ac.state !== 'running') return false
+        const t = ac.currentTime
+        const boss = kind === 'boss'
+        deathEnds = deathEnds.filter((end) => end > t)
+        if (!boss && (deathEnds.length >= DEATH.voices || (t - lastDeath) * 1000 < DEATH.gapMs)) return false
+        lastDeath = t
+        const v = boss ? 1 : 1 / Math.sqrt(1 + deathEnds.length) // con varias sonando, cada una más bajito
+        const k = boss ? 1 : 0.9 + Math.random() * 0.22 // variación de tono
+        const make = DEATH_SOUNDS[kind] || DEATH_SOUNDS.rat
+        deathEnds.push(t + make(t, k, v, opts))
+        return true
+    }
+
     // tono de cada elemento para el disparo: así se nota cuál tenés
     const SHOT_PITCH = { FIRE: 880, WATER: 660, NATURE: 740, LIGHTNING: 990, HOLY: 784 }
 
     const sfx = {
+        death,
         /** Paso: golpecito de ruido grave, alternando pie izquierdo y derecho. */
         step() {
             return play('step', 120, (t) => {

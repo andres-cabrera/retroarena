@@ -985,3 +985,37 @@ test('alas: con la armadura de paladín quedan igual; con la clásica, carmesí 
   assert.match(src, /classic: \{ fill: \[\[28, 6, 10\]/);
   assert.match(src, /const WING_COLORS = WING_PALETTES\[SKIN\] \|\| WING_PALETTES\.paladin/);
 });
+
+test('sonido al morir: cada bicho el suyo, sintetizado, con límite de voces para las hordas', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(src, /else if \(killed && target\.foe\) sound\?\.death\?\.\(\.\.\.deathSound\(target\)\)/);
+  const deathSound = eval(src.match(/const deathSound = (\(e\) => [^\n]+)/)[1]);
+  assert.deepEqual(deathSound({ boss: true, kind: 'rat' }), ['boss']);
+  assert.deepEqual(deathSound({ kind: 'mimic' }), ['mimic']);
+  assert.deepEqual(deathSound({ kind: 'rat', elite: true, special: false, element: 'PLAIN' }), ['rat', { big: true, element: null }]);
+  assert.deepEqual(deathSound({ kind: 'rat', special: true, element: 'FIRE' }), ['rat', { big: false, element: 'FIRE' }]);
+  // audio.js con un AudioContext de mentira
+  let T = 100;
+  const node = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : (o[k] = typeof k === 'string' && /^(connect|disconnect|start|stop|setValueAtTime|exponentialRampToValueAtTime|linearRampToValueAtTime|setTargetAtTime|cancelScheduledValues)$/.test(k) ? () => {} : k === 'curve' || k === 'buffer' ? null : node())) });
+  class AC { constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = node() } get currentTime() { return T }
+    createGain() { return node() } createDelay() { return node() } createBiquadFilter() { return node() } createOscillator() { return node() }
+    createBufferSource() { return node() } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) } } createDynamicsCompressor() { return node() }
+    createWaveShaper() { return node() } createConvolver() { return node() } createStereoPanner() { return node() } resume() {} suspend() {} }
+  const sb = { AudioContext: AC, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Math, Promise, Object, console };
+  sb.self = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), sb);
+  sb.Sound.unlock();
+  for (const k of ['rat', 'bat', 'slime', 'mimic', 'boss']) { T += 3; assert.equal(sb.Sound.death(k), true, k); }
+  T += 3;
+  let played = 0;
+  for (let i = 0; i < 30; i++) { T += 0.01; if (sb.Sound.death('rat')) played++; }
+  assert.ok(played >= 3 && played <= 6, `a horde of 30 deaths plays only a few sounds (${played})`);
+  assert.equal(sb.Sound.death('boss'), true, 'the boss always sounds');
+  sb.Sound.setMuted(true);
+  T += 3;
+  assert.equal(sb.Sound.death('rat'), false, 'muted');
+});
