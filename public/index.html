@@ -9,11 +9,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css" />
-    <script src="./terrain.js" defer></script>
-    <script src="./arena-art.js" defer></script>
-    <script src="./combat.js" defer></script>
-    <script src="./retro-arena.js" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797476100" />
+    <script src="./terrain.js?v=1797476100" defer></script>
+    <script src="./arena-art.js?v=1797476100" defer></script>
+    <script src="./combat.js?v=1797476100" defer></script>
+    <script src="./retro-arena.js?v=1797476100" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -24,39 +24,20 @@
         <!-- 0. Modo de juego -->
         <section id="select-mode" class="screen is-active" aria-labelledby="title-mode">
             <h1 id="title-mode" class="game-title">RETRO<span>ARENA</span></h1>
-            <p class="game-subtitle">Choose a game mode</p>
+            <!-- el caballero en su evolución completa: armadura dorada y alas -->
+            <canvas id="hero-knight" class="hero-knight" aria-label="The knight, fully evolved"></canvas>
             <div class="modes">
                 <button class="mode-card" data-mode="single" type="button">
-                    <span class="mode-icon" aria-hidden="true">👤</span>
-                    <span class="mode-name">1 Player</span>
-                    <span class="mode-desc">Real-time battle against 4 CPU champions</span>
+                    <span class="mode-icon" aria-hidden="true">⚔️</span>
+                    <span class="mode-name">Play</span>
+                    <span class="mode-desc">Survive waves of elemental slimes</span>
                 </button>
-                <button class="mode-card" data-mode="multi" type="button">
-                    <span class="mode-icon" aria-hidden="true">👥</span>
-                    <span class="mode-name">Multiplayer</span>
-                    <span class="mode-desc">Real time with players on your network</span>
+                <button class="mode-card" data-mode="demo" type="button">
+                    <span class="mode-icon" aria-hidden="true">🤖</span>
+                    <span class="mode-name">Demo</span>
+                    <span class="mode-desc">Watch the knight play by itself</span>
                 </button>
             </div>
-            <ul class="rules panel" aria-label="Element rules"></ul>
-        </section>
-
-        <!-- 1. Selección de campeón -->
-        <section id="select-champion" class="screen" aria-labelledby="title-select">
-            <h2 id="title-select" class="game-title game-title--sm">Choose your champion</h2>
-            <p id="select-subtitle" class="game-subtitle"></p>
-
-            <label id="name-field" class="name-field" hidden>
-                <span>Your name</span>
-                <input id="player-name" type="text" maxlength="12" autocomplete="nickname" placeholder="Player" />
-            </label>
-
-            <div id="cards-container" class="cards" role="radiogroup" aria-label="Champions"></div>
-
-            <div class="row">
-                <button id="back-button" class="btn btn-ghost" type="button">Back</button>
-                <button id="champion-button" class="btn btn-primary" type="button">Play</button>
-            </div>
-            <p id="select-error" class="error" role="status" aria-live="polite"></p>
         </section>
 
         <!-- 3. Mapa -->
@@ -65,27 +46,44 @@
             <div class="map-bar">
                 <h2 id="title-map" class="game-title game-title--sm">Arena</h2>
                 <p id="map-status" class="muted" aria-live="polite"></p>
+                <!-- para probar la armadura y las alas mientras no hay enemigos: salta entre etapas -->
+                <div class="level-test" role="group" aria-label="Try armor levels">
+                    <button id="level-down" class="btn btn-ghost btn-sm" type="button" aria-label="Previous armor">−</button>
+                    <span>Armor</span>
+                    <button id="level-up" class="btn btn-ghost btn-sm" type="button" aria-label="Next armor">+</button>
+                </div>
                 <button id="leave-button" class="btn btn-ghost btn-sm" type="button">Main menu</button>
             </div>
             <div class="map-wrap">
                 <canvas id="map" aria-label="Game map"></canvas>
                 <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
-                <ol id="scoreboard" class="scoreboard" aria-label="Players online" hidden></ol>
+                <!-- tu equipo (Play): cada pieza con el color de su elemento, y el ciclo de ventajas -->
+                <div id="gear-bar" class="gear-bar" hidden></div>
+                <!-- al subir de nivel (Play): la partida se pausa y elegís una de 3 piezas -->
+                <div id="gear-pick" class="gear-pick" role="dialog" aria-modal="true" aria-labelledby="gear-pick-title" hidden>
+                    <div class="gear-pick-box">
+                        <p id="gear-pick-title" class="gear-pick-title">Level up! Pick one</p>
+                        <div id="gear-pick-cards" class="gear-pick-cards"></div>
+                        <p class="gear-pick-legend">🔥 › 🌿 › ⚡ › 💧 › 🔥 · +50% vs the next one · your element = the one you wear most</p>
+                    </div>
+                </div>
                 <!-- controles chiquitos y semitransparentes sobre el mapa, abajo a la derecha -->
                 <div class="dpad" aria-label="Movement controls">
                     <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
                     <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
                     <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                     <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
+                    <span id="element-button" class="dpad-btn dpad-elem" role="img" aria-label="Your element and orb buff">✨</span>
                     <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
+                    <button id="roll-button" class="dpad-btn dpad-roll" type="button" aria-label="Roll (Shift)">🌀</button>
                 </div>
             </div>
-            <div id="lan-info" class="lan-info" hidden>
-                <span class="muted">Invite:</span>
-                <code id="lan-url"></code>
-                <button id="copy-link" class="btn btn-ghost btn-sm" type="button">Copy</button>
+            <!-- barra de experiencia: cuánto falta para el próximo nivel -->
+            <div id="xp-bar" class="xp-bar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="xp-fill" class="xp-fill"></div>
+                <span id="xp-text" class="xp-text"></span>
             </div>
-            <p class="hint">Arrows / WASD or the buttons on the map to move · everyone fires on their own · <kbd>Space</kbd> or ⚡ for your ultimate when its bar is full</p>
+            <p class="hint">Arrows / WASD to move · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · orbs: +50% damage for 12 s · 🔥›🌿›⚡›💧›🔥 +50% · match the arena for +20%</p>
         </section>
 
     </main>

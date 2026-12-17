@@ -7,13 +7,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict'
 
-    // Ciclo de 5 elementos: cada uno vence a 2 y pierde contra 2
+    // Ciclo de 4 elementos: fuego > naturaleza > rayo > agua > fuego. Cada uno le gana a 1, pierde contra 1
+    // y es neutro con el de enfrente (fuego-rayo, agua-naturaleza). Sombra queda afuera por ahora (para jefes).
     const BEATS = {
-        FIRE: ['NATURE', 'SHADOW'],
-        WATER: ['FIRE', 'SHADOW'],
-        NATURE: ['WATER', 'LIGHTNING'],
-        LIGHTNING: ['WATER', 'FIRE'],
-        SHADOW: ['NATURE', 'LIGHTNING'],
+        FIRE: ['NATURE'],
+        NATURE: ['LIGHTNING'],
+        LIGHTNING: ['WATER'],
+        WATER: ['FIRE'],
     }
 
     const CHAMPION_ELEMENT = {
@@ -30,8 +30,8 @@
     const SHOT_EVERY_MS = 2000 // en nivel 1 dispara cada 2 s...
     const SHOT_EVERY_MS_MAX_LEVEL = 800 // ...y en nivel 40 cada 0,8 s
     const BASE_DAMAGE = 12
-    const ADVANTAGE = 1.5 // tu elemento vence al del rival
-    const DISADVANTAGE = 0.5 // el elemento del rival vence al tuyo
+    const ADVANTAGE = 1.5 // tu elemento vence al del rival: +50%
+    const DISADVANTAGE = 0.75 // el elemento del rival vence al tuyo: -25%
     const LEVEL_BONUS = 0.05 // +5% de daño por cada nivel por encima del 1 (nivel 40 = x2,95)
     const PROJECTILE_SPEED = 0.32 // fracción del mapa por segundo
     const ATTACK_RANGE = 0.3 // solo dispara si hay un rival a esta distancia (media pantalla, aprox.)
@@ -48,8 +48,8 @@
     const ULTIMATE_RANGE = 0.45 // llegan un poco más lejos que las normales
     const ULTIMATE_RADIUS = 0.013 // y son más grandes
     const ULTIMATE_CPU_RANGE = 0.18 // la CPU la usa cuando tiene un rival así de cerca
-    // Arena del elemento: los campeones de ese elemento pegan +10% y cargan el ultimate 10% más rápido
-    const MAP_DAMAGE_BONUS = 1.1
+    // Arena del elemento: quien comparte el elemento de la arena (jugador o enemigo) pega +20% y carga el ultimate 10% más rápido
+    const MAP_DAMAGE_BONUS = 1.2
     const MAP_ULTIMATE_BONUS = 1.1 // 15 s pasan a ser unos 13,6 s
 
     const clampLevel = (level) => Math.min(MAX_LEVEL, Math.max(1, Math.floor(level || 1)))
@@ -74,7 +74,7 @@
         if (!c.dead) c.hp = Math.min(c.maxHp, c.hp + Math.max(0, gain))
     }
 
-    /** Multiplicador por elementos: 1.5 con ventaja, 0.5 con desventaja, 1 si es neutro o igual. */
+    /** Multiplicador por elementos: 1.5 con ventaja, 0.75 con desventaja, 1 si es neutro o igual. */
     function multiplier(attacker, defender) {
         if (BEATS[attacker] && BEATS[attacker].includes(defender)) return ADVANTAGE
         if (BEATS[defender] && BEATS[defender].includes(attacker)) return DISADVANTAGE
@@ -100,7 +100,7 @@
         let best = null
         let bestDist = ATTACK_RANGE
         for (const c of champions) {
-            if (c.id === shooter.id || !canBeHit(c, now)) continue
+            if (c.id === shooter.id || sameTeam(shooter, c) || !canBeHit(c, now)) continue
             const to = bodyCenter(c)
             const d = Math.hypot(to.x - from.x, to.y - from.y)
             if (d <= bestDist) {
@@ -110,6 +110,9 @@
         }
         return best ? Math.atan2(best.y - from.y, best.x - from.x) : null
     }
+
+    /** Los del mismo equipo (por ejemplo, los enemigos de una oleada) no se apuntan ni se pegan entre ellos. */
+    const sameTeam = (a, b) => Boolean(a.team) && a.team === b.team
 
     /** ¿El campeón juega en la arena de su elemento? */
     const hasMapBonus = (c, mapId) => Boolean(mapId) && c.element === mapId
@@ -139,6 +142,7 @@
         const p = {
             id,
             owner: shooter.id,
+            team: shooter.team || null,
             element: shooter.element,
             level: shooter.level || 1,
             x: from.x,
@@ -217,7 +221,7 @@
             p.y += p.vy * dt
             p.traveled += PROJECTILE_SPEED * dt
             if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > mapH || p.traveled > (p.range || PROJECTILE_RANGE)) continue
-            const target = champions.find((c) => c.id !== p.owner && canBeHit(c, now) && hits(p, c))
+            const target = champions.find((c) => c.id !== p.owner && !sameTeam(p, c) && canBeHit(c, now) && hits(p, c))
             if (!target) {
                 keep.push(p)
                 continue

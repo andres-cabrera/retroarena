@@ -12,13 +12,4 @@ module.exports = {
     host: process.env.HOST || '0.0.0.0',
     env: process.env.NODE_ENV || 'development',
   },
-
-  game: {
-    champions: ['Sorceress', 'Shaman', 'Behemoth', 'Knight', 'Reaper'],
-    // Elementos, vida, daño y disparos: ver public/combat.js (compartido con el navegador)
-    speed: 0.125, // fracción del mapa por segundo (igual que SPEED en el cliente)
-    maxPlayers: toInt(process.env.MAX_PLAYERS, 16),
-    tickMs: 50, // 20 actualizaciones por segundo
-    championSize: 0.05, // tamaño relativo al mapa (arena grande: el campeón ocupa poco; coordenadas 0..1)
-  },
 };

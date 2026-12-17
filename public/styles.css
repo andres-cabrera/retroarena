@@ -184,200 +184,9 @@ body {
     border-color: rgba(255, 255, 255, 0.25);
 }
 
-button:focus-visible,
-.champion-card:focus-visible,
-input:focus-visible + .champion-matchup {
-    font-size: 0.55rem;
-    line-height: 1.6;
-    white-space: nowrap;
-}
-
-.champion-matchup.is-strong {
-    color: #7dff8a;
-}
-
-.champion-matchup.is-weak {
-    color: #ff8a80;
-}
-
-.champion-card {
+button:focus-visible {
     outline: 3px solid var(--blue);
     outline-offset: 3px;
-}
-
-/* ---------- Selección de campeón ---------- */
-.cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 14px;
-    width: 100%;
-    max-width: 940px;
-}
-
-.cards input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-}
-
-.champion-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 12px;
-    cursor: pointer;
-    background: linear-gradient(180deg, rgba(60, 20, 26, 0.9), rgba(25, 8, 12, 0.95));
-    border: 3px solid rgba(255, 255, 255, 0.12);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    overflow: hidden;
-}
-
-.champion-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
-    transform: translateX(-100%);
-    transition: transform 0.6s ease;
-}
-
-.champion-card:hover {
-    transform: translateY(-6px);
-    border-color: rgba(255, 196, 77, 0.6);
-}
-
-.champion-card:hover::after {
-    transform: translateX(100%);
-}
-
-.champion-card img,
-.fighter img {
-    transform-origin: 50% 100%; /* la escala por campeón crece desde los pies */
-}
-
-.champion-card img {
-    width: 120px;
-    height: 120px;
-    object-fit: contain;
-    image-rendering: pixelated;
-    filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6));
-}
-
-.champion-name {
-    font-size: 13px;
-    color: var(--gold);
-}
-
-/* color de acento por elemento */
-[data-element="FIRE"] { --el: #ff7a3d; }
-[data-element="WATER"] { --el: #3fb6ff; }
-[data-element="NATURE"] { --el: #4fe0a8; }
-[data-element="LIGHTNING"] { --el: #ffd84d; }
-[data-element="SHADOW"] { --el: #c06bff; }
-
-.champion-card {
-    border-top: 4px solid var(--el, transparent);
-}
-
-.champion-element {
-    font-size: 9px;
-    padding: 4px 8px;
-    border-radius: 999px;
-    color: var(--el);
-    background: color-mix(in srgb, var(--el) 15%, transparent);
-    border: 1px solid color-mix(in srgb, var(--el) 50%, transparent);
-}
-
-.cards input:checked + .champion-card {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--el) 40%, transparent), 0 0 30px color-mix(in srgb, var(--el) 45%, transparent), var(--shadow);
-}
-
-/* ---------- Reglas de elementos ---------- */
-.rules {
-    list-style: none;
-    margin: 0;
-    padding: 16px 20px;
-    display: grid;
-    /* 3 columnas alineadas en todas las filas: elemento | beats | víctimas */
-    grid-template-columns: max-content max-content max-content;
-    justify-content: center;
-    align-items: center;
-    gap: 10px 14px;
-    width: 100%;
-    max-width: 620px;
-    font-size: 10px;
-}
-
-.rules li {
-    display: contents;
-}
-
-.rule-verb {
-    color: var(--muted);
-    font-size: 9px;
-}
-
-.rule-targets {
-    display: flex;
-    gap: 8px;
-}
-
-.rule-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 9.5em;
-    padding: 5px 10px;
-    border-radius: 999px;
-    color: var(--el);
-    background: color-mix(in srgb, var(--el) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--el) 45%, transparent);
-    white-space: nowrap;
-}
-
-.rules li > .rule-chip:first-child {
-    font-size: 11px;
-}
-
-.rules--compact {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    max-width: 640px;
-    padding: 0;
-    font-size: 14px;
-}
-
-.rules--compact li {
-    display: flex;
-    gap: 2px;
-    align-items: center;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.rule-arrow {
-    color: var(--muted);
-    font-size: 12px;
-}
-
-.champion-attacks {
-    font-size: 16px;
-    letter-spacing: 2px;
-}
-
-.cards input:checked + .champion-card {
-    border-color: var(--gold);
-    transform: translateY(-6px) scale(1.03);
-    box-shadow: 0 0 0 3px rgba(255, 196, 77, 0.25), 0 0 30px rgba(255, 196, 77, 0.45), var(--shadow);
-    background: linear-gradient(180deg, rgba(110, 40, 20, 0.95), rgba(40, 10, 12, 0.95));
 }
 
 .shake {
@@ -385,18 +194,87 @@ input:focus-visible + .champion-matchup {
 }
 
 /* ---------- Mapa ---------- */
-/* El canvas dibuja el mapa, sombras y auras; los GIF van encima en el DOM para que sigan animados */
+/* El canvas dibuja el mapa, sombras y auras; los caballeros (hojas de sprites) van encima en el DOM */
 .map-wrap {
     position: relative;
-    /* sale del ancho de la columna para usar todo el ancho de la ventana */
+    /* llena todo el ancho y alto libres de la ventana; el tamaño lo pone resizeCanvas() */
     /* la pantalla es flex centrada: si es más ancho que la columna, desborda parejo a ambos lados */
     width: max-content;
     max-width: calc(100vw - 24px);
     flex-shrink: 0;
-    border-radius: var(--radius);
-    border: 3px solid var(--gold);
-    box-shadow: 0 0 0 4px var(--red-dark), 0 0 40px rgba(232, 67, 58, 0.35), var(--shadow);
+    /* marco pixel art: toma los colores del elemento de la arena (data-arena, lo pone setArena/changeMap) */
+    --frame-hi: #f3e7c4;
+    --frame: #c9a45a;
+    --frame-lo: #5a3b1c;
+    --frame-glow: 236, 226, 200;
+    border-radius: 4px;
+    border: 4px solid var(--frame);
+    /* escalones duros, sin desenfoque: negro, tono oscuro, negro; y un brillo suave del elemento */
+    box-shadow:
+        0 0 0 2px #000,
+        0 0 0 5px var(--frame-lo),
+        0 0 0 7px #000,
+        0 0 36px 4px rgba(var(--frame-glow), 0.35),
+        var(--shadow);
+    transition: border-color 0.8s steps(8), box-shadow 0.8s steps(8);
     overflow: hidden;
+}
+
+.map-wrap[data-arena='FIRE'] { --frame-hi: #ffd27a; --frame: #ff7a28; --frame-lo: #7a1a0c; --frame-glow: 255, 120, 40; }
+.map-wrap[data-arena='WATER'] { --frame-hi: #bfe8ff; --frame: #4aa8ff; --frame-lo: #123a78; --frame-glow: 90, 180, 255; }
+.map-wrap[data-arena='NATURE'] { --frame-hi: #c8f59a; --frame: #5fc94a; --frame-lo: #1d5a1e; --frame-glow: 110, 220, 90; }
+.map-wrap[data-arena='LIGHTNING'] { --frame-hi: #fff6a8; --frame: #ffd93a; --frame-lo: #6b5410; --frame-glow: 255, 228, 80; }
+.map-wrap[data-arena='SHADOW'] { --frame-hi: #dcb8ff; --frame: #9b5cff; --frame-lo: #2e1056; --frame-glow: 178, 107, 255; }
+
+/* bisel interior (luz arriba a la izquierda, sombra abajo a la derecha) y remaches en las esquinas */
+.map-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    box-shadow: inset 3px 3px 0 var(--frame-hi), inset -3px -3px 0 var(--frame-lo);
+    transition: box-shadow 0.8s steps(8);
+    background:
+        linear-gradient(var(--frame-hi), var(--frame-hi)) 3px 3px / 6px 6px no-repeat,
+        linear-gradient(var(--frame-hi), var(--frame-hi)) calc(100% - 3px) 3px / 6px 6px no-repeat,
+        linear-gradient(var(--frame-hi), var(--frame-hi)) 3px calc(100% - 3px) / 6px 6px no-repeat,
+        linear-gradient(var(--frame-hi), var(--frame-hi)) calc(100% - 3px) calc(100% - 3px) / 6px 6px no-repeat;
+    opacity: 0.9;
+}
+
+/* aviso: 3 s antes de cambiar de arena, el marco titila con el color que viene */
+.map-wrap[data-next='NEUTRAL'] { --next: #c9a45a; --next-lo: #5a3b1c; --next-glow: 236, 226, 200; }
+.map-wrap[data-next='FIRE'] { --next: #ff7a28; --next-lo: #7a1a0c; --next-glow: 255, 120, 40; }
+.map-wrap[data-next='WATER'] { --next: #4aa8ff; --next-lo: #123a78; --next-glow: 90, 180, 255; }
+.map-wrap[data-next='NATURE'] { --next: #5fc94a; --next-lo: #1d5a1e; --next-glow: 110, 220, 90; }
+.map-wrap[data-next='LIGHTNING'] { --next: #ffd93a; --next-lo: #6b5410; --next-glow: 255, 228, 80; }
+.map-wrap[data-next='SHADOW'] { --next: #9b5cff; --next-lo: #2e1056; --next-glow: 178, 107, 255; }
+
+.map-wrap.frame-warn {
+    animation: frame-warn 0.5s steps(1) infinite;
+}
+
+@keyframes frame-warn {
+    50% {
+        border-color: var(--next);
+        box-shadow:
+            0 0 0 2px #000,
+            0 0 0 5px var(--next-lo),
+            0 0 0 7px #000,
+            0 0 40px 6px rgba(var(--next-glow), 0.6),
+            var(--shadow);
+    }
+}
+
+/* destello corto cuando cambia la arena */
+.map-wrap.frame-flash {
+    animation: frame-flash 0.9s steps(6);
+}
+
+@keyframes frame-flash {
+    0%, 100% { filter: none; }
+    30% { filter: brightness(1.6) saturate(1.3); }
 }
 
 #map {
@@ -493,6 +371,32 @@ input:focus-visible + .champion-matchup {
     animation: ult-ready 0.6s ease-in-out infinite alternate;
 }
 
+.roll-bar {
+    width: 6em;
+    height: 0.38em;
+    min-height: 3px;
+    margin-top: 2px;
+    padding: 1px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+}
+
+.roll-bar[hidden] {
+    display: none;
+}
+
+.roll-bar > div {
+    height: 100%;
+    width: 0;
+    border-radius: 2px;
+    background: var(--gold);
+}
+
+.roll-bar.is-ready > div {
+    box-shadow: 0 0 6px var(--gold);
+}
+
 @keyframes ult-ready {
     to { filter: brightness(1.6); }
 }
@@ -512,7 +416,7 @@ input:focus-visible + .champion-matchup {
 
 .dpad {
     display: grid;
-    grid-template-columns: repeat(3, 64px);
+    grid-template-columns: repeat(4, 64px);
     grid-template-rows: repeat(2, 64px);
     gap: 8px;
     user-select: none;
@@ -789,38 +693,7 @@ input:focus-visible + .champion-matchup {
     line-height: 1.7;
 }
 
-/* ---------- Nombre y errores ---------- */
-.name-field {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    font-size: 10px;
-    color: var(--muted);
-}
-
-.name-field[hidden] {
-    display: none;
-}
-
-.name-field input {
-    width: 240px;
-    padding: 12px 14px;
-    font-family: var(--font);
-    font-size: 16px;
-    color: var(--text);
-    text-align: center;
-    background: rgba(0, 0, 0, 0.45);
-    border: 2px solid rgba(255, 255, 255, 0.25);
-    border-radius: 10px;
-}
-
-.name-field input:focus-visible {
-    outline: 3px solid var(--blue);
-    outline-offset: 2px;
-    border-color: var(--gold);
-}
-
+/* ---------- Errores ---------- */
 .error {
     min-height: 1.6em;
     margin: 0;
@@ -839,53 +712,6 @@ input:focus-visible + .champion-matchup {
 .btn-sm {
     padding: 10px 14px;
     font-size: 10px;
-}
-
-/* ---------- Multijugador ---------- */
-.lan-info {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 12px 16px;
-}
-
-.lan-info[hidden],
-.scoreboard[hidden] {
-    display: none;
-}
-
-.lan-info code {
-    font-family: var(--font);
-    font-size: 11px;
-    color: var(--gold);
-    word-break: break-all;
-}
-
-.scoreboard {
-    list-style: none;
-    margin: 0;
-    width: 100%;
-    max-width: 480px;
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 10px;
-}
-
-.scoreboard li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 8px;
-    border-radius: 6px;
-}
-
-.scoreboard li.is-me {
-    background: rgba(255, 196, 77, 0.12);
-    color: var(--gold);
 }
 
 /* ---------- Footer ---------- */
@@ -984,6 +810,48 @@ body.in-game #see-map {
     font-size: 8px;
 }
 
+/* Barra de experiencia debajo del mapa */
+.xp-bar {
+    position: relative;
+    width: 100%;
+    max-width: calc(100vw - 24px);
+    height: 16px;
+    flex-shrink: 0;
+    padding: 2px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 2px solid rgba(var(--xp-rgb, 255, 196, 77), 0.5);
+    border-radius: 6px;
+    box-shadow: 0 0 10px rgba(var(--xp-rgb, 255, 196, 77), 0.25);
+    transition: border-color 0.6s ease, box-shadow 0.6s ease;
+    overflow: hidden;
+}
+
+.xp-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    background-color: rgb(var(--xp-rgb, 255, 196, 77));
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.2));
+    box-shadow: 0 0 8px rgba(var(--xp-rgb, 255, 196, 77), 0.7);
+    transition: width 0.3s ease-out, background-color 0.6s ease, box-shadow 0.6s ease;
+}
+
+.xp-bar.is-max .xp-fill {
+    animation: ult-ready 0.8s ease-in-out infinite alternate;
+}
+
+.xp-text {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 7px;
+    line-height: 1;
+    color: var(--text);
+    white-space: nowrap;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000;
+}
+
 #see-map .hint {
     font-size: 8px;
     white-space: nowrap;
@@ -998,7 +866,7 @@ body.in-game #see-map {
     right: 10px;
     bottom: 10px;
     z-index: 3;
-    grid-template-columns: repeat(3, 34px);
+    grid-template-columns: repeat(4, 34px);
     grid-template-rows: repeat(2, 34px);
     gap: 4px;
     opacity: 0.6;
@@ -1029,54 +897,215 @@ body.in-game #see-map {
     background: rgba(255, 242, 107, 0.45);
 }
 
+.dpad-btn.dpad-elem {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+/* indicador de elemento: muestra el tuyo (o el del orbe) y el bufo se va vaciando de arriba hacia abajo */
+.map-wrap .dpad-btn.dpad-elem {
+    display: grid;
+    place-items: center;
+    cursor: default;
+    border-color: rgba(var(--el-rgb, 255, 255, 255), 0.8);
+    background:
+        linear-gradient(to top, rgba(var(--el-rgb, 255, 255, 255), 0.45) var(--charge, 100%), transparent var(--charge, 100%)),
+        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
+}
+
+.map-wrap .dpad-btn.dpad-elem.is-locked {
+    filter: none;
+}
+.map-wrap .dpad-btn.dpad-elem:active {
+    transform: none;
+}
+
+/* ---------- Equipo (Play) ---------- */
+/* tira arriba a la izquierda: tu elemento, las 7 piezas (vacías en gris) y el ciclo de ventajas */
+.gear-bar {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    max-width: calc(100% - 16px);
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 1;
+    background: rgba(13, 3, 6, 0.62);
+    border: 2px solid #000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+}
+.gear-bar[hidden] { display: none; }
+.gear-me {
+    padding-right: 4px;
+    margin-right: 2px;
+    border-right: 1px solid rgba(255, 255, 255, 0.25);
+}
+.gear-slot {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+    background: rgba(var(--el-rgb), 0.35);
+    border: 1px solid rgba(var(--el-rgb), 0.95);
+}
+.gear-slot.is-empty {
+    opacity: 0.3;
+    filter: grayscale(1);
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, 0.4);
+}
+.gear-cycle {
+    margin-left: 4px;
+    font-size: 11px;
+    letter-spacing: -1px;
+    opacity: 0.85;
+}
+
+/* elección al subir de nivel: tapa el mapa (la partida queda en pausa) */
+.gear-pick {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: 10px;
+    background: rgba(8, 2, 4, 0.72);
+}
+.gear-pick[hidden] { display: none; }
+.gear-pick-box {
+    width: min(560px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 12px;
+    text-align: center;
+    background: linear-gradient(180deg, #3b1d24, #22090f);
+    border: 4px solid #c9a45a;
+    box-shadow: 0 0 0 2px #000, 0 0 0 5px #5a3b1c, 0 0 0 7px #000;
+}
+.gear-pick-title {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--gold, #ffd86b);
+}
+.gear-pick-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.gear-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 120px;
+    padding: 10px 6px;
+    font-family: var(--font);
+    color: var(--text, #fff);
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(var(--el-rgb), 0.35), rgba(var(--el-rgb), 0.08));
+    border: 3px solid rgb(var(--el-rgb));
+    box-shadow: 0 4px 0 #000;
+    touch-action: manipulation;
+}
+.gear-card:hover,
+.gear-card:focus-visible {
+    outline: none;
+    filter: brightness(1.2);
+    transform: translateY(-2px);
+}
+.gear-card:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #000;
+}
+.gear-key {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    font-size: 8px;
+    opacity: 0.7;
+}
+.gear-icon {
+    position: relative;
+    font-size: 30px;
+    line-height: 1.1;
+}
+.gear-elem {
+    position: absolute;
+    right: -12px;
+    bottom: -4px;
+    font-size: 16px;
+}
+.gear-name {
+    font-size: 9px;
+    line-height: 1.4;
+}
+.gear-note {
+    font-size: 7px;
+    line-height: 1.5;
+    opacity: 0.8;
+}
+.gear-pick-legend {
+    margin: 10px 0 0;
+    font-size: 8px;
+    line-height: 1.6;
+    opacity: 0.85;
+}
+/* en el celular: las 3 piezas una debajo de la otra, en fila, fáciles de tocar */
+@media (max-width: 520px) {
+    .gear-pick-cards { grid-template-columns: 1fr; }
+    .gear-card {
+        flex-direction: row;
+        justify-content: flex-start;
+        min-height: 56px;
+        padding: 8px 12px 8px 22px;
+        text-align: left;
+        gap: 14px;
+    }
+    .gear-card .gear-name { flex: 1; }
+    .gear-card .gear-note { position: absolute; right: 8px; bottom: 4px; }
+    .gear-card { padding-bottom: 16px; }
+    .gear-icon { font-size: 24px; }
+}
+
+body.is-demo .dpad-elem,
+body.is-demo .dpad-roll {
+    visibility: hidden;
+}
+
+/* botón de rodada: se llena de abajo hacia arriba mientras se recarga */
+.dpad-btn.dpad-roll {
+    grid-column: 4;
+    grid-row: 2;
+}
+
+.map-wrap .dpad-btn.dpad-roll {
+    background:
+        linear-gradient(to top, rgba(255, 255, 255, 0.3) var(--charge, 100%), transparent var(--charge, 100%)),
+        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
+}
+
+.map-wrap .dpad-btn.dpad-roll.is-locked {
+    filter: grayscale(0.6);
+}
+
 .map-wrap .dpad-btn.is-pressed,
 .map-wrap .dpad-btn:active {
     transform: translateY(2px);
     box-shadow: 0 1px 0 rgba(13, 3, 6, 0.8);
 }
 
-/* Marcador del multijugador: chiquito, arriba a la izquierda del mapa */
-.map-wrap .scoreboard {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 3;
-    width: auto;
-    max-width: 45%;
-    max-height: 40%;
-    overflow: hidden;
-    padding: 6px 8px;
-    gap: 2px;
-    font-size: 8px;
-    background: rgba(14, 4, 8, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 8px;
-    pointer-events: none;
-}
-
-.map-wrap .scoreboard li {
-    padding: 2px 4px;
-}
-
-#see-map .lan-info {
-    padding: 0;
-    gap: 6px;
-    font-size: 8px;
-}
-
-#see-map .lan-info code {
-    font-size: 8px;
-}
-
-#see-map .lan-info .btn-sm {
-    padding: 5px 8px;
-    font-size: 8px;
-}
-
 /* En pantallas táctiles, un poco más grandes para el dedo */
 @media (pointer: coarse) {
     .map-wrap .dpad {
-        grid-template-columns: repeat(3, 40px);
+        grid-template-columns: repeat(4, 40px);
         grid-template-rows: repeat(2, 40px);
     }
     .map-wrap .dpad-btn { font-size: 14px; }
@@ -1084,17 +1113,6 @@ body.in-game #see-map {
 
 @media (max-width: 480px) {
     .app { padding: 16px 10px; }
-    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .champion-element { font-size: 7px; padding: 3px 5px; }
-    .rules { gap: 8px 6px; padding: 12px 8px; font-size: 8px; }
-    .rule-chip { min-width: 0; padding: 4px 6px; gap: 4px; }
-    .rules li > .rule-chip:first-child { font-size: 8px; }
-    .rule-targets { gap: 4px; }
-    .rule-verb { font-size: 7px; }
-    .champion-card { padding: 12px 4px; }
-    .champion-card img { width: 72px; height: 72px; }
-    .champion-name { font-size: 10px; }
-    .champion-attacks { font-size: 11px; letter-spacing: 0; }
     .attack-button { width: 58px; height: 58px; font-size: 26px; }
     .panel { padding: 16px; }
 }
@@ -1108,3 +1126,30 @@ body.in-game #see-map {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* ---------- Caballero del menú: evolución completa (armadura dorada y alas) ---------- */
+.hero-knight {
+    display: block;
+    width: min(320px, 78vw);
+    height: min(300px, 36vh);
+    margin: -4px auto 4px;
+    image-rendering: pixelated;
+}
+
+/* ---------- Prueba de armaduras (mientras no hay enemigos para subir de nivel) ---------- */
+.map-bar .level-test {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    font-size: 8px;
+    color: var(--muted);
+}
+
+.map-bar .level-test .btn-sm {
+    padding: 5px 9px;
+    font-size: 10px;
+}
+
+/* en la demo el caballero juega solo: no hacen falta los botones de prueba de armadura */
+body.is-demo .level-test { display: none; }
