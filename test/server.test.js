@@ -529,8 +529,11 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /const MENU_TRACK = /, 'an original rock theme for the menu');
   assert.match(audio, /const BPM = 152/, 'the menu theme is faster');
   assert.match(audio, /createWaveShaper/, 'distorted guitar');
-  assert.match(audio, /const TRACKS = \{ menu: MENU_TRACK, match: MATCH_TRACK \}/);
-  assert.match(CLIENT, /sound\?\.music\?\.play\?\.\('match'\)/, 'the match switches to its own theme');
+  assert.match(audio, /const TRACKS = \{ menu: MENU_TRACK, level1: LEVEL1_TRACK, boss: BOSS_TRACK, epic: MATCH_TRACK \}/);
+  assert.match(audio, /const BPM = 144/, 'an original level 1 theme');
+  assert.match(CLIENT, /sound\?\.music\?\.play\?\.\('level1'\)/, 'the match switches to the level 1 theme');
+  assert.match(CLIENT, /sound\?\.music\?\.play\?\.\('boss'\)/, 'the boss has its own theme');
+  assert.match(CLIENT, /sound\?\.music\?\.intensity\?\.\(elapsed \/ MATCH\.bossAt\)/, 'the level theme builds up with the minutes');
   for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
   assert.match(CLIENT, /sound\?\.step\(\)/);
   assert.match(CLIENT, /if \(c === state\.player\) sound\?\.shot\(/);

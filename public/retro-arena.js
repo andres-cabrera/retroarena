@@ -757,7 +757,9 @@ function startGame(mode = 'single', ng = null) {
     const demo = mode === 'demo'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && !ngUnlocked() && !ng) return
-    sound?.music?.play?.('match') // en el menú suena el tema rockero; en la partida, el épico
+    // música: el tema del nivel 1 (en la demo, a toda intensidad desde el arranque)
+    sound?.music?.play?.('level1')
+    sound?.music?.intensity?.(demo ? 1 : 0)
     // Demo: la pradera entera abierta. New Game: la pradera del nivel 1, del tamaño de siempre.
     setArena(LEVEL_1.map)
     if (demo) {
@@ -1553,6 +1555,7 @@ class Boss extends Foe {
 function spawnBoss(now) {
     const m = state.match
     m.boss = true
+    sound?.music?.play?.('boss') // llega el jefe: el tema épico con guitarras y doble bombo
     let spot = null
     for (let i = 0; i < 40 && !spot; i++) {
         const s = spotNear([0.3, 0.42], state.enemies)
@@ -1662,6 +1665,7 @@ function matchRules(now) {
     const m = state.match
     if (!m || state.over) return
     const elapsed = now - m.at
+    sound?.music?.intensity?.(elapsed / MATCH.bossAt) // la música del nivel suma capas a medida que pasan los minutos
     if (!m.boss && !m.warned && elapsed >= MATCH.bossAt - MATCH.warnMs) {
         m.warned = true
         showMapMessage(`${BOSS.icon} The ${BOSS.name} is coming…`, MATCH.warnMs)
