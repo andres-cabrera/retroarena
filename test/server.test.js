@@ -677,6 +677,14 @@ test('the menu has a short How to play section with the controls and the goal', 
   for (const words of ['Andrés Cabrera', 'Small Scale Interactive', 'luizmelo', 'PeriTune', 'Prairie3', 'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', '400 Sounds Pack', 'Universfield', 'Pixabay', 'Oswald', 'Open Font License'])
     for (const lang of ['es', 'en']) assert.ok(I18N.TEXT['credits.list'][lang].includes(words), `${lang}: ${words}`);
   assert.match(CLIENT, /for \(const howto of document\.querySelectorAll\('\.howto'\)\) setupHowtoOne\(howto\)/, 'Close, Esc and tapping outside close it too');
+  // Andres: los créditos suben como en una película, en bucle; se frenan con el mouse o el dedo; sin animaciones, lista fija
+  assert.ok(credits.includes('class="credits-roll"') && credits.includes('class="credits-track"'));
+  assert.match(CLIENT, /const CREDITS = \{ pxPerSec: 38 \}/);
+  assert.match(CLIENT, /box\.addEventListener\('toggle', start\)/);
+  const cssC = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(cssC, /\.credits-track\.is-rolling \{ animation: credits-roll var\(--roll-dur, 40s\) linear infinite; \}/);
+  assert.match(cssC, /\.credits-roll:hover \.credits-track,/);
+  assert.match(cssC, /prefers-reduced-motion: reduce\) \{\n    \.credits-roll \{ overflow-y: auto;/);
   const en = I18N.TEXT['howto.list'].en;
   for (const words of ['Space', 'Shift', 'sword swings by itself', 'Titan Paladin', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'Credits']) assert.ok(en.includes(words), words);
   assert.equal(howto.includes(I18N.TEXT['howto.list'].es), true, 'the menu shows the Spanish list until the script runs');

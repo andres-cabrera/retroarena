@@ -1643,6 +1643,46 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .howto-heading { margin: 0 0 4px; font-size: 12px; color: var(--gold); text-align: center; }
 .howto-box ul { padding-top: 8px; }
 .howto-close { display: block; margin: 8px auto 0; }
+/* Créditos estilo película: pantalla oscura, el texto entra por abajo y sale por arriba, en bucle.
+   Con el mouse o el dedo encima se frena (así se pueden tocar los enlaces). Sin animaciones: lista fija con scroll. */
+.howto-box.credits-box {
+    width: min(720px, 96vw);
+    height: 88dvh;
+    max-height: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 18px;
+    background: #050203;
+}
+.credits-roll {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+}
+.credits-track {
+    text-align: center;
+    will-change: transform;
+}
+.credits-track.is-rolling { animation: credits-roll var(--roll-dur, 40s) linear infinite; }
+.credits-roll:hover .credits-track,
+.credits-roll:focus-within .credits-track,
+.credits-roll.is-held .credits-track { animation-play-state: paused; }
+@keyframes credits-roll {
+    from { transform: translateY(var(--roll-from, 600px)); }
+    to { transform: translateY(var(--roll-to, -1200px)); }
+}
+.credits-box .howto-heading { font-size: 16px; margin-bottom: 18px; }
+.credits-box ul { list-style: none; margin: 0; padding: 0; }
+.credits-box li { margin: 0 auto 30px; max-width: 34em; line-height: 1.9; }
+.credits-box li b { display: block; margin-bottom: 4px; color: var(--gold); font-size: 1.15em; letter-spacing: 0.04em; }
+.credits-box li:last-child { margin-top: 40px; color: var(--gold); font-size: 1.1em; }
+@media (prefers-reduced-motion: reduce) {
+    .credits-roll { overflow-y: auto; -webkit-mask-image: none; mask-image: none; }
+    .credits-track.is-rolling { animation: none; }
+}
 
 /* celulares y pantallas angostas: los modos en filas (ícono a la izquierda) y los ajustes uno debajo del otro */
 @media (max-width: 640px) {

@@ -6273,6 +6273,32 @@ function setupLanguage(refresh) {
 function setupHowto() {
     // también los Créditos, que usan la misma ventana
     for (const howto of document.querySelectorAll('.howto')) setupHowtoOne(howto)
+    setupCreditsRoll()
+}
+// Créditos estilo película (Andres): al abrirse, el texto arranca debajo del borde y sube despacio hasta salir
+// por arriba, y vuelve a empezar. La velocidad es fija (CREDITS.pxPerSec), así que la duración sale de la altura.
+// Mouse encima, foco del teclado o dedo apoyado lo frenan para poder tocar los enlaces.
+const CREDITS = { pxPerSec: 38 }
+function setupCreditsRoll() {
+    const box = document.querySelector('.howto.credits')
+    const roll = box?.querySelector('.credits-roll')
+    const track = box?.querySelector('.credits-track')
+    if (!box || !roll || !track) return
+    const start = () => {
+        track.classList.remove('is-rolling')
+        if (!box.open) return
+        const from = roll.clientHeight
+        const to = -track.scrollHeight
+        track.style.setProperty('--roll-from', `${from}px`)
+        track.style.setProperty('--roll-to', `${to}px`)
+        track.style.setProperty('--roll-dur', `${Math.max(8, (from - to) / CREDITS.pxPerSec).toFixed(1)}s`)
+        void track.offsetWidth // reinicia la animación desde abajo
+        track.classList.add('is-rolling')
+    }
+    box.addEventListener('toggle', start)
+    const hold = (on) => () => roll.classList.toggle('is-held', on)
+    roll.addEventListener('pointerdown', hold(true))
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) roll.addEventListener(ev, hold(false))
 }
 function setupHowtoOne(howto) {
     const close = () => {
