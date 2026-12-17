@@ -132,6 +132,22 @@ body {
         0 0 24px rgba(232, 67, 58, 0.5);
 }
 
+/* Logo TITAN HORDE: dos dibujos en pixel art (8 píxeles de alto = 1em), cada uno centrado en su línea, con las
+   mismas sombras que tenía el texto (dorado sobre rojo oscuro arriba, rojo abajo) */
+.game-logo .logo-word {
+    display: block;
+    width: auto;
+    height: 1em;
+    margin: 0 auto;
+    overflow: visible;
+    fill: var(--gold);
+    filter: drop-shadow(0.07em 0.07em 0 var(--red-dark)) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(255, 196, 77, 0.45));
+}
+.game-logo .logo-horde {
+    margin-top: 0.22em;
+    fill: var(--red);
+    filter: drop-shadow(0.07em 0.07em 0 #2a0505) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(232, 67, 58, 0.5));
+}
 .game-title--sm {
     font-size: clamp(16px, 4vw, 28px);
 }
@@ -1715,8 +1731,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 /* pantallas muy bajas (celular acostado): sin descripciones de los modos ni márgenes grandes */
 @media (max-height: 520px) {
     .menu-screen .mode-desc { display: none; }
-    .menu-screen .game-title span { display: inline; }
-    .menu-screen .game-title span::before { content: ' '; }
+    .game-logo .logo-word { display: inline-block; margin: 0 0.2em; vertical-align: middle; }
 }
 .menu-screen .mode-card[hidden] { display: none; }
 

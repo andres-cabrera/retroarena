@@ -681,8 +681,9 @@ test('the menu has a short How to play section with the controls and the goal', 
   assert.ok(credits.includes('class="credits-roll"') && credits.includes('class="credits-track"'));
   assert.match(CLIENT, /const CREDITS = \{ pxPerSec: 38 \}/);
   // Andres: el cartel de Navidad dice que es una prueba especial, no un evento
-  assert.match(CLIENT, /L\('Special Christmas test', 'Prueba especial de Navidad'\)/);
-  assert.ok(html.includes('<small data-xmas-sub>Prueba especial de Navidad</small>'));
+  assert.match(CLIENT, /L\('Special holiday test', 'Prueba especial por fiestas'\)/);
+  assert.match(CLIENT, /sub\.textContent = L\('Merry Christmas!', '¡Feliz Navidad!'\)/);
+  assert.ok(html.includes('<strong data-xmas-title>Prueba especial por fiestas</strong><small data-xmas-sub>¡Feliz Navidad!</small>'));
   assert.doesNotMatch(html + CLIENT, /Evento de Navidad|Christmas event/);
   assert.match(CLIENT, /box\.addEventListener\('toggle', start\)/);
   const cssC = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
@@ -1368,7 +1369,9 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   const vm = require('vm');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<title>TITAN HORDE<\/title>/);
-  assert.match(html, /class="game-title">TITAN<span>HORDE<\/span><\/h1>/);
+  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
+  assert.match(html, /<svg class="logo-word logo-horde" viewBox="0 0 43 8"/);
+  assert.match(html, /M0 0h10v1h-10z/, 'the T top bar is wider than the other letters (10 vs 7)');
   assert.match(html, /apple-mobile-web-app-title" content="Titan Horde"/);
   const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.webmanifest'), 'utf8'));
   assert.equal(man.name, 'Titan Horde');

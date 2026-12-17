@@ -3797,8 +3797,9 @@ function xmasDecor() {
     document.querySelectorAll('[data-xmas]').forEach((el) => { el.hidden = !on })
     const t = document.querySelector('[data-xmas-title]')
     const sub = document.querySelector('[data-xmas-sub]')
-    if (t) t.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
-    if (sub) sub.textContent = L('Special Christmas test', 'Prueba especial de Navidad') // Andres: es una prueba, no un evento
+    // Andres: primero que es una prueba por las fiestas, y abajo el saludo
+    if (t) t.textContent = L('Special holiday test', 'Prueba especial por fiestas')
+    if (sub) sub.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
 }
 
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
