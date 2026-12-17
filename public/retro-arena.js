@@ -241,6 +241,8 @@ const dom = {
     gearBar: $('gear-bar'),
     rollButton: $('roll-button'),
     leaveButton: $('leave-button'),
+    options: $('options'),
+    optionsButton: $('options-button'),
     skipButton: $('skip-button'),
     matchTimer: $('match-timer'),
     matchHud: $('match-hud'),
@@ -2559,7 +2561,7 @@ function castUltimate(c, now) {
 /** Tecla Shift o botón 🌀: rodada hacia donde mirás, inmune al daño mientras dura (no en la demo). */
 function roll() {
     const p = state.player
-    if (state.demo || !p || p.dead || !inArena() || state.choice) return
+    if (state.demo || !p || p.dead || !inArena() || state.choice || state.options) return
     const now = clock()
     if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
     p.rollAngle = p.face ?? Math.PI / 2
@@ -2585,7 +2587,7 @@ function updateRollButton(now) {
 function useUltimate() {
     const p = state.player
     const now = clock()
-    if (!p || state.choice || !Combat.canUltimate(p, now)) return
+    if (!p || state.choice || state.options || !Combat.canUltimate(p, now)) return
     castUltimate(p, now)
 }
 
@@ -2647,7 +2649,7 @@ function pauseMap() {
 
 function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
-    if (state.choice || state.over || ts < (state.hitstopUntil || 0)) {
+    if (state.choice || state.options || state.over || ts < (state.hitstopUntil || 0)) {
         state.pausedMs += ts - state.lastFrame
         state.lastFrame = ts
         draw()
@@ -3054,6 +3056,18 @@ const inArena = () => Boolean(state.rafId) && screens.map.classList.contains('is
 function setupControls() {
     window.addEventListener('keydown', (e) => {
         // Espacio en la arena: ultimate, sin bajar la página ni "apretar" el botón que tenga el foco
+        // Esc: abre o cierra las opciones (la partida se pausa)
+        if (e.key === 'Escape' && inArena() && !e.repeat) {
+            e.preventDefault()
+            if (state.options) closeOptions()
+            else openOptions()
+            return
+        }
+        // con las opciones abiertas, las teclas no mueven al caballero
+        if (state.options) {
+            if (KEY_DIRS[e.key] || isSpace(e)) e.preventDefault()
+            return
+        }
         if (isSpace(e) && inArena() && !state.choice) {
             e.preventDefault()
             if (!e.repeat) useUltimate()
@@ -3312,6 +3326,65 @@ const heroKnight = (() => {
     }
 })()
 
+// ================= OPCIONES: VOLUMEN =================
+/** Los niveladores de música y efectos (en el menú y en las opciones de la partida) van juntos y se recuerdan. */
+function setupVolumeSliders() {
+    const inputs = [...document.querySelectorAll('input[data-level]')]
+    if (!sound?.setLevel) {
+        document.querySelectorAll('[data-volumes]').forEach((el) => (el.hidden = true))
+        return
+    }
+    const paint = () => {
+        const lv = sound.levels
+        for (const input of inputs) {
+            const v = Math.round(lv[input.dataset.level] * 100)
+            if (Number(input.value) !== v) input.value = String(v)
+            input.style.setProperty('--fill', `${v}%`)
+        }
+        document.querySelectorAll('output[data-level-out]').forEach((out) => {
+            out.textContent = `${Math.round(lv[out.dataset.levelOut] * 100)}%`
+        })
+    }
+    for (const input of inputs) {
+        input.addEventListener('input', () => {
+            sound.setLevel(input.dataset.level, Number(input.value) / 100)
+            // mover el de efectos hace sonar uno, para escuchar cómo queda
+            if (input.dataset.level === 'sfx') sound.pickup?.()
+        })
+        input.addEventListener('change', () => input.blur()) // que Espacio siga siendo la ultimate
+    }
+    sound.onChange(paint)
+    paint()
+}
+
+/** Opciones en la partida (⚙️ o Esc): pausa y muestra los niveladores de volumen. */
+function openOptions() {
+    if (!inArena() || state.options || state.over || state.choice) return
+    state.options = true
+    state.pressed.clear()
+    dom.options.hidden = false
+    dom.options.querySelector('input[data-level]')?.focus()
+}
+
+function closeOptions() {
+    if (!state.options) return
+    state.options = false
+    dom.options.hidden = true
+    state.pressed.clear()
+    dom.optionsButton?.blur()
+}
+
+function setupOptions() {
+    dom.optionsButton?.addEventListener('click', (e) => {
+        e.preventDefault()
+        if (state.options) closeOptions()
+        else openOptions()
+    })
+    $('options-resume')?.addEventListener('click', closeOptions)
+    $('options-leave')?.addEventListener('click', () => dom.leaveButton.click())
+    setupVolumeSliders()
+}
+
 // ================= INICIO =================
 /** Botón 🔊/🔇 arriba a la derecha (en el menú y en la partida); se recuerda entre visitas. */
 function setupSoundButton() {
@@ -3337,6 +3410,7 @@ function setupSoundButton() {
 
 function init() {
     setupSoundButton()
+    setupOptions()
     heroKnight.start()
     menuBackground.start()
     setupControls()

@@ -508,7 +508,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', label: 'Light bolt'/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -558,6 +558,15 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.doesNotMatch(audio.replace("'./assets/music/epic.mp3'", '').replace("'./assets/music/gothic-dark.mp3'", '').replace("'./assets/music/crisis.mp3'", ''), /\.mp3|\.ogg|\.wav/, 'no other audio files');
   for (const fx of ['swing', 'slash', 'blade', 'thunder']) assert.match(audio, new RegExp(`\\b${fx}\\(\\) \\{`), `sound effect: ${fx}`);
   assert.match(CLIENT, /sound\?\.slash\?\.\(\)/, 'the sword sounds when it lands');
+  // música y efectos por separado: dos niveladores en el menú y en las opciones de la partida (⚙️ o Esc)
+  assert.match(audio, /musicOut\.connect\(master\)/, 'music has its own volume');
+  assert.match(audio, /sfxOut\.connect\(master\)/, 'effects have their own volume');
+  assert.match(audio, /LEVELS_KEY = 'retroarena\.volume'/, 'the volumes are remembered');
+  assert.equal((html.match(/data-level="music"/g) || []).length, 2, 'a music slider in the menu and in the options');
+  assert.equal((html.match(/data-level="sfx"/g) || []).length, 2, 'an effects slider in the menu and in the options');
+  assert.match(html, /id="options-button"/, 'Options button during the match');
+  assert.match(CLIENT, /e\.key === 'Escape' && inArena\(\)/, 'Esc opens the options');
+  assert.match(CLIENT, /state\.choice \|\| state\.options \|\| state\.over/, 'the options pause the match');
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
   assert.match(readme, /Epic.*PeriTune/, 'the menu song is credited');
   assert.match(readme, /Crisis.*PeriTune/, 'the darkness song is credited');
@@ -589,7 +598,7 @@ test('the menu has a short How to play section with the controls and the goal', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Lv 5']) assert.ok(howto.includes(words), words);
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'Lv 5']) assert.ok(howto.includes(words), words);
 });
 
 test('excellent damage: a small base chance, raised by the Excellent set that drops very rarely and is picked up by walking near', () => {

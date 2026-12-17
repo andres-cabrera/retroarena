@@ -1281,3 +1281,38 @@ body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
     opacity: 0.55;
     border-style: dashed;
 }
+
+/* ---------- Volumen: música y efectos por separado (menú y opciones de la partida) ---------- */
+.menu-volume {
+    width: min(560px, 92vw);
+    margin-top: 12px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-radius: var(--radius);
+}
+.volume-sliders { display: grid; gap: 10px; }
+.volume-sliders[hidden] { display: none; }
+.volume-row {
+    display: grid;
+    grid-template-columns: 9em 1fr 4em;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font);
+    font-size: 10px;
+    color: var(--text);
+}
+.volume-row output { text-align: right; color: var(--gold); }
+.volume-row input[type="range"] {
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--gold);
+    background: transparent;
+}
+.options-menu .volume-sliders { width: min(420px, 80vw); margin: 6px auto 14px; }
+.options-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) {
+    .volume-row { grid-template-columns: 7.5em 1fr 3.5em; font-size: 9px; }
+}

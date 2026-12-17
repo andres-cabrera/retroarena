@@ -6,7 +6,7 @@
     'use strict'
 
     const KEY = 'retroarena.sound' // 'on' | 'off'
-    const VOL = { master: 0.6, music: 0.14, sfx: 0.32 }
+    const VOL = { master: 0.6, music: 0.14, sfx: 0.75 } // efectos bien arriba: se tienen que oír encima de la música
     const AC = root.AudioContext || root.webkitAudioContext
 
     let ac = null
@@ -14,6 +14,15 @@
     let musicBus = null
     let guitarBus = null
     let sfxBus = null
+    // volumen que elige la persona, por separado: música y efectos (0 a 1), guardados entre visitas
+    const LEVELS_KEY = 'retroarena.volume'
+    const levels = { music: 0.7, sfx: 1 } // de entrada la música un poco más baja, para que se oigan los golpes
+    try {
+        const saved = JSON.parse(root.localStorage?.getItem(LEVELS_KEY) || '{}')
+        for (const k of ['music', 'sfx']) if (Number.isFinite(saved[k])) levels[k] = Math.min(1, Math.max(0, saved[k]))
+    } catch (e) { /* sin localStorage: al máximo */ }
+    let musicOut = null // toda la música (temas propios y de archivo) pasa por acá
+    let sfxOut = null // todos los efectos pasan por acá
     let noise = null
     let muted = false
     try { muted = root.localStorage?.getItem(KEY) === 'off' } catch (e) { /* sin localStorage: con sonido */ }
@@ -27,7 +36,23 @@
             try { ac = new AC() } catch (e) { return false }
             master = ac.createGain()
             master.gain.value = muted ? 0 : VOL.master
-            master.connect(ac.destination)
+            // un compresor al final: los efectos fuertes encima de la música no saturan
+            const glue = ac.createDynamicsCompressor?.()
+            if (glue) {
+                glue.threshold.value = -14
+                glue.knee.value = 10
+                glue.ratio.value = 4
+                glue.attack.value = 0.003
+                glue.release.value = 0.2
+                master.connect(glue)
+                glue.connect(ac.destination)
+            } else master.connect(ac.destination)
+            musicOut = ac.createGain()
+            musicOut.gain.value = levels.music
+            musicOut.connect(master)
+            sfxOut = ac.createGain()
+            sfxOut.gain.value = levels.sfx
+            sfxOut.connect(master)
             // un eco suave para la música: le da aire sin hacerla más fuerte
             musicBus = ac.createGain()
             musicBus.gain.value = VOL.music
@@ -38,12 +63,12 @@
             const tone = ac.createBiquadFilter()
             tone.type = 'lowpass'
             tone.frequency.value = 1800
-            musicBus.connect(master)
+            musicBus.connect(musicOut)
             musicBus.connect(delay)
             delay.connect(tone)
             tone.connect(feedback)
             feedback.connect(delay)
-            tone.connect(master)
+            tone.connect(musicOut)
             // guitarra eléctrica del tema del menú: osciladores que pasan por una distorsión suave
             guitarBus = ac.createGain()
             const drive = ac.createWaveShaper?.()
@@ -65,7 +90,7 @@
             guitarOut.connect(musicBus)
             sfxBus = ac.createGain()
             sfxBus.gain.value = VOL.sfx
-            sfxBus.connect(master)
+            sfxBus.connect(sfxOut)
             // ruido blanco de 1 s, reutilizado por pasos, rodada y golpes
             noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
             const data = noise.getChannelData(0)
@@ -84,6 +109,19 @@
     function unlock() {
         if (!ensure()) return
         music.start()
+    }
+
+    /** Volumen de la música o de los efectos ('music' | 'sfx', de 0 a 1); se aplica al instante y se recuerda. */
+    function setLevel(kind, value) {
+        if (!(kind in levels)) return
+        levels[kind] = Math.min(1, Math.max(0, Number(value) || 0))
+        try { root.localStorage?.setItem(LEVELS_KEY, JSON.stringify(levels)) } catch (e) { /* nada */ }
+        const out = kind === 'music' ? musicOut : sfxOut
+        if (ac && out) {
+            out.gain.cancelScheduledValues(ac.currentTime)
+            out.gain.setTargetAtTime(levels[kind], ac.currentTime, 0.03)
+        }
+        listeners.forEach((fn) => fn(muted))
     }
 
     function setMuted(value) {
@@ -536,7 +574,7 @@
                 const gain = ac.createGain()
                 gain.gain.value = 0
                 ac.createMediaElementSource(el).connect(gain)
-                gain.connect(master)
+                gain.connect(musicOut)
                 const song = { el, gain, failed: false, pauseAt: null }
                 songs[n] = song
                 el.addEventListener?.('error', () => { song.failed = true }) // sin archivo: vuelve el tema propio
@@ -769,6 +807,8 @@
         unlock,
         get muted() { return muted },
         setMuted,
+        setLevel,
+        get levels() { return { ...levels } },
         toggle: () => setMuted(!muted),
         onChange: (fn) => listeners.add(fn),
         get ready() { return Boolean(ac) && ac.state === 'running' },
