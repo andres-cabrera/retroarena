@@ -501,3 +501,30 @@ test('client rules match the server rules (public/retro-arena.js vs config.js an
   assert.ok(clientXp, 'XP not found in client');
   assert.equal(+clientXp[1], XP.kill);
 });
+
+test('champion sprites: one recolored knight sheet and card per element, no old GIFs', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const dir = path.join(__dirname, '../public/assets/champions');
+  const files = fs.readdirSync(dir);
+  assert.equal(files.filter((f) => f.endsWith('.gif')).length, 0, 'old GIFs must be gone');
+  const src = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const frameW = +src.match(/frameW: (\d+)/)[1];
+  const frameH = +src.match(/frameH: (\d+)/)[1];
+  const frames = +src.match(/frames: (\d+)/)[1];
+  const anims = (src.match(/anims: \{([^}]*\}){6}/) || [''])[0].match(/row: \d+/g).length;
+  const pngSize = (file) => {
+    const b = fs.readFileSync(path.join(dir, file));
+    assert.equal(b.toString('ascii', 1, 4), 'PNG', `${file} is a PNG`);
+    return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  };
+  for (const el of ['fire', 'water', 'nature', 'lightning', 'shadow']) {
+    assert.deepEqual(pngSize(`${el}.png`), [frameW * frames, frameH * anims * 8], `${el} sheet size`);
+    assert.ok(files.includes(`${el}-card.png`), `${el} card`);
+  }
+});
+
+test('projectile snapshot says who fired it', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../lib/game.js'), 'utf8');
+  assert.match(src, /owner: p\.owner/);
+});
