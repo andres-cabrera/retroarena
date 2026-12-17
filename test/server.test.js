@@ -475,7 +475,7 @@ test('buff orbs: +50% damage for 12 s, shots take the orb element and the aura s
   assert.equal(Combat.DISADVANTAGE, 0.75);
 });
 
-test('sound: calm music and effects made with Web Audio, starting on the first interaction, with a remembered mute', () => {
+test('sound: an original epic theme and effects made with Web Audio, starting on the first interaction, with a remembered mute', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
   assert.match(html, /<script src="\.\/audio\.js[^"]*" defer><\/script>/);
@@ -485,6 +485,8 @@ test('sound: calm music and effects made with Web Audio, starting on the first i
   assert.match(audio, /ac\.state === 'running'\) \{\s*GESTURES\.forEach\(\(type\) => root\.removeEventListener/, 'keeps trying until the audio really runs');
   assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
   assert.doesNotMatch(audio, /new Audio\(|\.mp3|\.ogg|\.wav/, 'no third-party audio files');
+  assert.match(audio, /const BPM = 132/, 'a driving, epic tempo');
+  assert.match(audio, /const PHRASES = \[/, 'a fixed melody of our own');
   for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
   assert.match(CLIENT, /sound\?\.step\(\)/);
   assert.match(CLIENT, /if \(c === state\.player\) sound\?\.shot\(/);

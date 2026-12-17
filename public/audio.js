@@ -6,7 +6,7 @@
     'use strict'
 
     const KEY = 'retroarena.sound' // 'on' | 'off'
-    const VOL = { master: 0.6, music: 0.16, sfx: 0.32 }
+    const VOL = { master: 0.6, music: 0.14, sfx: 0.32 }
     const AC = root.AudioContext || root.webkitAudioContext
 
     let ac = null
@@ -133,39 +133,83 @@
     }
 
     // ---------- música ----------
-    // 4 acordes de 2 compases (La m, Fa, Do, Sol) a 76 pulsos por minuto: bajo, arpegio suave y una melodía
-    // escasa de la escala pentatónica que se repite cada 8 compases para que suene a canción y no a ruido al azar.
+    // Tema épico propio (compuesto para el juego): Re menor a 132 pulsos por minuto, 16 compases que se repiten.
+    // Acordes de 2 compases: Re m, Si♭, Fa, Do, Re m, Si♭, Sol m y La (la dominante, para que vuelva con fuerza).
+    // Percusión de marcha (bombo, redoblante, platillos y redoble de timbales cada 4 compases), bajo de metales que
+    // empuja en corcheas, colchón de metales y una melodía heroica que sube en la segunda mitad.
     const music = (() => {
-        const BPM = 76
-        const EIGHTH = 60 / BPM / 2
+        const BPM = 132
+        const SIXTEENTH = 60 / BPM / 4
         const CHORDS = [
-            { root: 45, notes: [57, 60, 64] }, // La menor
-            { root: 41, notes: [57, 60, 65] }, // Fa
-            { root: 48, notes: [55, 60, 64] }, // Do
-            { root: 43, notes: [55, 59, 62] }, // Sol
+            { root: 38, notes: [62, 65, 69] }, // Re menor
+            { root: 34, notes: [62, 65, 70] }, // Si bemol
+            { root: 41, notes: [60, 65, 69] }, // Fa
+            { root: 36, notes: [60, 64, 67] }, // Do
+            { root: 38, notes: [62, 65, 69] }, // Re menor
+            { root: 34, notes: [62, 65, 70] }, // Si bemol
+            { root: 43, notes: [62, 67, 70] }, // Sol menor
+            { root: 33, notes: [61, 64, 69] }, // La mayor
         ]
-        const ARP = [0, 1, 2, 1, 0, 1, 2, 1]
-        const SCALE = [69, 72, 74, 76, 79, 81] // La pentatónica menor, una octava arriba
-        // melodía fija: un número por corchea de los 8 compases (−1 = silencio)
-        let seed = 7
-        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-        const MELODY = Array.from({ length: 64 }, (_, i) => (i % 4 === 0 || (i % 4 === 2 && rnd() < 0.35) ? (rnd() < 0.7 ? Math.floor(rnd() * SCALE.length) : -1) : -1))
+        // melodía: [nota MIDI o null, duración en corcheas]; 16 corcheas por acorde
+        const PHRASES = [
+            [[69, 2], [74, 2], [76, 2], [77, 2], [76, 6], [74, 2]],
+            [[74, 2], [72, 2], [70, 2], [74, 2], [77, 6], [null, 2]],
+            [[72, 3], [77, 1], [81, 4], [79, 2], [77, 2], [76, 4]],
+            [[76, 2], [79, 2], [77, 2], [76, 2], [72, 6], [null, 2]],
+            [[74, 2], [77, 2], [81, 4], [79, 2], [77, 2], [81, 4]],
+            [[82, 4], [81, 2], [79, 2], [77, 6], [74, 2]],
+            [[79, 3], [77, 1], [74, 4], [70, 2], [74, 2], [79, 4]],
+            [[76, 4], [73, 4], [76, 4], [81, 4]],
+        ]
+        // la melodía, pasada a semicorcheas: en qué paso arranca cada nota y cuánto dura
+        const MELODY = new Map()
+        PHRASES.forEach((phrase, c) => {
+            let at = c * 32
+            for (const [note, eighths] of phrase) {
+                if (note != null) MELODY.set(at, { note, steps: eighths * 2 })
+                at += eighths * 2
+            }
+        })
+        const LOOP = CHORDS.length * 32 // 16 compases de 16 semicorcheas
+        const BASS = [0, 0, 0, 12, 0, 0, 7, 12] // una nota por corchea: raíz, octava y quinta
         let step = 0
         let next = 0
         let timer = null
+
+        function drums(s, t) {
+            const inBar = s % 16
+            const bar = Math.floor(s / 16) % 16
+            if (inBar === 0 || inBar === 7 || inBar === 8) tone(musicBus, { type: 'sine', freq: 140, slideTo: 42, at: t, dur: 0.24, vol: 0.75, attack: 0.004 })
+            if (inBar === 4 || inBar === 12) {
+                hiss(musicBus, { at: t, dur: 0.16, vol: 0.32, freq: 1900, q: 0.8 })
+                tone(musicBus, { type: 'triangle', freq: 200, slideTo: 150, at: t, dur: 0.09, vol: 0.18 })
+            }
+            if (inBar % 2 === 0) hiss(musicBus, { at: t, dur: 0.035, vol: inBar % 4 === 2 ? 0.07 : 0.04, type: 'highpass', freq: 7500 })
+            // redoble de timbales al final de cada 4 compases
+            if (bar % 4 === 3 && inBar >= 12) tone(musicBus, { type: 'sine', freq: [196, 175, 147, 131][inBar - 12], slideTo: [98, 88, 74, 65][inBar - 12], at: t, dur: 0.22, vol: 0.55, attack: 0.004 })
+            // platillo al empezar el tema y cada mitad
+            if (inBar === 0 && bar % 8 === 0) hiss(musicBus, { at: t, dur: 1.4, vol: 0.12, type: 'highpass', freq: 5200 })
+        }
 
         function schedule() {
             if (!ac) return
             if (next < ac.currentTime) next = ac.currentTime + 0.05
             while (next < ac.currentTime + 0.4) {
-                const bar = Math.floor(step / 8) % 8
-                const chord = CHORDS[Math.floor(bar / 2)]
-                const i = step % 8
-                if (i === 0 || i === 4) tone(musicBus, { type: 'triangle', freq: midi(chord.root), at: next, dur: EIGHTH * 3.6, vol: 0.55, attack: 0.02 })
-                tone(musicBus, { type: 'square', freq: midi(chord.notes[ARP[i]]), at: next, dur: EIGHTH * 0.9, vol: 0.09, filter: 1400 })
-                const m = MELODY[step % 64]
-                if (m >= 0) tone(musicBus, { type: 'triangle', freq: midi(SCALE[m]), at: next, dur: EIGHTH * 3, vol: 0.3, attack: 0.03 })
-                next += EIGHTH
+                const s = step % LOOP
+                const chord = CHORDS[Math.floor(s / 32)]
+                drums(s, next)
+                // bajo de metales: corcheas que empujan
+                if (s % 2 === 0) tone(musicBus, { type: 'sawtooth', freq: midi(chord.root + BASS[(s / 2) % 8]), at: next, dur: SIXTEENTH * 1.7, vol: 0.2, attack: 0.008, filter: 520 })
+                // colchón de metales: el acorde, al empezar cada compás
+                if (s % 16 === 0) for (const n of chord.notes) tone(musicBus, { type: 'sawtooth', freq: midi(n - 12), at: next, dur: SIXTEENTH * 15, vol: 0.045, attack: 0.18, filter: 950 })
+                // melodía: dos osciladores apenas desafinados, como una trompeta de 8 bits
+                const m = MELODY.get(s)
+                if (m) {
+                    const dur = SIXTEENTH * m.steps * 0.92
+                    tone(musicBus, { type: 'sawtooth', freq: midi(m.note), at: next, dur, vol: 0.13, attack: 0.03, filter: 2300 })
+                    tone(musicBus, { type: 'square', freq: midi(m.note) * 1.004, at: next, dur, vol: 0.07, attack: 0.03, filter: 2300 })
+                }
+                next += SIXTEENTH
                 step++
             }
         }

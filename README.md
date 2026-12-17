@@ -30,7 +30,7 @@ npm test         # tests
 
 **Controles:** flechas o WASD para moverse, <kbd>Espacio</kbd> (o ⚡) para el ultimate, <kbd>Shift</kbd> (o 🌀) para rodar y <kbd>M</kbd> (o 🔊) para el sonido. La espada ataca sola. Ya no hay parry.
 
-**Sonido:** música de fondo tranquila (un loop chiptune de 8 compases a 76 pulsos por minuto) y efectos de pasos, disparo, ultimate, rodada, golpe recibido, enemigo eliminado, orbe, pieza y subida de nivel. Todo se genera con Web Audio en `public/audio.js`, sin archivos de audio de terceros. Arranca con la primera tecla o toque (los navegadores no dejan sonar nada antes) y se pausa con la pestaña oculta. El botón 🔊 de arriba a la derecha, o la tecla <kbd>M</kbd>, lo silencia, y se recuerda entre visitas.
+**Sonido:** un tema épico propio (Re menor a 132 pulsos por minuto, 16 compases en loop: percusión de marcha con redoble de timbales, bajo de metales en corcheas, colchón de metales y una melodía heroica de 8 bits) y efectos de pasos, disparo, ultimate, rodada, golpe recibido, enemigo eliminado, orbe, pieza y subida de nivel. Todo se genera con Web Audio en `public/audio.js`, sin archivos de audio de terceros. Arranca con la primera tecla o toque (los navegadores no dejan sonar nada antes) y se pausa con la pestaña oculta. El botón 🔊 de arriba a la derecha, o la tecla <kbd>M</kbd>, lo silencia, y se recuerda entre visitas.
 
 **Marco del mapa:** el borde, el contorno y el brillo toman los colores del elemento de la arena actual (neutra, fuego, agua, naturaleza, rayo, sombra), en estilo pixel art (escalones duros, bisel y remaches en las esquinas), y cambian con una transición y un destello corto cuando cambia la arena.
 
