@@ -1751,7 +1751,7 @@ function drawBlades(view) {
 // Arriba a la derecha, solo en la pradera que da la vuelta: el mapa entero chiquito (pasto y árboles), un recuadro
 // con lo que se ve en pantalla, las ratas en rojo, el jefe en violeta, la comida en amarillo, las piezas Excellent
 // en celeste y vos en blanco.
-const MINIMAP = { css: 176, maxFrac: 0.3, margin: 8 } // 176 px de ancho, sin pasar del 30% de la pantalla (celulares)
+const MINIMAP = { css: 240, maxFrac: 0.34, maxH: 0.4, margin: 8 } // 240 px de ancho (Andres: más grande), sin pasar del 34% de la pantalla (celulares)
 let minimapArt = null // { mapId, canvas }
 function minimapBase(mapId) {
     if (minimapArt && minimapArt.mapId === mapId) return minimapArt.canvas
@@ -1780,16 +1780,20 @@ function minimapBase(mapId) {
 }
 
 function drawMinimap(view) {
-    if (!Terrain.wraps() || (!state.match && !state.demo)) return
+    state.minimapBox = null
+    if (!Terrain.wraps() || (!state.match && !state.demo)) return setMinimapVar(0)
     const base = minimapBase(state.mapId)
-    if (!base) return
+    if (!base) return setMinimapVar(0)
     const k = 1 / (view.cssScale || 1) // px del canvas por px de pantalla
     const W = Terrain.width()
     const H = Terrain.height()
-    const mw = Math.round(Math.min(MINIMAP.css * k, dom.canvas.width * MINIMAP.maxFrac))
+    // tampoco más alto que el 40% de la pantalla, así no llega a los botones táctiles (celular acostado)
+    const mw = Math.round(Math.min(MINIMAP.css * k, dom.canvas.width * MINIMAP.maxFrac, dom.canvas.height * MINIMAP.maxH * (W / H)))
     const mh = Math.round(mw * (H / W))
     const x0 = dom.canvas.width - mw - Math.round(MINIMAP.margin * k)
     const y0 = Math.round(MINIMAP.margin * k)
+    state.minimapBox = { x: x0, y: y0, w: mw, h: mh } // para que los avisos y la vida de los titanes no lo pisen
+    setMinimapVar(Math.round(mw / k + MINIMAP.margin))
     const mx = (x) => x0 + ((((x % W) + W) % W) / W) * mw
     const my = (y) => y0 + ((((y % H) + H) % H) / H) * mh
     ctx.save()
@@ -1824,6 +1828,14 @@ function drawMinimap(view) {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(Math.round(pcx - r1 - 1), Math.round(pcy - r1 - 1), (r1 + 1) * 2, (r1 + 1) * 2)
     ctx.restore()
+}
+
+// --mm en el mapa: cuánto ocupa el minimapa a la derecha, así la tira de equipo no se mete debajo
+let minimapVar = -1
+function setMinimapVar(px) {
+    if (px === minimapVar) return
+    minimapVar = px
+    dom.canvas.parentElement?.style.setProperty('--mm', `${px}px`)
 }
 
 /** Tajo de la espada: una media luna blanca y dorada que barre el arco. */
@@ -3239,17 +3251,18 @@ function drawDarkWarning(width, height, now) {
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
     const big = Math.round(Math.min(width * 0.055, height * 0.08))
-    const y = height * 0.26
+    const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
+    ctx.font = `bold ${big}px Oswald, sans-serif`
+    // debajo del minimapa y la tira de equipo si el texto les pasa por debajo
+    const y = Math.max(height * 0.26, topClear(width, height, ctx.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
     ctx.globalAlpha = 0.55 + 0.45 * beat
     ctx.fillStyle = 'rgba(0, 0, 0, .55)'
     ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
-    ctx.font = `bold ${big}px Oswald, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineWidth = Math.max(2, big * 0.08)
     ctx.strokeStyle = '#1a0026'
     ctx.fillStyle = '#c77dff'
-    const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
     ctx.strokeText(text, width / 2, y)
     ctx.fillText(text, width / 2, y)
     ctx.restore()
@@ -3336,12 +3349,19 @@ function drawBossBar() {
     }
     if (!b) return
     const dpr = state.dpr || 1
-    const w = Math.round(Math.min(width * 0.72, 600 * dpr))
+    let w = Math.round(Math.min(width * 0.72, 600 * dpr))
+    // si el minimapa (ahora más grande) le queda encima, la barra se achica para pasar a su izquierda
+    const mm = state.minimapBox
+    if (mm && mm.x < (width + w) / 2 + 10 * dpr) {
+        const fit = Math.round(2 * (mm.x - 10 * dpr) - width)
+        if (fit >= Math.min(width * 0.45, 260 * dpr)) w = fit
+    }
     const h = Math.max(10, Math.round(Math.min(width * 0.018, 16 * dpr)))
     const x = Math.round((width - w) / 2)
-    // debajo del reloj de la partida, y también del cartel DEMO/AFK de arriba (Andres: que no tape la vida de los titanes)
+    // debajo del reloj de la partida y de todo lo fijo de arriba que le quede encima: cartel DEMO/AFK,
+    // tira de equipo, minimapa (Andres: que no tape la vida de los titanes)
     const label = Math.max(12, Math.round(h * 1.25))
-    const y = Math.round(Math.max(84 * dpr, topBadgeBottom(height) + label + 10 * dpr))
+    const y = Math.round(Math.max(84 * dpr, topClear(width, height, w / 2 + 3) + label + 10 * dpr))
     // en la invasión, una sola barra con la vida que les queda a todos los titanes juntos
     const inv = b.invader ? state.invasion : null
     const ratio = inv
@@ -3795,13 +3815,51 @@ function invaderDefeated(now) {
 
 /** Aviso de invasión: la pantalla late en rojo desde los bordes y un cartel titila arriba, cada vez más rápido. */
 /** Dónde termina (en píxeles del canvas del mapa) el cartel de arriba (DEMO o AFK); 0 si no se ve. */
-function topBadgeBottom(height) {
-    const el = document.getElementById('afk-badge')
-    if (!el || el.hidden) return 0
-    const box = el.getBoundingClientRect()
+// Lo fijo de arriba del mapa (cartel DEMO/AFK, tira de equipo, minimapa), en px del canvas
+function topBoxes(height, badge = true) {
     const cv = dom.canvas.getBoundingClientRect()
-    if (!box.height || !cv.height) return 0
-    return Math.min(height * 0.6, (box.bottom - cv.top) * (height / cv.height))
+    if (!cv.height) return []
+    const k = height / cv.height
+    const out = []
+    const add = (el) => {
+        if (!el || el.hidden) return
+        const b = el.getBoundingClientRect()
+        if (b.height) out.push({ left: (b.left - cv.left) * k, right: (b.right - cv.left) * k, bottom: (b.bottom - cv.top) * k })
+    }
+    if (badge) add(document.getElementById('afk-badge'))
+    add(dom.gearBar)
+    const m = state.minimapBox
+    if (m) out.push({ left: m.x, right: m.x + m.w, bottom: m.y + m.h })
+    return out
+}
+
+/** Hasta dónde baja lo fijo de arriba que le queda encima a algo centrado de medio ancho halfW (px del canvas). */
+function topClear(width, height, halfW) {
+    const l = width / 2 - halfW
+    const r = width / 2 + halfW
+    let y = 0
+    for (const b of topBoxes(height)) if (b.right > l && b.left < r) y = Math.max(y, b.bottom)
+    return Math.min(height * 0.6, y)
+}
+
+/** El cartel DEMO/AFK baja si la tira de equipo o el minimapa le quedan encima (pantallas angostas). */
+const BADGE_TOP = 52
+let badgeAt = 0
+function placeTopBadge(now) {
+    if (now - badgeAt < 200) return
+    badgeAt = now
+    const el = document.getElementById('afk-badge')
+    if (!el || el.hidden) return
+    const cv = dom.canvas.getBoundingClientRect()
+    if (!cv.height) return
+    const w = el.offsetWidth
+    const l = cv.width / 2 - w / 2
+    const r = cv.width / 2 + w / 2
+    let top = BADGE_TOP
+    const k = cv.height / dom.canvas.height // px de pantalla por px del canvas
+    for (const b of topBoxes(dom.canvas.height, false)) if (b.right * k > l && b.left * k < r) top = Math.max(top, Math.ceil(b.bottom * k) + 6)
+    const px = `${top}px`
+    if (el.style.top !== px) el.style.top = px
 }
 
 function drawInvasionWarning(width, height, now) {
@@ -3817,18 +3875,19 @@ function drawInvasionWarning(width, height, now) {
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
     const big = Math.round(Math.min(width * 0.07, height * 0.09))
+    const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
+    ctx.font = `bold ${big}px Oswald, sans-serif`
     // Andres: el cartel DEMO de arriba no tiene que tapar el aviso: la franja va siempre debajo del cartel
-    const y = Math.max(height * 0.26, topBadgeBottom(height) + big * 0.8 + Math.max(8, big * 0.3))
+    // (y del minimapa o la tira de equipo si el texto les pasa por debajo)
+    const y = Math.max(height * 0.26, topClear(width, height, ctx.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
     ctx.globalAlpha = 0.55 + 0.45 * beat
     ctx.fillStyle = 'rgba(0, 0, 0, .55)'
     ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
-    ctx.font = `bold ${big}px Oswald, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineWidth = Math.max(2, big * 0.08)
     ctx.strokeStyle = '#2a0006'
     ctx.fillStyle = '#ff3b30'
-    const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
     ctx.strokeText(text, width / 2, y)
     ctx.fillText(text, width / 2, y)
     ctx.restore()
@@ -4175,10 +4234,11 @@ function castUltimate(c, now) {
     return true
 }
 
-/** Tecla Shift o botón 🌀: rodada hacia donde mirás, inmune al daño mientras dura (no en la demo). */
+/** Tecla Shift o botón 🌀: rodada hacia donde mirás, inmune al daño mientras dura. En la demo automática
+ *  rueda solo, y también si tocás 🌀, igual que ⚡ tira la ultimate (Andres: que esté el botón). */
 function roll() {
     const p = state.player
-    if ((state.demo && !state.demo.manual) || !p || p.dead || !inArena() || state.choice || state.options) return
+    if (!p || p.dead || !inArena() || state.choice || state.options) return
     const now = clock()
     if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
     if (hasDash(p)) {
@@ -4422,7 +4482,7 @@ try {
 function drawDamageNumbers({ world, camX, camY, time }) {
     state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
     if (!state.floaters.length || !damageFont.ready) return
-    const base = Math.max(12, world * 0.02) // Oswald es angosta y alta; un 23% más chicos que antes, para que no tapen la horda
+    const base = Math.max(10, world * 0.0166) // Oswald es angosta y alta; un 17% más chicos que antes (Andres: "solo un poco"), el excelente sigue más grande
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
@@ -4449,7 +4509,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
         }
         ctx.fillText(text, x, y)
         if (f.excellent) { // cartelito chico arriba del número
-            const small = Math.max(9, Math.round(size * 0.42))
+            const small = Math.max(8, Math.round(size * 0.42))
             ctx.font = `700 ${small}px ${DAMAGE_FONT}`
             ctx.lineWidth = Math.max(2, small * 0.25)
             ctx.strokeText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
@@ -4726,6 +4786,7 @@ function draw() {
     drawBlind(view)
     drawDamageNumbers(view)
     drawMinimap(view)
+    placeTopBadge(view.time)
     drawBossBar()
     drawMapIntro()
     // quita del DOM a los campeones que ya no están en el mapa

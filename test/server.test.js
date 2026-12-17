@@ -806,7 +806,7 @@ test('the sword swing plays a real sword strike, the light bolt keeps the shield
     assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [84 * 8, 78 * 8 * 8], `${f}: 8 animations x 8 directions`);
   }
   assert.match(fs.readFileSync(path.join(__dirname, '../scripts/build-champions.py'), 'utf8'), /\('melee', 'Melee2'\)/);
-  assert.match(js, /const MINIMAP = \{ css: 176, maxFrac: 0\.3/);
+  assert.match(js, /const MINIMAP = \{ css: 240, maxFrac: 0\.34/);
 });
 
 test('trial: the wings turn with the knight (narrower and toward the back in profile), easy to switch off', () => {
@@ -833,7 +833,7 @@ test('a playable demo: the same demo as the automatic one, but you control the k
   assert.match(js, /const demo = mode === 'demo' \|\| mode === 'demoplay'/, 'same setup as the demo');
   assert.match(js, /manual: mode === 'demoplay'/);
   assert.match(js, /if \(state\.demo && !state\.demo\.manual\) \{\n\s*demoThink\(now\)/, 'no autopilot when you play');
-  assert.match(js, /\(state\.demo && !state\.demo\.manual\) \|\| !p \|\| p\.dead/, 'you can roll / dash');
+  assert.match(js, /function roll\(\) \{[\s\S]{0,80}?if \(!p \|\| p\.dead/, 'you can roll / dash, also with 🌀 in the automatic demo');
   I18n.set('en');
   assert.equal(I18n.t('mode.demoplay.name'), 'Playable demo');
   I18n.set('es');
@@ -1140,8 +1140,16 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /const lookStage = \(level\) => \(state\.demo \? INV\.armor\[INV\.armor\.length - 1\]\.stage :/, 'demo always wears the best armor (Andres)');
   assert.match(CLIENT, /el\.hidden = !\(afkOn\(\) \|\| demo\)/, 'DEMO banner on top during the demo (Andres)');
   assert.match(CLIENT, /big\.textContent = 'DEMO'/);
-  assert.match(CLIENT, /topBadgeBottom\(height\) \+ big \* 0\.8/, 'the DEMO banner never covers the titan warning (Andres)');
-  assert.match(CLIENT, /topBadgeBottom\(height\) \+ label \+ 10 \* dpr/, 'nor the titans health bar (Andres)');
+  assert.match(CLIENT, /topClear\(width, height, ctx\.measureText\(text\)\.width \/ 2 \+ big \* 0\.3\) \+ big \* 0\.8/, 'the DEMO banner, minimap and gear strip never cover the titan warning (Andres)');
+  assert.match(CLIENT, /topClear\(width, height, w \/ 2 \+ 3\) \+ label \+ 10 \* dpr/, 'nor the titans health bar (Andres)');
+  assert.match(CLIENT, /const MINIMAP = \{ css: 240, maxFrac: 0\.34, maxH: 0\.4, margin: 8 \}/, 'bigger minimap (Andres)');
+  assert.match(CLIENT, /const base = Math\.max\(10, world \* 0\.0166\)/, 'damage numbers a bit smaller (Andres)');
+  assert.match(CLIENT, /placeTopBadge\(view\.time\)/, 'the DEMO banner moves down if the gear strip or minimap sit above it');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(css, /\.gear-slot \{[^}]*width: 30px;\s*height: 30px;\s*font-size: 18px;/, 'bigger gear strip (Andres)');
+  assert.match(css, /max-width: calc\(100% - var\(--mm, 0px\) - 28px\)/, 'gear strip stays left of the minimap');
+  assert.match(css, /\.dpad-btn\.dpad-roll \{\s*grid-column: 1;\s*grid-row: 1;/, 'roll button top left of the d-pad (Andres)');
+  assert.doesNotMatch(css, /body\.is-demo \.dpad-roll/, 'roll button shows in the demo too');
   assert.match(CLIENT, /const ULT_SPIRAL = \{ w: 2\.4, out: 0\.8, trailS: 0\.22 \}/, 'maxed ultimate spirals out (Andres)');
   assert.match(CLIENT, /const ultMaxed = \(c\) => Boolean\(state\.demo \|\| gearLv\(c, 'helmet'\) >= GEAR_MAX\)/);
   assert.match(CLIENT, /sound\?\.ultSpin\(\)/, 'with its own spin sound');

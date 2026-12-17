@@ -440,7 +440,7 @@ button:focus-visible {
 
 .dpad {
     display: grid;
-    grid-template-columns: repeat(4, 64px);
+    grid-template-columns: repeat(3, 64px);
     grid-template-rows: repeat(2, 64px);
     gap: 8px;
     user-select: none;
@@ -890,7 +890,7 @@ body.in-game #see-map {
     right: 10px;
     bottom: 10px;
     z-index: 3;
-    grid-template-columns: repeat(4, 34px);
+    grid-template-columns: repeat(3, 34px);
     grid-template-rows: repeat(2, 34px);
     gap: 4px;
     opacity: 0.6;
@@ -931,10 +931,11 @@ body.in-game #see-map {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 3px;
-    max-width: calc(100% - 16px);
-    padding: 4px 6px;
-    font-size: 13px;
+    gap: 5px;
+    /* no se mete debajo del minimapa (--mm lo pone el juego con su ancho) */
+    max-width: calc(100% - var(--mm, 0px) - 28px);
+    padding: 5px 7px 7px;
+    font-size: 18px;
     line-height: 1;
     background: rgba(13, 3, 6, 0.62);
     border: 2px solid #000;
@@ -950,9 +951,10 @@ body.in-game #see-map {
 .gear-slot {
     display: inline-grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
-    font-size: 12px;
+    /* más grande y legible (Andres) */
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
     background: rgba(255, 216, 107, 0.25);
     border: 1px solid rgba(255, 216, 107, 0.9);
 }
@@ -965,11 +967,11 @@ body.in-game #see-map {
 .gear-slot { position: relative; }
 .gear-slot b {
     position: absolute;
-    right: -3px;
-    bottom: -4px;
-    font-size: 8px;
+    right: -4px;
+    bottom: -5px;
+    font-size: 11px;
     line-height: 1;
-    padding: 1px 2px;
+    padding: 1px 3px;
     color: #22090f;
     background: #ffd86b;
     border-radius: 2px;
@@ -1089,19 +1091,15 @@ body.in-game #see-map {
     .gear-icon { font-size: 24px; }
 }
 
-body.is-demo .dpad-roll {
-    visibility: hidden;
-}
-body.is-demo.is-demo-play .dpad-roll { visibility: visible; } /* en la demo jugable rodás vos */
 /* demo jugable secreta: cada toque la sacude un poco; al abrirse se ilumina */
 @keyframes secret-shake { 0%, 100% { translate: 0 } 25% { translate: -2px 0 } 75% { translate: 2px 0 } }
 .mode-card.secret-tap { animation: secret-shake 0.15s; }
 .mode-card.is-locked.secret-open { opacity: 1; filter: none; border-color: var(--gold); box-shadow: 0 0 30px rgba(255, 196, 77, 0.55); }
 
-/* botón de rodada: se llena de abajo hacia arriba mientras se recarga */
+/* botón de rodada: arriba a la izquierda de la cruceta, en el hueco junto a ▲ (Andres); se llena de abajo hacia arriba mientras se recarga */
 .dpad-btn.dpad-roll {
-    grid-column: 4;
-    grid-row: 2;
+    grid-column: 1;
+    grid-row: 1;
 }
 
 .map-wrap .dpad-btn.dpad-roll {
@@ -1278,7 +1276,7 @@ body.in-game .map-bar { padding-right: 40px; }
 }
 body.is-demo .match-hud { display: none; }
 /* el equipo (arriba a la izquierda) no se mete debajo del reloj */
-body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
+body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(--mm, 0px) - 28px)); }
 .match-end { z-index: 6; }
 .match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
 .match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
@@ -1332,9 +1330,9 @@ body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
 .exc-badge {
     display: inline-grid;
     place-items: center;
-    height: 20px;
-    padding: 0 5px;
-    font-size: 9px;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
     color: #6ff2f6;
     background: rgba(6, 12, 20, 0.6);
     border: 1px solid rgba(70, 224, 230, 0.85);
@@ -1343,6 +1341,13 @@ body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
 .exc-badge.is-empty {
     opacity: 0.55;
     border-style: dashed;
+}
+/* pantallas chicas: un poco más compacta para no llenar media pantalla */
+@media (max-width: 600px), (max-height: 480px) {
+    .gear-bar { gap: 4px; padding: 4px 5px 6px; }
+    .gear-slot { width: 24px; height: 24px; font-size: 14px; }
+    .gear-slot b { font-size: 9px; }
+    .exc-badge { height: 24px; font-size: 10px; padding: 0 6px; }
 }
 
 /* ---------- Volumen: música y efectos por separado (menú y opciones de la partida) ---------- */
