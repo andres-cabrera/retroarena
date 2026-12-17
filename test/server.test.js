@@ -355,3 +355,17 @@ test('demo mode: the knight plays by itself against practice dummies', () => {
   assert.match(CLIENT, /maxLevel: 10,/, 'the demo tops out at level 10');
   assert.match(CLIENT, /wingsFrom: 5,/, 'wings show from level 5 in the demo');
 });
+
+test('play and demo share the practice rules, with an XP bar and a frame in the arena colors', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /id="xp-bar"/);
+  assert.match(CLIENT, /function practiceRules/);
+  assert.match(CLIENT, /function updateXpBar/);
+  assert.match(CLIENT, /function paintFrame/);
+  assert.match(CLIENT, /wrap\.dataset\.arena = state\.mapId/);
+  for (const id of ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']) {
+    assert.match(css, new RegExp(`\\.map-wrap\\[data-arena='${id}'\\]`), `${id} frame colors`);
+  }
+  assert.match(css, /\.map-wrap \{[^}]*transition:/, 'the frame changes color with a transition');
+});

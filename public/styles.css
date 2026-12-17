@@ -202,10 +202,55 @@ button:focus-visible {
     width: max-content;
     max-width: calc(100vw - 24px);
     flex-shrink: 0;
-    border-radius: var(--radius);
-    border: 3px solid var(--gold);
-    box-shadow: 0 0 0 4px var(--red-dark), 0 0 40px rgba(232, 67, 58, 0.35), var(--shadow);
+    /* marco pixel art: toma los colores del elemento de la arena (data-arena, lo pone setArena/changeMap) */
+    --frame-hi: #f3e7c4;
+    --frame: #c9a45a;
+    --frame-lo: #5a3b1c;
+    --frame-glow: 236, 226, 200;
+    border-radius: 4px;
+    border: 4px solid var(--frame);
+    /* escalones duros, sin desenfoque: negro, tono oscuro, negro; y un brillo suave del elemento */
+    box-shadow:
+        0 0 0 2px #000,
+        0 0 0 5px var(--frame-lo),
+        0 0 0 7px #000,
+        0 0 36px 4px rgba(var(--frame-glow), 0.35),
+        var(--shadow);
+    transition: border-color 0.8s steps(8), box-shadow 0.8s steps(8);
     overflow: hidden;
+}
+
+.map-wrap[data-arena='FIRE'] { --frame-hi: #ffd27a; --frame: #ff7a28; --frame-lo: #7a1a0c; --frame-glow: 255, 120, 40; }
+.map-wrap[data-arena='WATER'] { --frame-hi: #bfe8ff; --frame: #4aa8ff; --frame-lo: #123a78; --frame-glow: 90, 180, 255; }
+.map-wrap[data-arena='NATURE'] { --frame-hi: #c8f59a; --frame: #5fc94a; --frame-lo: #1d5a1e; --frame-glow: 110, 220, 90; }
+.map-wrap[data-arena='LIGHTNING'] { --frame-hi: #fff6a8; --frame: #ffd93a; --frame-lo: #6b5410; --frame-glow: 255, 228, 80; }
+.map-wrap[data-arena='SHADOW'] { --frame-hi: #dcb8ff; --frame: #9b5cff; --frame-lo: #2e1056; --frame-glow: 178, 107, 255; }
+
+/* bisel interior (luz arriba a la izquierda, sombra abajo a la derecha) y remaches en las esquinas */
+.map-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    box-shadow: inset 3px 3px 0 var(--frame-hi), inset -3px -3px 0 var(--frame-lo);
+    transition: box-shadow 0.8s steps(8);
+    background:
+        linear-gradient(var(--frame-hi), var(--frame-hi)) 3px 3px / 6px 6px no-repeat,
+        linear-gradient(var(--frame-hi), var(--frame-hi)) calc(100% - 3px) 3px / 6px 6px no-repeat,
+        linear-gradient(var(--frame-hi), var(--frame-hi)) 3px calc(100% - 3px) / 6px 6px no-repeat,
+        linear-gradient(var(--frame-hi), var(--frame-hi)) calc(100% - 3px) calc(100% - 3px) / 6px 6px no-repeat;
+    opacity: 0.9;
+}
+
+/* destello corto cuando cambia la arena */
+.map-wrap.frame-flash {
+    animation: frame-flash 0.9s steps(6);
+}
+
+@keyframes frame-flash {
+    0%, 100% { filter: none; }
+    30% { filter: brightness(1.6) saturate(1.3); }
 }
 
 #map {
@@ -713,6 +758,48 @@ body.in-game #see-map {
     flex-shrink: 0;
     padding: 7px 10px;
     font-size: 8px;
+}
+
+/* Barra de experiencia debajo del mapa */
+.xp-bar {
+    position: relative;
+    width: 100%;
+    max-width: calc(100vw - 24px);
+    height: 16px;
+    flex-shrink: 0;
+    padding: 2px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 2px solid rgba(var(--xp-rgb, 255, 196, 77), 0.5);
+    border-radius: 6px;
+    box-shadow: 0 0 10px rgba(var(--xp-rgb, 255, 196, 77), 0.25);
+    transition: border-color 0.6s ease, box-shadow 0.6s ease;
+    overflow: hidden;
+}
+
+.xp-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    background-color: rgb(var(--xp-rgb, 255, 196, 77));
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.2));
+    box-shadow: 0 0 8px rgba(var(--xp-rgb, 255, 196, 77), 0.7);
+    transition: width 0.3s ease-out, background-color 0.6s ease, box-shadow 0.6s ease;
+}
+
+.xp-bar.is-max .xp-fill {
+    animation: ult-ready 0.8s ease-in-out infinite alternate;
+}
+
+.xp-text {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 7px;
+    line-height: 1;
+    color: var(--text);
+    white-space: nowrap;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000;
 }
 
 #see-map .hint {

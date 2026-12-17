@@ -54,9 +54,9 @@ const sheetOf = (stage) => `./assets/champions/knight-${stage}.png`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
-const lookStage = (level) => (state.demo ? DEMO.armor.filter((from) => level >= from).length : stageFor(level))
+const lookStage = (level) => (state.practice ? DEMO.armor.filter((from) => level >= from).length : stageFor(level))
 const lookWings = (level) => {
-    if (!state.demo) return wingSize(level)
+    if (!state.practice) return wingSize(level)
     if (level < DEMO.wingsFrom) return 0
     const k = Math.min(1, (level - DEMO.wingsFrom) / (DEMO.maxLevel - DEMO.wingsFrom))
     return 1 + k * (wingSize(Combat.MAX_LEVEL) - 1) // de alas chicas en el 5 a las del nivel 40 en el 10
@@ -83,6 +83,9 @@ const dom = {
     leaveButton: $('leave-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
+    xpBar: $('xp-bar'),
+    xpFill: $('xp-fill'),
+    xpText: $('xp-text'),
 }
 const ctx = dom.canvas.getContext('2d')
 
@@ -568,10 +571,12 @@ class Champion {
 function startGame(mode = 'single') {
     setArena('NEUTRAL')
     const demo = mode === 'demo'
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : testLevel() })
+    // Play y Demo usan las mismas reglas: muñecos de práctica, arena que rota y un nivel cada 2 eliminaciones hasta el 10
+    state.practice = { arenaAt: null, maxedAt: null }
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : Math.min(testLevel(), DEMO.maxLevel) })
     state.enemies = []
     state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
-    if (demo) for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
+    for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
     state.projectiles = []
     state.kills = 0
     const now = performance.now()
@@ -639,7 +644,7 @@ function updateCombat(now, dt) {
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
-            if (killer === state.player && state.demo) {
+            if (killer === state.player && state.practice) {
                 state.kills++
                 if (killer.level < DEMO.maxLevel && state.kills % DEMO.killsPerLevel === 0) setPlayerLevel(killer.level + 1, demoStageText(killer.level + 1))
             } else if (killer === state.player) {
@@ -654,7 +659,7 @@ function updateCombat(now, dt) {
         }
     }
     // la arena sigue al campeón de nivel más alto (si hay empate en el nivel más alto, queda la actual)
-    if (state.demo) return // en la demo la arena va rotando sola (ver demoThink)
+    if (state.practice) return // la arena va rotando sola (ver practiceRules)
     const next = Combat.pickMap(all, state.mapId)
     if (next !== state.mapId) changeMap(next, now, all)
 }
@@ -771,20 +776,6 @@ function demoBlocked(now) {
 function demoThink(now) {
     const p = state.player
     const ai = state.demo
-    if (p.level >= DEMO.maxLevel) {
-        ai.maxedAt ??= now
-        if (now - ai.maxedAt > DEMO.holdMaxMs) {
-            ai.maxedAt = null
-            setPlayerLevel(1, 'The demo starts over')
-        }
-    }
-    // la arena cambia sola cada DEMO.arenaMs, con la misma animación que en el juego
-    ai.arenaAt ??= now + DEMO.arenaMs
-    if (now >= ai.arenaAt) {
-        ai.arenaAt = now + DEMO.arenaMs
-        const next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
-        changeMap(next, now, [p, ...state.enemies])
-    }
     const alive = state.enemies.filter((d) => !d.dead)
     // vigía: si en 1,5 s casi no se movió, cambia de muñeco; si sigue trabado, reaparece en otro lado
     if (now >= ai.checkAt) {
@@ -831,10 +822,44 @@ function demoThink(now) {
     p.vy = (vy / len) * SPEED * 0.9
 }
 
+/** Reglas de práctica (Play y Demo): la arena rota sola y, al rato de llegar al nivel máximo, vuelve al 1. */
+function practiceRules(now) {
+    const r = state.practice
+    const p = state.player
+    if (!r || !p) return
+    if (p.level >= DEMO.maxLevel) {
+        r.maxedAt ??= now
+        if (now - r.maxedAt > DEMO.holdMaxMs) {
+            r.maxedAt = null
+            setPlayerLevel(1, state.demo ? 'The demo starts over' : 'Back to level 1')
+        }
+    } else {
+        r.maxedAt = null
+    }
+    r.arenaAt ??= now + DEMO.arenaMs
+    if (now >= r.arenaAt) {
+        r.arenaAt = now + DEMO.arenaMs
+        const next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
+        changeMap(next, now, [p, ...state.enemies])
+    }
+}
+
 /** Pone una arena sin animación (al empezar una partida). */
 function setArena(mapId) {
     state.mapId = Terrain.setMap(mapId)
     state.mapTransition = null
+    paintFrame(false)
+}
+
+/** El marco del mapa toma los colores del elemento de la arena (CSS: .map-wrap[data-arena]). */
+function paintFrame(flash) {
+    const wrap = document.querySelector('.map-wrap')
+    if (!wrap) return
+    wrap.dataset.arena = state.mapId
+    if (!flash) return
+    wrap.classList.remove('frame-flash')
+    void wrap.offsetWidth // reinicia la animación
+    wrap.classList.add('frame-flash')
 }
 
 /**
@@ -846,6 +871,7 @@ function changeMap(mapId, now, champs) {
     const from = state.mapId
     state.mapId = Terrain.setMap(mapId)
     state.mapTransition = { from, to: mapId, at: now }
+    paintFrame(true)
     for (const c of champs) {
         if (!c || Terrain.canStand(c.x, c.y, c.size)) continue
         const spot = Terrain.nearestSpot(c.x, c.y, c.size)
@@ -853,7 +879,7 @@ function changeMap(mapId, now, champs) {
         c.y = spot.y
     }
     const { icon, label } = ARENAS[mapId]
-    if (state.demo) return showMapMessage(`${icon} ${label} arena`, 3000)
+    if (state.practice) return showMapMessage(`${icon} ${label} arena`, 3000)
     if (mapId === 'NEUTRAL') return showMapMessage(`${icon} Neutral arena: no bonus for anyone.`, 4000)
     const mine = state.player?.element === mapId ? ' Your champion is boosted!' : ''
     showMapMessage(`${icon} ${label} arena! ${label} champions: +10% damage, faster ultimate.${mine}`, 4000)
@@ -940,6 +966,7 @@ function gameLoop(now) {
     state.lastFrame = now
 
     const p = state.player
+    practiceRules(now)
     if (state.demo) {
         demoThink(now)
     } else {
@@ -962,7 +989,28 @@ function gameLoop(now) {
     draw()
     updateMapStatus()
     updateUltimateButton(now)
+    updateXpBar()
     state.rafId = requestAnimationFrame(gameLoop)
+}
+
+// Barra de experiencia abajo del mapa: un nivel cada DEMO.killsPerLevel eliminaciones; llena en el nivel máximo
+function updateXpBar() {
+    const p = state.player
+    if (!p || !dom.xpBar) return
+    const per = DEMO.killsPerLevel
+    const max = p.level >= DEMO.maxLevel
+    // la barra toma el color del elemento de la arena activa
+    const rgb = ArenaArt.ACCENT[state.mapId] || '255, 196, 77'
+    if (dom.xpBar.style.getPropertyValue('--xp-rgb') !== rgb) dom.xpBar.style.setProperty('--xp-rgb', rgb)
+    const got = max ? per : state.kills % per
+    const pct = Math.round((got / per) * 100)
+    const text = max ? `Lv ${p.level} · XP MAX` : `Lv ${p.level} · XP ${got}/${per} · next Lv ${p.level + 1}`
+    if (dom.xpText.textContent !== text) {
+        dom.xpText.textContent = text
+        dom.xpFill.style.width = `${pct}%`
+        dom.xpBar.setAttribute('aria-valuenow', String(pct))
+        dom.xpBar.classList.toggle('is-max', max)
+    }
 }
 
 // Botón ⚡ (para el celular): se ve cargando y se ilumina cuando está listo
@@ -1260,7 +1308,7 @@ function setupControls() {
 // ================= 4. NIVELES =================
 // Por ahora no hay enemigos para subir de nivel: en la arena, los botones − y + de la barra de arriba
 // (o ?level=30 en la dirección) saltan entre las etapas de la armadura para probarlas.
-const LEVEL_STEPS = [1, ...ARMOR_STAGES.slice(1), Combat.MAX_LEVEL]
+const LEVEL_STEPS = [...DEMO.armor, DEMO.maxLevel]
 function testLevel() {
     const n = Number(new URLSearchParams(location.search).get('level'))
     return Number.isFinite(n) && n >= 1 ? Combat.clampLevel(Math.floor(n)) : 1
@@ -1270,7 +1318,7 @@ function stepLevel(delta) {
     if (!p) return
     const next = delta > 0 ? LEVEL_STEPS.find((l) => l > p.level) : [...LEVEL_STEPS].reverse().find((l) => l < p.level)
     if (!next) return
-    setPlayerLevel(next, ['Original armor', 'Polished steel armor', 'White and gold armor, wings!', 'Golden armor, full wings!'][stageFor(next) - 1])
+    setPlayerLevel(next, next === 1 ? 'Original armor' : demoStageText(next))
 }
 
 function setPlayerLevel(level, reason) {

@@ -9,11 +9,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797469725" />
-    <script src="./terrain.js?v=1797469725" defer></script>
-    <script src="./arena-art.js?v=1797469725" defer></script>
-    <script src="./combat.js?v=1797469725" defer></script>
-    <script src="./retro-arena.js?v=1797469725" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797473598" />
+    <script src="./terrain.js?v=1797473598" defer></script>
+    <script src="./arena-art.js?v=1797473598" defer></script>
+    <script src="./combat.js?v=1797473598" defer></script>
+    <script src="./retro-arena.js?v=1797473598" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -30,7 +30,7 @@
                 <button class="mode-card" data-mode="single" type="button">
                     <span class="mode-icon" aria-hidden="true">⚔️</span>
                     <span class="mode-name">Play</span>
-                    <span class="mode-desc">Explore the arena with your knight</span>
+                    <span class="mode-desc">Fight practice dummies with your knight</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
                     <span class="mode-icon" aria-hidden="true">🤖</span>
@@ -65,6 +65,11 @@
                     <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
                     <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
                 </div>
+            </div>
+            <!-- barra de experiencia: cuánto falta para el próximo nivel -->
+            <div id="xp-bar" class="xp-bar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="xp-fill" class="xp-fill"></div>
+                <span id="xp-text" class="xp-text"></span>
             </div>
             <p class="hint">Arrows / WASD or the buttons on the map to move · <kbd>Space</kbd> or ⚡ for your ultimate when its bar is full</p>
         </section>
