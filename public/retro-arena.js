@@ -1446,7 +1446,7 @@ function swordRules(p, now) {
  * espalda justo cuando sale la estocada. Estocada y ráfagas cortan una vez a cada enemigo por donde pasan, con
  * STAB.power del daño del tajo; la estocada es más corta que el alcance de las ráfagas.
  */
-const STAB = { ms: 460, meet: 0.55, spread: 1.5, len: 4.2, stab: 1.6, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
+const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, stab: 1.6, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
 const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
 const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
 function stabRays(p, angle) {
@@ -3452,6 +3452,10 @@ function darkCopyRules(now, elapsed) {
         showMapMessage(L('🌑 Something dark is following you…', '🌑 Algo oscuro te sigue los pasos…'), DARK.warnMs)
     }
     if (!m.darkWarnAt) return
+    if (!m.darkVoiced && now - m.darkWarnAt >= DEMO.invasion.voiceMs) {
+        m.darkVoiced = true
+        sound?.titan?.('voice') // la misma voz del Titán (Andrés) en el aviso de la copia oscura
+    }
     if (elapsed < DARK.atMs) {
         const k = clamp((now - m.darkWarnAt) / DARK.warnMs, 0, 1)
         if (!state.quake || now - state.quake.at > state.quake.ms) state.quake = { at: now, ms: 260, px: Math.round(1 + 4 * k) }

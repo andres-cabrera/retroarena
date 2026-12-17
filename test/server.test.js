@@ -1105,6 +1105,7 @@ test('demo: invasión de titanes con aviso, solo en la Demo automática', () => 
   assert.match(audio, /titanVoice: \{ src: \['titan-voice\.mp3'\]/, 'the titan voice file');
   assert.match(CLIENT, /now - inv\.warnAt >= cfg\.voiceMs\) \{\s*inv\.voiced = true\s*sound\?\.titan\?\.\('voice'\)/, 'the voice comes in over the drums, once per warning');
   assert.match(CLIENT, /inv\.warnAt = now\s*inv\.voiced = false/, 'every warning has its voice');
+  assert.match(CLIENT, /now - m\.darkWarnAt >= DEMO\.invasion\.voiceMs\) \{\s*m\.darkVoiced = true\s*sound\?\.titan\?\.\('voice'\)/, 'the dark copy warning has the voice too');
   assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /Voz del Titán:\*\* la voz .* es de Andrés Cabrera/, 'credited');
 });
 
@@ -1282,7 +1283,7 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
   assert.match(CLIENT, /const power = MELEE\.power \* slow \* powerOf\(p, now, 'sword'\)/, 'slower swings hit harder: same damage per second');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
   assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
-  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 1\.5, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
   assert.match(CLIENT, /const stabMax = \(p\) => state\.demo \|\| gearLv\(p, 'weapon'\) >= GEAR_MAX/, 'electric gusts only at max sword or in the demo');
   assert.match(CLIENT, /if \(stabMax\(p\)\) \{/);
   assert.doesNotMatch(CLIENT, /drawBackFlash/, 'no more arc behind the knight');
