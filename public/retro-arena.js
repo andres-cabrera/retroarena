@@ -416,7 +416,8 @@ const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk2`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
-const lookStage = (level) => (state.practice ? (state.waves && !state.demo ? equippedArmor().stage : DEMO.armor.filter((from) => level >= from).length) : stageFor(level))
+// Andres: la Demo automática usa siempre la mejor armadura (Armadura del Sol Carmesí), sin importar el nivel ni el Inventario
+const lookStage = (level) => (state.demo ? INV.armor[INV.armor.length - 1].stage : state.practice ? (state.waves ? equippedArmor().stage : DEMO.armor.filter((from) => level >= from).length) : stageFor(level))
 const lookWings = (level) => {
     if (!state.practice) return wingSize(level)
     if (!state.demo) return wingsOn() ? lookWingsMax() : 0 // Play: solo con las Wings of Paladin del Inventario
