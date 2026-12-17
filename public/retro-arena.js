@@ -21,7 +21,7 @@ const ENABLE_DEMO_PLAY = false // demo jugable (se abría con 10 toques)
 // ancha y baja (1920 con las pestañas del navegador) mandaba el ancho y se acercaba. Andres: que se vea como en
 // pantalla completa a 1920 × 1080, que queda igual que antes. Con la vista más ancha se ve más mapa a los costados,
 // y las ratas nacen más lejos en la misma proporción (spawnK), así siguen saliendo fuera de la pantalla.
-const VIEW = { byH: 2.23, refHalfW: 0.52 }
+const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.95 } // 1920x1080 en pantalla completa: canvas 1890x974 (1,94)
 const worldScale = (w, h, wrap = Terrain.wraps()) => {
     if (wrap) return Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * VIEW.byH, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM)
     const base = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM
@@ -73,7 +73,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.19'
+const GAME_VERSION = '0.20'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -4626,8 +4626,12 @@ function resizeCanvas() {
         for (let el = wrap.nextElementSibling; el; el = el.nextElementSibling) if (!el.hidden) below += el.offsetHeight + 6
         free = window.innerHeight - wrap.getBoundingClientRect().top - below - 12 - 6 // 6: bordes del mapa
     }
-    dom.canvas.width = Math.max(240, Math.floor(window.innerWidth - 30))
     dom.canvas.height = Math.max(200, Math.floor(free))
+    // en la compu el mapa no pasa de la proporción de 1920x1080 en pantalla completa (VIEW.maxAspect): en una ventana
+    // más baja (Chrome con pestañas) el mapa queda más angosto y centrado, con el mismo encuadre que en pantalla completa
+    const wide = Math.floor(window.innerWidth - 30)
+    const touch = Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+    dom.canvas.width = Math.max(240, touch ? wide : Math.min(wide, Math.round(dom.canvas.height * VIEW.maxAspect)))
     state.world = worldScale(dom.canvas.width, dom.canvas.height)
 }
 
