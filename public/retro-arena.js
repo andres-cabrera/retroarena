@@ -202,65 +202,147 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
     ctx.restore()
 }
 
-/**
- * Alas propias del caballero, oscuras y puntiagudas: plumas como hojas afiladas con un filo que brilla.
- * Se dibujan con formas al vuelo, detrás del sprite. c: contexto; (cx, sy): hombros; d: tamaño del personaje;
- * size: wingSize(nivel); t: segundos (para el aleteo).
- */
-function drawWings(c, cx, sy, d, size, t) {
-    if (!size) return
-    const L = d * 0.62 * size // largo del ala
-    const flap = Math.sin(t * 2.1) * 0.07
-    const glow = 0.55 + 0.25 * Math.sin(t * 3.3)
+// Las alas se dibujan en pixel art, con el mismo tamaño de píxel que la hoja del caballero
+// (un cuadro de 78 px de alto mide 1,35 d): se arman en una grilla chica y se agrandan sin suavizar.
+// Cada cuadro del aleteo (8 pasos) queda guardado, así no se recalcula en cada frame.
+const WING_UNIT = 78 / 1.35 // d medido en píxeles del sprite
+const WING_STEPS = 8
+const WING_FILL = [[14, 8, 18], [26, 13, 32], [40, 19, 44], [58, 24, 52], [78, 30, 58]]
+const wingCache = new Map()
+
+function wingSprite(size, step) {
+    const key = `${size.toFixed(2)}|${step}`
+    if (wingCache.has(key)) return wingCache.get(key)
+    if (wingCache.size > 64) wingCache.clear()
+    const d = WING_UNIT
+    const L = d * 0.62 * size
+    const flap = Math.sin((step / WING_STEPS) * Math.PI * 2) * 0.07
+    const bright = step % 4 < 2 // el borde late suave entre dos rojos
+    const curve = (p0, p1, p2, out) => {
+        for (let i = 0; i <= 10; i++) {
+            const t = i / 10
+            const u = 1 - t
+            out.push([u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]])
+        }
+    }
+    const feathers = [] // { pts, root, tip }, de arriba (cerca del hombro) hacia abajo
+    const bones = []
     for (const side of [-1, 1]) {
-        c.save()
-        c.translate(cx + side * d * 0.06, sy)
-        c.scale(side, 1)
-        c.rotate(-flap)
-        // hueso del ala: del hombro sube hacia afuera hasta la muñeca, que termina en una púa
+        const cos = Math.cos(-flap)
+        const sin = Math.sin(-flap)
+        const T = ([x, y]) => [side * (d * 0.06 + x * cos - y * sin), x * sin + y * cos]
         const wx = Math.cos(-0.72) * L * 0.48
         const wy = Math.sin(-0.72) * L * 0.48
-        const feathers = 7
-        for (let i = feathers - 1; i >= 0; i--) {
-            const k = i / (feathers - 1) // 0 cerca del hombro, 1 en la muñeca
+        for (let i = 0; i < 7; i++) {
+            const k = i / 6 // 0 cerca del hombro, 1 en la muñeca
             const rx = wx * (0.15 + 0.85 * k)
             const ry = wy * (0.15 + 0.85 * k)
-            const ang = 0.55 - k * 1.55 + flap * (1 - k) // las de la muñeca apuntan arriba y afuera
+            const ang = 0.55 - k * 1.55 + flap * (1 - k)
             const len = L * (0.42 + 0.58 * k) * (i % 2 ? 0.9 : 1)
-            const half = len * 0.11
-            const tx = rx + Math.cos(ang) * len
-            const ty = ry + Math.sin(ang) * len
-            const nx = -Math.sin(ang)
-            const ny = Math.cos(ang)
-            const grad = c.createLinearGradient(rx, ry, tx, ty)
-            grad.addColorStop(0, 'rgba(14, 8, 18, 0.96)')
-            grad.addColorStop(0.7, 'rgba(38, 20, 44, 0.94)')
-            grad.addColorStop(1, 'rgba(70, 28, 52, 0.9)')
-            c.beginPath()
-            c.moveTo(rx + nx * half, ry + ny * half)
-            c.quadraticCurveTo(rx + Math.cos(ang) * len * 0.55 + nx * half * 1.4, ry + Math.sin(ang) * len * 0.55 + ny * half * 1.4, tx, ty)
-            c.quadraticCurveTo(rx + Math.cos(ang) * len * 0.5 - nx * half * 0.6, ry + Math.sin(ang) * len * 0.5 - ny * half * 0.6, rx - nx * half, ry - ny * half)
-            c.closePath()
-            c.fillStyle = grad
-            c.fill()
-            c.strokeStyle = `rgba(214, 48, 72, ${glow * 0.8})`
-            c.lineWidth = Math.max(1, d * 0.012)
-            c.stroke()
+            const half = Math.max(len * 0.11, 1.6)
+            const ca = Math.cos(ang)
+            const sa = Math.sin(ang)
+            const pts = []
+            curve([rx - sa * half, ry + ca * half], [rx + ca * len * 0.55 - sa * half * 1.4, ry + sa * len * 0.55 + ca * half * 1.4], [rx + ca * len, ry + sa * len], pts)
+            curve([rx + ca * len, ry + sa * len], [rx + ca * len * 0.5 + sa * half * 0.6, ry + sa * len * 0.5 - ca * half * 0.6], [rx + sa * half, ry - ca * half], pts)
+            feathers.push({ pts: pts.map(T), root: T([rx, ry]), tip: T([rx + ca * len, ry + sa * len]), order: i })
         }
-        // hueso y púa de la muñeca
-        c.beginPath()
-        c.moveTo(0, 0)
-        c.lineTo(wx, wy)
-        c.lineTo(wx + Math.cos(-1.25) * L * 0.34, wy + Math.sin(-1.25) * L * 0.34)
-        c.strokeStyle = 'rgba(20, 10, 24, 0.95)'
-        c.lineWidth = Math.max(2, d * 0.04)
-        c.lineCap = 'round'
-        c.stroke()
-        c.strokeStyle = `rgba(255, 92, 92, ${glow * 0.6})`
-        c.lineWidth = Math.max(1, d * 0.01)
-        c.stroke()
-        c.restore()
+        bones.push([T([0, 0]), T([wx, wy]), T([wx + Math.cos(-1.25) * L * 0.34, wy + Math.sin(-1.25) * L * 0.34])])
     }
+    feathers.sort((a, b) => b.order - a.order) // las del hombro quedan arriba
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    for (const pt of [...feathers.flatMap((f) => f.pts), ...bones.flat()]) {
+        minX = Math.min(minX, pt[0]); minY = Math.min(minY, pt[1])
+        maxX = Math.max(maxX, pt[0]); maxY = Math.max(maxY, pt[1])
+    }
+    const ox = Math.floor(minX) - 2
+    const oy = Math.floor(minY) - 2
+    const w = Math.ceil(maxX) - ox + 3
+    const h = Math.ceil(maxY) - oy + 3
+    const inside = (pts, x, y) => {
+        let hit = false
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+            const [xi, yi] = pts[i]
+            const [xj, yj] = pts[j]
+            if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
+        }
+        return hit
+    }
+    // qué pluma (la de más arriba) cubre cada píxel
+    const label = new Int16Array(w * h).fill(-1)
+    for (const f of feathers) {
+        f.box = f.pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity])
+    }
+    for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+            const x = px + ox + 0.5
+            const y = py + oy + 0.5
+            for (let f = feathers.length - 1; f >= 0; f--) {
+                const [x0, y0, x1, y1] = feathers[f].box
+                if (x < x0 || x > x1 || y < y0 || y > y1) continue
+                if (inside(feathers[f].pts, x, y)) { label[py * w + px] = f; break }
+            }
+        }
+    }
+    const data = new Uint8ClampedArray(w * h * 4)
+    const put = (px, py, [r, g, b], a = 255) => {
+        if (px < 0 || py < 0 || px >= w || py >= h) return
+        const o = (py * w + px) * 4
+        data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = a
+    }
+    const edge = bright ? [226, 58, 80] : [184, 36, 60]
+    for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+            const f = label[py * w + px]
+            if (f < 0) continue
+            const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
+                const qx = px + dx
+                const qy = py + dy
+                return qx < 0 || qy < 0 || qx >= w || qy >= h ? -1 : label[qy * w + qx]
+            })
+            // contorno de afuera: rojo donde le da la luz (arriba), casi negro en el resto, como el sprite
+            if (n[3] === -1) { put(px, py, edge); continue }
+            if (n.includes(-1)) { put(px, py, [8, 3, 10]); continue }
+            if (n.some((m) => m !== f)) { put(px, py, [10, 4, 12]); continue } // separación entre plumas
+            const { root, tip } = feathers[f]
+            const vx = tip[0] - root[0]
+            const vy = tip[1] - root[1]
+            const along = ((px + ox + 0.5 - root[0]) * vx + (py + oy + 0.5 - root[1]) * vy) / (vx * vx + vy * vy)
+            put(px, py, WING_FILL[Math.max(0, Math.min(WING_FILL.length - 1, Math.floor(along * WING_FILL.length)))])
+        }
+    }
+    // hueso del ala y púa de la muñeca: 2 píxeles oscuros con una línea roja encima
+    const line = ([x0, y0], [x1, y1], fn) => {
+        const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))
+        for (let i = 0; i <= steps; i++) fn(Math.floor(x0 + ((x1 - x0) * i) / steps) - ox, Math.floor(y0 + ((y1 - y0) * i) / steps) - oy)
+    }
+    for (const [a, b, c] of bones) {
+        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => { put(x, y, [16, 8, 20]); put(x + 1, y, [16, 8, 20]); put(x, y + 1, [16, 8, 20]) })
+        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => put(x, y, bright ? [150, 40, 58] : [118, 30, 48]))
+    }
+    let canvas = null
+    if (typeof document !== 'undefined' && typeof ImageData !== 'undefined') {
+        canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        canvas.getContext('2d')?.putImageData?.(new ImageData(data, w, h), 0, 0)
+    }
+    const sprite = { canvas, ox, oy, w, h, data }
+    wingCache.set(key, sprite)
+    return sprite
+}
+
+/** Alas propias, oscuras y en punta, que salen por detrás de los hombros. sy: altura de los hombros. */
+function drawWings(c, cx, sy, d, size, t) {
+    if (!size) return
+    const step = Math.floor(t * 5) % WING_STEPS
+    const sprite = wingSprite(size, step)
+    if (!sprite.canvas) return
+    const px = d / WING_UNIT // tamaño en pantalla de un píxel del sprite
+    const smooth = c.imageSmoothingEnabled
+    c.imageSmoothingEnabled = false
+    c.drawImage(sprite.canvas, Math.round(cx + sprite.ox * px), Math.round(sy + sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
+    c.imageSmoothingEnabled = smooth
 }
 
 // Experiencia: eliminar a un rival da 2 puntos; un nivel cada 2 puntos (igual que el servidor)
