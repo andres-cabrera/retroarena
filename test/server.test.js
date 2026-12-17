@@ -985,7 +985,7 @@ test('alas: con la armadura de paladín quedan igual; con la clásica, carmesí 
   const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
   assert.match(src, /paladin: \{ fill: \[\[12, 12, 28\], \[20, 20, 46\], \[30, 28, 66\], \[42, 38, 90\], \[56, 48, 112\]\], edge: \[\[226, 150, 72\], \[176, 104, 46\]\]/, 'paladin wings unchanged');
   assert.match(src, /classic: \{ fill: \[\[28, 6, 10\]/);
-  assert.match(src, /const WING_COLORS = WING_PALETTES\[SKIN\] \|\| WING_PALETTES\.paladin/);
+  assert.match(src, /let WING_COLORS = WING_PALETTES\[SKIN\] \|\| WING_PALETTES\.paladin/);
 });
 
 test('sonido al morir: cada bicho el suyo, sintetizado, con límite de voces para las hordas', () => {
@@ -1071,4 +1071,19 @@ test('efectos en archivo: muertes, espada, golpes y el Titán, con más cuerpo y
   // sin los archivos: suena lo sintetizado, nada se rompe
   const off = await run(false);
   for (const fn of [() => off.S.swing(), () => off.S.slash(true), () => off.S.titan('wave'), () => off.S.death('mimic'), () => off.S.upgrade()]) assert.equal(off.hear(fn), '');
+});
+
+test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin recargar', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const svg = fs.readFileSync(path.join(__dirname, '../public/assets/icons/demo.svg'), 'utf8');
+  assert.match(html, /<img class="pix-icon" alt="" src="\.\/assets\/icons\/demo\.svg\?v=\d+">/);
+  assert.ok(!html.includes('🤖'));
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16"/);
+  assert.equal(I18n.t('mode.demo.desc'), 'Mirá al caballero jugar solo con sus stats al máximo');
+  // la cámara del fondo pasea, pero con "reducir movimiento" queda quieta
+  assert.match(CLIENT, /const drift = still \? null : driftAt\(now\)/);
+  // el botón de armadura cambia solo el caballero: no recarga la página
+  const btn = CLIENT.slice(CLIENT.indexOf("const knightBtn = $('knight-button')"), CLIENT.indexOf('dom.againButton?.addEventListener'));
+  assert.match(btn, /setKnightSkin\(/);
+  assert.ok(!btn.includes('location.reload'));
 });
