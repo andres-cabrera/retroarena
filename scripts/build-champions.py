@@ -85,7 +85,6 @@ def main():
                     sheet.paste(cell, (fi * w, (ai * 8 + d) * h))
         q = sheet.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
         q.save(os.path.join(OUT, f'{element}.png'), optimize=True)
-        # carta de selección: quieto, mirando al frente (fila S), sin achicar
         # tarjeta: cuadro quieto en diagonal abajo-derecha (fila 1), la vista de tres cuartos
         card = tint(sheets['idle'], color)[1 * CELL + CROP[1]:1 * CELL + CROP[3], CROP[0]:CROP[2]]
         Image.fromarray(card).save(os.path.join(OUT, f'{element}-card.png'), optimize=True)
