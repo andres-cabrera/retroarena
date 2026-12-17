@@ -761,7 +761,7 @@
         upgrade: { src: ['weapon-upgrade.mp3'], vol: 0.42 },
         equip: { src: ['weapon-equip.mp3'], vol: 0.4 },
         unsheath: { src: ['sword-unsheath.mp3'], vol: 0.38 },
-        gem: { src: ['gem.mp3'], vol: 0.3 }, // gema de experiencia: "coin_2" de la carpeta Retro del 400 Sounds Pack (CC0), recortado
+        gem: { src: ['gem.mp3'], vol: 0.12 }, // gema de experiencia: "coin_2" de la carpeta Retro del 400 Sounds Pack (CC0), recortado
     }
     const samples = {}
 
@@ -1026,10 +1026,10 @@
          * una suena un semitono más aguda (sube dos octavas y vuelve a empezar). Una por cuadro como mucho.
          */
         gem(n = 0) {
-            // la moneda del pack: cada una de la cadena un semitono más aguda (una octava y vuelve), una cada 60 ms como
-            // mucho y más bajita cuando vienen muchas juntas (imán), así no se vuelve ruido
-            return play('gem', 60, (t) => {
-                if (playSample('gem', t, { rate: Math.pow(2, (n % 12) / 12), vol: n > 6 ? 0.7 : 1 })) return
+            // la moneda del pack, bajita (Andres: molestaba): cada una de la cadena sube medio semitono (hasta media octava y
+            // vuelve), una cada 90 ms como mucho y más bajita cuando vienen muchas juntas (imán), así queda debajo del combate
+            return play('gem', 90, (t) => {
+                if (playSample('gem', t, { rate: Math.pow(2, (n % 12) / 24), vol: n > 4 ? 0.7 : 1 })) return
                 const f = 988 * Math.pow(2, (n % 24) / 12)
                 tone(sfxBus, { type: 'triangle', freq: f, at: t, dur: 0.07, vol: 0.075, attack: 0.002, filter: 9000 })
                 tone(sfxBus, { type: 'sine', freq: f * 2, at: t + 0.012, dur: 0.06, vol: 0.035, attack: 0.002 })

@@ -1514,6 +1514,6 @@ test('juntar gemas suena con coin_2 del 400 Sounds Pack (CC0), sin amontonarse',
   assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/sfx/gem.mp3')), 'el mp3 está');
   assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/sfx/coin_2.wav')), 'sin el .wav original');
   assert.match(PY, /'Retro\/coin_2\.wav': 'gem'/);
-  assert.match(AUDIO, /gem: \{ src: \['gem\.mp3'\], vol: 0\.3 \}/);
-  assert.match(AUDIO, /play\('gem', 60, \(t\) => \{\n\s*if \(playSample\('gem', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 12\)/, 'sube de tono con la cadena, una cada 60 ms');
+  assert.match(AUDIO, /gem: \{ src: \['gem\.mp3'\], vol: 0\.12 \}/);
+  assert.match(AUDIO, /play\('gem', 90, \(t\) => \{\n\s*if \(playSample\('gem', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 24\)/, 'sube de tono con la cadena, una cada 90 ms');
 });
