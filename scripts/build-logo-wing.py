@@ -1,11 +1,11 @@
 # Ala propia para el logo TITAN HORDE: plumas en punta como las Wings of Paladin del juego (azul noche a violeta,
 # Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing-gold.png gold (y para la derecha: ... logo-wing-red.png red right)
-# Sale una tira de 48 cuadros en fila (el aleteo de 2 s): se mueve igual que las Wings of Paladin del juego (wingSprite en
-# retro-arena.js): las plumas cercanas al hombro se abren y cierran más que la punta y el borde late entre dos tonos.
-# El giro de toda el ala desde el hombro (sin(fase)*0.09) no va en los cuadros: lo hace el CSS, suave en cada cuadro
-# de la pantalla (Andres: con el giro en los cuadros se veía menos fluido que las alas del paladín).
+# Sale una tira de 36 cuadros en fila (el aleteo de 2 s, 18 cuadros por segundo): se mueve igual que las Wings of Paladin
+# del juego (wingSprite en retro-arena.js): el ala gira desde el hombro sin(fase)*0.09, las plumas cercanas al hombro se
+# abren y cierran más que la punta y el borde late entre dos tonos. Andres: a 12 cuadros por segundo se veía poco fluido
+# y con el giro suave del CSS demasiado fluido; 18 queda en el medio, con un poco del salto del pixel art.
 # borde de bronce), pero estirada hacia el costado en vez de en diagonal. Sale el ala izquierda (apunta a la izquierda);
-# la derecha es la misma espejada con CSS.
+# la derecha sale con el argumento right, ya apuntando a la derecha.
 import math, sys
 from PIL import Image
 # Paletas: gold = el dorado de TITAN (ala izquierda), red = el rojo de HORDE (ala derecha), night = la de las Wings of Paladin
@@ -20,8 +20,8 @@ def curve(p0,p1,p2,out):
     for i in range(11):
         t=i/10;u=1-t
         out.append((u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0],u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]))
-STEPS=48
-ROTATE=False  # True: el giro va dibujado en los cuadros (como en el juego); False: lo hace el CSS
+STEPS=36
+ROTATE=True  # True: el giro va dibujado en los cuadros (como en el juego); False: lo haría el CSS, suave
 def dim(c,k=0.78): return tuple(int(v*k) for v in c)
 def frame(step):
   phase=step/STEPS*math.pi*2
