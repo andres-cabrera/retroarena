@@ -373,12 +373,8 @@ const WING_UNIT = 78 / 1.35 // d medido en píxeles del sprite
 const WING_STEPS = 24
 const WING_FPS = 12
 let wingBuiltAt = -1
-// Alas de murciélago (diseño propio): membrana azul noche y violeta con borde de bronce, huesos de cobre y púas.
-const WING_MEMBRANE = [[16, 16, 36], [24, 24, 54], [34, 32, 76], [46, 42, 100]]
-const WING_RIM = [[118, 66, 32], [146, 86, 40]] // borde de bronce: late suave con el aleteo
-const WING_BONE = [196, 118, 50]
-const WING_BONE_TIP = [240, 178, 96]
-const WING_DARK = [10, 8, 18]
+// Colores tomados de la referencia: plumas azul noche que van hacia violeta, borde de bronce
+const WING_FILL = [[12, 12, 28], [20, 20, 46], [30, 28, 66], [42, 38, 90], [56, 48, 112]]
 const wingCache = new Map()
 
 function wingSprite(size, step) {
@@ -388,45 +384,42 @@ function wingSprite(size, step) {
     const d = WING_UNIT
     const L = d * 0.62 * size
     const phase = (step / WING_STEPS) * Math.PI * 2
-    const flap = Math.sin(phase) * 0.1
-    const bright = Math.sin(phase * 2) > 0
-    const polys = [] // membrana de cada ala
-    const bones = [] // [desde, hasta, púa] en coordenadas del sprite
+    const flap = Math.sin(phase) * 0.09
+    const bright = Math.sin(phase * 2) > 0 // el borde late suave entre dos rojos
+    const curve = (p0, p1, p2, out) => {
+        for (let i = 0; i <= 10; i++) {
+            const t = i / 10
+            const u = 1 - t
+            out.push([u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]])
+        }
+    }
+    const feathers = [] // { pts, root, tip }, de arriba (cerca del hombro) hacia abajo
+    const bones = []
     for (const side of [-1, 1]) {
         const cos = Math.cos(-flap)
         const sin = Math.sin(-flap)
-        const T = ([x, y]) => [side * (d * 0.07 + x * cos - y * sin), x * sin + y * cos]
-        const at = (o, ang, len) => [o[0] + Math.cos(ang) * len, o[1] + Math.sin(ang) * len]
-        const S = [0, 0]
-        const W = at(S, -0.95, L * 0.42) // muñeca, arriba y hacia afuera
-        const thumb = at(W, -1.85, L * 0.16) // garra corta que sale para arriba
-        // 4 dedos desde la muñeca: el de arriba largo, el de abajo cae hacia la cadera; se abren un poco al aletear
-        const fingers = [[-0.62, 0.64], [-0.02, 0.7], [0.56, 0.6], [1.08, 0.5]].map(([ang, len], i) => at(W, ang + flap * (0.4 + i * 0.25), L * len))
-        const B = [d * 0.02, L * 0.3] // donde la membrana se junta con la espalda
-        const pts = [S, W]
-        const edge = (p0, p2, depth) => { // borde festoneado entre dos puntas, con una púa chica en el medio
-            const mid = [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2]
-            const c = [mid[0] + (W[0] - mid[0]) * depth, mid[1] + (W[1] - mid[1]) * depth]
-            for (let i = 1; i <= 12; i++) {
-                const t = i / 12
-                const u = 1 - t
-                const q = [u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]]
-                if (i === 6) { // púa: sale hacia afuera desde el fondo de la curva
-                    const vx = q[0] - W[0], vy = q[1] - W[1], n = Math.hypot(vx, vy) || 1
-                    pts.push([q[0] - (vx / n) * L * 0.03, q[1] - (vy / n) * L * 0.03], [q[0] + (vx / n) * L * 0.09, q[1] + (vy / n) * L * 0.09], [q[0] + (vx / n) * L * 0.0, q[1]])
-                } else pts.push(q)
-            }
+        const T = ([x, y]) => [side * (d * 0.06 + x * cos - y * sin), x * sin + y * cos]
+        const wx = Math.cos(-0.72) * L * 0.48
+        const wy = Math.sin(-0.72) * L * 0.48
+        for (let i = 0; i < 7; i++) {
+            const k = i / 6 // 0 cerca del hombro, 1 en la muñeca
+            const rx = wx * (0.15 + 0.85 * k)
+            const ry = wy * (0.15 + 0.85 * k)
+            const ang = 0.55 - k * 1.55 + flap * (1 - k)
+            const len = L * (0.42 + 0.58 * k) * (i % 2 ? 0.9 : 1)
+            const half = Math.max(len * 0.11, 1.6)
+            const ca = Math.cos(ang)
+            const sa = Math.sin(ang)
+            const pts = []
+            curve([rx - sa * half, ry + ca * half], [rx + ca * len * 0.55 - sa * half * 1.4, ry + sa * len * 0.55 + ca * half * 1.4], [rx + ca * len, ry + sa * len], pts)
+            curve([rx + ca * len, ry + sa * len], [rx + ca * len * 0.5 + sa * half * 0.6, ry + sa * len * 0.5 - ca * half * 0.6], [rx + sa * half, ry - ca * half], pts)
+            feathers.push({ pts: pts.map(T), root: T([rx, ry]), tip: T([rx + ca * len, ry + sa * len]), order: i })
         }
-        const inner = fingers.map((f) => [W[0] + (f[0] - W[0]) * 0.93, W[1] + (f[1] - W[1]) * 0.93]) // la membrana no llega a la punta: el hueso sobresale
-        pts.push(inner[0])
-        for (let i = 0; i < inner.length - 1; i++) edge(inner[i], inner[i + 1], 0.27)
-        edge(inner[inner.length - 1], B, 0.22)
-        polys.push(pts.map(T))
-        bones.push([T(S), T(W)], [T(W), T(thumb), true])
-        for (const f of fingers) bones.push([T(W), T(f), true])
+        bones.push([T([0, 0]), T([wx, wy]), T([wx + Math.cos(-1.25) * L * 0.34, wy + Math.sin(-1.25) * L * 0.34])])
     }
+    feathers.sort((a, b) => b.order - a.order) // las del hombro quedan arriba
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-    for (const pt of [...polys.flat(), ...bones.flatMap(([a, b]) => [a, b])]) {
+    for (const pt of [...feathers.flatMap((f) => f.pts), ...bones.flat()]) {
         minX = Math.min(minX, pt[0]); minY = Math.min(minY, pt[1])
         maxX = Math.max(maxX, pt[0]); maxY = Math.max(maxY, pt[1])
     }
@@ -443,42 +436,58 @@ function wingSprite(size, step) {
         }
         return hit
     }
-    const mem = new Uint8Array(w * h) // 1 si es membrana
+    // qué pluma (la de más arriba) cubre cada píxel
+    const label = new Int16Array(w * h).fill(-1)
+    for (const f of feathers) {
+        f.box = f.pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity])
+    }
     for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
             const x = px + ox + 0.5
             const y = py + oy + 0.5
-            if (polys.some((poly) => inside(poly, x, y))) mem[py * w + px] = 1
+            for (let f = feathers.length - 1; f >= 0; f--) {
+                const [x0, y0, x1, y1] = feathers[f].box
+                if (x < x0 || x > x1 || y < y0 || y > y1) continue
+                if (inside(feathers[f].pts, x, y)) { label[py * w + px] = f; break }
+            }
         }
     }
-    const at = (px, py) => (px < 0 || py < 0 || px >= w || py >= h ? 0 : mem[py * w + px])
     const data = new Uint8ClampedArray(w * h * 4)
     const put = (px, py, [r, g, b], a = 255) => {
         if (px < 0 || py < 0 || px >= w || py >= h) return
         const o = (py * w + px) * 4
         data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = a
     }
-    const ring = (px, py) => !at(px - 1, py) || !at(px + 1, py) || !at(px, py - 1) || !at(px, py + 1)
+    const edge = bright ? [226, 150, 72] : [176, 104, 46]
     for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
-            if (!at(px, py)) continue
-            if (ring(px, py)) { put(px, py, WING_DARK); continue } // contorno oscuro
-            // segunda línea hacia adentro: borde de bronce
-            if (ring(px - 1, py) || ring(px + 1, py) || ring(px, py - 1) || ring(px, py + 1)) { put(px, py, WING_RIM[bright ? 1 : 0]); continue }
-            // membrana: más clara cerca de la muñeca y de arriba, más oscura hacia el borde y abajo
-            const x = Math.abs(px + ox) / (L * 0.9)
-            const y = (py + oy + L * 0.5) / (L * 1.1)
-            const k = Math.max(0, Math.min(WING_MEMBRANE.length - 1, Math.floor((1 - 0.55 * y - 0.45 * x) * WING_MEMBRANE.length)))
-            put(px, py, WING_MEMBRANE[k])
+            const f = label[py * w + px]
+            if (f < 0) continue
+            const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
+                const qx = px + dx
+                const qy = py + dy
+                return qx < 0 || qy < 0 || qx >= w || qy >= h ? -1 : label[qy * w + qx]
+            })
+            // contorno de afuera: rojo donde le da la luz (arriba), casi negro en el resto, como el sprite
+            if (n[3] === -1) { put(px, py, edge); continue }
+            if (n.includes(-1)) { put(px, py, [8, 6, 16]); continue }
+            if (n.some((m) => m !== f)) { put(px, py, [10, 8, 22]); continue } // separación entre plumas
+            const { root, tip } = feathers[f]
+            const vx = tip[0] - root[0]
+            const vy = tip[1] - root[1]
+            const along = ((px + ox + 0.5 - root[0]) * vx + (py + oy + 0.5 - root[1]) * vy) / (vx * vx + vy * vy)
+            put(px, py, WING_FILL[Math.max(0, Math.min(WING_FILL.length - 1, Math.floor(along * WING_FILL.length)))])
         }
     }
-    // huesos: sombra oscura de 2 píxeles y encima una línea de cobre; las púas terminan más claras
+    // hueso del ala y púa de la muñeca: 2 píxeles oscuros con una línea roja encima
     const line = ([x0, y0], [x1, y1], fn) => {
         const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))
-        for (let i = 0; i <= steps; i++) fn(Math.floor(x0 + ((x1 - x0) * i) / steps) - ox, Math.floor(y0 + ((y1 - y0) * i) / steps) - oy, i / steps)
+        for (let i = 0; i <= steps; i++) fn(Math.floor(x0 + ((x1 - x0) * i) / steps) - ox, Math.floor(y0 + ((y1 - y0) * i) / steps) - oy)
     }
-    for (const [p, q] of bones) line(p, q, (x, y) => { put(x, y, WING_DARK); put(x + 1, y, WING_DARK); put(x, y + 1, WING_DARK) })
-    for (const [p, q, spike] of bones) line(p, q, (x, y, t) => put(x, y, spike && t > 0.82 ? WING_BONE_TIP : WING_BONE))
+    for (const [a, b, c] of bones) {
+        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => { put(x, y, [14, 10, 22]); put(x + 1, y, [14, 10, 22]); put(x, y + 1, [14, 10, 22]) })
+        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => put(x, y, bright ? [170, 102, 46] : [132, 76, 34]))
+    }
     let canvas = null
     if (typeof document !== 'undefined' && typeof ImageData !== 'undefined') {
         canvas = document.createElement('canvas')
