@@ -576,12 +576,14 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   // el audio de terceros: temas de PeriTune y el sonido de subir de nivel de Universfield, con licencia y créditos (ver README)
   assert.match(audio, /menu: \{ src: '\.\/assets\/music\/epic\.mp3'/, 'menu song: Epic by PeriTune');
   assert.match(audio, /level1: \{ loop: '\.\/assets\/music\/prairie3-loop\.ogg', src: '\.\/assets\/music\/prairie3\.mp3'/, 'level 1 song: Prairie3 by PeriTune, the loop version with the mp3 as a fallback');
-  assert.match(audio, /boss: \{ intro: '\.\/assets\/music\/gothic-dark-intro\.ogg', loop: '\.\/assets\/music\/gothic-dark-loop\.ogg', src: '\.\/assets\/music\/gothic-dark\.mp3'/, 'the Slime King plays Gothic Dark: intro, then the loop, with the mp3 as a fallback');
+  assert.match(audio, /boss: \{ loop: '\.\/assets\/music\/epic-battle-loop\.ogg', src: '\.\/assets\/music\/epic-battle\.mp3'/, 'the Titan Paladin plays Epic Battle in a seamless loop, with the mp3 as a fallback');
+  assert.match(audio, /\/\/ gothic: \{ intro: '\.\/assets\/music\/gothic-dark-intro\.ogg'/, 'Gothic Dark is kept for map 2 but not used yet');
+  assert.doesNotMatch(audio.replace(/^\s*\/\/.*$/gm, ''), /gothic-dark/, 'Gothic Dark plays nowhere for now');
   assert.match(audio, /b\.loop = true[\s\S]*?b\.start\(t \+ \(intro \? intro\.duration : 0\)\)/, 'the loop starts right when the intro ends');
   assert.match(audio, /elementSongReady\(n\) \/\/ no se pudo/, 'falls back to the mp3');
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
-  const songFiles = ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', 'level-up.mp3'];
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
+  const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', 'level-up.mp3'];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), ['level-up.mp3'], 'only the licensed sound effect');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
   for (const fx of ['swing', 'slash', 'blade', 'thunder', 'squeak', 'bite', 'chitter', 'ratHiss']) assert.match(audio, new RegExp(`\\b${fx}\\([^)]*\\) \\{`), `sound effect: ${fx}`);
@@ -606,7 +608,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
   assert.match(readme, /Epic.*PeriTune/, 'the menu song is credited');
   assert.match(readme, /Crisis.*PeriTune/, 'the darkness song is credited');
-  assert.match(readme, /Gothic Dark.*PeriTune/, 'the boss song is credited');
+  assert.match(readme, /Epic Battle.*PeriTune/, 'the boss song is credited');
+  assert.match(readme, /"Gothic Dark" \(guardada para el mapa 2/, 'Gothic Dark is kept for map 2');
   assert.match(readme, /"Prairie3".*PeriTune.*CC BY 4\.0/, 'the level 1 song is credited with its license');
   assert.match(audio, /const BPM = 132/, 'a driving, epic tempo');
   assert.match(audio, /const PHRASES = \[/, 'a fixed melody of our own');
@@ -896,7 +899,7 @@ test('boss: the Titan Paladin is a giant dark clone of your knight with telegrap
   assert.match(src, /b\.busyUntil = now \+ windMs/, 'it stands still while it warns');
   assert.match(src, /if \(!Combat\.canBeHit\(p, now\)\) return false/, 'the roll dodges its hits');
   assert.match(src, /state\.bossIntroAt = now/, 'boss entry');
-  assert.match(src, /sound\?\.music\?\.play\?\.\('boss'\)/, 'Gothic Dark when it comes');
+  assert.match(src, /sound\?\.music\?\.play\?\.\('boss'\)/, 'Epic Battle when it comes');
   for (const f of ['i18n.js', 'index.html']) {
     const txt = require('fs').readFileSync(require('path').join(__dirname, '../public', f), 'utf8');
     assert.doesNotMatch(txt, /Rey Slime|Slime King/, `${f} names the new boss`);

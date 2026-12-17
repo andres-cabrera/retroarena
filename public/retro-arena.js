@@ -2353,7 +2353,7 @@ class Boss extends Foe {
 function spawnBoss(now) {
     const m = state.match
     m.boss = true
-    sound?.music?.play?.('boss') // llega el jefe: Gothic Dark (intro y loop)
+    sound?.music?.play?.('boss') // llega el jefe: Epic Battle (en loop)
     let spot = null
     for (let i = 0; i < 40 && !spot; i++) {
         const s = spotNear([0.3, 0.42], state.enemies)
