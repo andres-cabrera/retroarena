@@ -350,7 +350,7 @@ const invDmgK = (c) => (invActive(c) ? 1 + invBonus().dmg : 1)
 const invRed = (c) => (invActive(c) ? invBonus().red : 0)
 // Vuelo de las Wings of Paladin (sin sprites nuevos): el caballero flota a 0,12 de su tamaño sobre su sombra y
 // sube y baja despacio; rodando o al morir baja al piso. También caminás un 8% más rápido.
-const FLIGHT = { lift: 0.3, bob: 0.07, hz: 0.5, speed: 0.08 } // Andres: con 0,12 no se notaba que volaba
+const FLIGHT = { lift: 0.18, bob: 0.05, hz: 0.5, speed: 0.08 } // Andres: con 0,12 no se notaba y con 0,3 subía demasiado
 // vuela siempre que tu caballero tenga alas: en Nueva partida y AFK con las Wings of Paladin, y en la demo desde que
 // le salen. El +8% de velocidad es solo de las Wings of Paladin.
 const flying = (c) => Boolean(c && c === state.player && !c.dead && lookWings(c.level) > 0)
