@@ -213,14 +213,14 @@
      * o al llegar a su alcance. Aplica el daño a quien golpean (descuenta hp).
      * @returns {{ projectiles: object[], hits: { projectile, target, damage, killed }[] }}
      */
-    function step(projectiles, champions, dt, now, mapH) {
+    function step(projectiles, champions, dt, now, mapH, mapW = 1) {
         const keep = []
         const events = []
         for (const p of projectiles) {
             p.x += p.vx * dt
             p.y += p.vy * dt
             p.traveled += PROJECTILE_SPEED * dt
-            if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > mapH || p.traveled > (p.range || PROJECTILE_RANGE)) continue
+            if (p.x < 0 || p.x > mapW || p.y < 0 || p.y > mapH || p.traveled > (p.range || PROJECTILE_RANGE)) continue
             const target = champions.find((c) => c.id !== p.owner && !sameTeam(p, c) && canBeHit(c, now) && hits(p, c))
             if (!target) {
                 keep.push(p)

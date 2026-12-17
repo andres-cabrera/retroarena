@@ -62,7 +62,9 @@
     // ---------- Las otras 4 arenas (una por elemento) ----------
     // Se arman con figuras sobre un piso libre: '#' piso, '.' peligro (no se pasa), '=' paso o puente.
     // Al final se quedan solo con la zona caminable más grande, así nadie aparece en un rincón encerrado.
-    function buildGrid(paint) {
+    function buildGrid(paint, cols = COLS, rows = ROWS) {
+        const ROWS = rows
+        const COLS = cols
         const g = Array.from({ length: ROWS }, () => Array(COLS).fill('#'))
         const set = (c, r, ch) => {
             if (r >= 0 && r < ROWS && c >= 0 && c < COLS) g[r][c] = ch
@@ -173,6 +175,47 @@
         rect(25, 19, 27, 19)
     })
 
+    // Pradera (nivel 1 de New Game): campo verde tranquilo con árboles, WIDE_K veces más ancho y más alto que las otras.
+    // Arranca del tamaño de siempre (el cuadro del centro) y se va abriendo hacia afuera (ver setBounds).
+    // '.' acá son los árboles (no se pasa a través); alrededor de todo, un bosque cerrado.
+    const WIDE_K = 3
+    const MEADOW_GRID = buildGrid(({ rect }) => {
+        // un árbol: copa redonda de 5x5 celdas (sin las esquinas) o, si es chico, de 3x3
+        const tree = (c, r, big) => {
+            if (big) {
+                rect(c - 1, r - 2, c + 1, r + 2)
+                rect(c - 2, r - 1, c + 2, r + 1)
+            } else rect(c - 1, r - 1, c + 1, r + 1)
+        }
+        const cols = COLS * WIDE_K
+        const rows = ROWS * WIDE_K
+        rect(0, 0, cols - 1, 2) // bosque cerrado alrededor de todo
+        rect(0, rows - 3, cols - 1, rows - 1)
+        rect(0, 0, 2, rows - 1)
+        rect(cols - 3, 0, cols - 1, rows - 1)
+        const rnd = (i, j, k = 0) => {
+            let h = (i * 374761393 + j * 668265263 + k * 1442695041) | 0
+            h = Math.imul(h ^ (h >>> 13), 1274126177)
+            return ((h ^ (h >>> 16)) >>> 0) / 4294967295
+        }
+        // árboles sueltos en una grilla con desorden fijo (siempre el mismo mapa); el centro, más despejado
+        for (let j = 0; j * 7 < rows; j++)
+            for (let i = 0; i * 8 < cols; i++) {
+                const c = 4 + i * 8 + Math.round((rnd(i, j, 1) - 0.5) * 5)
+                const r = 4 + j * 7 + Math.round((rnd(i, j, 2) - 0.5) * 4)
+                const center = c > COLS + 4 && c < COLS * 2 - 4 && r > ROWS + 4 && r < ROWS * 2 - 4
+                if (rnd(i, j, 3) < (center ? 0.82 : 0.45)) continue
+                tree(c, r, rnd(i, j, 4) >= 0.35)
+            }
+        // bosquecitos: grupos de árboles juntos, lejos del centro
+        for (let i = 0; i < 14; i++) {
+            const c = 8 + Math.floor(rnd(i, 7, 5) * (cols - 16))
+            const r = 8 + Math.floor(rnd(i, 7, 6) * (rows - 16))
+            if (c > COLS - 6 && c < COLS * 2 + 6 && r > ROWS - 6 && r < ROWS * 2 + 6) continue
+            for (let t = 0; t < 6; t++) tree(c + Math.round((rnd(i, t, 7) - 0.5) * 12), r + Math.round((rnd(i, t, 8) - 0.5) * 9), true)
+        }
+    }, COLS * WIDE_K, ROWS * WIDE_K)
+
     const MAPS = {
         NEUTRAL: { grid: NEUTRAL_GRID, bridges: [] },
         FIRE: { grid: GRID, bridges: BRIDGES },
@@ -180,6 +223,13 @@
         NATURE: { grid: NATURE_GRID, bridges: [] },
         LIGHTNING: { grid: LIGHTNING_GRID, bridges: [] },
         SHADOW: { grid: SHADOW_GRID, bridges: [] },
+        MEADOW: { grid: MEADOW_GRID, bridges: [], theme: 'MEADOW', w: WIDE_K, h: MAP_H * WIDE_K },
+    }
+    for (const m of Object.values(MAPS)) {
+        m.w ??= 1 // ancho y alto en unidades del mapa (el de siempre mide 1 × MAP_H)
+        m.h ??= MAP_H
+        m.theme ??= null
+        m.bounds = null // zona habilitada {x0, y0, x1, y1}; null = todo el mapa
     }
     let active = 'NEUTRAL' // toda partida arranca en la arena neutra
     /** Cambia la arena activa (la que usan las colisiones). */
@@ -188,11 +238,22 @@
         return active
     }
     const currentMap = () => active
+    /** Ancho y alto de una arena, en unidades del mapa. */
+    const width = (mapId = active) => MAPS[mapId].w
+    const height = (mapId = active) => MAPS[mapId].h
+    /** Limita la zona que se puede pisar (el mapa que se agranda); null la abre entera. */
+    function setBounds(mapId, b) {
+        MAPS[mapId].bounds = b ? { ...b } : null
+    }
+    const bounds = (mapId = active) => MAPS[mapId].bounds || { x0: 0, y0: 0, x1: MAPS[mapId].w, y1: MAPS[mapId].h }
 
     /** ¿Se puede pisar el punto (x, y)? */
     function isWalkable(x, y, mapId = active) {
-        if (!(x >= 0 && x < 1 && y >= 0 && y < MAP_H)) return false
-        return MAPS[mapId].grid[Math.floor((y / MAP_H) * ROWS)][Math.floor(x * COLS)] !== '.'
+        const m = MAPS[mapId]
+        if (!(x >= 0 && x < m.w && y >= 0 && y < m.h)) return false
+        const b = m.bounds
+        if (b && !(x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1)) return false
+        return m.grid[Math.floor((y / m.h) * m.grid.length)][Math.floor((x / m.w) * m.grid[0].length)] !== '.'
     }
 
     /** ¿Un campeón de tamaño size puede pararse con su esquina en (x, y)? Se miran los pies. */
@@ -214,12 +275,13 @@
     /** Punto al azar donde se puede parar un campeón. */
     function randomSpot(size, rand) {
         rand = rand || Math.random
+        const b = bounds()
         for (let i = 0; i < 500; i++) {
-            const x = rand() * (1 - size)
-            const y = rand() * (MAP_H - size)
+            const x = b.x0 + rand() * (b.x1 - b.x0 - size)
+            const y = b.y0 + rand() * (b.y1 - b.y0 - size)
             if (canStand(x, y, size)) return { x, y }
         }
-        return nearestSpot(0.1, 0.4, size)
+        return nearestSpot(b.x0 + 0.1, b.y0 + 0.4, size)
     }
 
     /**
@@ -232,8 +294,8 @@
         for (let ring = 1; ring < 120; ring++) {
             for (let i = 0; i < ring * 8; i++) {
                 const a = (i / (ring * 8)) * Math.PI * 2
-                const nx = Math.min(Math.max(x + Math.cos(a) * ring * step, 0), 1 - size)
-                const ny = Math.min(Math.max(y + Math.sin(a) * ring * step, 0), MAP_H - size)
+                const nx = Math.min(Math.max(x + Math.cos(a) * ring * step, 0), MAPS[mapId].w - size)
+                const ny = Math.min(Math.max(y + Math.sin(a) * ring * step, 0), MAPS[mapId].h - size)
                 if (canStand(nx, ny, size, mapId)) return { x: nx, y: ny }
             }
         }
@@ -241,7 +303,7 @@
     }
 
     return {
-        IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, MAPS,
-        setMap, currentMap, isWalkable, canStand, slide, randomSpot, nearestSpot,
+        IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, MAPS, WIDE_K,
+        setMap, currentMap, width, height, setBounds, bounds, isWalkable, canStand, slide, randomSpot, nearestSpot,
     }
 })

@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797480400" />
-    <script src="./terrain.js?v=1797477000" defer></script>
-    <script src="./arena-art.js?v=1797477000" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797481200" />
+    <script src="./terrain.js?v=1797481200" defer></script>
+    <script src="./arena-art.js?v=1797481200" defer></script>
     <script src="./audio.js?v=1797480500" defer></script>
-    <script src="./combat.js?v=1797480000" defer></script>
-    <script src="./retro-arena.js?v=1797480300" defer></script>
+    <script src="./combat.js?v=1797481200" defer></script>
+    <script src="./retro-arena.js?v=1797481200" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -60,7 +60,8 @@
                     <li><b>Roll:</b> <kbd>Shift</kbd> or 🌀. You can't be hurt while rolling.</li>
                     <li><b>Gear:</b> each level up, pick 1 of 3 pieces (<kbd>1</kbd>-<kbd>3</kbd>). Each one goes up to Lv 5. The Light bolt shoots by itself.</li>
                     <li><b>Orbs ✨:</b> +50% damage for a while.</li>
-                    <li><b>Elements:</b> 🔥 💧 🌿 ⚡ 🌑. Rats show theirs by color. Every 30 s the arena changes element, and rats of that element deal double damage (red glow, x2).</li>
+                    <li><b>Map:</b> a calm meadow with trees. It starts small and grows every minute, so you can go further out.</li>
+                    <li><b>Special rats:</b> most rats are plain. Now and then one shows up in an element's color, and its bite leaves an effect: 💧 ice freezes you, 🔥 fire burns for a few seconds, 🌿 thorns slow you, ⚡ lightning slows your sword, 🌑 darkness blinds you.</li>
                     <li><b>Goal:</b> survive 10 minutes. Then the Slime King 👑 comes: beat it to win and earn your wings. If you die, the run ends.</li>
                     <li><b>New Game+:</b> unlocks when you win. You start with wings against tougher hordes.</li>
                 </ul>
@@ -124,7 +125,7 @@
                 <div id="xp-fill" class="xp-fill"></div>
                 <span id="xp-text" class="xp-text"></span>
             </div>
-            <p class="hint">Arrows / WASD to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · ✨ orbs: +50% damage · rats of the arena's element deal double damage</p>
+            <p class="hint">Arrows / WASD to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · ✨ orbs: +50% damage · colored rats leave effects (ice freezes, fire burns)</p>
         </section>
 
     </main>

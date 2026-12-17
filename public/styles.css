@@ -225,6 +225,7 @@ button:focus-visible {
 .map-wrap[data-arena='NATURE'] { --frame-hi: #c8f59a; --frame: #5fc94a; --frame-lo: #1d5a1e; --frame-glow: 110, 220, 90; }
 .map-wrap[data-arena='LIGHTNING'] { --frame-hi: #fff6a8; --frame: #ffd93a; --frame-lo: #6b5410; --frame-glow: 255, 228, 80; }
 .map-wrap[data-arena='SHADOW'] { --frame-hi: #dcb8ff; --frame: #9b5cff; --frame-lo: #2e1056; --frame-glow: 178, 107, 255; }
+.map-wrap[data-arena='MEADOW'] { --frame-hi: #e6f7b0; --frame: #8a6a3e; --frame-lo: #3a2a14; --frame-glow: 150, 220, 110; }
 
 /* bisel interior (luz arriba a la izquierda, sombra abajo a la derecha) y remaches en las esquinas */
 .map-wrap::after {

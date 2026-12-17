@@ -24,20 +24,42 @@ const ELEMENTS = {
 const ARENAS = {
     NEUTRAL: { icon: '🏛️', label: 'Neutral' },
     ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon, label }]) => [k, { icon, label }])),
+    MEADOW: { icon: '🌳', label: 'Meadow' }, // nivel 1 de New Game: pradera con árboles que se agranda
 }
+/** Tema de dibujo de una arena (cada mapa puede tener el suyo; si no, el de su nombre). */
+const themeOf = (mapId) => Terrain.MAPS[mapId]?.theme || mapId
 
 // Un solo personaje: el caballero. No tiene elemento (sus bolas son de luz) y no recibe bonificación de arena.
 const KNIGHT = { name: 'Knight', element: 'HOLY' }
 
-// Modo Play (estilo Vampire Survivors): el caballero no tiene elemento. Las ratas sí, y el escenario cambia de
-// elemento cada PLAY_ARENA_MS: las ratas del elemento del escenario pegan el doble (ARENA_FOE.power).
+// Modo Play (estilo Vampire Survivors): el caballero no tiene elemento. Las ratas sí, y se les nota en el color.
+// El nivel 1 (LEVEL_1) es una pradera tranquila con árboles, fija (no rota). Casi todas las ratas son comunes
+// (sin elemento); cada tanto aparece una rata especial (SPECIAL), que se reconoce por el color, y su mordida deja
+// un efecto (HEX): el hielo congela, el fuego quema un rato, etc.
+// El mapa arranca del tamaño de siempre y se agranda cada minuto (GROW) hasta su tamaño máximo antes del jefe.
+// La bonificación del escenario (ARENA_FOE: las ratas de su elemento pegan el doble) queda para los próximos niveles.
 // Los enemigos no disparan: te persiguen y te sacan vida mientras te tocan.
 // Vos atacás solo con la espada al más cercano; el rayo de luz se desbloquea como pieza al subir de nivel.
 // Los orbes del mapa dan +50% de daño por BUFF.ms, con aura dorada.
 const ELEMENT_IDS = Object.keys(ELEMENTS)
 const ARENA_FOE = { power: 2 } // +100%: las ratas del elemento del escenario pegan el doble
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
-const PLAY_ARENA_MS = 30000 // en Play el escenario cambia cada 30 s (la demo, cada 15)
+const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
+const PLAIN = 'PLAIN' // la rata común no tiene elemento
+// Ratas especiales: la primera a los firstMs y después una cada every(m) ms (m: minuto), cada vez más seguido.
+// Tienen un poco más de vida y dan más experiencia.
+const SPECIAL = { firstMs: 20000, every: (m) => Math.max(6000, 18000 - 1300 * m), hp: 1.6, xp: 3 }
+// Lo que deja la mordida de una rata especial (dura ms; volver a morder lo renueva):
+const HEX = {
+    WATER: { icon: '❄️', label: 'Frozen', ms: 1400, immuneMs: 4000 }, // hielo: te congela (no te movés ni atacás); después, 4 s sin volver a congelarte
+    FIRE: { icon: '🔥', label: 'Burning', ms: 3000, tickMs: 500, pct: 0.015 }, // fuego: te quema 1,5% de tu vida máxima cada medio segundo
+    NATURE: { icon: '🌿', label: 'Tangled', ms: 2500, slow: 0.5 }, // espinas: caminás a la mitad
+    LIGHTNING: { icon: '⚡', label: 'Shocked', ms: 2500, swing: 2 }, // rayo: la espada tarda el doble entre golpes
+    SHADOW: { icon: '🌑', label: 'Blinded', ms: 3000, sight: 0.2 }, // oscuridad: ves solo un círculo alrededor tuyo
+}
+// La pradera mide Terrain.WIDE_K veces el mapa de siempre por lado; se arranca en el cuadro del centro.
+// Cada minuto (del 1 al steps) los bordes se corren hacia afuera, con una animación de ms y un aviso.
+const GROW = { steps: 8, ms: 1800 }
 const ARENA_WARN_MS = 3000 // el marco titila con el color que viene 3 s antes de que cambie la arena
 const BUFF = { ms: 12000, power: 1.5 } // orbe: 12 s de +50% de daño
 const BUFF_PCT = Math.round((BUFF.power - 1) * 100)
@@ -248,7 +270,7 @@ function getArenaFrames(mapId = state.mapId) {
     if (!arenaFrames) {
         arenaFrames = arenaFramesCache[mapId] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
-            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, mapId)
+            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId))
             const canvas = document.createElement('canvas')
             canvas.width = art.width
             canvas.height = art.height
@@ -277,6 +299,7 @@ const AURA_COLORS = {
     LIGHTNING: '255, 225, 74',
     SHADOW: '178, 107, 255',
     HOLY: '255, 214, 120',
+    PLAIN: '150, 120, 96', // rata común
 }
 
 /** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece parejo hasta 2,9 en el nivel 40 (el máximo). */
@@ -541,8 +564,8 @@ class Champion {
 
     /** Avanza sin pisar la lava; devuelve false si quedó trabado. */
     move(dt) {
-        const nx = clamp(this.x + this.vx * dt, 0, 1 - this.size)
-        const ny = clamp(this.y + this.vy * dt, 0, Terrain.MAP_H - this.size)
+        const nx = clamp(this.x + this.vx * dt, 0, Terrain.width() - this.size)
+        const ny = clamp(this.y + this.vy * dt, 0, Terrain.height() - this.size)
         const next = Terrain.slide(this.x, this.y, nx, ny, this.size)
         const moved = next.x !== this.x || next.y !== this.y
         this.x = next.x
@@ -675,7 +698,8 @@ class Champion {
             this.sheet = sheetOf(stage)
             img.style.backgroundImage = `url(${this.sheet})`
         }
-        const glow = knightGlow(stage)
+        // brillo de la armadura y, si una rata especial te mordió, el color de su efecto (hielo, fuego…)
+        const glow = [knightGlow(stage), this === state.player ? hexFilter(this, view.time) : ''].filter(Boolean).join(' ')
         if (img.style.filter !== glow) img.style.filter = glow
         // el cuadro de la hoja se escala para que el caballero mida lo mismo que los campeones de antes,
         // con los pies apoyados en el suelo y centrado
@@ -730,15 +754,18 @@ class Champion {
 // ================= 2. PARTIDA =================
 // Por ahora tu caballero está solo en la arena: el juego va a pasar a estilo roguelite (enemigos, mapas y mejoras)
 function startGame(mode = 'single', ng = null) {
-    setArena('NEUTRAL')
     const demo = mode === 'demo'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && !ngUnlocked() && !ng) return
+    // Demo: arranca en la arena neutra y va rotando. New Game: la pradera del nivel 1, del tamaño de siempre.
+    setArena(demo ? 'NEUTRAL' : LEVEL_1.map)
+    if (demo) state.grow = null
+    else startGrow()
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
-    // Play y Demo comparten la progresión hasta el nivel 10 y la arena que rota (con aviso 3 s antes).
-    // Demo: muñecos de práctica. Play: oleadas de enemigos con elemento y tu propio elemento.
+    // Demo: muñecos de práctica y la arena que rota (con aviso 3 s antes). Play: hordas de ratas en la pradera.
     state.practice = { arenaAt: null, maxedAt: null, next: null }
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : Math.min(testLevel(), PLAY.maxLevel) })
+    if (!demo) Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio de la pradera
     state.enemies = []
     state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
@@ -823,7 +850,8 @@ function updateCombat(now, dt) {
     }
 
     contactRules(now)
-    const res = Combat.step(state.projectiles, all, dt, now, Terrain.MAP_H)
+    hexRules(now)
+    const res = Combat.step(state.projectiles, all, dt, now, Terrain.height(), Terrain.width())
     state.projectiles = res.projectiles
     for (const hit of res.hits) landHit(hit.target, hit.damage, hit.killed, hit.projectile.owner, 1, now)
     // los enemigos eliminados se van después de su animación
@@ -874,7 +902,7 @@ function landHit(target, damage, killed, ownerId, mult, now) {
 
 /** Espada: cada tanto, un tajo en arco hacia el enemigo más cercano a su alcance; le pega a todos los del arco. */
 function swordRules(p, now) {
-    if (p.dead || now < (p.nextSwingAt || 0)) return
+    if (p.dead || now < (p.nextSwingAt || 0) || hexed(p, 'WATER', now)) return // congelado: no ataca
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
     const reach = (e) => MELEE.reach + e.size * 0.35
     let best = null
@@ -890,7 +918,7 @@ function swordRules(p, now) {
     if (!best) return
     const angle = Math.atan2(best.y + best.size / 2 - pc.y, best.x + best.size / 2 - pc.x)
     p.face = angle
-    p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves'))
+    p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
     state.slash = { at: now, angle, x: pc.x, y: pc.y }
     p.act('attack', now, angle)
     sound?.swing()
@@ -910,8 +938,8 @@ function swordRules(p, now) {
         if (killed) e.dead = true
         // empujoncito para atrás
         if (!killed && !e.boss && d > 0) {
-            const nx = clamp(e.x + (dx / d) * 0.012, 0, 1 - e.size)
-            const ny = clamp(e.y + (dy / d) * 0.012, 0, Terrain.MAP_H - e.size)
+            const nx = clamp(e.x + (dx / d) * 0.012, 0, Terrain.width() - e.size)
+            const ny = clamp(e.y + (dy / d) * 0.012, 0, Terrain.height() - e.size)
             Object.assign(e, Terrain.slide(e.x, e.y, nx, ny, e.size))
         }
         landHit(e, dmg, killed, p.id, 1, now)
@@ -968,7 +996,71 @@ function contactRules(now) {
         if (killed) p.dead = true
         landHit(p, dmg, killed, e.id, arena ? Combat.ADVANTAGE : 1, now)
         if (p.dead) return
+        if (e.special) applyHex(p, e.element, now)
     }
+}
+
+// ================= EFECTOS DE LAS RATAS ESPECIALES =================
+/** La mordida de una rata especial deja el efecto de su elemento (volver a morder lo renueva). */
+function applyHex(p, element, now) {
+    const h = HEX[element]
+    if (!h) return
+    p.hex ??= {}
+    if (element === 'WATER' && now < (p.hex.iceImmuneUntil || 0)) return // recién descongelado: un rato sin volver a congelarse
+    const fresh = !(now < (p.hex[element] || 0))
+    p.hex[element] = now + h.ms
+    if (element === 'WATER') p.hex.iceImmuneUntil = now + h.ms + h.immuneMs
+    if (element === 'FIRE' && fresh) p.hex.burnAt = now + h.tickMs
+    if (fresh) showMapMessage(`${h.icon} ${h.label}!`, 1200)
+}
+
+/** ¿Tiene encima el efecto de ese elemento? */
+const hexed = (p, element, now) => Boolean(p && p.hex && now < (p.hex[element] || 0))
+
+/** Fuego: quema un poco cada medio segundo mientras dura. */
+function hexRules(now) {
+    const p = state.player
+    if (!p || p.dead || !p.hex) return
+    const h = HEX.FIRE
+    if (hexed(p, 'FIRE', now) && now >= (p.hex.burnAt || 0)) {
+        p.hex.burnAt = now + h.tickMs
+        const dmg = Math.max(1, Math.round(p.maxHp * h.pct))
+        p.hp = Math.max(0, p.hp - dmg)
+        const killed = p.hp === 0
+        if (killed) p.dead = true
+        landHit(p, dmg, killed, 'burn', 1, now)
+    }
+}
+
+/** Velocidad al caminar con los efectos encima (congelado: 0; espinas: la mitad). */
+const hexSpeed = (p, now) => (hexed(p, 'WATER', now) ? 0 : hexed(p, 'NATURE', now) ? HEX.NATURE.slow : 1)
+
+/** Efectos que se ven en el caballero (filtro CSS de su sprite) y en la pantalla. */
+function hexFilter(p, now) {
+    if (hexed(p, 'WATER', now)) return 'sepia(1) hue-rotate(160deg) saturate(2.5) brightness(1.25)'
+    if (hexed(p, 'FIRE', now)) return `sepia(1) hue-rotate(-20deg) saturate(${3 + Math.sin(now / 60)}) brightness(1.1)`
+    if (hexed(p, 'LIGHTNING', now)) return Math.floor(now / 90) % 2 ? 'sepia(1) hue-rotate(10deg) saturate(4) brightness(1.4)' : ''
+    if (hexed(p, 'NATURE', now)) return 'sepia(1) hue-rotate(60deg) saturate(2)'
+    return ''
+}
+
+/** Oscuridad: todo se apaga menos un círculo alrededor del caballero. */
+function drawBlind(view) {
+    const p = state.player
+    if (!p || p.dead || !hexed(p, 'SHADOW', view.time)) return
+    const left = (p.hex.SHADOW - view.time) / HEX.SHADOW.ms
+    const fade = Math.min(1, left * 4, (1 - left) * 6) // entra y sale suave
+    const { width, height } = dom.canvas
+    const cx = (p.x + p.size / 2) * view.world - view.camX
+    const cy = (p.y + p.size / 2) * view.world - view.camY
+    const r = HEX.SHADOW.sight * view.world
+    const g = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r)
+    g.addColorStop(0, 'rgba(10, 4, 20, 0)')
+    g.addColorStop(1, `rgba(10, 4, 20, ${0.94 * fade})`)
+    ctx.save()
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, width, height)
+    ctx.restore()
 }
 
 /** Distancia entre centros a la que un enemigo ya te está tocando. */
@@ -1080,8 +1172,8 @@ function dummySpot() {
     for (let i = 0; i < 60; i++) {
         const a = Math.random() * Math.PI * 2
         const r = DEMO.near[0] + Math.random() * (DEMO.near[1] - DEMO.near[0])
-        const x = clamp(p.x + Math.cos(a) * r, 0, 1 - SIZE)
-        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.MAP_H - SIZE)
+        const x = clamp(p.x + Math.cos(a) * r, 0, Terrain.width() - SIZE)
+        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.height() - SIZE)
         if (Terrain.canStand(x, y, SIZE) && others.every((d) => Math.hypot(d.x - x, d.y - y) > 0.07)) return { x, y }
     }
     return Terrain.randomSpot(SIZE)
@@ -1098,8 +1190,8 @@ function demoBlocked(now) {
     ai.dodge = heading + Math.PI // si nada sirve, para atrás
     for (let i = 0; i < 16; i++) {
         const a = heading + side * (Math.PI / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 8))
-        const nx = clamp(p.x + Math.cos(a) * step, 0, 1 - p.size)
-        const ny = clamp(p.y + Math.sin(a) * step, 0, Terrain.MAP_H - p.size)
+        const nx = clamp(p.x + Math.cos(a) * step, 0, Terrain.width() - p.size)
+        const ny = clamp(p.y + Math.sin(a) * step, 0, Terrain.height() - p.size)
         const next = Terrain.slide(p.x, p.y, nx, ny, p.size)
         if (Math.hypot(next.x - p.x, next.y - p.y) > step * 0.7) { ai.dodge = a; break }
     }
@@ -1171,13 +1263,12 @@ function practiceRules(now) {
     } else {
         r.maxedAt = null
     }
-    const every = state.demo ? DEMO.arenaMs : PLAY_ARENA_MS
+    if (!state.demo) return // en Play el mapa del nivel es fijo (LEVEL_1): no rota
+    const every = DEMO.arenaMs
     r.arenaAt ??= now + every
-    // 3 s antes avisa: el marco titila con el color que viene (Demo: en orden; Play: al azar)
+    // 3 s antes avisa: el marco titila con el color que viene (en orden)
     if (!r.next && now >= r.arenaAt - ARENA_WARN_MS) {
-        r.next = state.demo
-            ? DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
-            : randomOf(ELEMENT_IDS.filter((e) => e !== state.mapId))
+        r.next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
         warnArena(r.next, now)
     }
     if (now >= r.arenaAt) {
@@ -1235,21 +1326,22 @@ function ratSheet(element) {
     return ratSheets[element]
 }
 
-/** Enemigo de las oleadas: una rata del color de su elemento (el jefe es el Rey Slime, dibujado a mano). */
+/** Enemigo de las oleadas: una rata común o, si es especial, del color de su elemento (el jefe es el Rey Slime, dibujado a mano). */
 class Foe {
-    constructor(id, level, element, spot, big = false) {
+    constructor(id, level, element, spot, big = false, special = false) {
         const ng = ngMods(state.ng || 0)
         this.id = `foe-${id}`
         this.foe = true
         this.team = 'foes'
         this.element = element
-        this.label = `${ELEMENTS[element].label} rat`
+        this.special = special // rata especial: su mordida deja el efecto de su elemento (HEX)
+        this.label = ELEMENTS[element] ? `${ELEMENTS[element].label} rat` : 'Rat'
         this.level = level
         this.big = big
         this.size = SIZE * (big ? 1.35 : 1)
-        this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (big ? 3 : 1) * ng.hp)
+        this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (big ? 3 : special ? SPECIAL.hp : 1) * ng.hp)
         this.hp = this.maxHp
-        this.xp = big ? 4 : 1
+        this.xp = big ? 4 : special ? SPECIAL.xp : 1
         this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, (clock() - state.match.at) / 60000) : 0) * ng.speed * (big ? 0.85 : 1) * (0.92 + Math.random() * 0.16)
         this.dmg = ng.dmg * (big ? 1.5 : 1)
         this.dead = false
@@ -1313,8 +1405,8 @@ class Foe {
         const speed = this.speed || FOE.speed
         const sx = (vx / len) * k * speed * dt
         const sy = (vy / len) * k * speed * dt
-        const nx = clamp(this.x + sx, 0, 1 - this.size)
-        const ny = clamp(this.y + sy, 0, Terrain.MAP_H - this.size)
+        const nx = clamp(this.x + sx, 0, Terrain.width() - this.size)
+        const ny = clamp(this.y + sy, 0, Terrain.height() - this.size)
         const next = Terrain.slide(this.x, this.y, nx, ny, this.size)
         const moved = Math.hypot(next.x - this.x, next.y - this.y)
         this.x = next.x
@@ -1451,7 +1543,8 @@ class Foe {
         }
         ctx.restore()
         if (this.dead) return
-        // vida y elemento arriba (con muchos en pantalla, solo los heridos, los grandes y los que pegan doble)
+        // vida arriba (con muchos en pantalla, solo los heridos, los grandes y los que pegan doble).
+        // El elemento no lleva ícono: se nota en el color de la rata.
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         if (ratio >= 1 && !this.big && !angry && state.enemies.length > 25) return
         const top = feet - Math.round(h * 0.95)
@@ -1459,12 +1552,6 @@ class Foe {
         ctx.fillRect(cx - 5 * u, top, 10 * u, u)
         ctx.fillStyle = '#e8574a'
         ctx.fillRect(cx - 5 * u, top, Math.round(10 * u * ratio), u)
-        ctx.save()
-        ctx.font = `${Math.max(10, Math.round(u * 4.5))}px sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'bottom'
-        ctx.fillText(`${ELEMENTS[this.element].icon}${angry ? 'x2' : ''}`, cx, top - u)
-        ctx.restore()
     }
 }
 
@@ -1704,8 +1791,8 @@ function spotNear(range, others = []) {
     for (let i = 0; i < 80; i++) {
         const a = Math.random() * Math.PI * 2
         const r = range[0] + Math.random() * (range[1] - range[0])
-        const x = clamp(p.x + Math.cos(a) * r, 0, 1 - SIZE)
-        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.MAP_H - SIZE)
+        const x = clamp(p.x + Math.cos(a) * r, 0, Terrain.width() - SIZE)
+        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.height() - SIZE)
         if (Math.hypot(x - p.x, y - p.y) < range[0] * 0.7) continue // el borde lo acercó demasiado
         if (Terrain.canStand(x, y, SIZE) && others.every((o) => Math.hypot(o.x - x, o.y - y) > 0.06)) return { x, y }
     }
@@ -1718,8 +1805,12 @@ function spawnPack(now) {
     const alive = state.enemies.filter((e) => e.foe && !e.dead).length
     const room = HORDE.maxAlive(m) - alive
     if (room <= 0) return
-    // un tercio de las manadas es del elemento del escenario (pegan el doble): así el escenario importa
-    const element = ELEMENTS[state.mapId] && Math.random() < 0.34 ? state.mapId : randomOf(ELEMENT_IDS)
+    // nivel 1: ratas comunes y, cada tanto, una especial con elemento. Para los próximos niveles queda la mezcla
+    // de elementos (un tercio del elemento del escenario).
+    const element = levelElement() || (ELEMENTS[state.mapId] && Math.random() < 0.34 ? state.mapId : randomOf(ELEMENT_IDS))
+    w.specialAt ??= state.match.at + SPECIAL.firstMs
+    const special = now >= w.specialAt
+    if (special) w.specialAt = now + SPECIAL.every(m)
     const n = Math.min(room, HORDE.pack(m))
     const level = Math.min(Combat.MAX_LEVEL, HORDE.level(m))
     const at = spotNear(FOE.spawn, [])
@@ -1727,10 +1818,14 @@ function spawnPack(now) {
         let spot = { x: at.x + (Math.random() - 0.5) * 0.08, y: at.y + (Math.random() - 0.5) * 0.08 }
         if (!Terrain.canStand(spot.x, spot.y, SIZE)) spot = at
         w.n++
-        state.enemies.push(new Foe(w.n, level, element, spot, w.n % HORDE.bigEvery === 0))
+        if (special && i === 0) state.enemies.push(new Foe(w.n, level, randomOf(ELEMENT_IDS), spot, false, true))
+        else state.enemies.push(new Foe(w.n, level, element, spot, w.n % HORDE.bigEvery === 0))
     }
     w.spawned = (w.spawned || 0) + n
 }
+
+/** Elemento de las ratas del nivel: en la pradera, comunes (null: mezclados, para niveles futuros). */
+const levelElement = () => (state.match && state.mapId === LEVEL_1.map ? PLAIN : null)
 
 /** Anillo: un círculo de ratas te encierra (hay que abrirse paso con la espada o la rodada). */
 function spawnRing(now) {
@@ -1741,11 +1836,11 @@ function spawnRing(now) {
     const n = Math.min(HORDE.ring(m), HORDE.maxAlive(m) + 15 - alive)
     if (n <= 0 || !p) return
     const level = Math.min(Combat.MAX_LEVEL, HORDE.level(m))
-    const element = randomOf(ELEMENT_IDS)
+    const element = levelElement() || randomOf(ELEMENT_IDS)
     const r = 0.36
     for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2
-        const spot = { x: clamp(p.x + Math.cos(a) * r, 0, 1 - SIZE), y: clamp(p.y + Math.sin(a) * r, 0, Terrain.MAP_H - SIZE) }
+        const spot = { x: clamp(p.x + Math.cos(a) * r, 0, Terrain.width() - SIZE), y: clamp(p.y + Math.sin(a) * r, 0, Terrain.height() - SIZE) }
         if (!Terrain.canStand(spot.x, spot.y, SIZE)) continue
         w.n++
         state.enemies.push(new Foe(w.n, level, element, spot))
@@ -1754,10 +1849,52 @@ function spawnRing(now) {
     showMapMessage('The horde surrounds you!', 2000)
 }
 
+// ================= EL MAPA SE AGRANDA (modo Play) =================
+/** Zona habilitada en el paso n (0: el cuadro del centro, del tamaño de siempre; GROW.steps: la pradera entera). */
+function growBounds(n) {
+    const W = Terrain.width(LEVEL_1.map)
+    const H = Terrain.height(LEVEL_1.map)
+    const k = Terrain.WIDE_K
+    const w0 = W / k
+    const h0 = H / k
+    const t = clamp(n / GROW.steps, 0, 1)
+    const padX = (W - w0) / 2 * (1 - t)
+    const padY = (H - h0) / 2 * (1 - t)
+    return { x0: padX, y0: padY, x1: W - padX, y1: H - padY }
+}
+
+/** Arranca la pradera en su tamaño inicial (el de siempre). */
+function startGrow() {
+    state.grow = { step: 0, anim: null }
+    Terrain.setBounds(LEVEL_1.map, growBounds(0))
+}
+
+/** Cada minuto el mapa se abre un poco más hacia afuera, con una animación suave y un aviso. */
+function growRules(now) {
+    const g = state.grow
+    if (!g || !state.match || state.mapId !== LEVEL_1.map) return
+    const want = Math.min(GROW.steps, Math.floor((now - state.match.at) / 60000))
+    if (want > g.step && !g.anim) {
+        g.anim = { from: growBounds(g.step), to: growBounds(want), at: now }
+        g.step = want
+        showMapMessage(want >= GROW.steps ? '🌳 The whole meadow is open!' : '🌳 The meadow grows: you can go further', 2500)
+        sound?.pickup()
+    }
+    if (g.anim) {
+        const k = clamp((now - g.anim.at) / GROW.ms, 0, 1)
+        const e = 1 - Math.pow(1 - k, 3)
+        const { from, to } = g.anim
+        const mix = (a, b) => a + (b - a) * e
+        Terrain.setBounds(LEVEL_1.map, { x0: mix(from.x0, to.x0), y0: mix(from.y0, to.y0), x1: mix(from.x1, to.x1), y1: mix(from.y1, to.y1) })
+        if (k >= 1) g.anim = null
+    }
+}
+
 /** Oleadas y orbes de bufo (solo en Play). */
 function waveRules(now, dt) {
     const w = state.waves
     if (!w || !state.match) return
+    growRules(now)
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
@@ -1972,7 +2109,7 @@ function setArena(mapId) {
 function paintFrame(flash) {
     const wrap = document.querySelector('.map-wrap')
     if (!wrap) return
-    wrap.dataset.arena = state.mapId
+    wrap.dataset.arena = themeOf(state.mapId)
     wrap.classList.remove('frame-warn')
     delete wrap.dataset.next
     if (!flash) return
@@ -2041,7 +2178,7 @@ function roll() {
     const p = state.player
     if (state.demo || !p || p.dead || !inArena() || state.choice) return
     const now = clock()
-    if (now < (p.nextRollAt || 0)) return
+    if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
     p.rollAngle = p.face ?? Math.PI / 2
     p.rollUntil = now + ROLL.ms
     p.rollCd = Math.round(rollCooldown(p.level) * (1 - gearBonus(p, 'pants')))
@@ -2147,11 +2284,11 @@ function gameLoop(ts) {
         const dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
         const len = Math.hypot(dx, dy) || 1
         if (dx || dy) p.face = Math.atan2(dy, dx) // recuerda hacia dónde miraste por última vez
-        const speed = SPEED * (1 + gearBonus(p, 'boots'))
+        const speed = SPEED * (1 + gearBonus(p, 'boots')) * hexSpeed(p, now)
         p.vx = (dx / len) * speed
         p.vy = (dy / len) * speed
         // rodando: sale disparado hacia donde miraba y no lo controla hasta terminar
-        if (now < (p.rollUntil || 0)) {
+        if (now < (p.rollUntil || 0) && !hexed(p, 'WATER', now)) {
             p.vx = Math.cos(p.rollAngle) * ROLL.speed
             p.vy = Math.sin(p.rollAngle) * ROLL.speed
         }
@@ -2192,7 +2329,7 @@ function updateXpBar() {
     const per = xpToNextNow(p.level)
     const max = p.level >= maxLevelNow()
     // la barra toma el color del elemento de la arena activa
-    const rgb = ArenaArt.ACCENT[state.mapId] || '255, 196, 77'
+    const rgb = ArenaArt.ACCENT[themeOf(state.mapId)] || '255, 196, 77'
     if (dom.xpBar.style.getPropertyValue('--xp-rgb') !== rgb) dom.xpBar.style.setProperty('--xp-rgb', rgb)
     const got = max ? per : Math.min(per, Math.floor(state.xp || 0))
     const pct = Math.round((got / per) * 100)
@@ -2346,7 +2483,7 @@ function drawBridge(b, { world, camX, camY }) {
 function drawArenaFrame(mapId, view) {
     const frames = getArenaFrames(mapId)
     const frame = frames[Math.floor(view.time / ARENA_FRAME_MS) % frames.length]
-    ctx.drawImage(frame, -view.camX, -view.camY, view.world, view.world * Terrain.MAP_H)
+    ctx.drawImage(frame, -view.camX, -view.camY, view.world * Terrain.width(mapId), view.world * Terrain.height(mapId))
 }
 
 // Afuera de la arena: piso oscuro con un leve tinte del elemento, para que no queden franjas negras
@@ -2354,7 +2491,7 @@ function drawOutside(view) {
     const { width, height } = dom.canvas
     ctx.fillStyle = '#0d0a12'
     ctx.fillRect(0, 0, width, height)
-    ctx.fillStyle = `rgba(${ArenaArt.ACCENT[state.mapId]}, 0.07)`
+    ctx.fillStyle = `rgba(${ArenaArt.ACCENT[themeOf(state.mapId)]}, 0.07)`
     const step = 24
     const ox = ((-view.camX % step) + step) % step
     const oy = ((-view.camY % step) + step) % step
@@ -2362,14 +2499,39 @@ function drawOutside(view) {
         for (let x = ox - step + ((Math.round((y - oy) / step) & 1) * step) / 2; x < width; x += step) ctx.fillRect(x, y, 6, 6)
 }
 
-// Borde de la arena: una línea del color del elemento marca hasta dónde se puede caminar
+// Borde de la arena: una línea del color del elemento marca hasta dónde se puede caminar.
+// En la pradera, lo que todavía no se abrió queda tapado por una sombra.
 function drawArenaEdge(view) {
+    const b = Terrain.bounds()
+    const fullW = Terrain.width()
+    const fullH = Terrain.height()
+    if (b.x0 > 0 || b.y0 > 0 || b.x1 < fullW || b.y1 < fullH) {
+        const w = view.world
+        const X = (x) => x * w - view.camX
+        const Y = (y) => y * w - view.camY
+        ctx.save()
+        ctx.fillStyle = 'rgba(8, 14, 6, 0.78)'
+        ctx.fillRect(X(0), Y(0), fullW * w, (b.y0) * w) // arriba
+        ctx.fillRect(X(0), Y(b.y1), fullW * w, (fullH - b.y1) * w) // abajo
+        ctx.fillRect(X(0), Y(b.y0), b.x0 * w, (b.y1 - b.y0) * w) // izquierda
+        ctx.fillRect(X(b.x1), Y(b.y0), (fullW - b.x1) * w, (b.y1 - b.y0) * w) // derecha
+        const rgb = ArenaArt.ACCENT[themeOf(state.mapId)]
+        const pulse = state.grow && state.grow.anim ? 1 : 0.55
+        ctx.strokeStyle = `rgba(${rgb}, ${pulse})`
+        ctx.lineWidth = 3
+        ctx.shadowColor = `rgba(${rgb}, 0.8)`
+        ctx.shadowBlur = 14
+        ctx.setLineDash([10, 6])
+        ctx.strokeRect(X(b.x0) - 1.5, Y(b.y0) - 1.5, (b.x1 - b.x0) * w + 3, (b.y1 - b.y0) * w + 3)
+        ctx.restore()
+        return
+    }
     ctx.save()
-    ctx.strokeStyle = `rgba(${ArenaArt.ACCENT[state.mapId]}, 0.55)`
+    ctx.strokeStyle = `rgba(${ArenaArt.ACCENT[themeOf(state.mapId)]}, 0.55)`
     ctx.lineWidth = 3
-    ctx.shadowColor = `rgba(${ArenaArt.ACCENT[state.mapId]}, 0.6)`
+    ctx.shadowColor = `rgba(${ArenaArt.ACCENT[themeOf(state.mapId)]}, 0.6)`
     ctx.shadowBlur = 12
-    ctx.strokeRect(-view.camX - 1.5, -view.camY - 1.5, view.world + 3, view.world * Terrain.MAP_H + 3)
+    ctx.strokeRect(-view.camX - 1.5, -view.camY - 1.5, view.world * Terrain.width() + 3, view.world * Terrain.height() + 3)
     ctx.restore()
 }
 
@@ -2436,6 +2598,7 @@ function draw() {
     drawMelee(view)
     drawBursts(view)
     drawWingFx(view)
+    drawBlind(view)
     drawDamageNumbers(view)
     drawBossBar()
     // quita del DOM a los campeones que ya no están en el mapa

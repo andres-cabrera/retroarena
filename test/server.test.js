@@ -51,20 +51,25 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
 test('the 6 drawn arenas match their terrain: hazard colors only where you cannot walk', () => {
   const ArenaArt = require('../public/arena-art.js');
   // una arena por elemento, la neutra y la de sombra (guardada para los jefes)
-  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL', 'SHADOW'].sort(), 'one arena per element, a neutral one and the shadow one');
+  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL', 'SHADOW', 'MEADOW'].sort(), 'one arena per element, a neutral one, the shadow one and the level 1 meadow');
   for (const [id, map] of Object.entries(Terrain.MAPS)) {
+    const theme = map.theme || id;
+    const rows = map.grid.length;
+    const cols = map.grid[0].length;
     for (let phase = 0; phase < 4; phase++) {
-      const art = ArenaArt.render(map.grid, phase, id);
-      assert.equal(art.width, Terrain.COLS * ArenaArt.CELL);
-      assert.equal(art.height / art.width, Terrain.MAP_H, 'same proportions as the map');
-      // los colores de lo que no se pisa (lava, agua, espinas, grietas, vacío) y del suelo no se mezclan
+      const art = ArenaArt.render(map.grid, phase, theme);
+      assert.equal(art.width, cols * ArenaArt.CELL);
+      assert.ok(Math.abs(art.height / art.width - map.h / map.w) < 0.001, 'same proportions as the map');
+      // los colores de lo que no se pisa (lava, agua, espinas, grietas, vacío, árboles) y del suelo no se mezclan.
+      // En la pradera las copas se redondean, así que se mira solo el píxel del centro de cada celda.
       const colors = { hazard: new Set(), ground: new Set() };
-      for (let r = 0; r < Terrain.ROWS; r++) {
-        for (let c = 0; c < Terrain.COLS; c++) {
+      const pts = theme === 'MEADOW' ? [2] : [0, 1, 2, 3, 4];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
           if (map.grid[r][c] === '=') continue; // puentes de tablones
           const kind = map.grid[r][c] === '.' ? 'hazard' : 'ground';
-          for (let dy = 0; dy < ArenaArt.CELL; dy++) {
-            for (let dx = 0; dx < ArenaArt.CELL; dx++) {
+          for (const dy of pts) {
+            for (const dx of pts) {
               const i = ((r * ArenaArt.CELL + dy) * art.width + c * ArenaArt.CELL + dx) * 4;
               colors[kind].add((art.data[i] << 16) | (art.data[i + 1] << 8) | art.data[i + 2]);
             }
@@ -74,15 +79,17 @@ test('the 6 drawn arenas match their terrain: hazard colors only where you canno
       const mixed = [...colors.hazard].filter((rgb) => colors.ground.has(rgb));
       assert.deepEqual(mixed, [], `${id} phase ${phase}`);
     }
-    assert.deepEqual(ArenaArt.render(map.grid, 0, id).data, ArenaArt.render(map.grid, 0, id).data, `${id} always draws the same`);
+    assert.deepEqual(ArenaArt.render(map.grid, 0, theme).data, ArenaArt.render(map.grid, 0, theme).data, `${id} always draws the same`);
   }
 });
 
 test('every arena is fair: mostly walkable, all of it connected, and spawns work', () => {
   for (const [id, map] of Object.entries(Terrain.MAPS)) {
     const cells = [];
-    for (let r = 0; r < Terrain.ROWS; r++) for (let c = 0; c < Terrain.COLS; c++) if (map.grid[r][c] !== '.') cells.push([c, r]);
-    assert.ok(cells.length / (Terrain.ROWS * Terrain.COLS) > 0.6, `${id} has enough room`);
+    const rows = map.grid.length;
+    const cols = map.grid[0].length;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (map.grid[r][c] !== '.') cells.push([c, r]);
+    assert.ok(cells.length / (rows * cols) > 0.6, `${id} has enough room`);
     // todo lo pisable está conectado: nadie queda encerrado en una isla
     const seen = new Set([cells[0].join()]);
     const queue = [cells[0]];
@@ -98,7 +105,7 @@ test('every arena is fair: mostly walkable, all of it connected, and spawns work
     }
     assert.equal(seen.size, cells.length, `${id} is all connected`);
     for (let i = 0; i < 50; i++) {
-      const spot = Terrain.nearestSpot(Math.random() * 0.95, Math.random() * (Terrain.MAP_H - 0.05), SIZE, id);
+      const spot = Terrain.nearestSpot(Math.random() * (map.w - 0.05), Math.random() * (map.h - 0.05), SIZE, id);
       assert.ok(Terrain.canStand(spot.x, spot.y, SIZE, id), `${id} nearest spot is walkable`);
     }
   }
@@ -381,8 +388,8 @@ test('play and demo share the practice rules, with an XP bar and a frame in the 
   assert.match(CLIENT, /function practiceRules/);
   assert.match(CLIENT, /function updateXpBar/);
   assert.match(CLIENT, /function paintFrame/);
-  assert.match(CLIENT, /wrap\.dataset\.arena = state\.mapId/);
-  for (const id of ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']) {
+  assert.match(CLIENT, /wrap\.dataset\.arena = themeOf\(state\.mapId\)/);
+  for (const id of ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW', 'MEADOW']) {
     assert.match(css, new RegExp(`\\.map-wrap\\[data-arena='${id}'\\]`), `${id} frame colors`);
   }
   assert.match(css, /\.map-wrap \{[^}]*transition:/, 'the frame changes color with a transition');
@@ -393,11 +400,11 @@ test('teams: foes of one wave never aim at or hit each other', () => {
   const b = { id: 'b', team: 'foes', element: 'WATER', level: 1, x: 0.45, y: 0.3, size: 0.05, hp: 50 };
   assert.equal(Combat.aim(a, [a, b], 0), null);
   let list = [Combat.fire(a, 0, 1)];
-  for (let i = 0; i < 20; i++) ({ projectiles: list } = Combat.step(list, [a, b], 0.05, 0, Terrain.MAP_H));
+  for (let i = 0; i < 20; i++) ({ projectiles: list } = Combat.step(list, [a, b], 0.05, 0, Terrain.MAP_H, 1));
   assert.equal(b.hp, 50);
 });
 
-test('play mode: hordes of elemental rats, buff orbs, and a 3 s warning before the arena changes', () => {
+test('play mode: a meadow that grows, plain rats and special elemental rats with effects, buff orbs', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(html, /id="element-button"/, 'element and buff indicator');
@@ -405,8 +412,16 @@ test('play mode: hordes of elemental rats, buff orbs, and a 3 s warning before t
   assert.match(CLIENT, /class Foe/);
   assert.match(CLIENT, /function spawnPack/);
   assert.match(CLIENT, /function spawnRing/);
-  assert.match(CLIENT, /const PLAY_ARENA_MS = 30000/, 'the arena changes element every 30 s');
-  assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'rats of the arena element deal double damage');
+  assert.doesNotMatch(CLIENT, /PLAY_ARENA_MS/, 'the level 1 map does not change element');
+  assert.match(CLIENT, /if \(!state\.demo\) return \/\/ en Play el mapa del nivel es fijo/, 'only the demo rotates arenas');
+  assert.match(CLIENT, /const LEVEL_1 = \{ map: 'MEADOW' \}/);
+  assert.match(CLIENT, /const GROW = \{ steps: 8, ms: 1800 \}/, 'the map grows every minute for 8 minutes');
+  assert.match(CLIENT, /function growRules/);
+  assert.equal(Terrain.MAPS.MEADOW.w, Terrain.WIDE_K, 'the meadow is bigger than the other arenas');
+  assert.match(CLIENT, /const SPECIAL = \{ firstMs: 20000,/);
+  for (const el of ['WATER', 'FIRE', 'NATURE', 'LIGHTNING', 'SHADOW']) assert.match(CLIENT, new RegExp(`\\n    ${el}: \\{ icon: `), `${el} effect`);
+  assert.match(CLIENT, /if \(e\.special\) applyHex\(p, e\.element, now\)/, 'special rats leave their effect when they bite');
+  assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'the arena bonus stays for later levels');
   assert.match(CLIENT, /function spawnOrb/);
   assert.match(CLIENT, /const ARENA_WARN_MS = 3000/);
   assert.match(CLIENT, /function warnArena/);
@@ -414,12 +429,14 @@ test('play mode: hordes of elemental rats, buff orbs, and a 3 s warning before t
   assert.match(CLIENT, /this\.team = 'foes'/);
   // ratas del pack de luizmelo (CC0): una hoja por elemento, 4 filas de cuadros de 70x24
   const foes = path.join(__dirname, '../public/assets/foes');
-  assert.deepEqual(fs.readdirSync(foes).sort(), ['rat-fire.png', 'rat-lightning.png', 'rat-nature.png', 'rat-shadow.png', 'rat-water.png']);
+  assert.deepEqual(fs.readdirSync(foes).sort(), ['rat-fire.png', 'rat-lightning.png', 'rat-nature.png', 'rat-plain.png', 'rat-shadow.png', 'rat-water.png']);
   for (const f of fs.readdirSync(foes)) {
     const b = fs.readFileSync(path.join(foes, f));
     assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [70 * 12, 24 * 4], f);
   }
   assert.match(CLIENT, /drawRat\(/);
+  const drawRat = CLIENT.slice(CLIENT.indexOf('    drawRat('), CLIENT.indexOf('// ================= MINI JEFE'));
+  assert.doesNotMatch(drawRat, /fillText/, 'rats carry no element icon: only their color shows it');
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
   assert.match(readme, /luizmelo[^\n]*CC0/, 'the rats are credited');
 });
@@ -504,5 +521,5 @@ test('the menu has a short How to play section with the controls and the goal', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'double damage', 'Lv 5']) assert.ok(howto.includes(words), words);
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'grows every minute', 'Lv 5']) assert.ok(howto.includes(words), words);
 });
