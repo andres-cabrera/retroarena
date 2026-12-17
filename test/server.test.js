@@ -526,6 +526,11 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.doesNotMatch(audio, /new Audio\(|\.mp3|\.ogg|\.wav/, 'no third-party audio files');
   assert.match(audio, /const BPM = 132/, 'a driving, epic tempo');
   assert.match(audio, /const PHRASES = \[/, 'a fixed melody of our own');
+  assert.match(audio, /const MENU_TRACK = /, 'an original rock theme for the menu');
+  assert.match(audio, /const BPM = 152/, 'the menu theme is faster');
+  assert.match(audio, /createWaveShaper/, 'distorted guitar');
+  assert.match(audio, /const TRACKS = \{ menu: MENU_TRACK, match: MATCH_TRACK \}/);
+  assert.match(CLIENT, /sound\?\.music\?\.play\?\.\('match'\)/, 'the match switches to its own theme');
   for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
   assert.match(CLIENT, /sound\?\.step\(\)/);
   assert.match(CLIENT, /if \(c === state\.player\) sound\?\.shot\(/);

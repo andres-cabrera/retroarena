@@ -1,5 +1,5 @@
 // audio.js - Música y efectos de sonido, todo generado con Web Audio (sin archivos de audio de terceros).
-// La música es un loop tranquilo en estilo chiptune; los efectos son pitidos y ruidos cortos.
+// Dos temas propios: uno rockero para el menú y uno épico para la partida. Los efectos son pitidos y ruidos cortos.
 // El navegador no deja sonar nada hasta que la persona toca o aprieta algo: arranca con la primera interacción.
 // El botón 🔊/🔇 (o la tecla M) silencia todo y se recuerda entre visitas (localStorage).
 ;(function (root) {
@@ -12,6 +12,7 @@
     let ac = null
     let master = null
     let musicBus = null
+    let guitarBus = null
     let sfxBus = null
     let noise = null
     let muted = false
@@ -43,6 +44,25 @@
             tone.connect(feedback)
             feedback.connect(delay)
             tone.connect(master)
+            // guitarra eléctrica del tema del menú: osciladores que pasan por una distorsión suave
+            guitarBus = ac.createGain()
+            const drive = ac.createWaveShaper?.()
+            const cab = ac.createBiquadFilter()
+            cab.type = 'lowpass'
+            cab.frequency.value = 3200
+            const guitarOut = ac.createGain()
+            guitarOut.gain.value = 0.5
+            if (drive) {
+                const curve = new Float32Array(1024)
+                for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 4)
+                drive.curve = curve
+                guitarBus.connect(drive)
+                drive.connect(cab)
+            } else {
+                guitarBus.connect(cab)
+            }
+            cab.connect(guitarOut)
+            guitarOut.connect(musicBus)
             sfxBus = ac.createGain()
             sfxBus.gain.value = VOL.sfx
             sfxBus.connect(master)
@@ -133,13 +153,48 @@
     }
 
     // ---------- música ----------
-    // Tema épico propio (compuesto para el juego): Re menor a 132 pulsos por minuto, 16 compases que se repiten.
+    /** Acorde de guitarra eléctrica (quinta y octava, "power chord"): abierto suena largo, apagado ("palm mute") corto y opaco. */
+    function chug(root, at, dur, { vol = 0.1, open = false } = {}) {
+        const g = ac.createGain()
+        g.gain.setValueAtTime(0.0001, at)
+        g.gain.exponentialRampToValueAtTime(vol, at + 0.006)
+        g.gain.exponentialRampToValueAtTime(vol * (open ? 0.6 : 0.25), at + Math.min(dur, open ? 0.25 : 0.05))
+        g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+        const f = ac.createBiquadFilter()
+        f.type = 'lowpass'
+        f.frequency.value = open ? 2600 : 900
+        g.connect(f)
+        f.connect(guitarBus)
+        for (const [n, d] of [[0, 0], [7, 4], [12, -5]]) {
+            const o = ac.createOscillator()
+            o.type = 'sawtooth'
+            o.frequency.setValueAtTime(midi(root + n), at)
+            o.detune.value = d
+            o.connect(g)
+            o.start(at)
+            o.stop(at + dur + 0.02)
+        }
+    }
+
+    /** Pasa una melodía de frases ([nota MIDI o null, duración]) a un mapa paso → { nota, pasos }. */
+    function melodyMap(phrases, stepsPerUnit, unitsPerPhrase) {
+        const map = new Map()
+        phrases.forEach((phrase, c) => {
+            let at = c * unitsPerPhrase * stepsPerUnit
+            for (const [note, units] of phrase) {
+                if (note != null) map.set(at, { note, steps: units * stepsPerUnit })
+                at += units * stepsPerUnit
+            }
+        })
+        return map
+    }
+
+    // Tema de la partida (compuesto para el juego): Re menor a 132 pulsos por minuto, 16 compases que se repiten.
     // Acordes de 2 compases: Re m, Si♭, Fa, Do, Re m, Si♭, Sol m y La (la dominante, para que vuelva con fuerza).
     // Percusión de marcha (bombo, redoblante, platillos y redoble de timbales cada 4 compases), bajo de metales que
     // empuja en corcheas, colchón de metales y una melodía heroica que sube en la segunda mitad.
-    const music = (() => {
+    const MATCH_TRACK = (() => {
         const BPM = 132
-        const SIXTEENTH = 60 / BPM / 4
         const CHORDS = [
             { root: 38, notes: [62, 65, 69] }, // Re menor
             { root: 34, notes: [62, 65, 70] }, // Si bemol
@@ -161,20 +216,8 @@
             [[79, 3], [77, 1], [74, 4], [70, 2], [74, 2], [79, 4]],
             [[76, 4], [73, 4], [76, 4], [81, 4]],
         ]
-        // la melodía, pasada a semicorcheas: en qué paso arranca cada nota y cuánto dura
-        const MELODY = new Map()
-        PHRASES.forEach((phrase, c) => {
-            let at = c * 32
-            for (const [note, eighths] of phrase) {
-                if (note != null) MELODY.set(at, { note, steps: eighths * 2 })
-                at += eighths * 2
-            }
-        })
-        const LOOP = CHORDS.length * 32 // 16 compases de 16 semicorcheas
+        const MELODY = melodyMap(PHRASES, 2, 16)
         const BASS = [0, 0, 0, 12, 0, 0, 7, 12] // una nota por corchea: raíz, octava y quinta
-        let step = 0
-        let next = 0
-        let timer = null
 
         function drums(s, t) {
             const inBar = s % 16
@@ -191,24 +234,136 @@
             if (inBar === 0 && bar % 8 === 0) hiss(musicBus, { at: t, dur: 1.4, vol: 0.12, type: 'highpass', freq: 5200 })
         }
 
-        function schedule() {
-            if (!ac) return
-            if (next < ac.currentTime) next = ac.currentTime + 0.05
-            while (next < ac.currentTime + 0.4) {
-                const s = step % LOOP
+        return {
+            bpm: BPM,
+            loop: CHORDS.length * 32, // 16 compases de 16 semicorcheas
+            play(s, t, SIXTEENTH) {
                 const chord = CHORDS[Math.floor(s / 32)]
-                drums(s, next)
+                drums(s, t)
                 // bajo de metales: corcheas que empujan
-                if (s % 2 === 0) tone(musicBus, { type: 'sawtooth', freq: midi(chord.root + BASS[(s / 2) % 8]), at: next, dur: SIXTEENTH * 1.7, vol: 0.2, attack: 0.008, filter: 520 })
+                if (s % 2 === 0) tone(musicBus, { type: 'sawtooth', freq: midi(chord.root + BASS[(s / 2) % 8]), at: t, dur: SIXTEENTH * 1.7, vol: 0.2, attack: 0.008, filter: 520 })
                 // colchón de metales: el acorde, al empezar cada compás
-                if (s % 16 === 0) for (const n of chord.notes) tone(musicBus, { type: 'sawtooth', freq: midi(n - 12), at: next, dur: SIXTEENTH * 15, vol: 0.045, attack: 0.18, filter: 950 })
+                if (s % 16 === 0) for (const n of chord.notes) tone(musicBus, { type: 'sawtooth', freq: midi(n - 12), at: t, dur: SIXTEENTH * 15, vol: 0.045, attack: 0.18, filter: 950 })
                 // melodía: dos osciladores apenas desafinados, como una trompeta de 8 bits
                 const m = MELODY.get(s)
                 if (m) {
                     const dur = SIXTEENTH * m.steps * 0.92
-                    tone(musicBus, { type: 'sawtooth', freq: midi(m.note), at: next, dur, vol: 0.13, attack: 0.03, filter: 2300 })
-                    tone(musicBus, { type: 'square', freq: midi(m.note) * 1.004, at: next, dur, vol: 0.07, attack: 0.03, filter: 2300 })
+                    tone(musicBus, { type: 'sawtooth', freq: midi(m.note), at: t, dur, vol: 0.13, attack: 0.03, filter: 2300 })
+                    tone(musicBus, { type: 'square', freq: midi(m.note) * 1.004, at: t, dur, vol: 0.07, attack: 0.03, filter: 2300 })
                 }
+            },
+        }
+    })()
+
+    // Tema del menú (compuesto para el juego): rock épico y con ganas, Mi menor a 152 pulsos por minuto, 16 compases.
+    // Parte A (compases 1-8): guitarras apagadas en corcheas con acentos abiertos, Mi m, Do, Sol, Re, Mi m, Do, Re y Si
+    // (la dominante, para volver). Parte B (9-16): guitarras abiertas, golpes de metales y la melodía arriba, como un
+    // estribillo: Do, Re, Mi m, Mi m, Do, Re, Sol y Si. Batería de rock, bajo en corcheas y una melodía heroica propia.
+    const MENU_TRACK = (() => {
+        const BPM = 152
+        // un acorde por compás: raíz para guitarra y bajo, y la tríada para los metales
+        const C = { root: 36, triad: [60, 64, 67] }
+        const D = { root: 38, triad: [62, 66, 69] }
+        const Em = { root: 40, triad: [64, 67, 71] }
+        const G = { root: 43, triad: [62, 67, 71] }
+        const B = { root: 35, triad: [63, 66, 71] }
+        const BARS = [Em, C, G, D, Em, C, D, B, C, D, Em, Em, C, D, G, B]
+        // melodía: [nota MIDI o null, duración en corcheas]; 8 corcheas por compás
+        const PHRASES = [
+            [[null, 4], [64, 1], [67, 1], [71, 2]],
+            [[76, 3], [74, 1], [72, 2], [71, 2]],
+            [[74, 2], [71, 2], [67, 2], [71, 1], [74, 1]],
+            [[78, 4], [76, 2], [74, 2]],
+            [[76, 1], [79, 1], [83, 2], [81, 1], [79, 1], [78, 2]],
+            [[79, 3], [76, 1], [72, 4]],
+            [[74, 2], [78, 2], [81, 2], [78, 2]],
+            [[75, 4], [78, 2], [71, 2]],
+            [[79, 2], [79, 1], [81, 1], [79, 2], [76, 2]],
+            [[78, 2], [78, 1], [79, 1], [81, 4]],
+            [[83, 3], [81, 1], [79, 2], [76, 2]],
+            [[79, 2], [78, 2], [76, 4]],
+            [[76, 1], [79, 1], [84, 2], [83, 2], [79, 2]],
+            [[81, 2], [78, 2], [74, 2], [78, 2]],
+            [[79, 2], [83, 2], [86, 4]],
+            [[83, 2], [78, 2], [75, 2], [71, 2]],
+        ]
+        const MELODY = melodyMap(PHRASES, 2, 8)
+
+        function drums(s, t, chorus) {
+            const inBar = s % 16
+            const bar = Math.floor(s / 16)
+            // bombo: 1, el "y" del 2 y el 3 (en el estribillo, también el "y" del 4)
+            if (inBar === 0 || inBar === 6 || inBar === 8 || (chorus && inBar === 14)) tone(musicBus, { type: 'sine', freq: 150, slideTo: 45, at: t, dur: 0.2, vol: 0.8, attack: 0.003 })
+            // redoblante en 2 y 4, con cuerpo
+            if (inBar === 4 || inBar === 12) {
+                hiss(musicBus, { at: t, dur: 0.18, vol: 0.4, freq: 2200, q: 0.7 })
+                tone(musicBus, { type: 'triangle', freq: 220, slideTo: 160, at: t, dur: 0.08, vol: 0.2 })
+            }
+            // hi-hat en corcheas (en el estribillo, platillo ride más abierto)
+            if (inBar % 2 === 0) hiss(musicBus, { at: t, dur: chorus ? 0.09 : 0.035, vol: inBar % 4 === 2 ? 0.08 : 0.05, type: 'highpass', freq: chorus ? 6000 : 8000 })
+            // redoble de tambores al final de cada 4 compases
+            if (bar % 4 === 3 && inBar >= 12) {
+                hiss(musicBus, { at: t, dur: 0.1, vol: 0.3, freq: 1800, q: 0.7 })
+                tone(musicBus, { type: 'sine', freq: [220, 196, 165, 147][inBar - 12], slideTo: 90, at: t, dur: 0.15, vol: 0.45, attack: 0.003 })
+            }
+            // platillo al empezar cada parte y a mitad de cada una
+            if (inBar === 0 && bar % 4 === 0) hiss(musicBus, { at: t, dur: 1.6, vol: 0.14, type: 'highpass', freq: 4800 })
+        }
+
+        return {
+            bpm: BPM,
+            loop: BARS.length * 16,
+            play(s, t, SIXTEENTH) {
+                const bar = Math.floor(s / 16)
+                const inBar = s % 16
+                const chord = BARS[bar]
+                const chorus = bar >= 8
+                drums(s, t, chorus)
+                // bajo: corcheas en la raíz, con octava al final del compás
+                if (s % 2 === 0) tone(musicBus, { type: 'sawtooth', freq: midi(chord.root + (inBar === 14 ? 12 : 0)), at: t, dur: SIXTEENTH * 1.6, vol: 0.22, attack: 0.006, filter: 600 })
+                // guitarras: en la parte A, corcheas apagadas con acentos abiertos; en el estribillo, acordes abiertos
+                const groot = chord.root + 12
+                if (guitarBus && s % 2 === 0) {
+                    if (!chorus) {
+                        const accent = inBar === 0 || inBar === 6 || inBar === 12
+                        chug(groot, t, accent ? SIXTEENTH * 3 : SIXTEENTH * 1.4, { vol: accent ? 0.16 : 0.11, open: accent })
+                    } else if (inBar === 0 || inBar === 6 || inBar === 10) {
+                        chug(groot, t, SIXTEENTH * (inBar === 10 ? 6 : 5.5), { vol: 0.16, open: true })
+                    } else if (inBar === 14) {
+                        chug(groot, t, SIXTEENTH * 1.4, { vol: 0.1 })
+                    }
+                }
+                // golpes de metales en el estribillo: en el 1 y en el "y" del 2
+                if (chorus && (inBar === 0 || inBar === 6)) {
+                    for (const n of chord.triad) tone(musicBus, { type: 'sawtooth', freq: midi(n - 12), at: t, dur: SIXTEENTH * (inBar === 0 ? 3 : 2), vol: 0.05, attack: 0.01, filter: 1800 })
+                }
+                // melodía: dos osciladores, como un sintetizador de rock con algo de metal
+                const m = MELODY.get(s)
+                if (m) {
+                    const dur = SIXTEENTH * m.steps * 0.9
+                    tone(musicBus, { type: 'sawtooth', freq: midi(m.note), at: t, dur, vol: 0.12, attack: 0.02, filter: 2800 })
+                    tone(musicBus, { type: 'square', freq: midi(m.note) * 1.005, at: t, dur, vol: 0.06, attack: 0.02, filter: 2800 })
+                }
+            },
+        }
+    })()
+
+    const TRACKS = { menu: MENU_TRACK, match: MATCH_TRACK }
+
+    // Secuenciador: arma las notas un poquito antes de que suenen (cada 100 ms, 0,4 s hacia adelante).
+    // Arranca con el tema del menú; startGame pasa al de la partida con music.play('match').
+    const music = (() => {
+        let track = TRACKS.menu
+        let step = 0
+        let next = 0
+        let timer = null
+
+        function schedule() {
+            if (!ac) return
+            if (next < ac.currentTime) next = ac.currentTime + 0.05
+            const SIXTEENTH = 60 / track.bpm / 4
+            while (next < ac.currentTime + 0.4) {
+                track.play(step % track.loop, next, SIXTEENTH)
                 next += SIXTEENTH
                 step++
             }
@@ -225,6 +380,15 @@
                 clearInterval(timer)
                 timer = null
             },
+            /** Cambia de tema ('menu' o 'match'); el nuevo arranca desde el principio. */
+            play(name) {
+                const want = TRACKS[name]
+                if (!want || want === track) return
+                track = want
+                step = 0
+                if (ac) next = Math.max(next, ac.currentTime + 0.05)
+            },
+            get track() { return Object.keys(TRACKS).find((k) => TRACKS[k] === track) },
             get playing() { return Boolean(timer) },
         }
     })()

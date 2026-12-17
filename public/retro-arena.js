@@ -757,6 +757,7 @@ function startGame(mode = 'single', ng = null) {
     const demo = mode === 'demo'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && !ngUnlocked() && !ng) return
+    sound?.music?.play?.('match') // en el menú suena el tema rockero; en la partida, el épico
     // Demo: la pradera entera abierta. New Game: la pradera del nivel 1, del tamaño de siempre.
     setArena(LEVEL_1.map)
     if (demo) {
