@@ -701,6 +701,16 @@
                 hiss(sfxBus, { at: t + 0.08, dur: 1.1, vol: 0.32, type: 'lowpass', freq: 700, freqTo: 70 })
             })
         },
+        /** Salto de rayo: chasquidos eléctricos que crepitan, un zumbido que cae y un golpe grave al llegar. */
+        zap() {
+            return play('zap', 200, (t) => {
+                ;[0, 0.025, 0.06, 0.1].forEach((d, i) => hiss(sfxBus, { at: t + d, dur: 0.035, vol: 0.42 - i * 0.07, type: 'highpass', freq: 2600 + i * 500 }))
+                tone(sfxBus, { type: 'sawtooth', freq: 1600, slideTo: 140, at: t, dur: 0.22, vol: 0.14, attack: 0.003, filter: 4000 })
+                tone(sfxBus, { type: 'square', freq: 60, slideTo: 90, at: t, dur: 0.2, vol: 0.06, filter: 900 }) // zumbido eléctrico
+                tone(sfxBus, { type: 'sine', freq: 110, slideTo: 40, at: t + 0.05, dur: 0.35, vol: 0.36, attack: 0.004 })
+                hiss(sfxBus, { at: t + 0.05, dur: 0.4, vol: 0.2, type: 'lowpass', freq: 1400, freqTo: 120 })
+            })
+        },
         /** Rodada: roce de tela y armadura (soplido grave que sube) y el golpe del pie al caer. */
         roll() {
             return play('roll', 200, (t) => {
@@ -761,6 +771,46 @@
                 const k = 0.9 + Math.random() * 0.25
                 tone(sfxBus, { type: 'triangle', freq: 1500 * k, slideTo: 700 * k, at: t, dur: 0.08, vol: 0.09, filter: 4000 })
                 hiss(sfxBus, { at: t + 0.02, dur: 0.06, vol: 0.16, type: 'lowpass', freq: 1500, freqTo: 300 })
+            })
+        },
+        // ---------- ratas ----------
+        /** Rata golpeada que sigue viva: un chillido agudo y cortito (cada una con su tono). */
+        squeak() {
+            return play('squeak', 110, (t) => {
+                const f = 2000 + Math.random() * 900
+                tone(sfxBus, { type: 'triangle', freq: f, slideTo: f * 1.35, at: t, dur: 0.05, vol: 0.09, attack: 0.004, filter: 6000 })
+                tone(sfxBus, { type: 'triangle', freq: f * 1.2, slideTo: f * 0.9, at: t + 0.045, dur: 0.06, vol: 0.07, attack: 0.004, filter: 6000 })
+            })
+        },
+        /** Mordida de una rata: dos crujidos de dientes y un chillido. */
+        bite() {
+            return play('bite', 160, (t) => {
+                hiss(sfxBus, { at: t, dur: 0.045, vol: 0.32, type: 'bandpass', freq: 2600, freqTo: 900, q: 2 })
+                hiss(sfxBus, { at: t + 0.06, dur: 0.05, vol: 0.28, type: 'bandpass', freq: 2200, freqTo: 700, q: 2 })
+                tone(sfxBus, { type: 'triangle', freq: 1900, slideTo: 1300, at: t + 0.02, dur: 0.09, vol: 0.07, filter: 5000 })
+            })
+        },
+        /**
+         * La horda alrededor: chillidos sueltos y rasguños, más seguidos y fuertes cuantas más ratas hay cerca
+         * (k de 0 a 1). Suena cada tanto, no en cada cuadro, así cien ratas no saturan.
+         */
+        chitter(k = 0.5) {
+            k = Number.isFinite(k) ? Math.min(1, Math.max(0, k)) : 0.5
+            return play('chitter', 500, (t) => {
+                const n = 2 + Math.round(k * 3)
+                for (let i = 0; i < n; i++) {
+                    const at = t + Math.random() * 0.35
+                    const f = 2600 + Math.random() * 1600
+                    tone(sfxBus, { type: 'triangle', freq: f, slideTo: f * (0.8 + Math.random() * 0.5), at, dur: 0.03 + Math.random() * 0.03, vol: 0.025 + 0.04 * k, attack: 0.003, filter: 7000 })
+                }
+                hiss(sfxBus, { at: t, dur: 0.25, vol: 0.04 + 0.06 * k, type: 'highpass', freq: 3500 }) // patitas sobre el piso
+            })
+        },
+        /** Aparece una rata especial: un siseo con un gruñido grave, para avisar que su mordida deja un efecto. */
+        ratHiss() {
+            return play('ratHiss', 800, (t) => {
+                hiss(sfxBus, { at: t, dur: 0.5, vol: 0.2, type: 'bandpass', freq: 3200, freqTo: 4200, q: 0.8 })
+                tone(sfxBus, { type: 'sawtooth', freq: 95, slideTo: 80, at: t, dur: 0.45, vol: 0.1, attack: 0.05, filter: 450 })
             })
         },
         /** Orbe juntado o pieza elegida: arpegio corto hacia arriba. */

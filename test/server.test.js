@@ -556,8 +556,15 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic.mp3', 'gothic-dark.mp3'], 'only the licensed songs');
   assert.doesNotMatch(audio.replace("'./assets/music/epic.mp3'", '').replace("'./assets/music/gothic-dark.mp3'", '').replace("'./assets/music/crisis.mp3'", ''), /\.mp3|\.ogg|\.wav/, 'no other audio files');
-  for (const fx of ['swing', 'slash', 'blade', 'thunder']) assert.match(audio, new RegExp(`\\b${fx}\\(\\) \\{`), `sound effect: ${fx}`);
+  for (const fx of ['swing', 'slash', 'blade', 'thunder', 'squeak', 'bite', 'chitter', 'ratHiss']) assert.match(audio, new RegExp(`\\b${fx}\\([^)]*\\) \\{`), `sound effect: ${fx}`);
   assert.match(CLIENT, /sound\?\.slash\?\.\(\)/, 'the sword sounds when it lands');
+  assert.match(CLIENT, /function hordeNoise/, 'the horde squeaks now and then');
+  assert.match(CLIENT, /sound\?\.bite\?\.\(\)/, 'rats bite with a sound');
+  // pantalón al máximo: la rodada pasa a ser un salto de rayo que lastima en el camino (también en la demo)
+  assert.match(CLIENT, /const hasDash = \(p\) => gearLv\(p, 'pants'\) >= GEAR_MAX/, 'lightning dash with maxed pants');
+  assert.match(CLIENT, /if \(hasDash\(p\)\) \{\s*lightningDash\(p,/, 'the roll becomes the dash');
+  assert.match(CLIENT, /hasDash\(p\) && now >= \(p\.nextRollAt \|\| 0\) && close >= DASH\.demoClose/, 'the demo bot dashes');
+  assert.match(audio, /\bzap\(\) \{/, 'the dash has its own sound');
   // música y efectos por separado: dos niveladores en el menú y en las opciones de la partida (⚙️ o Esc)
   assert.match(audio, /musicOut\.connect\(master\)/, 'music has its own volume');
   assert.match(audio, /sfxOut\.connect\(master\)/, 'effects have their own volume');
@@ -598,7 +605,7 @@ test('the menu has a short How to play section with the controls and the goal', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'Lv 5']) assert.ok(howto.includes(words), words);
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5']) assert.ok(howto.includes(words), words);
 });
 
 test('excellent damage: a small base chance, raised by the Excellent set that drops very rarely and is picked up by walking near', () => {

@@ -76,7 +76,7 @@ const GEAR_SLOTS = {
     helmet: { icon: HELM_ICON, text_icon: '', label: 'Helmet', per: 0.1, text: (v) => `ultimate recharges ${pctOf(v)}% faster` },
     armor: { icon: '🧥', label: 'Armor', per: 0.15, text: (v) => `+${pctOf(v)}% max life` },
     gloves: { icon: '🧤', label: 'Gloves', per: 0.12, text: (v) => `+${pctOf(v)}% attack speed` },
-    pants: { icon: '👖', label: 'Pants', per: 0.1, text: (v) => `roll recharges ${pctOf(v)}% faster` },
+    pants: { icon: '👖', label: 'Pants', per: 0.1, text: (v, lv) => (lv >= GEAR_MAX ? `roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash` : `roll recharges ${pctOf(v)}% faster${lv === GEAR_MAX - 1 ? ' (Lv 5: ⚡ lightning dash)' : ''}`) },
     boots: { icon: '🥾', label: 'Boots', per: 0.08, text: (v) => `+${pctOf(v)}% move speed` },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', label: "Heaven's Lightning", per: 0, late: true, text: (v, lv) => `${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s` },
@@ -112,6 +112,10 @@ const GEAR_CHOICES = 3
 // Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
 // La recarga baja con el nivel: 10 s en el nivel 1 y 4 s en el máximo (nivel 10)
 const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
+// Con el pantalón al máximo (Lv 5) la rodada pasa a ser un salto de rayo: el caballero se teletransporta hacia
+// donde mira, deja una estela eléctrica y lastima a todas las ratas que estaban en el camino.
+const DASH = { dist: 0.26, width: 0.045, power: 2.4, fxMs: 420, shieldMs: 260, demoEveryMs: 2600, demoClose: 4 }
+const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
     return Math.round(ROLL.cooldownMs[0] - (ROLL.cooldownMs[0] - ROLL.cooldownMs[1]) * t)
@@ -806,6 +810,7 @@ function startGame(mode = 'single', ng = null) {
     state.xp = 0
     state.food = []
     state.strikes = [] // rayos del cielo que están cayendo
+    state.dashes = [] // estelas del salto de rayo
     state.shakeAt = -1e9
     state.loot = []
     state.excAt = 0 // cuándo cayó la última pieza Excellent
@@ -915,6 +920,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
     addDamageNumber(target, damage, mult, excellent)
     if (target === state.player) sound?.hurt()
     else if (killed && ownerId === state.player?.id) sound?.pop()
+    else if (target.foe && !target.boss) sound?.squeak?.() // la rata golpeada chilla
     if (!killed) return
     {
         const victim = target
@@ -1069,6 +1075,95 @@ function bladeRules(p, now) {
             e.bladeAt = now
             powerHit(p, e, BLADES.power(lv), now)
             sound?.blade?.()
+        }
+    }
+}
+
+/** Salto de rayo: teletransporte hacia angle (frena antes de lo que no se pisa) que lastima a las ratas del camino. */
+function lightningDash(p, angle, now) {
+    const steps = 24
+    const ux = Math.cos(angle)
+    const uy = Math.sin(angle)
+    const x0 = p.x
+    const y0 = p.y
+    let x1 = x0
+    let y1 = y0
+    for (let i = 1; i <= steps; i++) {
+        const d = (DASH.dist * i) / steps
+        const nx = clampX(x0 + ux * d, p.size)
+        const ny = clampY(y0 + uy * d, p.size)
+        if (!Terrain.canStand(nx, ny, p.size)) break
+        x1 = nx
+        y1 = ny
+    }
+    const a = { x: x0 + p.size / 2, y: y0 + p.size / 2 }
+    const b = { x: x1 + p.size / 2, y: y1 + p.size / 2 }
+    const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1e-9
+    for (const e of [...state.enemies]) {
+        if (e.dead || !Combat.canBeHit(e, now)) continue
+        const c = centerOf(e)
+        const t = clamp(((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len2, 0, 1)
+        const d = Math.hypot(c.x - (a.x + (b.x - a.x) * t), c.y - (a.y + (b.y - a.y) * t))
+        if (d <= DASH.width + e.size * 0.4) powerHit(p, e, DASH.power, now)
+    }
+    p.x = x1
+    p.y = y1
+    p.face = angle
+    p.shieldUntil = Math.max(p.shieldUntil || 0, now + DASH.shieldMs)
+    state.dashes ??= []
+    state.dashes.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, at: now, seed: Math.random() * 1000 })
+    state.shakeAt = now
+    sound?.zap?.()
+}
+
+/** Estela del salto de rayo: un rayo en zigzag entre el punto de salida y el de llegada, con destellos en las puntas. */
+function drawDashes(view) {
+    if (!state.dashes?.length) return
+    const { world, camX, camY, time } = view
+    state.dashes = state.dashes.filter((d) => time - d.at < DASH.fxMs)
+    for (const d of state.dashes) {
+        const t = clamp((time - d.at) / DASH.fxMs, 0, 1)
+        const a = 1 - t
+        const x0 = d.x0 * world - camX
+        const y0 = d.y0 * world - camY
+        const x1 = d.x1 * world - camX
+        const y1 = d.y1 * world - camY
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1
+        const nx = -(y1 - y0) / len
+        const ny = (x1 - x0) / len
+        const R = SIZE * world
+        // destellos en la salida y en la llegada
+        for (const [x, y, k] of [[x0, y0, 0.7], [x1, y1, 1]]) {
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, R * 1.4)
+            glow.addColorStop?.(0, `rgba(235, 248, 255, ${0.8 * a * k})`)
+            glow.addColorStop?.(0.45, `rgba(120, 190, 255, ${0.45 * a * k})`)
+            glow.addColorStop?.(1, 'rgba(80, 140, 255, 0)')
+            ctx.fillStyle = glow
+            ctx.fillRect(x - R * 1.4, y - R * 1.4, R * 2.8, R * 2.8)
+        }
+        // el rayo: dos trazos en zigzag (un halo azul y el centro casi blanco) que tiemblan mientras se apaga
+        const segs = Math.max(6, Math.round(len / (R * 0.35)))
+        const jitter = Math.floor(time / 45)
+        const pts = []
+        for (let k = 0; k <= segs; k++) {
+            const f = k / segs
+            const jag = k === 0 || k === segs ? 0 : (seeded(d.seed + jitter, k) - 0.5) * R * 0.9
+            pts.push([x0 + (x1 - x0) * f + nx * jag, y0 + (y1 - y0) * f + ny * jag])
+        }
+        for (const [w, col] of [[R * 0.28 * a + 2, `rgba(90, 160, 255, ${0.55 * a})`], [R * 0.09 * a + 1, `rgba(240, 250, 255, ${0.95 * a})`]]) {
+            ctx.strokeStyle = col
+            ctx.lineWidth = w
+            ctx.lineJoin = 'round'
+            ctx.beginPath()
+            pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+            ctx.stroke()
+        }
+        // chispas sueltas a los costados del camino
+        ctx.fillStyle = `rgba(200, 230, 255, ${a})`
+        for (let k = 0; k < 8; k++) {
+            const f = seeded(d.seed, 40 + k)
+            const off = (seeded(d.seed + jitter, 60 + k) - 0.5) * R * 1.6
+            ctx.fillRect(Math.round(x0 + (x1 - x0) * f + nx * off), Math.round(y0 + (y1 - y0) * f + ny * off), 2, 2)
         }
     }
 }
@@ -1329,6 +1424,7 @@ function contactRules(now) {
         p.lastHitAt = now
         const killed = p.hp === 0
         if (killed) p.dead = true
+        if (!e.boss) sound?.bite?.() // crujido de dientes
         landHit(p, dmg, killed, e.id, arena ? Combat.ADVANTAGE : 1, now)
         if (p.dead) return
         if (e.special) applyHex(p, e.element, now)
@@ -1504,6 +1600,11 @@ function demoThink(now) {
         // ultimate cuando tiene varias ratas cerca
         const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
         if (close >= DEMO.ultClose && Combat.canUltimate(p, now)) castUltimate(p, now)
+        // salto de rayo (pantalón al máximo): atraviesa la rata a la que va, cuando hay varias cerca
+        else if (hasDash(p) && now >= (p.nextRollAt || 0) && close >= DASH.demoClose) {
+            lightningDash(p, Math.atan2(dy, dx), now)
+            p.nextRollAt = now + DASH.demoEveryMs
+        }
     }
     const len = Math.hypot(vx, vy) || 1
     const speed = SPEED * (1 + gearBonus(p, 'boots'))
@@ -2100,7 +2201,10 @@ function spawnPack(now) {
         let spot = { x: at.x + (Math.random() - 0.5) * 0.08, y: at.y + (Math.random() - 0.5) * 0.08 }
         if (!Terrain.canStand(spot.x, spot.y, SIZE)) spot = at
         w.n++
-        if (special && i === 0) state.enemies.push(new Foe(w.n, level, randomOf(ELEMENT_IDS), spot, false, true))
+        if (special && i === 0) {
+            state.enemies.push(new Foe(w.n, level, randomOf(ELEMENT_IDS), spot, false, true))
+            sound?.ratHiss?.() // siseo: llegó una rata especial
+        }
         else state.enemies.push(new Foe(w.n, level, element, spot, w.n % HORDE.bigEvery === 0))
     }
     w.spawned = (w.spawned || 0) + n
@@ -2153,8 +2257,24 @@ function wrapWorld() {
     state.food.forEach(fit)
     state.loot.forEach(fit)
     ;(state.strikes || []).forEach(fit)
+    // la estela del salto de rayo: se corre entera (las dos puntas) a la copia más cercana
+    for (const d of state.dashes || []) {
+        const sx = nearCopy(d.x1, p.x, W) - d.x1
+        const sy = nearCopy(d.y1, p.y, H) - d.y1
+        d.x0 += sx; d.x1 += sx; d.y0 += sy; d.y1 += sy
+    }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
+}
+
+/** Ruido de la horda: cada 1 a 2,5 s, chillidos y patitas según cuántas ratas hay cerca del caballero. */
+function hordeNoise(now, crowd) {
+    const p = state.player
+    if (!p || now < (state.chitterAt || 0)) return
+    state.chitterAt = now + 1000 + Math.random() * 1500
+    let near = 0
+    for (const e of crowd) if (!e.boss && Math.hypot(e.x - p.x, e.y - p.y) < 0.45) near++
+    if (near >= 3) sound?.chitter?.(Math.min(1, near / 40))
 }
 
 /** Oleadas y comida (solo en Play). */
@@ -2163,6 +2283,7 @@ function waveRules(now, dt) {
     if (!w || (!state.match && !state.demo)) return
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
+    hordeNoise(now, crowd)
     if (state.demo) return demoHorde(now, w, crowd)
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
     const m = (now - state.match.at) / 60000
@@ -2564,6 +2685,12 @@ function roll() {
     if (state.demo || !p || p.dead || !inArena() || state.choice || state.options) return
     const now = clock()
     if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
+    if (hasDash(p)) {
+        lightningDash(p, p.face ?? Math.PI / 2, now)
+        p.rollCd = Math.round(rollCooldown(p.level) * (1 - gearBonus(p, 'pants')))
+        p.nextRollAt = now + p.rollCd
+        return
+    }
     p.rollAngle = p.face ?? Math.PI / 2
     p.rollUntil = now + ROLL.ms
     p.rollCd = Math.round(rollCooldown(p.level) * (1 - gearBonus(p, 'pants')))
@@ -3029,6 +3156,7 @@ function draw() {
     p.draw('#ffd34d', view)
     drawProjectiles(view)
     drawStrikes(view)
+    drawDashes(view)
     drawMelee(view)
     drawBursts(view)
     drawWingFx(view)
