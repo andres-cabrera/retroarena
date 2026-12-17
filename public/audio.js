@@ -725,9 +725,39 @@
 
     // ---------- efectos en archivo ----------
     // Subir de nivel: "Level Up 08" de Universfield (Pixabay, licencia de contenido de Pixabay; crédito en el README).
-    // Recortado (sin el silencio del principio) y nivelado. Va por el bus de efectos, así que respeta su volumen y el silencio.
-    // Mientras no bajó (o si el navegador no lo puede abrir) suena la fanfarria sintetizada de siempre.
-    const SAMPLES = { levelUp: { src: './assets/sfx/level-up.mp3', vol: 0.5 } }
+    // Recortado (sin el silencio del principio) y nivelado.
+    // Espada, choques, golpe recibido, mejora de equipo y desenvainar: "400 Sounds Pack" de ci (itch.io, CC0).
+    // Muertes de los bichos, golpes que pegan, rodada, mordida y el Titán: armados en capas (golpe, cuerpo y cola) con
+    // scripts/build-sfx.py, que junta diseño propio (gritos, graves, rugido) con crujidos, splats, madera, metal, tela y
+    // piedra del mismo pack. La definitiva y el salto de rayo son de diseño propio puro.
+    // Todo va por el bus de efectos, así que respeta su volumen y el silencio. Cuando hay varias versiones de un
+    // sonido, elige una al azar y le cambia un poco el tono para que no canse. Mientras no bajó (o si el navegador no
+    // lo puede abrir) suena la versión sintetizada de siempre.
+    const SFX = './assets/sfx/'
+    const SAMPLES = {
+        levelUp: { src: './assets/sfx/level-up.mp3', vol: 0.5 },
+        deathRat: { src: ['death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3'], vol: 0.42 },
+        deathRatBig: { src: ['death-rat-big-1.mp3', 'death-rat-big-2.mp3'], vol: 0.5 },
+        deathBat: { src: ['death-bat.mp3'], vol: 0.4 },
+        deathSlime: { src: ['death-slime.mp3'], vol: 0.45 },
+        deathMimic: { src: ['death-mimic.mp3'], vol: 0.5 },
+        deathBoss: { src: ['death-boss.mp3'], vol: 0.75 },
+        swing: { src: ['sword-light.mp3', 'sword-slice.mp3'], vol: 0.36 },
+        hit: { src: ['hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3'], vol: 0.45 },
+        clash: { src: ['sword-clash-1.mp3', 'sword-clash-2.mp3'], vol: 0.34 },
+        hurt: { src: ['harsh-thud.mp3'], vol: 0.5 },
+        ultimate: { src: ['ultimate.mp3'], vol: 0.6 },
+        roll: { src: ['roll.mp3'], vol: 0.42 },
+        dash: { src: ['dash.mp3'], vol: 0.5 },
+        bite: { src: ['bite.mp3'], vol: 0.38 },
+        titanSlash: { src: ['titan-slash.mp3'], vol: 0.55 },
+        titanCharge: { src: ['titan-charge.mp3'], vol: 0.6 },
+        titanWave: { src: ['titan-wave.mp3'], vol: 0.65 },
+        titanCry: { src: ['titan-cry.mp3'], vol: 0.62 },
+        upgrade: { src: ['weapon-upgrade.mp3'], vol: 0.42 },
+        equip: { src: ['weapon-equip.mp3'], vol: 0.4 },
+        unsheath: { src: ['sword-unsheath.mp3'], vol: 0.38 },
+    }
     const samples = {}
 
     /** Baja y decodifica los efectos en archivo una sola vez. */
@@ -735,26 +765,133 @@
         if (!ac || !ac.decodeAudioData || !root.fetch) return
         for (const [n, def] of Object.entries(SAMPLES)) {
             if (samples[n]) continue
-            samples[n] = { buf: null }
-            root.fetch(def.src)
-                .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(def.src))))
-                .then((data) => new Promise((ok, bad) => { const p = ac.decodeAudioData(data, ok, bad); p?.catch?.(bad) }))
-                .then((buf) => { samples[n].buf = buf })
-                .catch(() => { /* sin archivo: queda el sintetizado */ })
+            samples[n] = { bufs: [] }
+            for (const file of [].concat(def.src)) {
+                root.fetch(file.startsWith('./') ? file : SFX + file)
+                    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(file))))
+                    .then((data) => new Promise((ok, bad) => { const p = ac.decodeAudioData(data, ok, bad); p?.catch?.(bad) }))
+                    .then((buf) => { samples[n].bufs.push(buf) })
+                    .catch(() => { /* sin archivo: queda el sintetizado */ })
+            }
         }
     }
 
-    /** Hace sonar un efecto en archivo; false si todavía no está listo. */
-    function playSample(n, at) {
-        const buf = samples[n]?.buf
-        if (!buf) return false
+    /**
+     * Hace sonar un efecto en archivo (una de sus versiones al azar). rate cambia el tono, vol lo multiplica.
+     * Devuelve cuánto dura, o false si todavía no está listo.
+     */
+    function playSample(n, at, { rate = 1, vol = 1 } = {}) {
+        const bufs = samples[n]?.bufs
+        if (!bufs?.length) return false
         const src = ac.createBufferSource()
-        src.buffer = buf
+        src.buffer = bufs[Math.floor(Math.random() * bufs.length)]
+        if (src.playbackRate && rate !== 1) src.playbackRate.value = rate
         const g = ac.createGain()
-        g.gain.value = SAMPLES[n].vol
+        g.gain.value = SAMPLES[n].vol * vol
         src.connect(g)
         g.connect(sfxBus)
         src.start(at)
+        return (src.buffer.duration || 0.3) / rate
+    }
+
+    /** Un efecto en archivo con un poco de variación de tono; si no está, fallback(t). */
+    function sample(n, t, fallback, spread = 0.06) {
+        if (!playSample(n, t, { rate: 1 - spread + Math.random() * spread * 2 })) fallback(t)
+    }
+
+    // ---------- muerte de los bichos ----------
+    // Cada enemigo tiene su sonido al morir (diseño propio, nada sacado de otros juegos): el archivo armado en capas
+    // y, mientras no bajó, una versión sintetizada acá. Con un poco de variación de tono para que no canse. En las hordas: como mucho DEATH.voices sonando a la vez, uno cada
+    // DEATH.gapMs, y cada uno más bajito cuantos más ya suenan, así no satura ni pesa en el celular. El del jefe
+    // suena siempre. Va por el bus de efectos (respeta su volumen y el silencio).
+    const DEATH = { voices: 4, gapMs: 45, vol: 0.7 } // vol: todas las muertes un poco más bajitas que el resto de los efectos
+    let deathEnds = []
+    let lastDeath = -1
+    /** La rata de color deja algo de su elemento al morir (una capa cortita encima de su grito). */
+    function elementTrace(t, k, v, element) {
+        if (element === 'FIRE') hiss(sfxBus, { at: t + 0.03, dur: 0.18, vol: 0.07 * v, type: 'highpass', freq: 3000 }) // chisporroteo
+        else if (element === 'WATER') tone(sfxBus, { type: 'sine', freq: 600 * k, slideTo: 1400 * k, at: t + 0.08, dur: 0.07, vol: 0.07 * v, attack: 0.004 }) // burbuja
+        else if (element === 'NATURE') hiss(sfxBus, { at: t + 0.03, dur: 0.12, vol: 0.06 * v, type: 'bandpass', freq: 1800, q: 3 }) // hojas
+        else if (element === 'LIGHTNING') {
+            tone(sfxBus, { type: 'square', freq: 2600, slideTo: 1200, at: t + 0.02, dur: 0.05, vol: 0.035 * v, attack: 0.002, filter: 6000 })
+            tone(sfxBus, { type: 'square', freq: 2900, slideTo: 1400, at: t + 0.08, dur: 0.05, vol: 0.03 * v, attack: 0.002, filter: 6000 })
+        } else if (element === 'SHADOW') {
+            tone(sfxBus, { type: 'sine', freq: 220, slideTo: 90, at: t + 0.02, dur: 0.3, vol: 0.08 * v, attack: 0.02 })
+            hiss(sfxBus, { at: t + 0.02, dur: 0.25, vol: 0.06 * v, type: 'lowpass', freq: 600 })
+        }
+    }
+
+    // fn(t, k, v, opts) arma el sonido: k es la variación de tono, v el volumen; devuelve cuánto dura
+    const DEATH_SOUNDS = {
+        /** Rata: un chillido que cae y un golpe contra el piso. Las grandes y élite, más graves y con un gruñido. */
+        rat(t, k, v, { big, element } = {}) {
+            const p = big ? 0.7 : 1
+            const len = big ? 1.4 : 1
+            tone(sfxBus, { type: 'sawtooth', freq: 1700 * k * p, slideTo: 520 * k * p, at: t, dur: 0.22 * len, vol: 0.11 * v, attack: 0.005, filter: 3200 })
+            tone(sfxBus, { type: 'triangle', freq: 2300 * k * p, slideTo: 900 * k * p, at: t + 0.03, dur: 0.14 * len, vol: 0.06 * v, attack: 0.005, filter: 5000 })
+            hiss(sfxBus, { at: t + 0.04, dur: 0.09, vol: 0.2 * v, type: 'lowpass', freq: 900, freqTo: 200 })
+            if (big) tone(sfxBus, { type: 'sine', freq: 180 * k, slideTo: 70, at: t, dur: 0.25, vol: 0.18 * v, attack: 0.01 })
+            elementTrace(t, k, v, element)
+            return big ? 0.35 : 0.25
+        },
+        /** Murciélago: dos chillidos muy agudos y un aleteo que se corta. */
+        bat(t, k, v) {
+            tone(sfxBus, { type: 'triangle', freq: 3400 * k, slideTo: 2400 * k, at: t, dur: 0.05, vol: 0.08 * v, attack: 0.003, filter: 7000 })
+            tone(sfxBus, { type: 'triangle', freq: 3000 * k, slideTo: 1500 * k, at: t + 0.06, dur: 0.09, vol: 0.07 * v, attack: 0.003, filter: 7000 })
+            hiss(sfxBus, { at: t + 0.02, dur: 0.12, vol: 0.08 * v, type: 'bandpass', freq: 1200, q: 1.5 })
+            return 0.18
+        },
+        /** Slime: un "splash" mojado, un glup que cae y dos burbujitas. */
+        slime(t, k, v) {
+            hiss(sfxBus, { at: t, dur: 0.16, vol: 0.22 * v, type: 'lowpass', freq: 1400, freqTo: 150 })
+            tone(sfxBus, { type: 'sine', freq: 420 * k, slideTo: 90, at: t, dur: 0.22, vol: 0.16 * v, attack: 0.01 })
+            tone(sfxBus, { type: 'sine', freq: 500 * k, slideTo: 1000 * k, at: t + 0.1, dur: 0.05, vol: 0.06 * v, attack: 0.004 })
+            tone(sfxBus, { type: 'sine', freq: 650 * k, slideTo: 1300 * k, at: t + 0.17, dur: 0.05, vol: 0.05 * v, attack: 0.004 })
+            return 0.26
+        },
+        /** Mímico: la madera del cofre que cruje, la tapa que se cierra de golpe, un quejido y unas monedas. */
+        mimic(t, k, v) {
+            hiss(sfxBus, { at: t, dur: 0.06, vol: 0.3 * v, type: 'bandpass', freq: 900, freqTo: 500, q: 4 })
+            hiss(sfxBus, { at: t + 0.07, dur: 0.08, vol: 0.25 * v, type: 'bandpass', freq: 700, q: 4 })
+            tone(sfxBus, { type: 'sine', freq: 140, slideTo: 50, at: t + 0.05, dur: 0.22, vol: 0.22 * v, attack: 0.004 })
+            tone(sfxBus, { type: 'sawtooth', freq: 160 * k, slideTo: 70 * k, at: t, dur: 0.35, vol: 0.07 * v, attack: 0.02, filter: 700 })
+            ring(t + 0.12, [2200 * k, 3300 * k], 0.25, 0.035 * v)
+            return 0.4
+        },
+        /** Paladín Titán: un rugido grave y largo, un golpe que retumba, la armadura que se raja y, al final, cae. */
+        boss(t, k, v) {
+            tone(sfxBus, { type: 'sawtooth', freq: 140, slideTo: 38, at: t, dur: 1.5, vol: 0.16 * v, attack: 0.06, filter: 650 })
+            tone(sfxBus, { type: 'sawtooth', freq: 147, slideTo: 40, at: t, dur: 1.5, vol: 0.1 * v, attack: 0.06, filter: 500 })
+            tone(sfxBus, { type: 'sine', freq: 80, slideTo: 28, at: t, dur: 1.2, vol: 0.35 * v, attack: 0.005 })
+            hiss(sfxBus, { at: t, dur: 1, vol: 0.3 * v, type: 'lowpass', freq: 3000, freqTo: 120 })
+            ring(t + 0.05, [620, 980, 1450, 2100], 0.9, 0.07 * v)
+            hiss(sfxBus, { at: t + 0.8, dur: 0.5, vol: 0.25 * v, type: 'lowpass', freq: 800, freqTo: 100 })
+            tone(sfxBus, { type: 'sine', freq: 90, slideTo: 35, at: t + 0.8, dur: 0.5, vol: 0.25 * v, attack: 0.005 })
+            return 1.6
+        },
+    }
+
+    /** Un bicho murió: su sonido (kind: rat, bat, slime, mimic o boss), respetando el límite de voces de la horda. */
+    function death(kind = 'rat', opts = {}) {
+        if (!ac || muted || ac.state !== 'running') return false
+        const t = ac.currentTime
+        const boss = kind === 'boss'
+        deathEnds = deathEnds.filter((end) => end > t)
+        if (!boss && (deathEnds.length >= DEATH.voices || (t - lastDeath) * 1000 < DEATH.gapMs)) return false
+        lastDeath = t
+        const v = DEATH.vol * (boss ? 1 : 1 / Math.sqrt(1 + deathEnds.length)) // con varias sonando, cada una más bajito
+        const k = boss ? 1 : 0.9 + Math.random() * 0.22 // variación de tono
+        // primero el sonido en archivo (con más cuerpo); si no bajó todavía, el sintetizado
+        const big = kind === 'rat' && opts.big
+        const file = { rat: big ? 'deathRatBig' : 'deathRat', bat: 'deathBat', slime: 'deathSlime', mimic: 'deathMimic', boss: 'deathBoss' }[kind] || 'deathRat'
+        let dur = playSample(file, t, { rate: k, vol: v })
+        if (dur) {
+            if (kind === 'rat') elementTrace(t, k, v, opts.element)
+            dur = Math.min(dur, big ? 0.45 : 0.35) // la cola de la reverb no cuenta como voz
+        } else {
+            dur = (DEATH_SOUNDS[kind] || DEATH_SOUNDS.rat)(t, k, v, opts)
+        }
+        deathEnds.push(t + dur)
         return true
     }
 
@@ -762,6 +899,7 @@
     const SHOT_PITCH = { FIRE: 880, WATER: 660, NATURE: 740, LIGHTNING: 990, HOLY: 784 }
 
     const sfx = {
+        death,
         /** Paso: golpecito de ruido grave, alternando pie izquierdo y derecho. */
         step() {
             return play('step', 120, (t) => {
@@ -779,13 +917,13 @@
         },
         /** Ultimate: golpe grave que retumba, un barrido que sube y un brillo metálico arriba. */
         ultimate() {
-            return play('ultimate', 300, (t) => {
+            return play('ultimate', 300, (t) => sample('ultimate', t, (t) => {
                 tone(sfxBus, { type: 'sine', freq: 120, slideTo: 38, at: t, dur: 0.6, vol: 0.42, attack: 0.005 })
                 hiss(sfxBus, { at: t, dur: 0.16, vol: 0.4, type: 'lowpass', freq: 1800, freqTo: 200 })
                 tone(sfxBus, { type: 'sawtooth', freq: 110, slideTo: 660, at: t + 0.04, dur: 0.5, vol: 0.13, filter: 2200 })
                 hiss(sfxBus, { at: t + 0.05, dur: 0.6, vol: 0.22, freq: 700, freqTo: 6000, q: 0.9 })
                 ring(t + 0.12, [1318, 1975, 2637], 0.7, 0.07)
-            })
+            }, 0.03))
         },
         /** Rayo del cielo: dos chasquidos secos (la descarga), un golpe grave y un trueno que retumba y se apaga. */
         thunder() {
@@ -799,42 +937,45 @@
         },
         /** Salto de rayo: chasquidos eléctricos que crepitan, un zumbido que cae y un golpe grave al llegar. */
         zap() {
-            return play('zap', 200, (t) => {
+            return play('zap', 200, (t) => sample('dash', t, (t) => {
                 ;[0, 0.025, 0.06, 0.1].forEach((d, i) => hiss(sfxBus, { at: t + d, dur: 0.035, vol: 0.42 - i * 0.07, type: 'highpass', freq: 2600 + i * 500 }))
                 tone(sfxBus, { type: 'sawtooth', freq: 1600, slideTo: 140, at: t, dur: 0.22, vol: 0.14, attack: 0.003, filter: 4000 })
                 tone(sfxBus, { type: 'square', freq: 60, slideTo: 90, at: t, dur: 0.2, vol: 0.06, filter: 900 }) // zumbido eléctrico
                 tone(sfxBus, { type: 'sine', freq: 110, slideTo: 40, at: t + 0.05, dur: 0.35, vol: 0.36, attack: 0.004 })
                 hiss(sfxBus, { at: t + 0.05, dur: 0.4, vol: 0.2, type: 'lowpass', freq: 1400, freqTo: 120 })
-            })
+            }))
         },
         /** Rodada: roce de tela y armadura (soplido grave que sube) y el golpe del pie al caer. */
         roll() {
-            return play('roll', 200, (t) => {
+            return play('roll', 200, (t) => sample('roll', t, (t) => {
                 hiss(sfxBus, { at: t, dur: 0.28, vol: 0.3, freq: 300, freqTo: 1400, q: 0.9 })
                 hiss(sfxBus, { at: t + 0.04, dur: 0.18, vol: 0.08, type: 'highpass', freq: 5000 }) // tintineo de la cota
                 tone(sfxBus, { type: 'sine', freq: 140, slideTo: 60, at: t + 0.26, dur: 0.12, vol: 0.28, attack: 0.004 })
                 hiss(sfxBus, { at: t + 0.26, dur: 0.07, vol: 0.22, type: 'lowpass', freq: 700 })
-            })
+            }))
         },
         /**
          * Espadazo: el "fuuush" del filo cortando el aire (ruido que barre de grave a agudo y vuelve) y el
          * "shiing" del acero (parciales metálicos que no son armónicos, como una hoja que vibra).
          */
         swing() {
-            return play('swing', 90, (t) => {
+            return play('swing', 90, (t) => sample('swing', t, (t) => {
                 const k = 0.9 + Math.random() * 0.2 // cada espadazo suena un poco distinto
                 hiss(sfxBus, { at: t, dur: 0.09, vol: 0.34, freq: 500 * k, freqTo: 3800 * k, q: 2.2 })
                 hiss(sfxBus, { at: t + 0.07, dur: 0.13, vol: 0.22, freq: 3800 * k, freqTo: 700 * k, q: 1.6 })
                 ring(t + 0.01, [2350 * k, 3720 * k, 5180 * k], 0.32, 0.05)
-            })
+            }, 0.08))
         },
-        /** El espadazo pega: golpe sordo y carnoso (un "tud" grave con un crujido corto). */
-        slash() {
-            return play('slash', 70, (t) => {
+        /**
+         * El espadazo pega: golpe sordo y carnoso (un "tud" grave con un crujido corto). Contra la armadura del
+         * Titán (metal=true) suena un choque de acero.
+         */
+        slash(metal = false) {
+            return play('slash', 70, (t) => sample(metal ? 'clash' : 'hit', t, (t) => {
                 tone(sfxBus, { type: 'sine', freq: 190, slideTo: 55, at: t, dur: 0.13, vol: 0.4, attack: 0.003 })
                 hiss(sfxBus, { at: t, dur: 0.08, vol: 0.38, type: 'lowpass', freq: 2200, freqTo: 350 })
                 hiss(sfxBus, { at: t + 0.01, dur: 0.05, vol: 0.18, freq: 1300, q: 3 })
-            })
+            }, 0.07))
         },
         /** Espadas de luz que cortan: un "tsing" cristalino corto (bajito, porque suenan seguido). */
         blade() {
@@ -846,20 +987,20 @@
         },
         /** Parry que salió bien: choque metálico brillante. */
         parry() {
-            return play('parry', 60, (t) => {
+            return play('parry', 60, (t) => sample('clash', t, (t) => {
                 tone(sfxBus, { type: 'square', freq: 1568, at: t, dur: 0.18, vol: 0.16, filter: 5000 })
                 tone(sfxBus, { type: 'triangle', freq: 2349, at: t, dur: 0.3, vol: 0.22 })
                 tone(sfxBus, { type: 'triangle', freq: 3136, at: t + 0.03, dur: 0.25, vol: 0.12 })
                 hiss(sfxBus, { at: t, dur: 0.08, vol: 0.35, type: 'highpass', freq: 3000 })
-            })
+            }))
         },
         /** Golpe recibido: impacto seco contra la armadura (golpe grave, ruido y un "clank" corto). */
         hurt() {
-            return play('hurt', 140, (t) => {
+            return play('hurt', 140, (t) => sample('hurt', t, (t) => {
                 tone(sfxBus, { type: 'sine', freq: 130, slideTo: 50, at: t, dur: 0.16, vol: 0.4, attack: 0.003 })
                 hiss(sfxBus, { at: t, dur: 0.12, vol: 0.4, type: 'lowpass', freq: 1200, freqTo: 200 })
                 ring(t, [890, 1370], 0.14, 0.05)
-            })
+            }))
         },
         /** Rata eliminada: un chillido cortito que cae y un golpecito. */
         pop() {
@@ -880,11 +1021,34 @@
         },
         /** Mordida de una rata: dos crujidos de dientes y un chillido. */
         bite() {
-            return play('bite', 160, (t) => {
+            return play('bite', 160, (t) => sample('bite', t, (t) => {
                 hiss(sfxBus, { at: t, dur: 0.045, vol: 0.32, type: 'bandpass', freq: 2600, freqTo: 900, q: 2 })
                 hiss(sfxBus, { at: t + 0.06, dur: 0.05, vol: 0.28, type: 'bandpass', freq: 2200, freqTo: 700, q: 2 })
                 tone(sfxBus, { type: 'triangle', freq: 1900, slideTo: 1300, at: t + 0.02, dur: 0.09, vol: 0.07, filter: 5000 })
-            })
+            }, 0.1))
+        },
+        /**
+         * Ataques del Titán, más pesados que los del jugador: slash (espadazo grave), charge (embestida con
+         * pisadas), wave (golpe al piso que tiembla) y cry (grito al llegar o al enfurecerse).
+         * Sin el archivo, usa los del jugador.
+         */
+        titan(kind) {
+            const FILE = { slash: 'titanSlash', charge: 'titanCharge', wave: 'titanWave', cry: 'titanCry' }
+            const SYNTH = { slash: 'swing', charge: 'roll', wave: 'ultimate', cry: 'ultimate' }
+            if (!FILE[kind]) return false
+            return play('titan-' + kind, 250, (t) => sample(FILE[kind], t, () => { last[SYNTH[kind]] = undefined; sfx[SYNTH[kind]]() }, 0.03))
+        },
+        /** Mejorás una pieza del equipo: el arma que se templa. */
+        upgrade() {
+            return play('upgrade', 200, (t) => sample('upgrade', t, () => { last.pickup = undefined; sfx.pickup() }, 0.02))
+        },
+        /** Juntás una pieza Excellent: el arma que se equipa. */
+        equip() {
+            return play('equip', 200, (t) => sample('equip', t, () => { last.pickup = undefined; sfx.pickup() }, 0.03))
+        },
+        /** Arranca la partida: desenvainás la espada. */
+        unsheath() {
+            return play('unsheath', 500, (t) => sample('unsheath', t, () => {}, 0.02))
         },
         /**
          * La horda alrededor: chillidos sueltos y rasguños, más seguidos y fuertes cuantas más ratas hay cerca

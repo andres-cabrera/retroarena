@@ -914,6 +914,7 @@ function startGame(mode = 'single', ng = null) {
     // música: el tema del mapa (pradera: Prairie3; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
     sound?.music?.play?.(themeOf(demo ? DEMO.map : LEVEL_1.map) === 'SHADOW' ? 'dark' : 'level1')
     sound?.music?.intensity?.(demo ? 1 : 0)
+    sound?.unsheath?.() // arranca la partida: desenvainás la espada
     // Demo: la oscuridad grande (luce más para mostrar). New Game: la pradera grande. Las dos dan la vuelta.
     setArena(demo ? DEMO.map : LEVEL_1.map)
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
@@ -1045,11 +1046,15 @@ function updateCombat(now, dt) {
     if (next !== state.mapId) changeMap(next, now, all)
 }
 
+/** Qué sonido hace un enemigo al morir (ver death en audio.js): el jefe, su tipo de bicho o la rata (grande o élite más grave, la de color con su elemento). */
+const deathSound = (e) => (e.boss ? ['boss'] : e.kind && e.kind !== 'rat' ? [e.kind] : ['rat', { big: Boolean(e.big || e.elite), element: e.special ? e.element : null }])
+
 /** Un golpe (bola, espada o contacto) que ya descontó vida: número, sonido y, si mató, experiencia y reaparición. */
 function landHit(target, damage, killed, ownerId, mult, now, excellent = false) {
     const all = [state.player, ...state.enemies]
     addDamageNumber(target, damage, mult, excellent)
     if (target === state.player) sound?.hurt()
+    else if (killed && target.foe) sound?.death?.(...deathSound(target)) // cada bicho con su sonido al morir
     else if (killed && ownerId === state.player?.id) sound?.pop()
     else if (target.foe && !target.boss) sound?.squeak?.() // la rata golpeada chilla
     if (!killed) return
@@ -1129,7 +1134,7 @@ function swordRules(p, now) {
             const ny = clampY(e.y + (dy / d) * 0.012, e.size)
             Object.assign(e, Terrain.slide(e.x, e.y, nx, ny, e.size))
         }
-        sound?.slash?.() // el filo pega: golpe carnoso (uno solo aunque corte a varias)
+        sound?.slash?.(Boolean(e.boss)) // el filo pega: golpe carnoso, o choque de acero contra el Titán (uno solo aunque corte a varias)
         landHit(e, dmg, killed, p.id, 1, now, excellent)
     }
 }
@@ -2374,7 +2379,7 @@ function spawnBoss(now) {
     state.bossIntroAt = now
     state.quake = { at: now, ms: 1100, px: 9 }
     state.flash = { at: now, ms: 650, rgb: '60, 10, 90' }
-    sound?.ultimate()
+    sound?.titan?.('cry')
     showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to earn your wings`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar tus alas`), 5000)
 }
 
@@ -2409,7 +2414,7 @@ function bossRules(now) {
         b.speed = b.baseSpeed * BOSS.rage.speed
         state.quake = { at: now, ms: 900, px: 8 }
         state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
-        sound?.ultimate()
+        sound?.titan?.('cry')
         showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
     }
     const pace = b.enraged ? BOSS.rage.pace : 1
@@ -2431,7 +2436,7 @@ function bossRules(now) {
         b.attack = null
         if (a.kind === 'slash') {
             b.swingAt = now
-            sound?.swing?.()
+            sound?.titan?.('slash')
             const off = Math.abs(((toward - a.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
             if (dist < BOSS.slash.r + p.size * 0.3 && off < BOSS.slash.arc / 2) titanHit(b, p, BOSS.slash.hit, now)
         } else if (a.kind === 'charge') {
@@ -2439,12 +2444,12 @@ function bossRules(now) {
             b.face = a.angle
             b.lungeUntil = now + BOSS.lungeForMs
             b.lungeHit = false
-            sound?.roll()
+            sound?.titan?.('charge')
         } else if (a.kind === 'wave') {
             b.castAt = now
             b.wave = { at: now, x: from.x, y: from.y, hit: false }
             state.quake = { at: now, ms: 350, px: 6 }
-            sound?.ultimate()
+            sound?.titan?.('wave')
         }
         return
     }
@@ -2851,7 +2856,7 @@ function waveRules(now, dt) {
     if (item) {
         state.loot = state.loot.filter((l) => l !== item)
         p.exc = { ...p.exc, [item.piece]: true }
-        sound?.pickup()
+        sound?.equip?.()
         const pct = Math.round(excChance(p) * 100)
         showMapMessage(L(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, `✦ ¡${EXC_SET[item.piece]}! Chance de golpe excelente: ${pct}%`), 3000)
         updateGearBar()
@@ -3012,7 +3017,7 @@ function pickGear(i) {
     p.gear[opt.slot] = gearLv(p, opt.slot) + 1
     fitGearHp(p)
     state.picks = Math.max(0, state.picks - 1)
-    sound?.pickup()
+    sound?.upgrade?.()
     closeGearPick()
     updateGearBar()
     const slot = GEAR_SLOTS[opt.slot]

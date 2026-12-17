@@ -583,11 +583,13 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /elementSongReady\(n\) \/\/ no se pudo/, 'falls back to the mp3');
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
-  const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', 'level-up.mp3'];
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), ['level-up.mp3'], 'only the licensed sound effect');
+  // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
+  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-wave.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
   for (const fx of ['swing', 'slash', 'blade', 'thunder', 'squeak', 'bite', 'chitter', 'ratHiss']) assert.match(audio, new RegExp(`\\b${fx}\\([^)]*\\) \\{`), `sound effect: ${fx}`);
-  assert.match(CLIENT, /sound\?\.slash\?\.\(\)/, 'the sword sounds when it lands');
+  assert.match(CLIENT, /sound\?\.slash\?\.\(Boolean\(e\.boss\)\)/, 'the sword sounds when it lands (steel on steel against the Titan)');
   assert.match(CLIENT, /function hordeNoise/, 'the horde squeaks now and then');
   assert.match(CLIENT, /sound\?\.bite\?\.\(\)/, 'rats bite with a sound');
   // pantalón al máximo: la rodada pasa a ser un salto de rayo que lastima en el camino (también en la demo)
@@ -984,4 +986,89 @@ test('alas: con la armadura de paladín quedan igual; con la clásica, carmesí 
   assert.match(src, /paladin: \{ fill: \[\[12, 12, 28\], \[20, 20, 46\], \[30, 28, 66\], \[42, 38, 90\], \[56, 48, 112\]\], edge: \[\[226, 150, 72\], \[176, 104, 46\]\]/, 'paladin wings unchanged');
   assert.match(src, /classic: \{ fill: \[\[28, 6, 10\]/);
   assert.match(src, /const WING_COLORS = WING_PALETTES\[SKIN\] \|\| WING_PALETTES\.paladin/);
+});
+
+test('sonido al morir: cada bicho el suyo, sintetizado, con límite de voces para las hordas', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(src, /else if \(killed && target\.foe\) sound\?\.death\?\.\(\.\.\.deathSound\(target\)\)/);
+  const deathSound = eval(src.match(/const deathSound = (\(e\) => [^\n]+)/)[1]);
+  assert.deepEqual(deathSound({ boss: true, kind: 'rat' }), ['boss']);
+  assert.deepEqual(deathSound({ kind: 'mimic' }), ['mimic']);
+  assert.deepEqual(deathSound({ kind: 'rat', elite: true, special: false, element: 'PLAIN' }), ['rat', { big: true, element: null }]);
+  assert.deepEqual(deathSound({ kind: 'rat', special: true, element: 'FIRE' }), ['rat', { big: false, element: 'FIRE' }]);
+  // audio.js con un AudioContext de mentira
+  let T = 100;
+  const node = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : (o[k] = typeof k === 'string' && /^(connect|disconnect|start|stop|setValueAtTime|exponentialRampToValueAtTime|linearRampToValueAtTime|setTargetAtTime|cancelScheduledValues)$/.test(k) ? () => {} : k === 'curve' || k === 'buffer' ? null : node())) });
+  class AC { constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = node() } get currentTime() { return T }
+    createGain() { return node() } createDelay() { return node() } createBiquadFilter() { return node() } createOscillator() { return node() }
+    createBufferSource() { return node() } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) } } createDynamicsCompressor() { return node() }
+    createWaveShaper() { return node() } createConvolver() { return node() } createStereoPanner() { return node() } resume() {} suspend() {} }
+  const sb = { AudioContext: AC, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Math, Promise, Object, console };
+  sb.self = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), sb);
+  sb.Sound.unlock();
+  for (const k of ['rat', 'bat', 'slime', 'mimic', 'boss']) { T += 3; assert.equal(sb.Sound.death(k), true, k); }
+  T += 3;
+  let played = 0;
+  for (let i = 0; i < 30; i++) { T += 0.01; if (sb.Sound.death('rat')) played++; }
+  assert.ok(played >= 3 && played <= 6, `a horde of 30 deaths plays only a few sounds (${played})`);
+  assert.equal(sb.Sound.death('boss'), true, 'the boss always sounds');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /const DEATH = \{ voices: 4, gapMs: 45, vol: 0\.7 \}/, 'deaths a bit quieter than the other effects');
+  sb.Sound.setMuted(true);
+  T += 3;
+  assert.equal(sb.Sound.death('rat'), false, 'muted');
+});
+
+test('efectos en archivo: muertes, espada, golpes y el Titán, con más cuerpo y la versión sintetizada de respaldo', async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const vm = require('vm');
+  const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(audio, /"400 Sounds Pack" de ci \(itch\.io, CC0\)/, 'the weapon sounds say where they come from');
+  assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /400 Sounds Pack/, 'credited in the README');
+  assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-sfx.py')), 'the script that builds the own sounds is in the repo');
+  for (const call of ["titan?.('slash')", "titan?.('charge')", "titan?.('wave')", "titan?.('cry')", 'upgrade?.()', 'equip?.()', 'unsheath?.()']) assert.ok(src.includes('sound?.' + call), call);
+  const run = async (files) => {
+    let T = 100;
+    const played = [];
+    const node = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : (o[k] = typeof k === 'string' && /^(connect|disconnect|start|stop|setValueAtTime|exponentialRampToValueAtTime|linearRampToValueAtTime|setTargetAtTime|cancelScheduledValues)$/.test(k) ? () => {} : k === 'curve' || k === 'buffer' ? null : node())) });
+    class AC { constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = node() } get currentTime() { return T }
+      createGain() { return node() } createDelay() { return node() } createBiquadFilter() { return node() } createOscillator() { return node() }
+      createBufferSource() { const n = { connect() {}, disconnect() {}, stop() {}, loop: false, playbackRate: { value: 1 }, start() { if (n.buffer?.name) played.push(n.buffer.name) } }; return n }
+      createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) } } createDynamicsCompressor() { return node() }
+      createWaveShaper() { return node() } createConvolver() { return node() } createStereoPanner() { return node() }
+      decodeAudioData(d, ok) { ok({ duration: 0.4, name: d.name }) } resume() {} suspend() {} }
+    const fetch = (u) => Promise.resolve({ ok: files, arrayBuffer: () => Promise.resolve(Object.assign(new ArrayBuffer(8), { name: u.split('/').pop() })) });
+    const sb = { AudioContext: AC, fetch, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Math, Promise, Object, console };
+    sb.self = sb;
+    vm.createContext(sb);
+    vm.runInContext(audio, sb);
+    sb.Sound.unlock();
+    await new Promise((r) => setTimeout(r, 20));
+    const S = sb.Sound;
+    const hear = (fn) => { T += 3; played.length = 0; assert.equal(fn(), true); return played.join(' ') };
+    return { S, hear, step: (dt) => { T += dt } };
+  };
+  const { S, hear, step } = await run(true);
+  assert.match(hear(() => S.swing()), /^sword-(light|slice)\.mp3$/, 'sword swing from the pack');
+  assert.match(hear(() => S.slash()), /^hit-\d\.mp3$/, 'a hit with body');
+  assert.match(hear(() => S.slash(true)), /^sword-clash-\d\.mp3$/, 'steel on steel against the Titan');
+  assert.equal(hear(() => S.hurt()), 'harsh-thud.mp3');
+  for (const [fn, file] of [[() => S.ultimate(), 'ultimate'], [() => S.roll(), 'roll'], [() => S.zap(), 'dash'], [() => S.bite(), 'bite'], [() => S.upgrade(), 'weapon-upgrade'], [() => S.equip(), 'weapon-equip'], [() => S.unsheath(), 'sword-unsheath']]) assert.equal(hear(fn), file + '.mp3');
+  for (const k of ['slash', 'charge', 'wave', 'cry']) assert.equal(hear(() => S.titan(k)), `titan-${k}.mp3`);
+  assert.match(hear(() => S.death('rat')), /^death-rat-\d\.mp3$/);
+  assert.match(hear(() => S.death('rat', { big: true })), /^death-rat-big-\d\.mp3$/);
+  for (const k of ['bat', 'slime', 'mimic', 'boss']) assert.equal(hear(() => S.death(k)), `death-${k}.mp3`);
+  step(3);
+  let n = 0;
+  for (let i = 0; i < 30; i++) { step(0.01); if (S.death('rat')) n++; }
+  assert.ok(n >= 3 && n <= 6, `still only a few deaths at once in a horde (${n})`);
+  // sin los archivos: suena lo sintetizado, nada se rompe
+  const off = await run(false);
+  for (const fn of [() => off.S.swing(), () => off.S.slash(true), () => off.S.titan('wave'), () => off.S.death('mimic'), () => off.S.upgrade()]) assert.equal(off.hear(fn), '');
 });
