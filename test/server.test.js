@@ -563,7 +563,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   // pantalón al máximo: la rodada pasa a ser un salto de rayo que lastima en el camino (también en la demo)
   assert.match(CLIENT, /const hasDash = \(p\) => gearLv\(p, 'pants'\) >= GEAR_MAX/, 'lightning dash with maxed pants');
   assert.match(CLIENT, /if \(hasDash\(p\)\) \{\s*lightningDash\(p,/, 'the roll becomes the dash');
-  assert.match(CLIENT, /hasDash\(p\) && now >= \(p\.nextRollAt \|\| 0\) && close >= DASH\.demoClose/, 'the demo bot dashes');
+  assert.match(CLIENT, /now >= \(p\.nextRollAt \|\| 0\) && close >= DASH\.demoClose\) \{\s*if \(hasDash\(p\)\)/, 'the demo bot rolls, and dashes when maxed');
+  assert.doesNotMatch(CLIENT, /rollBar\.hidden = Boolean\(state\.demo\)/, 'the roll bar shows in the demo too');
   assert.match(audio, /\bzap\(\) \{/, 'the dash has its own sound');
   // música y efectos por separado: dos niveladores en el menú y en las opciones de la partida (⚙️ o Esc)
   assert.match(audio, /musicOut\.connect\(master\)/, 'music has its own volume');

@@ -766,8 +766,7 @@ class Champion {
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
         ult.firstChild.style.width = `${charge * 100}%`
         ult.classList.toggle('is-ready', charge >= 1)
-        // barrita amarilla de la rodada: se va llenando mientras se recarga (no en la demo)
-        rollBar.hidden = Boolean(state.demo)
+        // barrita amarilla de la rodada: se va llenando mientras se recarga (también en la demo)
         const rollCd = this.rollCd || rollCooldown(this.level)
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
         rollBar.firstChild.style.width = `${rollCharge * 100}%`
@@ -1600,9 +1599,21 @@ function demoThink(now) {
         // ultimate cuando tiene varias ratas cerca
         const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
         if (close >= DEMO.ultClose && Combat.canUltimate(p, now)) castUltimate(p, now)
-        // salto de rayo (pantalón al máximo): atraviesa la rata a la que va, cuando hay varias cerca
-        else if (hasDash(p) && now >= (p.nextRollAt || 0) && close >= DASH.demoClose) {
-            lightningDash(p, Math.atan2(dy, dx), now)
+        // rodada (Shift) cuando hay varias ratas cerca: con el pantalón al máximo es el salto de rayo que
+        // atraviesa a la rata a la que va; si no, rueda escapando del montón, inmune mientras dura
+        else if (now >= (p.nextRollAt || 0) && close >= DASH.demoClose) {
+            if (hasDash(p)) {
+                lightningDash(p, Math.atan2(dy, dx), now)
+            } else {
+                const crowd = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2)
+                const cx = crowd.reduce((a, d) => a + d.x, 0) / crowd.length
+                const cy = crowd.reduce((a, d) => a + d.y, 0) / crowd.length
+                p.rollAngle = Math.atan2(p.y - cy, p.x - cx) || 0
+                p.rollUntil = now + ROLL.ms
+                p.shieldUntil = Math.max(p.shieldUntil || 0, p.rollUntil)
+                sound?.roll?.()
+            }
+            p.rollCd = DASH.demoEveryMs // la barrita de la rodada se vacía y se vuelve a llenar
             p.nextRollAt = now + DASH.demoEveryMs
         }
     }
@@ -2790,6 +2801,10 @@ function gameLoop(ts) {
     const p = state.player
     if (state.demo) {
         demoThink(now)
+        if (now < (p.rollUntil || 0)) { // rodando: sale disparado y no cambia de rumbo hasta terminar
+            p.vx = Math.cos(p.rollAngle) * ROLL.speed
+            p.vy = Math.sin(p.rollAngle) * ROLL.speed
+        }
     } else {
         const dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
         const dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
