@@ -1191,7 +1191,7 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   assert.match(CLIENT, /const powerOf = \(c, now, kind\) => \(kind === 'sword' \? 1 \+ gearBonus\(c, 'weapon'\) : 1\) \* invDmgK\(c\)/, 'damage bonus');
   assert.match(CLIENT, /\* \(1 - gearBonus\(p, 'shield'\)\) \* \(1 - invRed\(p\)\)/, 'damage taken bonus');
   assert.match(CLIENT, /const invActive = \(c\) => Boolean\(c && c === state\.player && state\.waves && !state\.demo\)/, 'only in Nueva partida and AFK');
-  assert.match(CLIENT, /const FLIGHT = \{ lift: 0\.18, bob: 0\.05, hz: 0\.5, speed: 0\.08 \}/, 'wings: visible flight and +8% speed');
+  assert.match(CLIENT, /const FLIGHT = \{ lift: 0\.09, bob: 0\.03, hz: 0\.5, speed: 0\.08 \}/, 'wings: visible flight and +8% speed');
   assert.match(CLIENT, /const HERO_ARMOR = \(\) => INV\.armor\[INV\.armor\.length - 1\]/, 'menu shows the max look');
   assert.match(CLIENT, /if \(lift > 0\) \{/, 'shadow only while flying');
   assert.match(CLIENT, /flightSpeedK\(p\)/);
