@@ -5375,11 +5375,15 @@ const invDialog = (() => {
         g.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, x, y, w, h)
         g.filter = 'none'
     }
+    // Andres: que se distingan bien. La miniatura recorta el cuadro al caballero (en la hoja ocupa x 25-52, y 20-66)
+    // y lo agranda, en píxeles nítidos.
+    const CROP = { x: 16, y: 14, w: 52, h: 58 }
     function armorPainter(canvas, it) {
         const g = canvas.getContext('2d')
+        const k = canvas.width / CROP.w
         return (now) => {
             g.clearRect(0, 0, canvas.width, canvas.height)
-            drawKnight(g, it, now, 0, 0, canvas.width, canvas.height)
+            drawKnight(g, it, now, -CROP.x * k, -CROP.y * k, SHEET.frameW * k, SHEET.frameH * k)
         }
     }
     /** Las alas solas, aleteando y subiendo y bajando un poco, como cuando vuela. */
@@ -5474,14 +5478,14 @@ const invDialog = (() => {
                 icon.className = 'inv-icon'
                 if (slot === 'armor') {
                     const cv = document.createElement('canvas')
-                    cv.width = SHEET.frameW
-                    cv.height = SHEET.frameH
+                    cv.width = CROP.w * 2
+                    cv.height = CROP.h * 2
                     painters.push(armorPainter(cv, it))
                     icon.append(cv)
                 } else if (slot === 'wings') {
                     const cv = document.createElement('canvas')
-                    cv.width = 96
-                    cv.height = 64
+                    cv.width = 156
+                    cv.height = 104
                     painters.push(wingsPainter(cv))
                     icon.classList.add('inv-icon-wings')
                     icon.append(cv)
