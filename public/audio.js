@@ -747,6 +747,7 @@
         clash: { src: ['sword-clash-1.mp3', 'sword-clash-2.mp3'], vol: 0.34 },
         hurt: { src: ['harsh-thud.mp3'], vol: 0.5 },
         ultimate: { src: ['ultimate.mp3'], vol: 0.6 },
+        ultSpin: { src: ['ult-spin.mp3'], vol: 0.45 }, // ultimate al máximo: las bolas empiezan a girar (400 Sounds Pack)
         roll: { src: ['roll.mp3'], vol: 0.42 },
         dash: { src: ['dash.mp3'], vol: 0.5 },
         bite: { src: ['bite.mp3'], vol: 0.38 },
@@ -754,6 +755,7 @@
         titanCharge: { src: ['titan-charge.mp3'], vol: 0.6 },
         titanWave: { src: ['titan-wave.mp3'], vol: 0.65 },
         titanCry: { src: ['titan-cry.mp3'], vol: 0.62 },
+        titanWarning: { src: ['titan-warning.mp3'], vol: 0.8 }, // aviso de invasión de titanes (demo)
         upgrade: { src: ['weapon-upgrade.mp3'], vol: 0.42 },
         equip: { src: ['weapon-equip.mp3'], vol: 0.4 },
         unsheath: { src: ['sword-unsheath.mp3'], vol: 0.38 },
@@ -925,6 +927,13 @@
                 ring(t + 0.12, [1318, 1975, 2637], 0.7, 0.07)
             }, 0.03))
         },
+        /** Ultimate al máximo: las bolas empiezan a girar. Fush que suben de tono y un brillo (sin amontonarse). */
+        ultSpin() {
+            return play('ultSpin', 900, (t) => sample('ultSpin', t, (t) => {
+                for (let i = 0; i < 4; i++) hiss(sfxBus, { at: t + i * 0.1, dur: 0.14, vol: 0.18 + 0.04 * i, freq: 900 + 400 * i, freqTo: 3000 + 600 * i, q: 1.2 })
+                ring(t + 0.06, [1568, 2349], 0.8, 0.05)
+            }))
+        },
         /** Rayo del cielo: dos chasquidos secos (la descarga), un golpe grave y un trueno que retumba y se apaga. */
         thunder() {
             return play('thunder', 250, (t) => {
@@ -1002,6 +1011,26 @@
                 ring(t, [890, 1370], 0.14, 0.05)
             }))
         },
+        /**
+         * Gema de experiencia juntada: un "tin" cristalino cortito. n es la cadena: si juntás varias seguidas, cada
+         * una suena un semitono más aguda (sube dos octavas y vuelve a empezar). Una por cuadro como mucho.
+         */
+        gem(n = 0) {
+            return play('gem', 38, (t) => {
+                const f = 988 * Math.pow(2, (n % 24) / 12)
+                tone(sfxBus, { type: 'triangle', freq: f, at: t, dur: 0.07, vol: 0.075, attack: 0.002, filter: 9000 })
+                tone(sfxBus, { type: 'sine', freq: f * 2, at: t + 0.012, dur: 0.06, vol: 0.035, attack: 0.002 })
+            })
+        },
+        /** Imán agarrado: un barrido que sube y un brillo, como si todo se aspirara hacia vos. */
+        magnet() {
+            return play('magnet', 400, (t) => {
+                tone(sfxBus, { type: 'sawtooth', freq: 160, slideTo: 1400, at: t, dur: 0.65, vol: 0.12, attack: 0.02, filter: 2400 })
+                tone(sfxBus, { type: 'sine', freq: 320, slideTo: 2200, at: t + 0.05, dur: 0.6, vol: 0.14, attack: 0.02 })
+                hiss(sfxBus, { at: t, dur: 0.7, vol: 0.22, type: 'bandpass', freq: 500, freqTo: 6000, q: 1.5 })
+                for (const [k, d] of [[2093, 0.55], [2637, 0.62], [3136, 0.69]]) tone(sfxBus, { type: 'triangle', freq: k, at: t + d, dur: 0.12, vol: 0.07 })
+            })
+        },
         /** Rata eliminada: un chillido cortito que cae y un golpecito. */
         pop() {
             return play('pop', 80, (t) => {
@@ -1029,12 +1058,13 @@
         },
         /**
          * Ataques del Titán, más pesados que los del jugador: slash (espadazo grave), charge (embestida con
-         * pisadas), wave (golpe al piso que tiembla) y cry (grito al llegar o al enfurecerse).
+         * pisadas), wave (golpe al piso que tiembla), cry (grito al llegar o al enfurecerse) y warning (cuerno,
+         * tambores y rugido lejano: se acerca una invasión de titanes).
          * Sin el archivo, usa los del jugador.
          */
         titan(kind) {
-            const FILE = { slash: 'titanSlash', charge: 'titanCharge', wave: 'titanWave', cry: 'titanCry' }
-            const SYNTH = { slash: 'swing', charge: 'roll', wave: 'ultimate', cry: 'ultimate' }
+            const FILE = { slash: 'titanSlash', charge: 'titanCharge', wave: 'titanWave', cry: 'titanCry', warning: 'titanWarning' }
+            const SYNTH = { slash: 'swing', charge: 'roll', wave: 'ultimate', cry: 'ultimate', warning: 'ultimate' }
             if (!FILE[kind]) return false
             return play('titan-' + kind, 250, (t) => sample(FILE[kind], t, () => { last[SYNTH[kind]] = undefined; sfx[SYNTH[kind]]() }, 0.03))
         },

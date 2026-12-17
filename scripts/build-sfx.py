@@ -524,6 +524,60 @@ def titan_wave_mix():
                   (0, 0.4 * pk('Materials/pottery_clang.wav', length=0.4)), room=0.6, wet=0.15)
 
 
+def war_horn(d, f, swell=1.0):
+    """Cuerno de guerra (propio): tres sierras desafinadas con un filtro que se abre al soplar y un leve vibrato."""
+    t = tt(d)
+    vib = 1 + 0.006 * np.sin(2 * np.pi * 4.5 * t) * line(0, 1, d)
+    bend = np.concatenate([expo(0.94, 1.0, 0.18), np.ones(n_of(d) - n_of(0.18))])  # el soplido entra un poco bajo
+    v = sum(osc(f * dt * vib * bend, 'saw') for dt in (0.995, 1.0, 1.006)) + 0.35 * osc(2 * f * vib * bend, 'saw')
+    open_ = np.concatenate([line(260, 1500 * swell, d * 0.45, 0.6), line(1500 * swell, 900, d - n_of(d * 0.45) / SR)])
+    v = svf(v, open_, 1.1, 'lp')
+    v += 0.25 * svf(noise(d), open_ * 1.5, 1.5, 'bp')  # aire del soplido
+    return sat(v * env(d, 0.12, hold=d * 0.55, curve=2.2), 1.6)
+
+
+def titan_warning():
+    """Aviso de invasión de titanes, unos 5 s: cuerno de guerra lejano dos veces, tambores de guerra que se
+    aceleran, la tierra que retumba y, al final, el rugido de los titanes a lo lejos. Lo propio va con piedra
+    arrastrándose, golpes graves de verdad y armaduras que chocan (400 Sounds Pack)."""
+    d = 5.4
+    horn = mix(d, (0.0, war_horn(1.7, 73.4)), (2.0, 1.1 * war_horn(2.3, 65.4, 1.2)))  # re grave, después do: baja y preocupa
+    horn = reverb(horn, 1.6, 0.6, tone=1800, pre=0.05)  # lejos: mucha sala, sin agudos
+    drums = np.zeros(n_of(d))
+    beats = [0.35, 1.15, 1.85, 2.45, 2.95, 3.35, 3.65, 3.9, 4.1, 4.28, 4.44]
+    for i, at in enumerate(beats):
+        k = 0.55 + 0.45 * i / (len(beats) - 1)  # cada vez más cerca
+        place(drums, at, k * thud(0.55, 95, 38, 1.0, click=0.3))
+        place(drums, at, k * 0.6 * svf(pk('Combat and Gore/kick.wav', length=0.3), 900, 0.7, 'lp'))
+    drums = reverb(drums, 0.9, 0.35, tone=1500)
+    rumble = svf(pk('Materials/stone_push_long.wav'), 700, 0.7, 'lp')[: n_of(d)]
+    rumble = rumble * np.interp(np.arange(len(rumble)), [0, len(rumble)], [0.2, 1.0])
+    quake = fnoise(d, 90, 0.8, 'lp') * line(0.1, 1.0, d, 1.6) * 3
+    armor = np.zeros(n_of(d))
+    for at in (2.7, 3.5, 4.2):  # armaduras que marchan, lejos
+        place(armor, at, svf(pk('Materials/metal_clang.wav', length=0.6), 2200, 0.7, 'lp') * 0.35)
+    roar = reverb(svf(titan_roar(1.5, 80, 0.5), 1100, 0.7, 'lp'), 1.4, 0.5, tone=1600, pre=0.04)
+    return mix(d, (0, 0.6 * horn), (0, 0.9 * drums), (0, 0.35 * rumble), (0, 0.3 * quake), (0, armor), (3.9, 0.75 * roar))
+
+
+def ult_spin_mix():
+    """Ultimate al máximo, cuando las bolas empiezan a girar (Andres): cuatro "fush" del swipe del pack que suben de tono
+    uno tras otro (se siente el giro) y un brillo de vidrio estirado que queda sonando. Propio, armado con el pack."""
+    swipe = pk('Combat and Gore/swipe.wav')
+    ping = pk('Materials/glass_ping_big.wav')
+
+    def rate(x, k):  # más rápido = más agudo
+        idx = np.arange(0, len(x) - 1, k)
+        return np.interp(idx, np.arange(len(x)), x)
+
+    parts = []
+    for i, (k, g) in enumerate([(0.92, 0.55), (1.04, 0.65), (1.16, 0.75), (1.3, 0.85)]):
+        parts.append((0.0 + i * 0.1, g * rate(swipe, k)))
+    parts.append((0.06, 0.5 * rate(ping, 0.8)))
+    parts.append((0.3, 0.3 * rate(ping, 1.2)))
+    return reverb(mix(1.6, *parts), 0.7, 0.3, tone=5000)
+
+
 SOUNDS = {
     'death-rat-1': lambda: rat_death_mix(0),
     'death-rat-2': lambda: rat_death_mix(1),
@@ -545,6 +599,8 @@ SOUNDS = {
     'titan-charge': titan_charge_mix,
     'titan-wave': titan_wave_mix,
     'titan-cry': titan_cry,
+    'titan-warning': titan_warning,
+    'ult-spin': ult_spin_mix,
 }
 
 
@@ -578,6 +634,8 @@ def import_pack(folder):
 
 # los que suenan muy seguido: cola corta, así no se amontonan
 SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3}
+# los largos: el aviso de la invasión dura más que el resto
+LONG = {'titan-warning': 6.0}
 
 def write_mp3(name, x):
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
@@ -608,6 +666,6 @@ if __name__ == '__main__':
     for name, make in SOUNDS.items():
         if only and name not in only:
             continue
-        x = finish(make(), longest=SHORT.get(name, 2.6))
+        x = finish(make(), longest=SHORT.get(name, LONG.get(name, 2.6)))
         dst = write_mp3(name, x)
         print(f'{name:16s} {len(x) / SR:5.2f} s  {os.path.getsize(dst) // 1024:3d} KB')
