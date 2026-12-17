@@ -94,6 +94,7 @@ const state = {
     frame: 0,
     mapId: 'NEUTRAL', // arena activa: arranca neutra; después, la del campeón que quedó solo arriba en nivel
     mapTransition: null, // { from, to, at } mientras se dibuja el cambio de arena
+    demo: null, // modo demo: el caballero juega solo (ver DEMO)
 }
 
 // ================= UTILIDADES =================
@@ -556,10 +557,13 @@ class Champion {
 
 // ================= 2. PARTIDA =================
 // Por ahora tu caballero está solo en la arena: el juego va a pasar a estilo roguelite (enemigos, mapas y mejoras)
-function startGame() {
+function startGame(mode = 'single') {
     setArena('NEUTRAL')
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: 'You', level: testLevel() })
+    const demo = mode === 'demo'
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : testLevel() })
     state.enemies = []
+    state.demo = demo ? { target: null, wander: null, stuckUntil: 0, maxedAt: null } : null
+    if (demo) for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
     state.projectiles = []
     state.kills = 0
     const now = performance.now()
@@ -568,7 +572,8 @@ function startGame() {
         c.nextShotAt = now + Math.random() * Combat.SHOT_EVERY_MS // no disparan todos a la vez
         c.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // la barrita arranca en cero
     }
-    dom.mapTitle.textContent = 'Arena'
+    dom.mapTitle.textContent = demo ? 'Demo' : 'Arena'
+    document.body.classList.toggle('is-demo', demo)
     updateMapStatus()
     enterMap()
 }
@@ -589,7 +594,7 @@ function updateCombat(now, dt) {
     for (const c of all) {
         if (c.dead) {
             if (now >= c.respawnAt) {
-                Object.assign(c, respawnSpot(c))
+                Object.assign(c, c.dummy ? dummySpot() : respawnSpot(c))
                 c.dead = false
                 c.maxHp = Combat.maxHp(c.level)
                 c.hp = c.maxHp
@@ -600,6 +605,7 @@ function updateCombat(now, dt) {
             }
             continue
         }
+        if (c.dummy) continue // los muñecos de práctica no disparan
         Combat.regen(c, dt, now)
         Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
@@ -625,7 +631,10 @@ function updateCombat(now, dt) {
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
-            if (killer === state.player) {
+            if (killer === state.player && state.demo) {
+                state.kills++
+                if (killer.level < Combat.MAX_LEVEL) setPlayerLevel(killer.level + 1, demoStageText(killer.level + 1))
+            } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, `You defeated ${victim.label}!`)
             } else if (level !== killer.level) {
@@ -639,6 +648,128 @@ function updateCombat(now, dt) {
     // la arena sigue al campeón de nivel más alto (si hay empate en el nivel más alto, queda la actual)
     const next = Combat.pickMap(all, state.mapId)
     if (next !== state.mapId) changeMap(next, now, all)
+}
+
+// ================= DEMO =================
+// El caballero juega solo contra muñecos de práctica (solo para mirar: todavía no hay enemigos).
+// Sube un nivel por muñeco, pasa por todas las armaduras y las alas, y al rato de llegar al 40 vuelve a empezar.
+const DEMO = {
+    dummies: 6,
+    dummyHp: 30,
+    near: [0.12, 0.3], // los muñecos aparecen a esta distancia del caballero, para que se vean en pantalla
+    orbit: 0.14, // distancia a la que pelea, dando vueltas alrededor del blanco
+    holdMaxMs: 20000, // cuánto se queda en nivel 40 antes de reiniciar
+}
+
+const demoStageText = (level) => {
+    const msg = { 5: 'Polished steel armor!', 15: 'White and gold armor, wings!', 30: 'Golden armor, full wings!', 40: 'Max level!' }
+    return msg[level] || 'Practice dummy down'
+}
+
+/** Muñeco de práctica: un poste con una bolsa y una diana, quieto. Solo existe en la demo. */
+class Dummy {
+    constructor(i, spot) {
+        this.id = `dummy-${i}`
+        this.label = 'Dummy'
+        this.dummy = true
+        this.element = 'NONE'
+        this.level = 1
+        this.size = SIZE
+        this.maxHp = DEMO.dummyHp
+        this.hp = this.maxHp
+        this.dead = false
+        this.respawnAt = 0
+        this.shieldUntil = 0
+        this.hitAt = -1e9
+        this.x = spot.x
+        this.y = spot.y
+    }
+
+    act() {}
+
+    draw(_color, view) {
+        if (this.dead) return
+        const s = this.size * view.world
+        const px = Math.round(this.x * view.world - view.camX)
+        const py = Math.round(this.y * view.world - view.camY)
+        const u = Math.max(2, Math.round(s / 12)) // tamaño de un "píxel"
+        const cx = px + Math.round(s / 2)
+        const feet = py + Math.round(s * 0.95)
+        const shake = view.time - this.hitAt < 160 ? (Math.floor(view.time / 40) % 2 ? u : -u) : 0
+        const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(cx + shake + x * u, feet + y * u, w * u, h * u) }
+        ctx.fillStyle = 'rgba(0,0,0,.35)'
+        ctx.beginPath()
+        ctx.ellipse(cx, feet, s * 0.3, s * 0.07, 0, 0, Math.PI * 2)
+        ctx.fill()
+        box(-1, -16, 2, 16, '#5a3a22') // poste
+        box(-6, -13, 12, 2, '#6b4529') // travesaño
+        box(-4, -14, 8, 10, '#c9a36b') // bolsa de paja
+        box(-4, -14, 8, 1, '#e0c08a')
+        box(-4, -5, 8, 1, '#9c7a48')
+        box(-2, -12, 4, 4, '#b8322f') // diana
+        box(-1, -11, 2, 2, '#f3e9d2')
+        box(-3, -19, 6, 5, '#d8b77d') // cabeza
+        box(-3, -19, 6, 1, '#ead09a')
+        // vida
+        const ratio = clamp(this.hp / this.maxHp, 0, 1)
+        box(-5, -22, 10, 1, 'rgba(0,0,0,.6)')
+        ctx.fillStyle = '#e8574a'
+        ctx.fillRect(cx + shake - 5 * u, feet - 22 * u, Math.round(10 * u * ratio), u)
+    }
+}
+
+/** Lugar pisable para un muñeco, cerca del caballero (en la demo la acción queda siempre en pantalla). */
+function dummySpot() {
+    const p = state.player
+    const others = state.enemies.filter((d) => !d.dead)
+    for (let i = 0; i < 60; i++) {
+        const a = Math.random() * Math.PI * 2
+        const r = DEMO.near[0] + Math.random() * (DEMO.near[1] - DEMO.near[0])
+        const x = clamp(p.x + Math.cos(a) * r, 0, 1 - SIZE)
+        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.MAP_H - SIZE)
+        if (Terrain.canStand(x, y, SIZE) && others.every((d) => Math.hypot(d.x - x, d.y - y) > 0.07)) return { x, y }
+    }
+    return Terrain.randomSpot(SIZE)
+}
+
+/** La "IA" de la demo: va al muñeco más cercano, pelea dando vueltas a su alrededor y usa el ultimate. */
+function demoThink(now) {
+    const p = state.player
+    const ai = state.demo
+    if (p.level >= Combat.MAX_LEVEL) {
+        ai.maxedAt ??= now
+        if (now - ai.maxedAt > DEMO.holdMaxMs) {
+            ai.maxedAt = null
+            setPlayerLevel(1, 'The demo starts over')
+        }
+    }
+    const alive = state.enemies.filter((d) => !d.dead)
+    if (!ai.target || ai.target.dead) {
+        ai.target = alive.reduce((best, d) => (!best || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? d : best), null)
+        ai.wander = Math.random() < 0.5 ? 1 : -1 // sentido en el que da vueltas
+    }
+    let vx = 0
+    let vy = 0
+    if (now < ai.stuckUntil) {
+        // se trabó contra algo que no se pisa: prueba de costado un ratito
+        ai.dodge ??= Math.random() * Math.PI * 2
+        vx = Math.cos(ai.dodge)
+        vy = Math.sin(ai.dodge)
+    } else if (ai.target) {
+        ai.dodge = null
+        const dx = ai.target.x - p.x
+        const dy = ai.target.y - p.y
+        const dist = Math.hypot(dx, dy) || 1
+        const towards = clamp((dist - DEMO.orbit) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea
+        vx = (dx / dist) * towards + (-dy / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
+        vy = (dy / dist) * towards + (dx / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
+        // ultimate cuando hay 2 muñecos o más cerca
+        const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
+        if (close >= 2 && Combat.canUltimate(p, now)) castUltimate(p, now)
+    }
+    const len = Math.hypot(vx, vy) || 1
+    p.vx = (vx / len) * SPEED * 0.9
+    p.vy = (vy / len) * SPEED * 0.9
 }
 
 /** Pone una arena sin animación (al empezar una partida). */
@@ -720,7 +851,7 @@ function updateMapStatus() {
     if (state.message && performance.now() < state.message.until) {
         text = state.message.text
     } else {
-        text = `Level ${state.player?.level || 1} · ${arenaStatus()}`
+        text = `${state.demo ? 'Demo · ' : ''}Level ${state.player?.level || 1} · ${arenaStatus()}`
     }
     if (dom.mapStatus.textContent !== text) dom.mapStatus.textContent = text
 }
@@ -749,12 +880,16 @@ function gameLoop(now) {
     state.lastFrame = now
 
     const p = state.player
-    const dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
-    const dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
-    const len = Math.hypot(dx, dy) || 1
-    p.vx = (dx / len) * SPEED
-    p.vy = (dy / len) * SPEED
-    if (!p.dead) p.move(dt)
+    if (state.demo) {
+        demoThink(now)
+    } else {
+        const dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
+        const dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
+        const len = Math.hypot(dx, dy) || 1
+        p.vx = (dx / len) * SPEED
+        p.vy = (dy / len) * SPEED
+    }
+    if (!p.dead && !p.move(dt) && state.demo) state.demo.stuckUntil = now + 700
 
     updateCombat(now, dt)
 
@@ -778,7 +913,7 @@ function updateUltimateButton(now) {
  * el golpe y sube derecho mientras se apaga. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro.
  */
 function addDamageNumber(target, damage, mult) {
-    if (target instanceof Champion) target.hitAt = performance.now() // se sacude al recibir el golpe
+    if (target instanceof Champion || target instanceof Dummy) target.hitAt = performance.now() // se sacude al recibir el golpe
     const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
     state.floaters.push({
         x: target.x + target.size / 2 + (Math.random() - 0.5) * 0.025, // un poco corrido para que no se encimen
@@ -1235,10 +1370,12 @@ function init() {
     heroKnight.start()
     menuBackground.start()
     setupControls()
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', startGame))
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => startGame(btn.dataset.mode)))
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
-    dom.leaveButton.addEventListener('click', () => location.reload())
+    dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
+    // ?demo=1 en la URL arranca la demo directo, sin tocar nada
+    if (new URLSearchParams(location.search).has('demo')) startGame('demo')
 }
 
 init()

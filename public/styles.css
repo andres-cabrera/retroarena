@@ -814,3 +814,6 @@ body.in-game #see-map {
     padding: 5px 9px;
     font-size: 10px;
 }
+
+/* en la demo el caballero juega solo: no hacen falta los botones de prueba de armadura */
+body.is-demo .level-test { display: none; }

@@ -24,6 +24,8 @@ npm test         # tests
 
 **Fondo del menú:** las 6 arenas pasan una tras otra con el mismo círculo del cambio de mapa (con reducir movimiento, un fundido lento).
 
+**Demo:** el botón **Demo** del inicio (o `?demo=1` en la URL, que arranca solo) pone al caballero a jugar sin manos contra muñecos de práctica que aparecen cerca y no atacan. Una IA simple va al más cercano, pelea dando vueltas a su alrededor y tira el ultimate cuando tiene dos o más cerca. Sube un nivel por muñeco, así que pasa por todas las armaduras y las alas en unos 3 minutos y medio; se queda 20 s en el nivel 40 y vuelve a empezar. Los muñecos son solo para la demo, hasta que lleguen los enemigos.
+
 **Pantalla de inicio:** muestra al caballero en su evolución completa (armadura dorada y alas) sobre el fondo de las arenas, y un solo botón, **Play**.
 
 ### El caballero y su evolución

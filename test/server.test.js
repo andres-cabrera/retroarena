@@ -342,3 +342,12 @@ test('armor stages and wings follow the level; every stage sheet exists with the
   }
   assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png']);
 });
+
+test('demo mode: the knight plays by itself against practice dummies', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /data-mode="demo"/);
+  assert.match(CLIENT, /class Dummy/);
+  assert.match(CLIENT, /function demoThink/);
+  assert.match(CLIENT, /if \(c\.dummy\) continue/, 'dummies never shoot');
+  assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
+});
