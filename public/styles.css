@@ -1755,6 +1755,21 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 }
 @keyframes afk-blink { 50% { opacity: .65; } }
 @media (prefers-reduced-motion: reduce) { .afk-badge { animation: none; } }
+/* Demo automática: cartel fijo "DEMO" arriba del mapa (Andres: que se sepa que es una demo) */
+.afk-badge--demo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 16px 6px;
+    border-color: var(--gold, #ffd23f);
+    box-shadow: 0 0 0 2px rgba(10, 8, 20, .8), 0 0 14px rgba(255, 210, 63, .35);
+    animation: none;
+}
+.afk-badge--demo[hidden] { display: none; }
+.demo-badge-title { font-size: 14px; letter-spacing: 4px; color: #ffd23f; text-shadow: 2px 2px 0 #3a1d00; }
+.demo-badge-sub { font-size: 7px; color: #ffe9a8; opacity: .9; }
+@media (max-width: 420px) { .demo-badge-title { font-size: 12px; } .demo-badge-sub { font-size: 6px; } }
 
 /* versión del juego: chiquita y tenue en el menú, casi transparente en la partida (no se toca, no tapa nada) */
 .game-version {

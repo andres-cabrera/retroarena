@@ -1138,6 +1138,9 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /if \(!m \|\| m\.boss \|\| m\.darkAt\) return/, 'once per match, not after the boss');
   assert.match(CLIENT, /sheet: p\.sheet \|\| sheetOf\(lookStage\(p\.level\)\)/, 'copies your current look');
   assert.match(CLIENT, /const lookStage = \(level\) => \(state\.demo \? INV\.armor\[INV\.armor\.length - 1\]\.stage :/, 'demo always wears the best armor (Andres)');
+  assert.match(CLIENT, /el\.hidden = !\(afkOn\(\) \|\| demo\)/, 'DEMO banner on top during the demo (Andres)');
+  assert.match(CLIENT, /big\.textContent = 'DEMO'/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8'), /\.afk-badge--demo \{/);
   assert.match(CLIENT, /Te ha invadido una copia oscura/, 'Spanish warning');
   assert.match(CLIENT, /const rk = b\.reachK \|\| 1/, 'knight-sized reach');
 });

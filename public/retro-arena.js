@@ -2371,12 +2371,25 @@ function afkPick(ts) {
 }
 
 
-/** Cartel AFK arriba del mapa, mientras el caballero juega solo. */
+/**
+ * Cartel arriba del mapa mientras el caballero juega solo: en el modo AFK, y en la Demo automática un cartel fijo
+ * "DEMO" (Andres: que la gente sepa que es una demo). No tapa el juego ni el aviso de invasión (que va más abajo).
+ */
 function updateAfkBadge() {
     const el = typeof document !== 'undefined' ? document.getElementById('afk-badge') : null
     if (!el) return
-    el.hidden = !afkOn()
-    el.textContent = L('AFK · Master level at 33% · Esc for the menu', 'AFK · master level al 33% · Esc para el menú')
+    const demo = Boolean(state.demo)
+    el.hidden = !(afkOn() || demo)
+    el.classList.toggle('afk-badge--demo', demo)
+    if (demo) {
+        const big = document.createElement('strong')
+        big.className = 'demo-badge-title'
+        big.textContent = 'DEMO'
+        const small = document.createElement('span')
+        small.className = 'demo-badge-sub'
+        small.textContent = L('Automatic demo · not a real match', 'Demostración automática · no es una partida real')
+        el.replaceChildren(big, small)
+    } else el.textContent = L('AFK · Master level at 33% · Esc for the menu', 'AFK · master level al 33% · Esc para el menú')
 }
 
 function demoThink(now) {
