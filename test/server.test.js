@@ -399,7 +399,7 @@ test('demo mode: the knight plays by itself at max level against a huge horde', 
   assert.match(CLIENT, /for \(const slot of Object\.keys\(GEAR_SLOTS\)\) state\.player\.gear\[slot\] = GEAR_MAX/, 'all gear maxed');
   assert.match(CLIENT, /for \(const piece of Object\.keys\(EXC_SET\)\) state\.player\.exc\[piece\] = true/, 'full Excellent set');
   assert.match(CLIENT, /horde: 110,/, 'a big horde');
-  assert.match(CLIENT, /if \(!state\.waves \|\| state\.demo \|\| !p \|\| p\.dead\) return/, 'the demo knight takes no damage');
+  assert.match(CLIENT, /const dmg = state\.demo\s*\? Math\.max\(1, Math\.round\(p\.maxHp \* DEMO\.hurt\.bite/, 'the demo knight takes a share of his life per bite');
   assert.match(CLIENT, /maxLevel: 60,/, 'the demo starts at level 60: 50 upgrades (10 pieces x Lv 5), one per level');
   assert.match(CLIENT, /wingsFrom: 5,/, 'wings show from level 5 in the demo');
 });
@@ -456,7 +456,7 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
   assert.equal(Terrain.MAPS.MEADOW.w, Terrain.WIDE_K, 'the meadow is bigger than the other arenas');
   assert.match(CLIENT, /const SPECIAL = \{ firstMs: 20000,/);
   for (const el of ['WATER', 'FIRE', 'NATURE', 'LIGHTNING', 'SHADOW']) assert.match(CLIENT, new RegExp(`\\n    ${el}: \\{ icon: `), `${el} effect`);
-  assert.match(CLIENT, /if \(e\.special\) applyHex\(p, e\.element, now\)/, 'special rats leave their effect when they bite');
+  assert.match(CLIENT, /if \(e\.special && !state\.demo\) applyHex\(p, e\.element, now\)/, 'special rats leave their effect when they bite');
   assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'the old arena constant stays for the arena message');
   assert.doesNotMatch(CLIENT, /function spawnOrb|const BUFF =/, 'no buff orbs anymore');
   assert.match(css, /\.map-wrap\.frame-warn/);
@@ -584,7 +584,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-wave.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -1086,4 +1086,32 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
   const btn = CLIENT.slice(CLIENT.indexOf("const knightBtn = $('knight-button')"), CLIENT.indexOf('dom.againButton?.addEventListener'));
   assert.match(btn, /setKnightSkin\(/);
   assert.ok(!btn.includes('location.reload'));
+});
+
+test('demo: invasión de titanes con aviso, solo en la Demo automática', () => {
+  const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  assert.match(CLIENT, /invasion: \{\s*firstMs: 45000,/, 'first invasion 45 s into the demo');
+  assert.match(CLIENT, /state\.invasion = demo && mode !== 'demoplay' \?/, 'only in the auto demo');
+  assert.match(CLIENT, /sound\?\.titan\?\.\('warning'\)/, 'the warning plays its own sound');
+  assert.match(CLIENT, /if \(victim\.boss\) \(victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader does not end the match');
+  assert.match(audio, /titanWarning: \{ src: \['titan-warning\.mp3'\]/);
+});
+
+test('demo: el caballero recibe daño de verdad pero no muere', () => {
+  assert.match(CLIENT, /hurt: \{\s*bite: 0\.03,/, 'bites take a share of max hp');
+  assert.match(CLIENT, /\* \(state\.demo \? DEMO\.hurt\.titan : 1\)/, 'titans hit the demo knight');
+  assert.match(CLIENT, /const killed = p\.hp === 0 && !demoSecondWind\(p, now\)/, 'second wind instead of dying');
+  assert.match(CLIENT, /else if \(state\.demo && c === state\.player\) demoRegen\(c, dt, now\)/, 'heals when left alone');
+});
+
+test('nickname: se pide al abrir, se guarda solo en el navegador y online está deshabilitado', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(HTML, /<div id="nick-dialog"[^>]*hidden>/);
+  assert.match(HTML, /<input id="nick-input"[^>]*maxlength="16"/);
+  assert.match(HTML, /<div class="nick-card is-soon" aria-disabled="true">/);
+  assert.match(HTML, /<button[^>]*disabled data-i18n="nick\.soon">/);
+  assert.equal((HTML.match(/data-nick-edit/g) || []).length, 2, 'change it from the menu and from Options');
+  assert.match(CLIENT, /const NICK_KEY = 'retroarena\.nick'/);
+  assert.match(CLIENT, /if \(!NICK\) open\(false\)/, 'asked first when there is none');
+  assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
 });

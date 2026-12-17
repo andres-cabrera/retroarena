@@ -17,13 +17,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797720000" />
-    <script src="./i18n.js?v=1797720000" defer></script>
-    <script src="./terrain.js?v=1797720000" defer></script>
-    <script src="./arena-art.js?v=1797720000" defer></script>
-    <script src="./audio.js?v=1797720000" defer></script>
-    <script src="./combat.js?v=1797720000" defer></script>
-    <script src="./retro-arena.js?v=1797720000" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797740000" />
+    <script src="./i18n.js?v=1797740000" defer></script>
+    <script src="./terrain.js?v=1797740000" defer></script>
+    <script src="./arena-art.js?v=1797740000" defer></script>
+    <script src="./audio.js?v=1797740000" defer></script>
+    <script src="./combat.js?v=1797740000" defer></script>
+    <script src="./retro-arena.js?v=1797740000" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -32,6 +32,33 @@
 
     <!-- sonido sí / no (tecla M); se recuerda entre visitas -->
     <button id="sound-button" class="sound-button" type="button" aria-label="Sonido sí o no (M)" data-i18n-aria="sound.aria" aria-pressed="true">🔊</button>
+
+    <!-- nickname: lo primero que se pide al abrir el juego (una sola vez; se guarda solo en este navegador) -->
+    <div id="nick-dialog" class="nick-dialog" role="dialog" aria-modal="true" aria-labelledby="nick-title" hidden>
+        <div class="nick-box">
+        <p id="nick-title" class="nick-title" data-i18n="nick.title">¿Cómo te llamás?</p>
+        <div class="nick-options">
+        <!-- izquierda: jugar en este navegador con tu nickname -->
+        <form id="nick-form" class="nick-card" novalidate>
+            <p class="nick-card-title" data-i18n="nick.local">💾 Jugar local</p>
+            <p class="nick-hint" data-i18n="nick.hint">Elegí tu nickname: de 3 a 16 letras o números (también espacio, _, - y punto).</p>
+            <input id="nick-input" class="nick-input" type="text" name="nickname" maxlength="16" autocomplete="nickname" autocapitalize="off" spellcheck="false" aria-describedby="nick-error" aria-label="Nickname" data-i18n-aria="nick.aria" />
+            <p id="nick-error" class="nick-error" role="alert" hidden></p>
+            <div class="nick-actions">
+                <button class="btn btn-primary btn-sm" type="submit" data-i18n="nick.save">Listo</button>
+                <button id="nick-cancel" class="btn btn-ghost btn-sm" type="button" data-i18n="nick.cancel" hidden>Cancelar</button>
+            </div>
+            <p class="nick-note" data-i18n="nick.note">Se guarda solo en este navegador.</p>
+        </form>
+        <!-- derecha: online con el progreso en la nube. Todavía no existe: solo se muestra como próximamente -->
+        <div class="nick-card is-soon" aria-disabled="true">
+            <p class="nick-card-title" data-i18n="nick.online">☁️ Jugar online</p>
+            <p class="nick-hint" data-i18n="nick.online.desc">Tu progreso guardado en la nube, para seguir desde cualquier dispositivo.</p>
+            <button class="btn btn-ghost btn-sm" type="button" disabled data-i18n="nick.soon">🔒 Próximamente</button>
+        </div>
+        </div>
+        </div>
+    </div>
 
     <main class="app">
         <!-- 0. Modo de juego -->
@@ -52,7 +79,7 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1797720000"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1797740000"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al caballero jugar solo con sus stats al máximo</span>
                 </button>
@@ -71,6 +98,8 @@
             </div>
             <!-- ajustes del menú, todos a la vista (sin scroll): volumen e idioma a la izquierda; armadura y cómo jugar a la derecha -->
             <div class="menu-settings">
+            <!-- tu nickname: tocalo para cambiarlo -->
+            <button class="btn btn-ghost btn-sm nick-switch" type="button" data-nick-edit>👤 —</button>
             <!-- paladín iluminado o armadura clásica -->
             <button id="knight-button" class="btn btn-ghost btn-sm knight-switch" type="button">Armadura: Paladín ⇄</button>
             <!-- volumen de la música y de los efectos, por separado (se recuerdan entre visitas) -->
@@ -218,6 +247,7 @@
                             <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
                         </div>
                         <div class="screen-extras"><button class="btn btn-ghost btn-sm" type="button" data-fullscreen hidden data-i18n="fullscreen.enter">⛶ Pantalla completa</button><label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label></div>
+                        <button class="btn btn-ghost btn-sm nick-switch" type="button" data-nick-edit>👤 —</button>
                         <div class="options-actions">
                             <button id="options-resume" class="btn" type="button" data-i18n="options.resume">Seguir</button>
                             <button id="options-leave" class="btn btn-ghost" type="button" data-i18n="menu.main">Menú principal</button>

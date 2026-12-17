@@ -212,6 +212,14 @@ const knightGlow = (stage) => {
     return g ? `drop-shadow(0 0 ${g[0]}px rgba(255, 214, 120, ${g[1]}))` : ''
 }
 const KNIGHT_KEY = 'retroarena.knight'
+// nickname: se pide al abrir el juego la primera vez y se guarda solo en este navegador (no va a ningún servidor)
+const NICK_KEY = 'retroarena.nick'
+const NICK_RE = /^[\p{L}\p{N} _.\-]{3,16}$/u // de 3 a 16 letras o números (con tildes), espacio, _, - y punto
+const cleanNick = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
+const validNick = (v) => NICK_RE.test(v)
+let NICK = (() => {
+    try { const v = cleanNick(localStorage.getItem(NICK_KEY)); return validNick(v) ? v : '' } catch (e) { return '' }
+})()
 const knightSkin = () => {
     const q = new URLSearchParams(location.search).get('knight')
     if (q && KNIGHT_SKINS[q]) return q
@@ -920,7 +928,7 @@ function startGame(mode = 'single', ng = null) {
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
     // Demo: el caballero al máximo contra una horda enorme (ver DEMO). Play: hordas de ratas en la pradera.
     state.practice = {}
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Knight', 'Caballero') : L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Knight', 'Caballero') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
     state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
@@ -935,6 +943,8 @@ function startGame(mode = 'single', ng = null) {
     state.quake = null
     state.flash = null
     state.bossIntroAt = null
+    state.bossIntro = null // nombre y título de la entrada en grande (si no, los del Titán del mapa 1)
+    state.invasion = demo && mode !== 'demoplay' ? { nextAt: clock() + DEMO.invasion.firstMs, warnAt: null, active: false, spawned: 0, titans: [], n: 0 } : null
     state.loot = []
     state.excAt = 0 // cuándo cayó la última pieza Excellent
     state.player.exc = {}
@@ -1010,6 +1020,7 @@ function updateCombat(now, dt) {
         }
         if (c.foe) continue // los enemigos no disparan
         if (!state.waves) Combat.regen(c, dt, now) // en Play la vida solo se recupera comiendo
+        else if (state.demo && c === state.player) demoRegen(c, dt, now)
         Combat.chargeUltimate(c, dt, now, arenaElement()) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         const play = c === state.player
@@ -1084,7 +1095,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
                 Combat.levelUp(killer, level)
             }
         }
-        if (victim.boss) bossDefeated(now)
+        if (victim.boss) (victim.invader ? invaderDefeated(now) : bossDefeated(now))
         if (victim === state.player) {
             showMapMessage(L(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`, `${killer ? killer.label : 'Alguien'} te venció 💀 Volvés en ${Combat.RESPAWN_MS / 1000} s…`))
         }
@@ -1556,8 +1567,7 @@ function drawMinimap(view) {
     for (const e of state.enemies) if (e.foe && !e.dead && !e.boss) dot(e.x + e.size / 2, e.y + e.size / 2, r1, 'rgba(255, 80, 70, 0.9)')
     for (const f of state.food) dot(f.x, f.y, r1 + 1, '#ffd34d')
     for (const l of state.loot) dot(l.x, l.y, r1 + 1, '#46e0e6')
-    const boss = state.enemies.find((e) => e.boss && !e.dead)
-    if (boss) dot(boss.x + boss.size / 2, boss.y + boss.size / 2, r1 + 2, '#c27bff')
+    for (const boss of state.enemies) if (boss.boss && !boss.dead) dot(boss.x + boss.size / 2, boss.y + boss.size / 2, r1 + 2, '#c27bff')
     ctx.fillStyle = '#10141c'
     ctx.fillRect(Math.round(pcx - r1 - 2), Math.round(pcy - r1 - 2), (r1 + 2) * 2, (r1 + 2) * 2)
     ctx.fillStyle = '#ffffff'
@@ -1598,7 +1608,7 @@ function drawMelee(view) {
 /** Enemigos pegados a vos: te sacan vida cada FOE.tickMs mientras te tocan (el doble los del elemento del escenario). */
 function contactRules(now) {
     const p = state.player
-    if (!state.waves || state.demo || !p || p.dead) return // en la demo el caballero no recibe daño: es para mirar
+    if (!state.waves || !p || p.dead) return
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
     for (const e of state.enemies) {
         if (!e.foe || e.dead) continue
@@ -1610,16 +1620,41 @@ function contactRules(now) {
         p.mercyUntil = now + FOE.mercyMs
         // el daño extra de las grandes y las élites ya viene en e.dmg (RAT_TIER)
         const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))
-        const dmg = Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power) * FOE.touch))
+        // en la demo el caballero está al máximo y las ratas son de nivel bajo: cada mordida saca una parte fija
+        // de su vida, así la barra baja de verdad cuando lo rodean
+        const dmg = state.demo
+            ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
+            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power) * FOE.touch))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
-        const killed = p.hp === 0
+        const killed = p.hp === 0 && !demoSecondWind(p, now)
         if (killed) p.dead = true
         if (!e.boss) sound?.bite?.() // crujido de dientes
         landHit(p, dmg, killed, e.id, e.elite ? Combat.ADVANTAGE : 1, now) // la mordida de una élite se marca como golpe fuerte
         if (p.dead) return
-        if (e.special) applyHex(p, e.element, now)
+        if (e.special && !state.demo) applyHex(p, e.element, now) // en la demo las de colores no dejan efectos
     }
+}
+
+/**
+ * Demo: el caballero no muere. Cuando un golpe lo dejaría en cero, se levanta con parte de su vida y un
+ * momento de escudo (así se ve que la pasó mal, pero la demo sigue sola).
+ * @returns {boolean} true si se levantó
+ */
+function demoSecondWind(p, now) {
+    if (!state.demo || p.hp > 0) return false
+    p.hp = Math.round(p.maxHp * DEMO.hurt.rise)
+    p.shieldUntil = now + DEMO.hurt.riseShieldMs
+    state.demo.rises = (state.demo.rises || 0) + 1
+    state.flash = { at: now, ms: 400, rgb: '255, 230, 150' }
+    showMapMessage(L('✨ The knight gets back up!', '✨ ¡El caballero se levanta!'), 2200)
+    return true
+}
+
+/** Demo: tras un rato sin recibir golpes, el caballero se va curando solo. */
+function demoRegen(p, dt, now) {
+    if (p.dead || p.hp >= p.maxHp || now - (p.lastHitAt ?? -Infinity) < DEMO.hurt.regenDelayMs) return
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * dt)
 }
 
 // ================= EFECTOS DE LAS RATAS ESPECIALES =================
@@ -1728,10 +1763,32 @@ const DEMO = {
     pack: 9, // de 9 ratas
     ringEveryMs: 9000, // cada 9 s, un anillo entero alrededor del caballero
     ring: 28,
-    foeLevel: 4, // nivel de las ratas: caen rápido
+    foeLevel: 20, // nivel de las ratas: caen en pocos golpes, pero aguantan lo justo para que algunas lleguen a morder
     foeMinute: 8, // corren como en el minuto 8 de una partida
-    colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo no muerden)
+    colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo sus mordidas no congelan ni queman)
+    // aunque esté al máximo, el caballero recibe daño de verdad: la barra baja cuando lo rodean y mucho con los
+    // titanes. No muere: si llega a cero se levanta (demoSecondWind) y se cura solo cuando no le pegan
+    hurt: {
+        bite: 0.03, // cada mordida saca 3% de su vida máxima (1,8% con el escudo al máximo)
+        titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
+        regenDelayMs: 2500, // tras 2,5 s sin recibir golpes...
+        regen: 0.025, // ...se cura 2,5% de su vida por segundo
+        rise: 0.5, // si llega a cero, se levanta con la mitad de la vida
+        riseShieldMs: 2500, // y un momento de escudo
+    },
     ultClose: 4, // usa el ultimate cuando tiene al menos 4 ratas cerca
+    // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
+    // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
+    // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
+    invasion: {
+        firstMs: 45000, // la primera, a los 45 s de demo
+        everyMs: 150000, // después, una cada 2 min 30 s (contando desde que termina la anterior)
+        warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
+        count: 5, // titanes por invasión
+        gapMs: 1600, // llegan de a uno
+        scale: 0.72, // tamaño respecto del Titán del mapa 1
+        hpK: 1, // la misma vida que el Titán del mapa 1: la invasión dura y la vida del caballero baja de verdad
+    },
 }
 
 const demoStageText = (level) => {
@@ -2181,15 +2238,19 @@ const titanSheet = (() => {
 const TITAN_HEAD = [[45, 24], [39, 26], [36, 24], [38, 22], [35, 20], null, null, null]
 
 class Boss extends Foe {
-    constructor(spot, now) {
+    /** opt (invasión de la demo): invader, id, scale (tamaño) y hpK (vida), respecto del Titán del mapa 1. */
+    constructor(spot, now, opt = {}) {
         super('boss', BOSS.level, BOSS.element, spot)
         const ng = ngMods(state.ng || 0)
-        this.id = 'boss'
+        const scale = opt.scale || 1
+        this.id = opt.id || 'boss'
         this.boss = true
-        this.label = BOSS.name
+        this.invader = Boolean(opt.invader)
+        this.label = this.invader ? L('an invading Titan', 'un titán invasor') : BOSS.name
         this.icon = BOSS.icon
-        this.size = SIZE * BOSS.sizeK
-        this.maxHp = Math.round(BOSS.hp * ng.hp)
+        this.size = SIZE * BOSS.sizeK * scale
+        this.drawK = BOSS.drawK * scale
+        this.maxHp = Math.round(BOSS.hp * (opt.hpK || 1) * ng.hp)
         this.hp = this.maxHp
         this.xp = BOSS.killXp
         this.baseSpeed = SPEED * BOSS.speedK * ng.speed
@@ -2228,7 +2289,7 @@ class Boss extends Foe {
         const s = this.size * view.world
         const cx = Math.round((this.x + this.size / 2) * view.world - view.camX)
         const feet = Math.round((this.y + this.size * 0.95) * view.world - view.camY)
-        const h = SIZE * view.world * SPRITE_ZOOM * SHEET.hK * BOSS.drawK // un titán: BOSS.drawK veces tu caballero
+        const h = SIZE * view.world * SPRITE_ZOOM * SHEET.hK * this.drawK // un titán: BOSS.drawK veces tu caballero (los invasores, menos)
         const w = h * (SHEET.frameW / SHEET.frameH)
         if (cx < -w || cx > dom.canvas.width + w || feet < -h * 0.3 || feet - h > dom.canvas.height + h * 0.3) {
             this.lastX = this.x
@@ -2386,12 +2447,12 @@ function spawnBoss(now) {
 /** Golpe de un ataque del titán: saca una parte de tu vida máxima (la rodada lo esquiva). */
 function titanHit(b, p, frac, now) {
     if (!Combat.canBeHit(p, now)) return false
-    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield'))
+    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (state.demo ? DEMO.hurt.titan : 1)
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
     p.hp = Math.max(0, p.hp - dmg)
     p.lastHitAt = now
     p.mercyUntil = now + FOE.mercyMs
-    const killed = p.hp === 0
+    const killed = p.hp === 0 && !demoSecondWind(p, now)
     if (killed) p.dead = true
     landHit(p, dmg, killed, b.id, Combat.ADVANTAGE, now)
     state.quake = { at: now, ms: 300, px: 5 }
@@ -2400,9 +2461,12 @@ function titanHit(b, p, frac, now) {
 
 /** El titán te persigue y elige un ataque según la distancia; cada uno se avisa antes de pegar. */
 function bossRules(now) {
-    const b = state.enemies.find((e) => e.boss && !e.dead)
+    for (const b of state.enemies) if (b.boss && !b.dead) titanRules(b, now)
+}
+
+function titanRules(b, now) {
     const p = state.player
-    if (!b || !p || p.dead) return
+    if (!p || p.dead) return
     const from = { x: b.x + b.size / 2, y: b.y + b.size / 2 }
     const to = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
     const dist = Math.hypot(to.x - from.x, to.y - from.y)
@@ -2412,10 +2476,10 @@ function bossRules(now) {
     if (!b.enraged && b.hp <= b.maxHp * BOSS.rageAt) {
         b.enraged = true
         b.speed = b.baseSpeed * BOSS.rage.speed
-        state.quake = { at: now, ms: 900, px: 8 }
-        state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
+        state.quake = { at: now, ms: 900, px: b.invader ? 5 : 8 }
+        if (!b.invader) state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
         sound?.titan?.('cry')
-        showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
+        if (!b.invader) showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
     }
     const pace = b.enraged ? BOSS.rage.pace : 1
     // la embestida pega una vez si te alcanza
@@ -2518,6 +2582,7 @@ function drawBossBar() {
     const b = state.enemies.find((e) => e.boss && !e.dead)
     const { width, height } = dom.canvas
     const now = clock()
+    drawInvasionWarning(width, height, now)
     // destello de pantalla (entrada del jefe, se enfurece)
     const f = state.flash
     if (f && now - f.at < f.ms) {
@@ -2530,7 +2595,11 @@ function drawBossBar() {
     const h = Math.max(10, Math.round(Math.min(width * 0.018, 16 * dpr)))
     const x = Math.round((width - w) / 2)
     const y = Math.round(84 * dpr) // debajo del reloj de la partida
-    const ratio = clamp(b.hp / b.maxHp, 0, 1)
+    // en la invasión, una sola barra con la vida que les queda a todos los titanes juntos
+    const inv = b.invader ? state.invasion : null
+    const ratio = inv
+        ? clamp(inv.titans.reduce((a, t) => a + Math.max(0, t.dead ? 0 : t.hp), 0) / (DEMO.invasion.count * b.maxHp), 0, 1)
+        : clamp(b.hp / b.maxHp, 0, 1)
     ctx.save()
     ctx.fillStyle = 'rgba(0,0,0,.75)'
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6)
@@ -2545,13 +2614,18 @@ function drawBossBar() {
     ctx.fillStyle = 'rgba(255,255,255,.18)'
     ctx.fillRect(x, y, Math.round(w * ratio), Math.max(2, Math.round(h * 0.3)))
     ctx.fillStyle = 'rgba(255,255,255,.7)'
-    ctx.fillRect(Math.round(x + w * BOSS.rageAt) - 1, y - 2, 2, h + 4) // la mitad: ahí se enfurece
+    if (!inv) ctx.fillRect(Math.round(x + w * BOSS.rageAt) - 1, y - 2, 2, h + 4) // la mitad: ahí se enfurece
     ctx.font = `bold ${Math.max(12, Math.round(h * 1.25))}px Oswald, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
     ctx.fillStyle = '#fff'
     const rage = b.enraged ? L(' · enraged', ' · furioso') : ''
-    ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
+    if (inv) {
+        const left = DEMO.invasion.count - inv.titans.filter((t) => t.dead).length
+        ctx.fillText(`${BOSS.icon} ${L('TITAN INVASION', 'INVASIÓN DE TITANES')} · ${left}/${DEMO.invasion.count}`, width / 2, y - 5)
+    } else {
+        ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
+    }
     // entrada: su nombre en grande en el medio de la pantalla
     const t = (now - (state.bossIntroAt ?? -1e9)) / BOSS.introMs
     if (t >= 0 && t < 1) {
@@ -2565,11 +2639,12 @@ function drawBossBar() {
         ctx.fillStyle = '#f2e6ff'
         ctx.strokeStyle = '#3a0d5c'
         ctx.lineWidth = Math.max(2, big * 0.08)
-        ctx.strokeText(BOSS.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-        ctx.fillText(BOSS.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+        const intro = state.bossIntro || BOSS
+        ctx.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+        ctx.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
         ctx.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
         ctx.fillStyle = '#e0473a'
-        ctx.fillText(BOSS.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
+        ctx.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
     }
     ctx.restore()
 }
@@ -2640,7 +2715,7 @@ function endTrial(now) {
     state.picks = 0
     closeGearPick()
     const p = state.player
-    dom.endTitle.textContent = L('Thanks so much for playing!', '¡Muchas gracias por jugar!')
+    dom.endTitle.textContent = NICK ? L(`Thanks so much for playing, ${NICK}!`, `¡Muchas gracias por jugar, ${NICK}!`) : L('Thanks so much for playing!', '¡Muchas gracias por jugar!')
     const lines = [
         L("You reached the end of the trial. The full game is in development and not for sale yet.", 'Llegaste al final de la prueba. El juego completo está en desarrollo y todavía no está a la venta.'),
         L(`${BOSS.icon} You beat the ${BOSS.name} at ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} rats defeated`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} ratas eliminadas`),
@@ -2661,7 +2736,7 @@ function endMatch(now, won) {
     closeGearPick()
     const p = state.player
     const time = fmtTime((won ? m.bossDoneAt : now - m.at) || 0)
-    dom.endTitle.textContent = won ? L('Victory!', '¡Victoria!') : L('Defeated', 'Derrota')
+    dom.endTitle.textContent = won ? (NICK ? L(`Victory, ${NICK}!`, `¡Victoria, ${NICK}!`) : L('Victory!', '¡Victoria!')) : NICK ? L(`Defeated, ${NICK}`, `Derrota, ${NICK}`) : L('Defeated', 'Derrota')
     const lines = won
         ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time} and earned your wings`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time} y ganaste tus alas`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: start with wings, tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: empezás con alas, hordas más duras`)]
         : [L(`The horde got you at ${time}`, `La horda te atrapó a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`)]
@@ -2894,9 +2969,103 @@ function demoHorde(now, w, crowd) {
             if (Terrain.canStand(spot.x, spot.y, SIZE)) add(spot, element)
         }
     }
-    // las que quedaron muy lejos vuelven a salir cerca
-    for (const e of crowd) if (Math.hypot(e.x - p.x, e.y - p.y) >= FOE.far) Object.assign(e, spotNear(FOE.spawn, []))
+    // las que quedaron muy lejos vuelven a salir cerca (los titanes no: caminan hacia el caballero)
+    for (const e of crowd) if (!e.boss && Math.hypot(e.x - p.x, e.y - p.y) >= FOE.far) Object.assign(e, spotNear(FOE.spawn, []))
+    invasionRules(now)
     updateMatchTimer(now) // contador de ratas eliminadas
+}
+
+// ================= INVASIÓN DE TITANES (solo en la Demo automática) =================
+/** Aviso, llegada de a uno y final de la invasión (ver DEMO.invasion). */
+function invasionRules(now) {
+    const inv = state.invasion
+    const cfg = DEMO.invasion
+    if (!inv) return
+    if (!inv.active) {
+        if (inv.warnAt === null && now >= inv.nextAt - cfg.warnMs) {
+            // el aviso: cuerno de guerra, tambores, la tierra que tiembla cada vez más y la pantalla que late en rojo
+            inv.warnAt = now
+            sound?.titan?.('warning')
+            showMapMessage(L('⚠️ The ground shakes… a Titan invasion is coming!', '⚠️ La tierra tiembla… ¡se acerca una invasión de titanes!'), cfg.warnMs)
+        }
+        if (inv.warnAt !== null && now < inv.nextAt) {
+            const k = clamp((now - inv.warnAt) / cfg.warnMs, 0, 1)
+            if (!state.quake || now - state.quake.at > state.quake.ms) state.quake = { at: now, ms: 260, px: Math.round(2 + 6 * k) }
+            return
+        }
+        if (inv.warnAt !== null && now >= inv.nextAt) {
+            inv.active = true
+            inv.spawned = 0
+            inv.titans = []
+            inv.n++
+            inv.spawnAt = now
+            sound?.music?.play?.('boss') // la invasión pelea con la música del jefe
+            state.bossIntro = { name: L('Titan invasion', 'Invasión de titanes'), title: L(`${cfg.count} Titans are coming`, `Llegan ${cfg.count} titanes`) }
+            state.bossIntroAt = now
+            state.flash = { at: now, ms: 650, rgb: '120, 10, 30' }
+        }
+        return
+    }
+    // van llegando de a uno, alrededor del caballero
+    if (inv.spawned < cfg.count && now >= inv.spawnAt) {
+        inv.spawnAt = now + cfg.gapMs
+        const size = SIZE * BOSS.sizeK * cfg.scale
+        let spot = null
+        for (let i = 0; i < 40 && !spot; i++) {
+            const s = spotNear([0.3, 0.42], state.enemies)
+            if (Terrain.canStand(s.x, s.y, size)) spot = s
+        }
+        inv.spawned++
+        const titan = new Boss(spot || Terrain.randomSpot(size), now, { invader: true, id: `titan-${inv.n}-${inv.spawned}`, scale: cfg.scale, hpK: cfg.hpK })
+        titan.team = 'foes'
+        state.enemies.push(titan)
+        inv.titans.push(titan)
+        state.quake = { at: now, ms: 700, px: 7 }
+        sound?.titan?.('cry')
+    }
+    bossRules(now)
+}
+
+/** Cayó un titán invasor; con el último termina la invasión y se programa la siguiente. */
+function invaderDefeated(now) {
+    const inv = state.invasion
+    if (!inv || !inv.active || inv.spawned < DEMO.invasion.count || inv.titans.some((t) => !t.dead)) return
+    inv.active = false
+    inv.warnAt = null
+    inv.nextAt = now + DEMO.invasion.everyMs
+    sound?.music?.play?.(themeOf(DEMO.map) === 'SHADOW' ? 'dark' : 'level1') // vuelve la música de la demo
+    sound?.fanfare?.()
+    showMapMessage(L('⚔️ Titan invasion repelled!', '⚔️ ¡Invasión de titanes rechazada!'), 4000)
+}
+
+/** Aviso de invasión: la pantalla late en rojo desde los bordes y un cartel titila arriba, cada vez más rápido. */
+function drawInvasionWarning(width, height, now) {
+    const inv = state.invasion
+    if (!inv || inv.active || inv.warnAt === null || now >= inv.nextAt) return
+    const k = clamp((now - inv.warnAt) / DEMO.invasion.warnMs, 0, 1)
+    const beat = 0.5 + 0.5 * Math.sin((now - inv.warnAt) / (260 - 140 * k)) // late cada vez más rápido
+    const a = (0.18 + 0.32 * k) * (0.45 + 0.55 * beat)
+    ctx.save()
+    const g = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.28, width / 2, height / 2, Math.hypot(width, height) * 0.6)
+    g.addColorStop(0, 'rgba(160, 0, 20, 0)')
+    g.addColorStop(1, `rgba(160, 0, 20, ${a})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, width, height)
+    const big = Math.round(Math.min(width * 0.07, height * 0.09))
+    const y = height * 0.26
+    ctx.globalAlpha = 0.55 + 0.45 * beat
+    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
+    ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
+    ctx.font = `bold ${big}px Oswald, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineWidth = Math.max(2, big * 0.08)
+    ctx.strokeStyle = '#2a0006'
+    ctx.fillStyle = '#ff3b30'
+    const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
+    ctx.strokeText(text, width / 2, y)
+    ctx.fillText(text, width / 2, y)
+    ctx.restore()
 }
 
 /** Muy de vez en cuando, una rata muerta suelta una pieza del set Excellent que todavía no tenés. */
@@ -4430,6 +4599,74 @@ function setupSoundButton() {
 }
 
 /** Selector de idioma ES / EN (menú y Options): cambia todo al instante y queda guardado. */
+/**
+ * Nickname: al abrir el juego, si todavía no hay uno guardado, lo primero es esta ventana (no se puede saltear).
+ * Después se cambia con 👤 en el menú o en Opciones. Se guarda solo en localStorage. La tarjeta "Jugar online"
+ * de la derecha está deshabilitada: solo dice Próximamente (no hay nada online).
+ */
+const nickDialog = (() => {
+    let wrap, form, input, error, cancel
+    let canCancel = false
+    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} ✎`
+    function refresh() {
+        document.querySelectorAll('[data-nick-edit]').forEach((btn) => {
+            btn.textContent = label()
+            btn.title = L('Change your nickname', 'Cambiar tu nickname')
+        })
+    }
+    function open(editing) {
+        if (!wrap) return
+        canCancel = Boolean(editing && NICK)
+        cancel.hidden = !canCancel
+        input.value = NICK
+        error.hidden = true
+        wrap.hidden = false
+        input.focus?.()
+        input.select?.()
+    }
+    function close() {
+        if (!wrap) return
+        wrap.hidden = true
+    }
+    function save(e) {
+        e?.preventDefault?.()
+        const v = cleanNick(input.value)
+        if (!validNick(v)) {
+            error.textContent = v.length < 3
+                ? L('At least 3 characters.', 'Tiene que tener al menos 3 caracteres.')
+                : L('Only letters, numbers, space, _, - and dot.', 'Solo letras, números, espacio, _, - y punto.')
+            error.hidden = false
+            input.focus?.()
+            return
+        }
+        NICK = v
+        try { localStorage.setItem(NICK_KEY, v) } catch (err) { /* sin localStorage: vale por esta visita */ }
+        if (state.player && !state.demo) state.player.label = v
+        refresh()
+        close()
+    }
+    function init() {
+        wrap = $('nick-dialog')
+        form = $('nick-form')
+        input = $('nick-input')
+        error = $('nick-error')
+        cancel = $('nick-cancel')
+        if (!wrap || !form || !input) return
+        form.addEventListener('submit', save)
+        cancel?.addEventListener('click', close)
+        // mientras escribís, las teclas no mueven al caballero, no silencian (M) ni abren las opciones (Esc)
+        input.addEventListener('keydown', (e) => {
+            e.stopPropagation()
+            if (e.key === 'Escape' && canCancel) { e.preventDefault(); close() }
+        })
+        input.addEventListener('input', () => { error.hidden = true })
+        document.querySelectorAll('[data-nick-edit]').forEach((btn) => btn.addEventListener('click', () => open(true)))
+        refresh()
+        if (!NICK) open(false)
+    }
+    return { init, open, refresh }
+})()
+
 function setupLanguage(refresh) {
     const i18n = globalThis.I18n
     if (!i18n) {
@@ -4689,11 +4926,13 @@ function init() {
     fpsMeter.init()
     fullscreen.init()
     touchStick.init()
+    nickDialog.init()
     registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
         updateNgCard()
         if (knightBtn) knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
+        nickDialog.refresh()
         if (state.player) updateGearBar()
         state.message = null
         if (inArena()) updateMapStatus()
