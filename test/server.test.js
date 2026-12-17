@@ -447,7 +447,9 @@ test('sound: calm music and effects made with Web Audio, starting on the first i
   assert.match(html, /<script src="\.\/audio\.js[^"]*" defer><\/script>/);
   assert.match(html, /id="sound-button"/);
   assert.match(audio, /localStorage\?\.setItem\(KEY/, 'mute is remembered');
-  assert.match(audio, /addEventListener\?\.\('pointerdown', first, true\)/, 'starts on the first interaction');
+  assert.match(audio, /GESTURES = \['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]/, 'starts on the first interaction, also on touch screens');
+  assert.match(audio, /ac\.state === 'running'\) \{\s*GESTURES\.forEach\(\(type\) => root\.removeEventListener/, 'keeps trying until the audio really runs');
+  assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
   assert.doesNotMatch(audio, /new Audio\(|\.mp3|\.ogg|\.wav/, 'no third-party audio files');
   for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
   assert.match(CLIENT, /sound\?\.step\(\)/);

@@ -51,8 +51,13 @@
             const data = noise.getChannelData(0)
             for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
         }
-        if (ac.state === 'suspended' && !muted) ac.resume()
+        if (ac.state !== 'running' && !muted) wake()
         return true
+    }
+
+    /** Reanuda el audio; si el navegador no lo deja todavía, se reintenta en el próximo gesto. */
+    function wake() {
+        try { ac.resume()?.catch?.(() => {}) } catch (e) { /* nada */ }
     }
 
     /** Primera interacción: crea el audio y arranca la música. */
@@ -71,7 +76,7 @@
             if (muted) {
                 music.stop() // en silencio no se sigue armando la música
             } else {
-                ac.resume()
+                wake()
                 music.start()
             }
         } else if (!muted) {
@@ -265,20 +270,26 @@
         },
     }
 
-    // primera interacción: arranca el audio (después ya no hace falta)
+    // En iPhone el audio web respeta el botón de silencio del teléfono; "playback" lo trata como un reproductor.
+    try { if (root.navigator?.audioSession) root.navigator.audioSession.type = 'playback' } catch (e) { /* nada */ }
+
+    // primera interacción: arranca el audio. En pantallas táctiles el navegador solo deja arrancar
+    // al soltar el dedo (pointerup/touchend/click), no al apoyarlo, así que se reintenta en cada
+    // gesto hasta que el audio esté corriendo de verdad.
+    const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
     const first = () => {
         if (!muted) unlock()
         else ensure()
-        root.removeEventListener?.('pointerdown', first, true)
-        root.removeEventListener?.('keydown', first, true)
+        if (ac && ac.state === 'running') {
+            GESTURES.forEach((type) => root.removeEventListener?.(type, first, true))
+        }
     }
-    root.addEventListener?.('pointerdown', first, true)
-    root.addEventListener?.('keydown', first, true)
+    GESTURES.forEach((type) => root.addEventListener?.(type, first, true))
     // con la pestaña oculta se pausa todo
     root.document?.addEventListener?.('visibilitychange', () => {
         if (!ac) return
         if (root.document.hidden) ac.suspend()
-        else if (!muted) ac.resume()
+        else if (!muted) wake()
     })
 
     root.Sound = {
