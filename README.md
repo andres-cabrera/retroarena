@@ -45,6 +45,10 @@ npm test         # tests
 | Knight | ⚡ Lightning |
 | Reaper | 🌑 Shadow |
 
+Los cinco son el mismo caballero en el color de su elemento (armadura y escudo teñidos), con animaciones en 8 direcciones: quieto, corriendo, lanzando un hechizo en cada disparo, un giro con la espada en el ultimate, recibiendo un golpe y cayendo al morir.
+
+**Sprites:** salen del pack "2D HD Character Knight" de Small Scale Interactive (licencia Standard Commercial: se puede modificar, recolorear y reexportar para el propio proyecto, sin atribución obligatoria, pero no redistribuir los archivos originales). Por eso el repo guarda solo las hojas ya procesadas (`public/assets/champions/<elemento>.png` y `<elemento>-card.png`), nunca el pack original. Para regenerarlas hace falta el pack y Python con Pillow y numpy: `python3 scripts/build-champions.py "<pack>/Spritesheets/With shadows"`.
+
 Cada elemento vence a 2 y pierde contra 2, así que ninguno domina:
 
 | Elemento | Vence a | Pierde contra |
@@ -82,9 +86,10 @@ public/
   retro-arena.js   Cliente: modos, mapa, cámara, dibujo e IA de la CPU
   combat.js        Reglas del combate en tiempo real (compartidas con el servidor)
   terrain.js       Las 6 arenas: dónde se pisa y dónde no (compartido con el servidor)
-  assets/          Sprites (assets/champions/), portada y vídeo de fondo
+  assets/          Sprites (assets/champions/: una hoja y una tarjeta por elemento) y portada
 scripts/
   build-arena-art.js  Genera assets/arena-fire.png (npm run build:art)
+  build-champions.py  Genera las hojas de los campeones a partir del pack del caballero
 test/              Tests (lógica + WebSocket)
 ```
 

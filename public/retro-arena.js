@@ -23,12 +23,35 @@ const ARENAS = {
 }
 
 const CHAMPIONS = {
-    Sorceress: { sprite: './assets/champions/sorceress.gif', element: 'FIRE', scale: 1.6 },
-    Shaman: { sprite: './assets/champions/shaman.gif', element: 'WATER', scale: 1.15 },
-    Behemoth: { sprite: './assets/champions/behemoth.gif', element: 'NATURE' },
-    Knight: { sprite: './assets/champions/knight.gif', element: 'LIGHTNING', scale: 1.15 },
-    Reaper: { sprite: './assets/champions/reaper.gif', element: 'SHADOW', scale: 1.4 },
+    Sorceress: { element: 'FIRE' },
+    Shaman: { element: 'WATER' },
+    Behemoth: { element: 'NATURE' },
+    Knight: { element: 'LIGHTNING' },
+    Reaper: { element: 'SHADOW' },
 }
+
+// Sprites: el caballero del pack "2D HD Character Knight" (Small Scale Interactive, licencia comercial),
+// recoloreado por elemento con scripts/build-champions.py. Una hoja por elemento: una fila por animación
+// y dirección, 8 cuadros por fila. Direcciones del pack: SE, S, SW, W, NW, N, NE, E.
+const SHEET = {
+    frameW: 84,
+    frameH: 78,
+    frames: 8,
+    feet: 0.81, // dónde quedan los pies dentro del cuadro (de arriba hacia abajo)
+    anims: {
+        idle: { row: 0, ms: 110, loop: true },
+        run: { row: 1, ms: 75, loop: true },
+        attack: { row: 2, ms: 50 }, // al disparar una bola (lanza un hechizo)
+        ultimate: { row: 3, ms: 70 }, // al lanzar el ultimate (giro)
+        hit: { row: 4, ms: 45 },
+        die: { row: 5, ms: 110 },
+    },
+}
+const sheetOf = (element) => `./assets/champions/${element.toLowerCase()}.png`
+const cardOf = (element) => `./assets/champions/${element.toLowerCase()}-card.png`
+const animMs = (name) => SHEET.anims[name].ms * SHEET.frames
+/** Ángulo de pantalla (radianes, y hacia abajo) → fila de dirección del pack. */
+const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 
 // ================= DOM =================
 const $ = (id) => document.getElementById(id)
@@ -203,8 +226,16 @@ class Champion {
         this.label = label
         this.level = level
         this.element = CHAMPIONS[name].element
-        this.sprite = CHAMPIONS[name].sprite
-        this.scale = CHAMPIONS[name].scale || 1 // solo afecta al dibujo, no a la colisión
+        this.sheet = sheetOf(this.element)
+        this.scale = 1 // solo afecta al dibujo, no a la colisión
+        this.dir = 2 // mirando hacia abajo (fila S)
+        this.movingUntil = 0
+        this.attackAt = -1e9 // cuándo disparó, lanzó el ultimate o recibió un golpe (para animar)
+        this.castAt = -1e9
+        this.hitAt = -1e9
+        this.deadSince = null
+        this.lastX = null
+        this.lastY = null
         this.size = SIZE
         this.x = this.tx = x
         this.y = this.ty = y
@@ -241,8 +272,57 @@ class Champion {
     }
 
     // Sombra y aura van en el canvas (debajo); el GIF va en el DOM para que siga animado
+    /** Qué animación toca ahora y en qué cuadro va. */
+    pose(now) {
+        // hacia dónde mira: hacia donde se mueve (sirve también para los jugadores remotos)
+        if (this.lastX !== null) {
+            const dx = this.x - this.lastX
+            const dy = this.y - this.lastY
+            if (Math.hypot(dx, dy) > 0.0004) {
+                this.dir = dirRow(Math.atan2(dy, dx))
+                this.movingUntil = now + 120
+            }
+        }
+        this.lastX = this.x
+        this.lastY = this.y
+        const since = (t) => now - t
+        let name
+        let t0 = 0
+        if (this.dead) {
+            if (this.deadSince === null) this.deadSince = now
+            if (since(this.deadSince) > animMs('die') + 400) return null // ya cayó: no se dibuja más
+            name = 'die'
+            t0 = this.deadSince
+        } else if (since(this.castAt) < animMs('ultimate')) {
+            name = 'ultimate'
+            t0 = this.castAt
+        } else if (since(this.hitAt) < animMs('hit')) {
+            name = 'hit'
+            t0 = this.hitAt
+        } else if (since(this.attackAt) < animMs('attack')) {
+            name = 'attack'
+            t0 = this.attackAt
+        } else {
+            name = now < this.movingUntil ? 'run' : 'idle'
+        }
+        if (!this.dead) this.deadSince = null
+        const anim = SHEET.anims[name]
+        const n = Math.floor(since(t0) / anim.ms)
+        const frame = anim.loop ? (n + Math.floor(this.seed * 3)) % SHEET.frames : Math.min(n, SHEET.frames - 1)
+        return { row: anim.row * 8 + this.dir, frame }
+    }
+
+    /** Dispara o tira el ultimate mirando hacia el ángulo dado. */
+    act(kind, now, angle) {
+        if (angle !== undefined && angle !== null) this.dir = dirRow(angle)
+        if (kind === 'ultimate') this.castAt = now
+        else this.attackAt = now
+    }
+
     draw(color, view) {
-        if (this.dead) return // eliminado: no se dibuja hasta reaparecer (su sprite se quita solo)
+        if (this.dead && this.deadSince === null && !this.el?.isConnected) return // ya no estaba en pantalla
+        const pose = this.pose(view.time)
+        if (!pose) return // eliminado: no se dibuja hasta reaparecer (su sprite se quita solo)
         const s = this.size * view.world
         const vs = this.scale * SPRITE_ZOOM // tamaño dibujado, relativo a la caja de colisión
         const px = this.x * view.world - view.camX
@@ -250,7 +330,7 @@ class Champion {
         const cx = px + s / 2
         const feet = py + s * 0.95
 
-        const aura = auraScale(this.level)
+        const aura = this.dead ? 0 : auraScale(this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         ctx.fillStyle = 'rgba(0,0,0,.35)'
@@ -258,13 +338,13 @@ class Champion {
         ctx.ellipse(cx, feet, s * 0.35, s * 0.08, 0, 0, Math.PI * 2)
         ctx.fill()
 
-        // GIF animado y nombre (DOM encima del canvas)
+        // caballero animado (hoja de sprites) y nombre, en el DOM encima del canvas
         if (!this.el) {
             this.el = document.createElement('div')
             this.el.className = 'map-sprite'
-            const img = document.createElement('img')
-            img.src = this.sprite
-            img.alt = ''
+            const img = document.createElement('div')
+            img.className = 'map-knight'
+            img.style.backgroundImage = `url(${this.sheet})`
             const tag = document.createElement('div')
             tag.className = 'map-tag'
             const label = document.createElement('span')
@@ -279,15 +359,24 @@ class Champion {
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
         this.el.dataset.frame = view.frame
-        const d = s * vs // apoyado en los pies y centrado
+        const d = s * vs // tamaño de referencia del personaje
         const k = view.cssScale
         const img = this.el.firstChild
-        img.style.width = img.style.height = `${d * k}px`
-        img.style.transform = `translate(${(px + (s - d) / 2) * k}px, ${(py + s - d) * k}px)`
+        // el cuadro de la hoja se escala para que el caballero mida lo mismo que los campeones de antes,
+        // con los pies apoyados en el suelo y centrado
+        const h = d * 1.35
+        const w = h * (SHEET.frameW / SHEET.frameH)
+        const z = h / SHEET.frameH // escala de la hoja
+        img.style.width = `${w * k}px`
+        img.style.height = `${h * k}px`
+        img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
+        img.style.backgroundPosition = `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`
+        img.style.transform = `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - h * SHEET.feet) * k}px)`
         // parpadea mientras tiene el escudo de reaparición
         const shielded = (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
+        tag.hidden = this.dead
         const [label, bar, ult] = tag.children
         const text = `${this.label} · Lv${this.level}${hasArenaBonus(this) ? ' · +10%' : ''}`
         if (label.textContent !== text) label.textContent = text
@@ -328,10 +417,10 @@ function chooseMode(mode) {
 
 function renderChampionCards() {
     dom.cards.innerHTML = Object.entries(CHAMPIONS)
-        .map(([name, { sprite, element, scale = 1 }]) => `
+        .map(([name, { element }]) => `
             <input type="radio" name="champion" id="champ-${name}" value="${name}" />
             <label class="champion-card" for="champ-${name}" data-element="${element}">
-                <img src="${sprite}" alt="${name}" width="120" height="120" style="scale:${Math.min(scale, 1.3)}" />
+                <img src="${cardOf(element)}" alt="${name}" width="120" height="111" />
                 <span class="champion-name">${name}</span>
                 <span class="champion-element">${ELEMENTS[element].icon} ${ELEMENTS[element].label}</span>
                 <span class="champion-matchup is-strong" title="Deals ×1.5 damage to these">Strong vs ${strongAgainst(element).map(icons).join(' ')}</span>
@@ -467,6 +556,7 @@ function updateSingleCombat(now, dt) {
             const angle = Combat.aim(c, all, now)
             if (angle !== null) {
                 state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++, false, state.mapId))
+                c.act('attack', now, angle)
                 c.nextShotAt = now + Combat.shotEveryMs(c.level)
             }
         }
@@ -538,7 +628,28 @@ function castUltimate(c, now) {
     state.nextProjectileId += balls.length
     state.projectiles.push(...balls)
     state.bursts.push({ id: c.id, element: c.element, at: now })
+    c.act('ultimate', now)
     return true
+}
+
+// Multijugador: cada bola nueva que manda el servidor anima a quien la tiró (hechizo o giro del ultimate)
+const seenShots = new Set()
+function animateNewShots(projectiles, now) {
+    const champs = [state.player, ...state.enemies]
+    const current = new Set()
+    for (const pr of projectiles) {
+        current.add(pr.id)
+        if (seenShots.has(pr.id)) continue
+        const owner = champs.find((c) => c && c.id === pr.owner)
+        if (!owner) continue
+        if (pr.big) {
+            if (now - owner.castAt > 500) owner.act('ultimate', now)
+        } else {
+            owner.act('attack', now, Math.atan2(pr.vy, pr.vx))
+        }
+    }
+    seenShots.clear()
+    for (const id of current) seenShots.add(id)
 }
 
 /** Tecla Espacio o botón ⚡: tu ultimate. En multijugador lo pide al servidor, que decide. */
@@ -553,6 +664,7 @@ function useUltimate() {
     wsSend({ type: 'ultimate' })
     p.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // el próximo estado del servidor lo corrige
     state.bursts.push({ id: p.id, element: p.element, at: now })
+    p.act('ultimate', now)
 }
 
 // ================= 2B. MULTIJUGADOR (LAN, WebSocket) =================
@@ -622,6 +734,7 @@ function handleServerMessage(msg) {
             syncPlayers(msg.players)
             state.projectiles = msg.projectiles || []
             state.projectilesAt = performance.now()
+            animateNewShots(state.projectiles, state.projectilesAt)
             for (const h of msg.hits || []) {
                 const target = [state.player, ...state.enemies].find((c) => c && c.id === h.target)
                 addDamageNumber(target || { x: h.x, y: h.y, size: 0, scale: 0 }, h.damage, h.mult)
@@ -832,6 +945,7 @@ function updateUltimateButton(now) {
  * el golpe y sube derecho mientras se apaga. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro.
  */
 function addDamageNumber(target, damage, mult) {
+    if (target instanceof Champion) target.hitAt = performance.now() // se sacude al recibir el golpe
     const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
     state.floaters.push({
         x: target.x + target.size / 2 + (Math.random() - 0.5) * 0.025, // un poco corrido para que no se encimen

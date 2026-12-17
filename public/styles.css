@@ -412,7 +412,7 @@ input:focus-visible + .champion-matchup {
     pointer-events: none;
 }
 
-.map-sprite img,
+.map-sprite .map-knight,
 .map-sprite .map-tag {
     position: absolute;
     top: 0;
@@ -420,8 +420,13 @@ input:focus-visible + .champion-matchup {
     will-change: transform;
 }
 
-.map-sprite img {
+.map-sprite .map-knight {
+    background-repeat: no-repeat;
     image-rendering: pixelated;
+}
+
+.map-tag[hidden] {
+    display: none;
 }
 
 .map-tag {
