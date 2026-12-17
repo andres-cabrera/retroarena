@@ -114,7 +114,7 @@ const pctOf = (v) => Math.round(v * 100)
 // Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
 const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
-    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage`, `+${pctOf(v)}% de daño de la espada`) },
+    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`) },
     bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`)) },
     shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`) },
     helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`ultimate recharges ${pctOf(v)}% faster`, `la ultimate se recarga ${pctOf(v)}% más rápido`) },
@@ -157,8 +157,9 @@ const BLADES = {
 const GEAR_MAX = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
 const gearBonus = (c, slot) => gearLv(c, slot) * GEAR_SLOTS[slot].per
+const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // alcance y tamaño del tajo
 // Espada (ataque principal en Play): tajo automático al enemigo más cercano que esté a su alcance
-const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 200 }
+const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
 // Escala de poder (Andres: que al máximo se note, con daños de miles): encima de lo de siempre, todo tu daño y tu
 // vida crecen un 10% por nivel, hasta el 40 (donde topean las estadísticas). Las ratas, los titanes y la copia oscura
 // nacen con la escala de tu nivel en ese momento (vida y mordida), así la dificultad queda igual que antes en
@@ -1381,7 +1382,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
 function swordRules(p, now) {
     if (p.dead || now < (p.nextSwingAt || 0) || hexed(p, 'WATER', now)) return // congelado: no ataca
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    const reach = (e) => MELEE.reach + e.size * 0.35
+    const reach = (e) => MELEE.reach * swordK(p) + e.size * 0.35
     let best = null
     let bestD = Infinity
     for (const e of state.enemies) {
@@ -1396,10 +1397,11 @@ function swordRules(p, now) {
     const angle = Math.atan2(best.y + best.size / 2 - pc.y, best.x + best.size / 2 - pc.x)
     p.face = angle
     p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
-    state.slash = { at: now, angle, x: pc.x, y: pc.y }
+    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: swordK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX), side: Math.random() < 0.5 ? 1 : -1 }
     p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
     const power = MELEE.power * powerOf(p, now, 'sword')
+    const cut = new Set()
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
         const dx = e.x + e.size / 2 - pc.x
@@ -1421,6 +1423,35 @@ function swordRules(p, now) {
             Object.assign(e, Terrain.slide(e.x, e.y, nx, ny, e.size))
         }
         sound?.slash?.(Boolean(e.boss)) // el filo pega: golpe carnoso, o choque de acero contra el Titán (uno solo aunque corte a varias)
+        landHit(e, dmg, killed, p.id, 1, now, excellent)
+        cut.add(e)
+    }
+    backFlashHit(p, pc, angle, state.slash.side, power, now, cut)
+}
+
+/**
+ * El destello hacia la espalda también corta (Andres): le pega una vez a cada enemigo que queda en su recorrido
+ * (la franja curva que va de la punta del arco hasta detrás del caballero), con BACK_FLASH.power del daño del tajo.
+ * Crece con la espada del equipo igual que el tajo.
+ */
+function backFlashHit(p, pc, angle, side, power, now, cut) {
+    const rw = MELEE.reach * swordK(p) * MELEE.fxR
+    const a0 = angle + side * (MELEE.arc / 2)
+    for (const e of [...state.enemies]) {
+        if (e.dead || cut.has(e) || !Combat.canBeHit(e, now)) continue
+        const dx = e.x + e.size / 2 - pc.x
+        const dy = e.y + e.size / 2 - pc.y
+        const d = Math.hypot(dx, dy)
+        if (d < rw * 0.6 - e.size * 0.5 || d > rw * 1.05 + e.size * 0.35) continue
+        let da = (Math.atan2(dy, dx) - a0) * side // cuánto avanzó desde la punta, en el sentido del destello
+        da = ((da % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
+        if (da > BACK_FLASH.turn) continue
+        const excellent = Math.random() < excChance(p)
+        const dmg = Combat.damage(p.element, e.element, p.level, power * BACK_FLASH.power * powerScale(p.level) * (excellent ? EXC.power : 1))
+        e.hp = Math.max(0, e.hp - dmg)
+        e.lastHitAt = now
+        const killed = e.hp === 0
+        if (killed) e.dead = true
         landHit(e, dmg, killed, p.id, 1, now, excellent)
     }
 }
@@ -1863,7 +1894,8 @@ function setMinimapVar(px) {
     dom.canvas.parentElement?.style.setProperty('--mm', `${px}px`)
 }
 
-/** Tajo de la espada: una media luna blanca y dorada que barre el arco. */
+/** Tajo de la espada: una media luna blanca y dorada que barre el arco, del tamaño de lo que alcanza el golpe
+ * (antes quedaba escondida detrás del caballero). Crece con la espada del equipo, igual que el alcance. */
 function drawMelee(view) {
     const sl = state.slash
     if (!sl) return
@@ -1874,23 +1906,115 @@ function drawMelee(view) {
     }
     const x = sl.x * view.world - view.camX
     const y = sl.y * view.world - view.camY
-    const r = MELEE.reach * view.world
+    const r = MELEE.reach * (sl.k || 1) * MELEE.fxR * view.world
     const a0 = sl.angle - MELEE.arc / 2
-    const sweep = MELEE.arc * Math.min(1, t * 1.6)
+    const sweep = MELEE.arc * Math.min(1, t * 1.8)
+    const fade = 1 - t
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
+    // media luna rellena: más ancha en el medio, afinada en las puntas
+    const inner = r * 0.5
+    const steps = 18
+    ctx.fillStyle = `rgba(255, 214, 120, ${0.32 * fade})`
+    ctx.beginPath()
+    for (let i = 0; i <= steps; i++) {
+        const a = a0 + (sweep * i) / steps
+        ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r)
+    }
+    for (let i = steps; i >= 0; i--) {
+        const k = i / steps
+        const a = a0 + sweep * k
+        const rr = r - (r - inner) * Math.sin(Math.PI * k)
+        ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr)
+    }
+    ctx.closePath()
+    ctx.fill()
     ctx.lineCap = 'round'
-    ctx.strokeStyle = `rgba(255, 244, 210, ${0.9 * (1 - t)})`
-    ctx.lineWidth = Math.max(3, r * 0.22)
+    ctx.strokeStyle = `rgba(255, 248, 225, ${0.95 * fade})`
+    ctx.lineWidth = Math.max(4, r * 0.16)
     ctx.beginPath()
-    ctx.arc(x, y, r * 0.78, a0, a0 + sweep)
+    ctx.arc(x, y, r * 0.92, a0, a0 + sweep)
     ctx.stroke()
-    ctx.strokeStyle = `rgba(255, 200, 90, ${0.6 * (1 - t)})`
-    ctx.lineWidth = Math.max(2, r * 0.1)
+    ctx.strokeStyle = `rgba(255, 190, 80, ${0.7 * fade})`
+    ctx.lineWidth = Math.max(2, r * 0.07)
     ctx.beginPath()
-    ctx.arc(x, y, r * 0.98, a0, a0 + sweep)
+    ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
+    if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
+    drawBackFlash(x, y, r, sl.angle, sl.side || 1, t)
     ctx.restore()
+}
+
+/**
+ * Destello hacia la espalda (idea de Andres; diseño propio): cuando el tajo termina, sale un rayo fino de luz desde
+ * la punta de la espada que da la vuelta por fuera y se estira hasta detrás del caballero, y se apaga. Crece con el
+ * tajo (y con la espada del equipo); es una línea con degradé, no tapa a los enemigos.
+ */
+const BACK_FLASH = { from: 0.35, turn: 2.1, steps: 12, power: 0.4 } // power: daño respecto del tajo
+function drawBackFlash(x, y, r, angle, side, t) {
+    if (t < BACK_FLASH.from) return
+    const u = (t - BACK_FLASH.from) / (1 - BACK_FLASH.from) // 0 → 1
+    const grow = Math.min(1, u * 2.2)
+    const fade = 1 - u
+    const a0 = angle + side * (MELEE.arc / 2) // una de las dos puntas del arco (al azar en cada tajo)
+    const da = side * BACK_FLASH.turn * grow // va girando hacia la espalda
+    let px = x + Math.cos(a0) * r * 1.02
+    let py = y + Math.sin(a0) * r * 1.02
+    for (let i = 1; i <= BACK_FLASH.steps; i++) {
+        const k = i / BACK_FLASH.steps
+        const a = a0 + da * k
+        const rr = r * (1.02 - 0.32 * k) // se cierra un poco al llegar atrás
+        const qx = x + Math.cos(a) * rr
+        const qy = y + Math.sin(a) * rr
+        const w = Math.max(1, r * 0.11 * (1 - k * 0.8))
+        ctx.strokeStyle = `rgba(255, ${235 - 40 * k}, ${200 - 110 * k}, ${0.9 * fade * (1 - k * 0.5)})`
+        ctx.lineWidth = w
+        ctx.beginPath()
+        ctx.moveTo(px, py)
+        ctx.lineTo(qx, qy)
+        ctx.stroke()
+        px = qx
+        py = qy
+    }
+    // brillo donde nace, en la punta
+    ctx.fillStyle = `rgba(255, 255, 240, ${0.9 * fade})`
+    ctx.beginPath()
+    ctx.arc(x + Math.cos(a0) * r * 1.02, y + Math.sin(a0) * r * 1.02, Math.max(2, r * 0.07), 0, Math.PI * 2)
+    ctx.fill()
+}
+
+/**
+ * Remate del espadazo al máximo (espada en nivel 5, y siempre en la Demo automática; diseño propio, en la línea del
+ * aura con puntas): puntas doradas que salen del borde del arco y se estiran mientras se apagan, y chispas en la punta.
+ */
+const SLASH_MAX = { spikes: 9, len: 0.42, sparks: 5 }
+function drawSlashSpikes(x, y, r, a0, sweep, t) {
+    const grow = Math.min(1, t * 2.2)
+    const fade = 1 - t
+    for (let i = 0; i < SLASH_MAX.spikes; i++) {
+        const k = (i + 0.5) / SLASH_MAX.spikes
+        if (k * MELEE.arc > sweep) break
+        const a = a0 + k * MELEE.arc
+        const long = i % 2 ? 0.6 : 1
+        const r0 = r * 1.08
+        const r1 = r0 + r * SLASH_MAX.len * long * grow * Math.sin(Math.PI * k) ** 0.5
+        const w = 0.05 * (i % 2 ? 0.7 : 1)
+        ctx.fillStyle = `rgba(255, ${i % 2 ? 236 : 205}, ${i % 2 ? 170 : 95}, ${0.85 * fade})`
+        ctx.beginPath()
+        ctx.moveTo(x + Math.cos(a - w) * r0, y + Math.sin(a - w) * r0)
+        ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1)
+        ctx.lineTo(x + Math.cos(a + w) * r0, y + Math.sin(a + w) * r0)
+        ctx.closePath()
+        ctx.fill()
+    }
+    // chispas en la punta del arco
+    const tip = a0 + sweep
+    for (let i = 0; i < SLASH_MAX.sparks; i++) {
+        const d = r * (1 + 0.25 * grow * (i / SLASH_MAX.sparks + 0.3))
+        const a = tip + (i - SLASH_MAX.sparks / 2) * 0.07
+        ctx.fillStyle = `rgba(255, 250, 220, ${fade})`
+        ctx.fillRect(x + Math.cos(a) * d - 1.5, y + Math.sin(a) * d - 1.5, 3, 3)
+    }
 }
 
 // ================= GEMAS DE EXPERIENCIA =================
@@ -4021,6 +4145,15 @@ function boosted(c, now, balls, kind = 'bolt') {
     if (c !== state.player) return balls
     const k = powerOf(c, now, 'ult') * powerScale(c.level) * (kind === 'bolt' ? 1 + Math.max(0, gearBonus(c, 'bolt') - GEAR_SLOTS.bolt.per) : 1)
     for (const b of balls) b.power = (b.power || 1) * k
+    if (kind === 'bolt') {
+        // Andres: las bolas de luz del escudo crecen +10% por nivel del rayo de luz (golpe y dibujo), y al máximo
+        // (nivel 5, y siempre en la Demo automática) se ven con puntas, anillo y chispas
+        const lv = gearLv(c, 'bolt')
+        for (const b of balls) {
+            b.radius = Combat.PROJECTILE_RADIUS * (1 + LIGHT_ORB.perLv * lv)
+            if (state.demo || lv >= GEAR_MAX) b.fancy = true
+        }
+    }
     return balls
 }
 
@@ -4294,7 +4427,10 @@ function castUltimate(c, now) {
     // Andres: con la ultimate al máximo (casco en nivel 5, y siempre en la Demo automática) las bolas salen en
     // espiral: se abren hacia afuera mientras giran en sentido horario alrededor del punto de salida
     if (c === state.player && ultMaxed(c)) {
-        for (const b of balls) b.spiral = { ox: b.x, oy: b.y, r: 0, a: Math.atan2(b.vy, b.vx), w: ULT_SPIRAL.w, out: ULT_SPIRAL.out }
+        for (const b of balls) {
+            b.spiral = { ox: b.x, oy: b.y, r: 0, a: Math.atan2(b.vy, b.vx), w: ULT_SPIRAL.w, out: ULT_SPIRAL.out }
+            b.fancy = true // el mismo aspecto de las bolas de luz al máximo
+        }
         state.bursts.push({ id: c.id, element: c.element, at: now, spiral: true })
         sound?.ultSpin() // el giro: un sonido propio armado con el 400 Sounds Pack (CC0)
     }
@@ -4666,7 +4802,7 @@ function drawProjectiles({ world, camX, camY }) {
     const small = Math.max(3, Combat.PROJECTILE_RADIUS * world)
     const big = Math.max(4, Combat.ULTIMATE_RADIUS * world)
     for (const pr of state.projectiles) {
-        const r = pr.big ? big : small
+        const r = pr.big ? big : pr.radius ? Math.max(3, pr.radius * world) : small
         const x = pr.x * world - camX
         const y = pr.y * world - camY
         if (x < -40 || y < -40 || x > dom.canvas.width + 40 || y > dom.canvas.height + 40) continue
@@ -4692,7 +4828,60 @@ function drawProjectiles({ world, camX, camY }) {
         ctx.beginPath()
         ctx.arc(x, y, r * 2.2, 0, Math.PI * 2)
         ctx.fill()
+        if (pr.fancy) drawLightOrb(pr, x, y, r, rgb)
     }
+}
+
+/**
+ * Bola de luz al máximo (diseño propio, en la línea del aura con puntas): núcleo blanco que late, ocho puntas que
+ * giran (cuatro largas y cuatro cortas), un anillo fino y chispas que quedan atrás. Pocas líneas: no pesa.
+ */
+const LIGHT_ORB = { perLv: 0.1, spin: 4.2, spikes: 8, long: 3.4, short: 2.2, sparks: 3 }
+function drawLightOrb(pr, x, y, r, rgb) {
+    const t = clock() / 1000
+    const pulse = 0.85 + 0.15 * Math.sin(t * 14 + pr.id)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    // puntas
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(t * LIGHT_ORB.spin + pr.id)
+    ctx.fillStyle = `rgba(${rgb}, 0.75)`
+    for (let i = 0; i < LIGHT_ORB.spikes; i++) {
+        const len = r * (i % 2 ? LIGHT_ORB.short : LIGHT_ORB.long) * pulse
+        const w = r * (i % 2 ? 0.28 : 0.38)
+        ctx.beginPath()
+        ctx.moveTo(r * 0.7, -w)
+        ctx.lineTo(len, 0)
+        ctx.lineTo(r * 0.7, w)
+        ctx.closePath()
+        ctx.fill()
+        ctx.rotate((Math.PI * 2) / LIGHT_ORB.spikes)
+    }
+    ctx.restore()
+    // anillo fino
+    ctx.strokeStyle = `rgba(255, 250, 225, ${0.5 * pulse})`
+    ctx.lineWidth = Math.max(1, r * 0.18)
+    ctx.beginPath()
+    ctx.arc(x, y, r * 1.6 * pulse, 0, Math.PI * 2)
+    ctx.stroke()
+    // núcleo
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
+    ctx.beginPath()
+    ctx.arc(x, y, r * 0.55 * pulse, 0, Math.PI * 2)
+    ctx.fill()
+    // chispas que quedan atrás, un poco abiertas
+    const sp = Math.hypot(pr.vx, pr.vy) || 1
+    const bx = -pr.vx / sp
+    const by = -pr.vy / sp
+    for (let i = 1; i <= LIGHT_ORB.sparks; i++) {
+        const k = (t * 3 + i / LIGHT_ORB.sparks + pr.id * 0.37) % 1
+        const side = Math.sin(pr.id * 7 + i * 2.3 + t * 9) * r * 1.2 * k
+        const d = r * (1.5 + 4 * k)
+        ctx.fillStyle = `rgba(255, 236, 170, ${0.9 * (1 - k)})`
+        ctx.fillRect(x + bx * d - by * side - 1.5, y + by * d + bx * side - 1.5, 3, 3)
+    }
+    ctx.restore()
 }
 
 // Puente de tablones sobre la lava (lo agrega el juego para unir los dos lados)

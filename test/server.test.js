@@ -1251,3 +1251,15 @@ test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
   assert.match(HTML, /class="xmas-snow" data-xmas/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'xmas-tree.svg')));
 });
+
+test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destello que corta', () => {
+  assert.match(CLIENT, /const swordK = \(c\) => 1 \+ gearLv\(c, 'weapon'\) \* MELEE\.perLv/);
+  assert.match(CLIENT, /fxR: 1\.25, perLv: 0\.1 \}/);
+  assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* swordK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
+  assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
+  assert.match(CLIENT, /backFlashHit\(p, pc, angle, state\.slash\.side, power, now, cut\)/, 'back flash cuts once per enemy');
+  assert.match(CLIENT, /power: 0\.4 \} \/\/ power: daño respecto del tajo/);
+  assert.match(CLIENT, /b\.radius = Combat\.PROJECTILE_RADIUS \* \(1 \+ LIGHT_ORB\.perLv \* lv\)/, 'light bolts grow');
+  assert.match(CLIENT, /if \(pr\.fancy\) drawLightOrb/);
+  assert.match(CLIENT, /b\.fancy = true \/\/ el mismo aspecto/, 'ultimate balls too');
+});
