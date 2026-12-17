@@ -1429,7 +1429,7 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   assert.equal(sb.I18n.lang, 'es', 'the saved language comes along');
 });
 
-test('maldición propia (coro épico) al tirar la ultimate al máximo: anillo grande y +30% de daño', () => {
+test('maldición propia (hechizo analógico) al tirar la ultimate al máximo: anillo grande y +30% de daño', () => {
   // Andres: el clima de unas voces épicas, hecho de cero; no copia ni usa audio de otro juego
   const py = fs.readFileSync(path.join(__dirname, '../scripts/build-sfx.py'), 'utf8');
   assert.match(py, /def curse\(\):/);
