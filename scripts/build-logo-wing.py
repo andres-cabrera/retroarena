@@ -1,11 +1,16 @@
 # Ala propia para el logo TITAN HORDE: plumas en punta como las Wings of Paladin del juego (azul noche a violeta,
-# Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing.png
+# Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing-gold.png gold (y red para la derecha)
 # borde de bronce), pero estirada hacia el costado en vez de en diagonal. Sale el ala izquierda (apunta a la izquierda);
 # la derecha es la misma espejada con CSS.
 import math, sys
 from PIL import Image
-FILL=[(22,20,48),(32,30,70),(44,40,96),(58,52,124),(76,66,150)]
-EDGE=(226,150,72); OUTLINE=(8,6,16); GAP=(10,8,22); BONED=(14,10,22); BONE=(170,102,46)
+# Paletas: gold = el dorado de TITAN (ala izquierda), red = el rojo de HORDE (ala derecha), night = la de las Wings of Paladin
+PALETTES = {
+    'night': dict(FILL=[(22,20,48),(32,30,70),(44,40,96),(58,52,124),(76,66,150)], EDGE=(226,150,72), OUTLINE=(8,6,16), GAP=(10,8,22), BONED=(14,10,22), BONE=(170,102,46)),
+    'gold': dict(FILL=[(96,48,10),(138,78,16),(182,114,26),(222,156,44),(255,196,77)], EDGE=(255,236,160), OUTLINE=(42,12,6), GAP=(70,30,8), BONED=(58,18,6), BONE=(255,224,130)),
+    'red': dict(FILL=[(74,10,12),(112,18,20),(152,30,28),(196,48,40),(232,67,58)], EDGE=(255,166,130), OUTLINE=(30,4,6), GAP=(52,6,8), BONED=(40,6,8), BONE=(255,176,146)),
+}
+globals().update(PALETTES[sys.argv[3] if len(sys.argv) > 3 else 'night'])
 L=float(sys.argv[1]) if len(sys.argv)>1 else 60
 def curve(p0,p1,p2,out):
     for i in range(11):

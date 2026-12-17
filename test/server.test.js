@@ -1370,9 +1370,9 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   const vm = require('vm');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<title>TITAN HORDE<\/title>/);
-  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><img class="logo-wing" src="\.\/assets\/icons\/logo-wing\.png\?v=\d+" alt="" aria-hidden="true"><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
-  assert.match(html, /<\/span><img class="logo-wing logo-wing--right" src="\.\/assets\/icons\/logo-wing\.png/, 'wings on both sides');
-  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing.png')));
+  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><img class="logo-wing" src="\.\/assets\/icons\/logo-wing-gold\.png\?v=\d+" alt="" aria-hidden="true"><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
+  assert.match(html, /<\/span><img class="logo-wing logo-wing--right" src="\.\/assets\/icons\/logo-wing-red\.png/, 'wings on both sides: gold left, red right');
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-gold.png')) && fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-red.png')));
   assert.match(html, /<svg class="logo-word logo-horde" viewBox="0 0 43 8"/);
   assert.match(html, /M0 0h10v1h-10z/, 'the T top bar is wider than the other letters (10 vs 7)');
   assert.match(html, /apple-mobile-web-app-title" content="Titan Horde"/);

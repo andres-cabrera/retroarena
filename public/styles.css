@@ -150,7 +150,8 @@ body {
     gap: 0.2em;
 }
 .game-logo .logo-words { display: block; }
-/* alas propias a los costados (misma paleta que las Wings of Paladin, estiradas hacia afuera); la derecha es la izquierda espejada */
+/* alas propias a los costados (la forma de las Wings of Paladin, estiradas hacia afuera): la izquierda dorada como TITAN,
+   la derecha roja como HORDE y espejada */
 .game-logo .logo-wing {
     height: 2.1em;
     width: auto;
