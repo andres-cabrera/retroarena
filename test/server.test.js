@@ -1372,6 +1372,10 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   assert.match(html, /<title>TITAN HORDE<\/title>/);
   assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><img class="logo-wing" src="\.\/assets\/icons\/logo-wing-gold\.png\?v=\d+" alt="" aria-hidden="true"><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
   assert.match(html, /<\/span><img class="logo-wing logo-wing--right" src="\.\/assets\/icons\/logo-wing-red\.png/, 'wings on both sides: gold left, red right');
+  const cssL = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(cssL, /animation: logo-flap-left 2\.6s ease-in-out infinite;/, 'the wings flap');
+  assert.match(cssL, /prefers-reduced-motion: reduce\) \{\n    \.game-logo \.logo-wing \{ animation: none; \}/, 'still with reduced motion');
+  assert.doesNotMatch(cssL, /logo-wing--right \{ transform: scaleX\(-1\)/);
   assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-gold.png')) && fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-red.png')));
   assert.match(html, /<svg class="logo-word logo-horde" viewBox="0 0 43 8"/);
   assert.match(html, /M0 0h10v1h-10z/, 'the T top bar is wider than the other letters (10 vs 7)');

@@ -151,7 +151,7 @@ body {
 }
 .game-logo .logo-words { display: block; }
 /* alas propias a los costados (la forma de las Wings of Paladin, estiradas hacia afuera): la izquierda dorada como TITAN,
-   la derecha roja como HORDE y espejada */
+   la derecha roja como HORDE (su archivo ya viene apuntando a la derecha) */
 .game-logo .logo-wing {
     height: 2.1em;
     width: auto;
@@ -161,7 +161,26 @@ body {
     image-rendering: pixelated;
     filter: drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6));
 }
-.game-logo .logo-wing--right { transform: scaleX(-1); }
+.game-logo .logo-wing {
+    transform-origin: 100% 53%; /* giran desde el hombro, pegado a las letras */
+    animation: logo-flap-left 2.6s ease-in-out infinite;
+}
+.game-logo .logo-wing--right {
+    transform-origin: 0% 53%;
+    animation-name: logo-flap-right;
+}
+/* aleteo lento: la punta sube y baja un poco (Andres pidió que se muevan) */
+@keyframes logo-flap-left {
+    0%, 100% { transform: rotate(-4deg) scaleY(0.96); }
+    50% { transform: rotate(9deg) scaleY(1.04); }
+}
+@keyframes logo-flap-right {
+    0%, 100% { transform: rotate(4deg) scaleY(0.96); }
+    50% { transform: rotate(-9deg) scaleY(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .game-logo .logo-wing { animation: none; }
+}
 .game-logo .logo-horde {
     margin-top: 0.22em;
     fill: var(--red);

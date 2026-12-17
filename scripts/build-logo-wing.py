@@ -1,5 +1,5 @@
 # Ala propia para el logo TITAN HORDE: plumas en punta como las Wings of Paladin del juego (azul noche a violeta,
-# Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing-gold.png gold (y red para la derecha)
+# Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing-gold.png gold (y para la derecha: ... logo-wing-red.png red right)
 # borde de bronce), pero estirada hacia el costado en vez de en diagonal. Sale el ala izquierda (apunta a la izquierda);
 # la derecha es la misma espejada con CSS.
 import math, sys
@@ -70,5 +70,6 @@ for p,q in ((bone[0],bone[1]),(bone[1],bone[2])):
 for p,q in ((bone[0],bone[1]),(bone[1],bone[2])):
     line(p,q,lambda x,y:put(x,y,BONE))
 img=img.transpose(Image.FLIP_LEFT_RIGHT)  # apunta a la izquierda; el hombro queda a la derecha
+if len(sys.argv) > 4 and sys.argv[4] == 'right': img=img.transpose(Image.FLIP_LEFT_RIGHT)  # ala derecha: apunta a la derecha
 print(w,h,'shoulder_y',-oy)
 img.save(sys.argv[2] if len(sys.argv)>2 else 'public/assets/icons/logo-wing.png')
