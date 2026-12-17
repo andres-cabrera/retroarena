@@ -572,7 +572,10 @@ function wingSprite(size, step) {
 }
 
 /** Alas propias, oscuras y en punta, que salen por detrás de los hombros. sy: altura de los hombros. */
-function drawWings(c, cx, sy, d, size, t) {
+// Prueba: las alas giran con el caballero. De frente o de espaldas se ven abiertas; de perfil se angostan
+// (la del otro lado queda escondida) y se corren hacia la espalda. Para volver a como estaba: WING_TURN = false.
+const WING_TURN = true
+function drawWings(c, cx, sy, d, size, t, dir = 2) {
     if (!size) return
     const step = Math.floor(t * WING_FPS) % WING_STEPS
     const key = (n) => `${size.toFixed(2)}|${n}`
@@ -591,7 +594,16 @@ function drawWings(c, cx, sy, d, size, t) {
     const px = d / WING_UNIT // tamaño en pantalla de un píxel del sprite
     const smooth = c.imageSmoothingEnabled
     c.imageSmoothingEnabled = false
-    c.drawImage(sprite.canvas, Math.round(cx + sprite.ox * px), Math.round(sy + sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
+    const hx = WING_TURN ? Math.cos((dir * Math.PI) / 4) : 0 // 1 mirando a la derecha, -1 a la izquierda, 0 de frente
+    if (Math.abs(hx) > 0.01) {
+        c.save()
+        c.translate(cx - hx * d * 0.07, sy) // hacia la espalda
+        c.scale(1 - 0.5 * Math.abs(hx), 1) // de perfil, angostas
+        c.drawImage(sprite.canvas, Math.round(sprite.ox * px), Math.round(sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
+        c.restore()
+    } else {
+        c.drawImage(sprite.canvas, Math.round(cx + sprite.ox * px), Math.round(sy + sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
+    }
     c.imageSmoothingEnabled = smooth
 }
 
@@ -717,7 +729,7 @@ class Champion {
         const feet = py + s * 0.95
 
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
-        if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000)
+        if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
 
         // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
         if (!this.dead && this === state.player) drawHeroRing(cx, feet, s, view.time)
