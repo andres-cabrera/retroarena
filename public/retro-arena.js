@@ -845,7 +845,8 @@ class Champion {
 // ================= 2. PARTIDA =================
 // Por ahora tu caballero está solo en la arena: el juego va a pasar a estilo roguelite (enemigos, mapas y mejoras)
 function startGame(mode = 'single', ng = null) {
-    const demo = mode === 'demo'
+    // Demo jugable: la misma demo (nivel 60, todo al máximo, alas, la oscuridad y su horda), pero la manejás vos
+    const demo = mode === 'demo' || mode === 'demoplay'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && !ngUnlocked() && !ng) return
     // música: el tema del mapa (pradera: Gothic Dark; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
@@ -859,7 +860,7 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Knight', 'Caballero') : L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
+    state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
     state.projectiles = []
     state.kills = 0
@@ -896,6 +897,7 @@ function startGame(mode = 'single', ng = null) {
     }
     dom.mapTitle.textContent = demo ? 'Demo' : 'Arena'
     document.body.classList.toggle('is-demo', demo)
+    document.body.classList.toggle('is-demo-play', mode === 'demoplay')
     updateMapStatus()
     enterMap()
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
@@ -2879,7 +2881,7 @@ function castUltimate(c, now) {
 /** Tecla Shift o botón 🌀: rodada hacia donde mirás, inmune al daño mientras dura (no en la demo). */
 function roll() {
     const p = state.player
-    if (state.demo || !p || p.dead || !inArena() || state.choice || state.options) return
+    if ((state.demo && !state.demo.manual) || !p || p.dead || !inArena() || state.choice || state.options) return
     const now = clock()
     if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
     if (hasDash(p)) {
@@ -2984,7 +2986,7 @@ function gameLoop(ts) {
     state.lastFrame = ts
 
     const p = state.player
-    if (state.demo) {
+    if (state.demo && !state.demo.manual) {
         demoThink(now)
         if (now < (p.rollUntil || 0)) { // rodando: sale disparado y no cambia de rumbo hasta terminar
             p.vx = Math.cos(p.rollAngle) * ROLL.speed
@@ -3019,7 +3021,7 @@ function gameLoop(ts) {
             p.stepAt = Math.max(p.stepAt || 0, now + 90) // al arrancar a caminar, el primer paso suena enseguida
         }
         // en la demo, si apenas avanzó (se está arrastrando contra un borde), cuenta como trabado
-        if (state.demo && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
+        if (state.demo && !state.demo.manual && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
     }
 
     wrapWorld()
@@ -3466,6 +3468,44 @@ function setupControls() {
     })
 }
 
+// Demo jugable: en el menú se ve bloqueada; con 10 toques seguidos (sin pausas de más de 2,5 s) se abre y arranca.
+const SECRET = { taps: 10, gapMs: 2500, openMs: 700 }
+const secretDemo = (() => {
+    let taps = 0
+    let lastAt = 0
+    let back = null // vuelve a decir "Bloqueada" un rato después del último toque
+    return {
+        tap(btn) {
+            const now = performance.now()
+            taps = now - lastAt > SECRET.gapMs ? 1 : taps + 1
+            lastAt = now
+            btn.classList.remove('secret-tap')
+            void btn.offsetWidth // reinicia la sacudida
+            btn.classList.add('secret-tap')
+            const desc = btn.querySelector('.mode-desc')
+            clearTimeout(back)
+            if (taps < SECRET.taps) {
+                // cada toque con la demo bloqueada: el aviso en broma
+                if (desc) desc.textContent = I18n.t('mode.demoplay.buy')
+                back = setTimeout(() => { if (desc) desc.textContent = I18n.t('mode.demoplay.desc') }, SECRET.gapMs)
+                return
+            }
+            taps = 0
+            btn.classList.add('secret-open')
+            const icon = btn.querySelector('.mode-icon')
+            if (icon) icon.textContent = '🎮'
+            if (desc) desc.textContent = I18n.t('mode.demoplay.open')
+            sound?.levelUp?.()
+            setTimeout(() => {
+                btn.classList.remove('secret-open', 'secret-tap')
+                if (icon) icon.textContent = '🔒'
+                if (desc) desc.textContent = I18n.t('mode.demoplay.desc')
+                startGame('demoplay')
+            }, SECRET.openMs)
+        },
+    }
+})()
+
 // ================= 4. NIVELES =================
 // Por ahora no hay enemigos para subir de nivel: en la arena, los botones − y + de la barra de arriba
 // (o ?level=30 en la dirección) saltan entre las etapas de la armadura para probarlas.
@@ -3849,7 +3889,8 @@ function init() {
     menuBackground.start()
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? levelSelect.open() : startGame(btn.dataset.mode))))
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? levelSelect.open()
+        : btn.dataset.mode === 'demoplay' ? secretDemo.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))

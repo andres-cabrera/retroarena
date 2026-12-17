@@ -1079,6 +1079,11 @@ body.in-game #see-map {
 body.is-demo .dpad-roll {
     visibility: hidden;
 }
+body.is-demo.is-demo-play .dpad-roll { visibility: visible; } /* en la demo jugable rodás vos */
+/* demo jugable secreta: cada toque la sacude un poco; al abrirse se ilumina */
+@keyframes secret-shake { 0%, 100% { translate: 0 } 25% { translate: -2px 0 } 75% { translate: 2px 0 } }
+.mode-card.secret-tap { animation: secret-shake 0.15s; }
+.mode-card.is-locked.secret-open { opacity: 1; filter: none; border-color: var(--gold); box-shadow: 0 0 30px rgba(255, 196, 77, 0.55); }
 
 /* botón de rodada: se llena de abajo hacia arriba mientras se recarga */
 .dpad-btn.dpad-roll {
@@ -1373,7 +1378,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     margin: 0 auto;
 }
 .menu-screen .modes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: clamp(8px, 1.4vw, 14px);
     max-width: 780px;
     flex-shrink: 0;

@@ -638,7 +638,7 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(css, /body:not\(\.in-game\) \{\s*height: 100dvh;\s*overflow: hidden;/, 'the menu page does not scroll');
   assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
-  assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: repeat\(3,/, 'the three modes side by side');
+  assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: repeat\(4,/, 'the four modes side by side');
   assert.match(html, /class="menu-settings">[^]*id="knight-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
   assert.match(html, /class="howto-panel" role="dialog"/, 'How to play opens over the menu');
   assert.match(css, /\.howto-panel \{\s*position: fixed;/);
@@ -698,7 +698,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? levelSelect\.open\(\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? levelSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -776,4 +776,24 @@ test('trial: the wings turn with the knight (narrower and toward the back in pro
   assert.match(js, /const WING_TURN = true/);
   assert.match(js, /function drawWings\(c, cx, sy, d, size, t, dir = 2\)/);
   assert.match(js, /lookWings\(this\.level\), view\.time \/ 1000, this\.dir\)/);
+});
+
+test('a playable demo: the same demo as the automatic one, but you control the knight', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /data-mode="demo"/, 'the automatic demo stays');
+  assert.match(html, /class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true"/, 'looks locked but still takes taps');
+  assert.match(js, /const SECRET = \{ taps: 10, gapMs: 2500/, '10 taps in a row open it');
+  assert.match(js, /btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\)/);
+  assert.equal(I18n.t('mode.demo.name'), 'Demo automática');
+  assert.equal(I18n.t('mode.demoplay.buy'), 'Para jugar con el paladín al máximo, primero tenés que comprarle el juego a Andrés.');
+  assert.match(js, /if \(taps < SECRET\.taps\) \{[\s\S]*?mode\.demoplay\.buy/, 'each locked tap shows the joke');
+  assert.match(js, /const demo = mode === 'demo' \|\| mode === 'demoplay'/, 'same setup as the demo');
+  assert.match(js, /manual: mode === 'demoplay'/);
+  assert.match(js, /if \(state\.demo && !state\.demo\.manual\) \{\n\s*demoThink\(now\)/, 'no autopilot when you play');
+  assert.match(js, /\(state\.demo && !state\.demo\.manual\) \|\| !p \|\| p\.dead/, 'you can roll / dash');
+  I18n.set('en');
+  assert.equal(I18n.t('mode.demoplay.name'), 'Playable demo');
+  I18n.set('es');
+  assert.equal(I18n.t('mode.demoplay.name'), 'Demo jugable');
 });
