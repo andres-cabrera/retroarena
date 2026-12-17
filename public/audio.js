@@ -727,8 +727,9 @@
     // Subir de nivel: "Level Up 08" de Universfield (Pixabay, licencia de contenido de Pixabay; crédito en el README).
     // Recortado (sin el silencio del principio) y nivelado.
     // Espada, choques, golpe recibido, mejora de equipo y desenvainar: "400 Sounds Pack" de ci (itch.io, CC0).
-    // Muertes de los bichos, golpes que pegan, definitiva, rodada, salto de rayo, mordida y el Titán: diseño propio,
-    // armados en capas (golpe, cuerpo y cola) con scripts/build-sfx.py, que también prepara los del pack.
+    // Muertes de los bichos, golpes que pegan, rodada, mordida y el Titán: armados en capas (golpe, cuerpo y cola) con
+    // scripts/build-sfx.py, que junta diseño propio (gritos, graves, rugido) con crujidos, splats, madera, metal, tela y
+    // piedra del mismo pack. La definitiva y el salto de rayo son de diseño propio puro.
     // Todo va por el bus de efectos, así que respeta su volumen y el silencio. Cuando hay varias versiones de un
     // sonido, elige una al azar y le cambia un poco el tono para que no canse. Mientras no bajó (o si el navegador no
     // lo puede abrir) suena la versión sintetizada de siempre.
@@ -803,7 +804,7 @@
     // y, mientras no bajó, una versión sintetizada acá. Con un poco de variación de tono para que no canse. En las hordas: como mucho DEATH.voices sonando a la vez, uno cada
     // DEATH.gapMs, y cada uno más bajito cuantos más ya suenan, así no satura ni pesa en el celular. El del jefe
     // suena siempre. Va por el bus de efectos (respeta su volumen y el silencio).
-    const DEATH = { voices: 4, gapMs: 45 }
+    const DEATH = { voices: 4, gapMs: 45, vol: 0.7 } // vol: todas las muertes un poco más bajitas que el resto de los efectos
     let deathEnds = []
     let lastDeath = -1
     /** La rata de color deja algo de su elemento al morir (una capa cortita encima de su grito). */
@@ -878,7 +879,7 @@
         deathEnds = deathEnds.filter((end) => end > t)
         if (!boss && (deathEnds.length >= DEATH.voices || (t - lastDeath) * 1000 < DEATH.gapMs)) return false
         lastDeath = t
-        const v = boss ? 1 : 1 / Math.sqrt(1 + deathEnds.length) // con varias sonando, cada una más bajito
+        const v = DEATH.vol * (boss ? 1 : 1 / Math.sqrt(1 + deathEnds.length)) // con varias sonando, cada una más bajito
         const k = boss ? 1 : 0.9 + Math.random() * 0.22 // variación de tono
         // primero el sonido en archivo (con más cuerpo); si no bajó todavía, el sintetizado
         const big = kind === 'rat' && opts.big

@@ -1017,6 +1017,7 @@ test('sonido al morir: cada bicho el suyo, sintetizado, con límite de voces par
   for (let i = 0; i < 30; i++) { T += 0.01; if (sb.Sound.death('rat')) played++; }
   assert.ok(played >= 3 && played <= 6, `a horde of 30 deaths plays only a few sounds (${played})`);
   assert.equal(sb.Sound.death('boss'), true, 'the boss always sounds');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /const DEATH = \{ voices: 4, gapMs: 45, vol: 0\.7 \}/, 'deaths a bit quieter than the other effects');
   sb.Sound.setMuted(true);
   T += 3;
   assert.equal(sb.Sound.death('rat'), false, 'muted');

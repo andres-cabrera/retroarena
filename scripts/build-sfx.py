@@ -9,7 +9,11 @@ Además prepara los sonidos de armas del "400 Sounds Pack" de ci (itch.io, CC0 /
 el juego: los pasa a mono, les saca el silencio del principio (así suenan justo con el golpe), los nivela y los
 guarda en mp3. Los .wav originales no van al repo.
 
-Uso: python3 scripts/build-sfx.py [--pack carpeta/Weapons] [nombres...]   (necesita numpy, scipy y ffmpeg)
+Varios sonidos mezclan lo propio con grabaciones del pack (crujidos, chapoteos, madera, metal, tela, piedra):
+cada función *_mix dice qué capa es de dónde.
+
+Uso: python3 scripts/build-sfx.py --pack carpeta-del-pack [nombres...]
+(la carpeta del pack tiene adentro Weapons, Combat and Gore y Materials; sin nombres arma todo)   (necesita numpy, scipy y ffmpeg)
 """
 import os
 import subprocess
@@ -166,7 +170,7 @@ def finish(x, peak=0.89, fade=0.06, longest=2.6):
     x = x[: idx[-1] + 1] if len(idx) else x
     if len(x) > n_of(longest):  # que la cola no se haga eterna
         x = x[: n_of(longest)]
-        fade = 0.5
+        fade = min(0.5, longest / 3)
     win = n_of(0.08)
     rms = np.sqrt(np.convolve(x ** 2, np.ones(win) / win, mode='valid').max()) if len(x) > win else np.sqrt(np.mean(x ** 2))
     x = x * (0.22 / (rms + 1e-9))
@@ -427,40 +431,133 @@ def titan_cry():
     return reverb(mix(1.6, (0, 0.8 * roar), (0, 0.7 * boom)), 0.8, 0.28, tone=2500)
 
 
+# ---------- mezclas: lo propio más grabaciones del 400 Sounds Pack (CC0) ----------
+PACK_ROOT = None  # la carpeta del pack, con sus subcarpetas (Weapons, Combat and Gore, Materials...)
+
+
+def pk(name, start=None, length=None, gain=1.0):
+    """Un sonido del pack: mono, sin el silencio del principio, al pico 1 (start y length en segundos, opcionales)."""
+    if not PACK_ROOT:
+        sys.exit('Falta --pack: la carpeta del 400 Sounds Pack (con Weapons, Combat and Gore y Materials)')
+    x = read_any(os.path.join(PACK_ROOT, name))
+    if start is None:
+        start = max(0, int(np.argmax(np.abs(x) > np.max(np.abs(x)) * 0.03)) - n_of(0.003)) / SR
+    x = x[n_of(start):]
+    if length:
+        x = x[: n_of(length)]
+        f = min(len(x), n_of(0.03))
+        x[-f:] *= np.linspace(1, 0, f)
+    return x / (np.max(np.abs(x)) + 1e-9) * gain
+
+
+def hybrid(dur, *parts, room=0.25, wet=0.12):
+    """Junta capas (at, sonido) y le pone una sala corta a todo, para que suenen en el mismo lugar."""
+    return reverb(mix(dur, *parts), room, wet)
+
+
+FLESH = ['Combat and Gore/crunch_quick.wav', 'Combat and Gore/splat_quick.wav', 'Combat and Gore/crunch_splat_2.wav']
+
+
+def rat_death_mix(i):
+    """La rata: su chillido (propio) encima de un crujido carnoso de verdad."""
+    return hybrid(0.9, (0, 0.75 * rat_death(11 * (i + 1))), (0.0, 0.7 * pk(FLESH[i], length=0.45)))
+
+
+def big_rat_death_mix(i):
+    """Rata grande: gruñido propio, crujido con splat y un golpe seco de peso."""
+    flesh = ['Combat and Gore/crunch_splat.wav', 'Combat and Gore/crunch_splat_2.wav'][i]
+    return hybrid(1.2, (0, 0.75 * big_rat_death(44 + 11 * i)), (0.0, 0.75 * pk(flesh, length=0.6)),
+                  (0.0, 0.5 * pk('Combat and Gore/punch_3.wav', length=0.25)))
+
+
+def bat_death_mix():
+    """Murciélago: chillidos y aleteo propios, y un splat chico cuando cae."""
+    return hybrid(0.9, (0, 0.9 * bat_death()), (0.34, 0.45 * pk('Combat and Gore/splat_quick.wav', length=0.3)))
+
+
+def slime_death_mix():
+    """Slime: chapoteo de verdad, un splat doble y el glup con burbujas propio."""
+    return hybrid(1.0, (0, 0.8 * pk('Combat and Gore/squelching_3.wav')), (0, 0.6 * pk('Combat and Gore/splat_double_quick.wav')),
+                  (0.02, 0.55 * slime_death()))
+
+
+def mimic_death_mix():
+    """Mímico: la madera que se parte, su gruñido propio, la tapa que cae y las monedas propias."""
+    return hybrid(1.4, (0, 0.7 * pk('Materials/wood_small_hollow.wav', length=0.3)), (0.06, 0.5 * pk('Materials/wood_small_drop.wav', length=0.4)),
+                  (0, 0.7 * mimic_death()), (0.3, 0.6 * pk('Materials/ceramic_jar_close.wav', length=0.25)), room=0.35, wet=0.14)
+
+
+def boss_death_mix():
+    """Titán: rugido y derrumbe propios, con la armadura que choca contra el piso y el cuerpo que cae."""
+    return hybrid(3.0, (0, 0.85 * boss_death()), (0.88, 0.35 * pk('Materials/metal_clang.wav')),
+                  (1.12, 0.25 * pk('Materials/metal_blunt_tap.wav')), (0.85, 0.7 * pk('Materials/clothing_thud.wav', length=0.4)),
+                  (0.9, 0.5 * pk('Materials/pottery_clang.wav', length=0.4)), room=0.6, wet=0.15)
+
+
+def hit_mix(i):
+    """El espadazo pega: un golpe de verdad (puñetazo o patada) con el grave propio para el peso."""
+    punch = ['Combat and Gore/punch_2.wav', 'Combat and Gore/punch_3.wav', 'Combat and Gore/kick.wav'][i]
+    return hybrid(0.4, (0, 0.9 * pk(punch, length=0.3)), (0, 0.55 * thud(0.2, 200, 50, 1.0, click=0.2)),
+                  (0.004, 0.25 * pk('Combat and Gore/crunch_quick.wav', length=0.12)))
+
+
+def bite_mix():
+    """Mordida: el crujido de dientes de verdad y un chillido corto propio."""
+    squeal = creature(0.09, 1900, expo(1.0, 0.75, 0.09), RAT_FORMANTS, rasp=0.2) * env(0.09, 0.005, curve=3)
+    return hybrid(0.4, (0, pk('Combat and Gore/crunch_quick.wav', length=0.3)), (0.03, 0.2 * squeal))
+
+
+def roll_mix():
+    """Rodada: roce de tela de verdad, el tintineo de la cota (propio) y el cuerpo que cae."""
+    return hybrid(0.7, (0, 0.6 * pk('Materials/clothing_1.wav', start=0.3, length=0.32)), (0, 0.5 * roll()),
+                  (0.26, 0.7 * pk('Materials/clothing_thud.wav', length=0.3)))
+
+
+def titan_charge_mix():
+    """Embestida del Titán: pisadas y traqueteo propios, con piedra que se arrastra bajo los pies."""
+    return hybrid(1.1, (0, titan_charge()), (0, 0.5 * pk('Materials/stone_push_short.wav', length=0.7)), room=0.5, wet=0.15)
+
+
+def titan_wave_mix():
+    """Onda del Titán: el golpe al piso propio y la piedra que raspa y se rompe."""
+    return hybrid(1.8, (0, titan_wave()), (0.02, 0.6 * pk('Materials/concrete_scrape.wav', length=0.8)),
+                  (0, 0.4 * pk('Materials/pottery_clang.wav', length=0.4)), room=0.6, wet=0.15)
+
+
 SOUNDS = {
-    'death-rat-1': lambda: rat_death(11),
-    'death-rat-2': lambda: rat_death(22),
-    'death-rat-3': lambda: rat_death(33),
-    'death-rat-big-1': lambda: big_rat_death(44),
-    'death-rat-big-2': lambda: big_rat_death(55),
-    'death-bat': bat_death,
-    'death-slime': slime_death,
-    'death-mimic': mimic_death,
-    'death-boss': boss_death,
-    'hit-1': lambda: hit(4),
-    'hit-2': lambda: hit(5),
-    'hit-3': lambda: hit(6),
+    'death-rat-1': lambda: rat_death_mix(0),
+    'death-rat-2': lambda: rat_death_mix(1),
+    'death-rat-3': lambda: rat_death_mix(2),
+    'death-rat-big-1': lambda: big_rat_death_mix(0),
+    'death-rat-big-2': lambda: big_rat_death_mix(1),
+    'death-bat': bat_death_mix,
+    'death-slime': slime_death_mix,
+    'death-mimic': mimic_death_mix,
+    'death-boss': boss_death_mix,
+    'hit-1': lambda: hit_mix(0),
+    'hit-2': lambda: hit_mix(1),
+    'hit-3': lambda: hit_mix(2),
     'ultimate': ultimate,
-    'roll': roll,
+    'roll': roll_mix,
     'dash': dash,
-    'bite': bite,
+    'bite': bite_mix,
     'titan-slash': titan_slash,
-    'titan-charge': titan_charge,
-    'titan-wave': titan_wave,
+    'titan-charge': titan_charge_mix,
+    'titan-wave': titan_wave_mix,
     'titan-cry': titan_cry,
 }
 
 
 # sonidos del pack CC0 que usa el juego: archivo del pack -> nombre en el juego
 PACK = {
-    'sword_light.wav': 'sword-light',  # espadazo
-    'sword_slice.wav': 'sword-slice',  # espadazo
-    'sword_clash.wav': 'sword-clash-1',  # el filo pega en la armadura del Titán / parry
-    'sword_clash_2.wav': 'sword-clash-2',
-    'harsh_thud.wav': 'harsh-thud',  # te pegan
-    'weapon_upgrade.wav': 'weapon-upgrade',  # mejorás una pieza del equipo
-    'weapon_equip_short.wav': 'weapon-equip',  # juntás una pieza Excellent
-    'sword_unsheath.wav': 'sword-unsheath',  # arranca la partida
+    'Weapons/sword_light.wav': 'sword-light',  # espadazo
+    'Weapons/sword_slice.wav': 'sword-slice',  # espadazo
+    'Weapons/sword_clash.wav': 'sword-clash-1',  # el filo pega en la armadura del Titán / parry
+    'Weapons/sword_clash_2.wav': 'sword-clash-2',
+    'Weapons/harsh_thud.wav': 'harsh-thud',  # te pegan
+    'Weapons/weapon_upgrade.wav': 'weapon-upgrade',  # mejorás una pieza del equipo
+    'Weapons/weapon_equip_short.wav': 'weapon-equip',  # juntás una pieza Excellent
+    'Weapons/sword_unsheath.wav': 'sword-unsheath',  # arranca la partida
 }
 
 
@@ -478,6 +575,9 @@ def import_pack(folder):
         dst = write_mp3(name, x)
         print(f'{name:16s} {len(x) / SR:5.2f} s  {os.path.getsize(dst) // 1024:3d} KB  (400 Sounds Pack, CC0)')
 
+
+# los que suenan muy seguido: cola corta, así no se amontonan
+SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3}
 
 def write_mp3(name, x):
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
@@ -500,14 +600,14 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     if '--pack' in args:
         i = args.index('--pack')
-        import_pack(args[i + 1])
+        PACK_ROOT = args[i + 1]
         args = args[:i] + args[i + 2:]
         if not args:
-            sys.exit(0)
+            import_pack(PACK_ROOT)
     only = set(args)
     for name, make in SOUNDS.items():
         if only and name not in only:
             continue
-        x = finish(make())
+        x = finish(make(), longest=SHORT.get(name, 2.6))
         dst = write_mp3(name, x)
         print(f'{name:16s} {len(x) / SR:5.2f} s  {os.path.getsize(dst) // 1024:3d} KB')
