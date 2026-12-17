@@ -51,7 +51,7 @@
         'mode.demo.name': { es: 'Demo automática', en: 'Auto demo' },
         'mode.demo.desc': { es: 'Mirá al paladín jugar solo con su build máxima', en: 'Watch the paladin play solo with a maxed-out build' },
         'mode.afk.name': { es: 'Modo AFK', en: 'AFK mode' },
-        'mode.afk.desc': { es: 'Tu caballero juega solo, torpe · master level al 33%', en: 'Your knight plays alone, clumsily · Master level at 33%' },
+        'mode.afk.desc': { es: 'Tu paladín juega solo · master level al 33%', en: 'Your paladin plays on their own · Master level at 33%' },
         'mode.demoplay.name': { es: 'Demo jugable', en: 'Playable demo' },
         'mode.demoplay.desc': { es: 'Bloqueada', en: 'Locked' },
         'mode.demoplay.buy': { es: 'Para jugar con el paladín al máximo, primero tenés que comprarle el juego a Andrés.', en: 'To play the fully powered paladin, you have to buy the game from Andrés first.' },

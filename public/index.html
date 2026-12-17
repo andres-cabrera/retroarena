@@ -17,13 +17,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1799001100" />
-    <script src="./i18n.js?v=1799001100" defer></script>
-    <script src="./terrain.js?v=1799001100" defer></script>
-    <script src="./arena-art.js?v=1799001100" defer></script>
-    <script src="./audio.js?v=1799001100" defer></script>
-    <script src="./combat.js?v=1799001100" defer></script>
-    <script src="./retro-arena.js?v=1799001100" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1799001200" />
+    <script src="./i18n.js?v=1799001200" defer></script>
+    <script src="./terrain.js?v=1799001200" defer></script>
+    <script src="./arena-art.js?v=1799001200" defer></script>
+    <script src="./audio.js?v=1799001200" defer></script>
+    <script src="./combat.js?v=1799001200" defer></script>
+    <script src="./retro-arena.js?v=1799001200" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -81,7 +81,7 @@
             <span class="game-version game-version--menu" data-version>v0.17 alpha</span>
             <h1 id="title-mode" class="game-title">RETRO<span>ARENA</span></h1>
             <!-- Navidad: cartel chico bajo el título y nieve suave en el menú; se ve solo en fecha (ver XMAS) -->
-            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799001100"><span><strong data-xmas-title>¡Feliz Navidad!</strong><small data-xmas-sub>Evento de Navidad en RetroArena</small></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799001100"></p>
+            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799001200"><span><strong data-xmas-title>¡Feliz Navidad!</strong><small data-xmas-sub>Evento de Navidad en RetroArena</small></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799001200"></p>
             <!-- el caballero en su evolución completa: armadura dorada y alas -->
             <canvas id="hero-knight" class="hero-knight" aria-label="El paladín en su evolución completa" data-i18n-aria="hero.aria"></canvas>
             <div class="modes">
@@ -97,7 +97,7 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799001100"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799001200"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al paladín jugar solo con su build máxima</span>
                 </button>
@@ -105,7 +105,7 @@
                 <button class="mode-card" data-mode="afk" type="button">
                     <span class="mode-icon" aria-hidden="true">💤</span>
                     <span class="mode-name" data-i18n="mode.afk.name">Modo AFK</span>
-                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu caballero juega solo, torpe · master level al 33%</span>
+                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu paladín juega solo · master level al 33%</span>
                 </button>
                 <!-- la misma demo, pero el caballero lo manejás vos (apagada por ahora: ENABLE_DEMO_PLAY) -->
                 <button class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true" hidden>
