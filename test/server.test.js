@@ -932,3 +932,25 @@ test('FPS: un contador chico abajo a la izquierda, que se prende en Opciones o c
   assert.match(CLIENT, /fpsMeter\.init\(\)/, 'set up on start');
   assert.equal(I18n.t('fps.label'), '📈 Mostrar FPS');
 });
+
+test('app: instalable (manifest y service worker) y con botón de pantalla completa', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.webmanifest'), 'utf8'));
+  const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
+  assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest" \/>/, 'the page links the manifest');
+  assert.equal(man.display, 'fullscreen', 'opens full screen, without the browser bar');
+  assert.deepEqual(man.display_override, ['fullscreen', 'standalone']);
+  assert.equal(man.start_url, './', 'relative, so it stays inside /retroarena/');
+  assert.equal(man.scope, './');
+  for (const icon of man.icons) assert.ok(fs.existsSync(path.join(__dirname, '../public', icon.src)), icon.src);
+  assert.ok(man.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'), 'a maskable icon for Android');
+  assert.ok(man.icons.some((i) => i.sizes === '192x192'), 'a 192 icon');
+  assert.match(sw, /fetch\(req\)\s*\.then/, 'network first, so a deploy never leaves an old version');
+  assert.match(sw, /url\.pathname\.startsWith\(scope\.pathname\)/, 'only its own folder, never the main site');
+  assert.match(sw, /req\.headers\.has\('range'\)/, 'audio range requests go straight to the network');
+  assert.match(CLIENT, /window\.top !== window/, 'not registered inside the preview frame');
+  assert.equal((html.match(/data-fullscreen hidden/g) || []).length, 2, 'a full screen button in the menu and in the options, hidden until supported');
+  assert.match(CLIENT, /docEl\.requestFullscreen \|\| docEl\.webkitRequestFullscreen/, 'uses the Fullscreen API, with the webkit fallback');
+  assert.equal(I18n.t('fullscreen.enter'), '⛶ Pantalla completa');
+  I18n.set('en'); assert.equal(I18n.t('fullscreen.exit'), '⛶ Exit full screen'); I18n.set('es');
+});

@@ -5,17 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Retro Arena: juego de combate en tiempo real contra la horda" data-i18n-content="meta.description" />
     <meta name="theme-color" content="#14060a" />
+    <!-- instalable como app (Agregar a pantalla principal): abre en pantalla completa, sin la barra del navegador -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/app-192.png" />
+    <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Retro Arena" />
     <title>RETRO ARENA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797563700" />
-    <script src="./i18n.js?v=1797563700" defer></script>
-    <script src="./terrain.js?v=1797563700" defer></script>
-    <script src="./arena-art.js?v=1797563700" defer></script>
-    <script src="./audio.js?v=1797563700" defer></script>
-    <script src="./combat.js?v=1797563700" defer></script>
-    <script src="./retro-arena.js?v=1797563700" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797564300" />
+    <script src="./i18n.js?v=1797564300" defer></script>
+    <script src="./terrain.js?v=1797564300" defer></script>
+    <script src="./arena-art.js?v=1797564300" defer></script>
+    <script src="./audio.js?v=1797564300" defer></script>
+    <script src="./combat.js?v=1797564300" defer></script>
+    <script src="./retro-arena.js?v=1797564300" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -76,7 +84,7 @@
                     <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
                     <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
                 </div>
-                <label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label>
+                <div class="screen-extras"><button class="btn btn-ghost btn-sm" type="button" data-fullscreen hidden data-i18n="fullscreen.enter">⛶ Pantalla completa</button><label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label></div>
             </div>
             <!-- instrucciones: se abren en una ventana encima del menú (Cerrar, Esc o tocar afuera la cierran) -->
             <details class="howto">
@@ -209,7 +217,7 @@
                             <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
                             <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
                         </div>
-                        <label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label>
+                        <div class="screen-extras"><button class="btn btn-ghost btn-sm" type="button" data-fullscreen hidden data-i18n="fullscreen.enter">⛶ Pantalla completa</button><label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label></div>
                         <div class="options-actions">
                             <button id="options-resume" class="btn" type="button" data-i18n="options.resume">Seguir</button>
                             <button id="options-leave" class="btn btn-ghost" type="button" data-i18n="menu.main">Menú principal</button>

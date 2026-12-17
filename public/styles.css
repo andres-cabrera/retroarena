@@ -1335,13 +1335,21 @@ body:not(.is-demo) .gear-bar { max-width: calc(50% - 90px); }
 }
 .lang-switch > span { margin-right: 4px; }
 
-/* Mostrar FPS (Opciones): una casilla debajo del idioma */
+/* Pantalla completa y Mostrar FPS (menú y Opciones): una sola fila debajo del idioma */
+.screen-extras {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 14px;
+    margin-top: 10px;
+}
+.screen-extras [data-fullscreen][hidden] { display: none; }
 .fps-switch {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    margin-top: 10px;
     font-family: var(--font);
     font-size: 10px;
     color: var(--text);

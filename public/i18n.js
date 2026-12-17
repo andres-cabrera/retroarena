@@ -69,6 +69,8 @@
         'lang.aria': { es: 'Idioma', en: 'Language' },
         'lang.label': { es: '🌐 Idioma', en: '🌐 Language' },
         'fps.label': { es: '📈 Mostrar FPS', en: '📈 Show FPS' },
+        'fullscreen.enter': { es: '⛶ Pantalla completa', en: '⛶ Full screen' },
+        'fullscreen.exit': { es: '⛶ Salir de pantalla completa', en: '⛶ Exit full screen' },
         'howto.title': { es: '📜 Cómo jugar', en: '📜 How to play' },
         'howto.list': {
             es: [

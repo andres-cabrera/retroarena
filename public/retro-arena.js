@@ -4441,6 +4441,55 @@ const fpsMeter = (() => {
     return { init, set, get on() { return on } }
 })()
 
+// ================= PANTALLA COMPLETA Y APP =================
+// Botón "⛶ Pantalla completa" (menú y Opciones) con la Fullscreen API. Donde el navegador no la tiene
+// (iPhone) o el juego ya abre como app instalada sin barra, el botón no aparece.
+const fullscreen = (() => {
+    const docEl = document.documentElement
+    const supported = () => Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen) && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true) !== false
+    const current = () => document.fullscreenElement || document.webkitFullscreenElement || null
+    const installed = () => {
+        try { return Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !current()) } catch (e) { return false }
+    }
+    function paint() {
+        const on = Boolean(current())
+        const show = supported() && (on || !installed())
+        document.querySelectorAll('[data-fullscreen]').forEach((btn) => {
+            btn.hidden = !show
+            btn.dataset.i18n = on ? 'fullscreen.exit' : 'fullscreen.enter'
+            btn.textContent = I18n.t(btn.dataset.i18n)
+            btn.setAttribute('aria-pressed', String(on))
+        })
+    }
+    function toggle() {
+        try {
+            if (current()) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen
+                exit?.call(document)?.catch?.(() => {})
+            } else {
+                const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen
+                req?.call(docEl, { navigationUI: 'hide' })?.catch?.(() => {})
+            }
+        } catch (e) { /* el navegador no dejó: queda como estaba */ }
+    }
+    function init() {
+        document.querySelectorAll('[data-fullscreen]').forEach((btn) => btn.addEventListener('click', toggle))
+        document.addEventListener('fullscreenchange', paint)
+        document.addEventListener('webkitfullscreenchange', paint)
+        I18n.onChange?.(paint)
+        paint()
+    }
+    return { init, toggle, get on() { return Boolean(current()) } }
+})()
+
+/** Service worker: hace instalable el juego. No se registra dentro de un marco (vista previa) ni sin https. */
+function registerApp() {
+    try {
+        if (!('serviceWorker' in navigator) || window.top !== window || !window.isSecureContext) return
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* sin service worker: el juego anda igual */ })
+    } catch (e) { /* nada */ }
+}
+
 function init() {
     setupHowto()
     setupSoundButton()
@@ -4469,6 +4518,8 @@ function init() {
     dom.againButton?.addEventListener('click', () => startGame(state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
+    fullscreen.init()
+    registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
         updateNgCard()
