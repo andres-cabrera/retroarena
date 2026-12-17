@@ -3854,6 +3854,8 @@ function endTrial(now) {
     ]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
     if (dom.revive) dom.revive.hidden = true
+    dom.againButton.disabled = false
+    dom.againButton.dataset.revive = ''
     dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
     dom.againButton.dataset.ng = '0'
     dom.matchEnd.hidden = false
@@ -3875,9 +3877,9 @@ function endMatch(now, won) {
         : [] // Andres: en la derrota, sin "la horda te atrapó" ni las ratas eliminadas; solo el master level
     lines.push(masterLine())
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
-    reviveOffer(won)
     dom.againButton.textContent = won ? `${L('New Game+', 'Nueva partida+')}${ngLabel((state.ng || 0) + 1)} ✨` : L('Try again', 'Reintentar')
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
+    reviveOffer(won) // las dos primeras caídas: cofre y Continuar en vez de Reintentar
     dom.matchEnd.hidden = false
     updateNgCard()
     if (won) sound?.fanfare()
@@ -3885,8 +3887,9 @@ function endMatch(now, won) {
     else dom.againButton.focus?.()
 }
 
-// Revivir en Nueva partida (Andres): en el cartel de derrota hay un cofre; lo tocás 10 veces, sale un corazón
-// y seguís donde caíste, hasta 2 veces por partida. Volvés con la vida llena, 3 s sin que te toquen (parpadeando)
+// Revivir en Nueva partida (Andres): arrancás sin vidas de más. Al caer, el cartel muestra un cofre y el
+// botón Continuar apagado; tocás el cofre 10 veces, sale un corazón y con Continuar seguís donde caíste. Pasa en
+// las dos primeras caídas de la partida; la tercera es derrota de verdad (sin cofre, con Reintentar). Volvés con la vida llena, 3 s sin que te toquen (parpadeando)
 // y una onda que espanta a las ratas de alrededor (caen sin dar experiencia). En AFK el caballero toca el cofre
 // solo (juega por vos); en la demo no hay cofre (tiene su segundo aire).
 const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, afkTapMs: 220 }
@@ -3894,10 +3897,15 @@ const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, af
 function reviveOffer(won) {
     if (!dom.revive) return
     const m = state.match
-    const left = REVIVE.max - (m?.revives || 0)
-    const can = !won && m && !state.demo && left > 0
+    const can = !won && m && !state.demo && (m.revives || 0) < REVIVE.max
     dom.revive.hidden = !can
+    dom.againButton.disabled = false
+    dom.againButton.dataset.revive = can ? '1' : ''
     if (!can) return
+    // todavía no perdiste: "Caíste" y Continuar apagado hasta sacar el corazón del cofre
+    dom.endTitle.textContent = NICK ? L(`You fell, ${NICK}!`, `¡Caíste, ${NICK}!`) : L('You fell!', '¡Caíste!')
+    dom.againButton.textContent = L('Continue', 'Continuar')
+    dom.againButton.disabled = true
     m.reviveTaps = 0
     dom.revive.classList.remove('is-open')
     dom.reviveChest.disabled = false
@@ -3906,12 +3914,10 @@ function reviveOffer(won) {
 
 function reviveHint() {
     const m = state.match
-    const left = REVIVE.max - (m.revives || 0)
     const need = REVIVE.taps - (m.reviveTaps || 0)
-    const lives = left === 1 ? L('1 extra life left', 'te queda 1 vida extra') : L(`${left} extra lives left`, `te quedan ${left} vidas extra`)
     dom.reviveHint.textContent = m.reviveTaps
-        ? L(`${need} more ${need === 1 ? 'tap' : 'taps'}… · ${lives}`, `${need} ${need === 1 ? 'toque más' : 'toques más'}… · ${lives}`)
-        : L(`Tap the chest ${REVIVE.taps} times to revive · ${lives}`, `Tocá el cofre ${REVIVE.taps} veces para revivir · ${lives}`)
+        ? L(`${need} more ${need === 1 ? 'tap' : 'taps'}…`, `${need} ${need === 1 ? 'toque más' : 'toques más'}…`)
+        : L(`Tap the chest ${REVIVE.taps} times to get a heart`, `Tocá el cofre ${REVIVE.taps} veces para sacar un corazón`)
 }
 
 function reviveTap() {
@@ -3930,16 +3936,25 @@ function reviveTap() {
     // décimo toque: se abre el cofre, sale el corazón y volvés a la partida
     dom.reviveChest.disabled = true
     dom.revive.classList.add('is-open')
-    dom.reviveHint.textContent = L('One more life!', '¡Una vida más!')
+    dom.reviveHint.textContent = L('A heart!', '¡Un corazón!')
     sound?.levelUp?.()
-    state.revive = { at: performance.now() + REVIVE.heartMs, match: m } // el corazón sube y después volvés (lo mira el gameLoop)
+    state.revive = { at: performance.now() + REVIVE.heartMs, match: m } // el corazón sube y se prende Continuar (lo mira el gameLoop)
+}
+
+/** El corazón ya salió: se prende Continuar (en AFK sigue solo). */
+function reviveReady() {
+    dom.reviveHint.textContent = L('You got a heart! Press Continue', '¡Conseguiste un corazón! Tocá Continuar')
+    dom.againButton.disabled = false
+    dom.againButton.focus?.()
+    if (afkOn()) revivePlayer()
 }
 
 function revivePlayer() {
     const m = state.match
     const p = state.player
-    if (!m || !p || !state.over) return
+    if (!m || !p || !state.over || dom.againButton.dataset.revive !== '1' || !dom.revive.classList.contains('is-open')) return
     m.revives = (m.revives || 0) + 1
+    dom.againButton.dataset.revive = ''
     m.lostAt = null
     hideMatchEnd()
     const now = clock()
@@ -4816,7 +4831,7 @@ function gameLoop(ts) {
         if (state.over && state.revive && ts >= state.revive.at) {
             const r = state.revive
             state.revive = null
-            if (r.match === state.match) revivePlayer()
+            if (r.match === state.match) reviveReady()
         }
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
             state.afkTapAt = ts + REVIVE.afkTapMs
@@ -6662,7 +6677,7 @@ function init() {
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
     dom.reviveChest?.addEventListener('click', reviveTap)
-    dom.againButton?.addEventListener('click', () => startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
+    dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()

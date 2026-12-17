@@ -1473,7 +1473,11 @@ test('Nueva partida: ratas de dos golpes que muerden 4, barras distintas con la 
   assert.doesNotMatch(CLIENT, /La horda te atrapó/, 'sin la horda');
   assert.match(HTML, /id="revive-chest"/, 'cofre en el cartel');
   assert.match(CLIENT, /const REVIVE = \{ max: 2, taps: 10, shieldMs: 3000/, 'reglas');
-  assert.match(CLIENT, /const can = !won && m && !state\.demo && left > 0/, 'solo al perder, no en la demo, quedan vidas');
+  assert.match(CLIENT, /const can = !won && m && !state\.demo && \(m\.revives \|\| 0\) < REVIVE\.max/, 'solo al caer, no en la demo, las dos primeras veces');
+  assert.match(CLIENT, /dom\.againButton\.textContent = L\('Continue', 'Continuar'\)\n\s+dom\.againButton\.disabled = true/, 'Continuar apagado hasta abrir el cofre');
+  assert.match(CLIENT, /dom\.againButton\.disabled = false\n\s+dom\.againButton\.focus\?\.\(\)\n\s+if \(afkOn\(\)\) revivePlayer\(\)/, 'el corazón prende Continuar');
+  assert.match(CLIENT, /dataset\.revive === '1' \? revivePlayer\(\) : startGame\(/, 'Continuar revive, Reintentar empieza de nuevo');
+  assert.doesNotMatch(CLIENT, /vidas extra/, 'sin vidas extra de entrada');
   assert.match(CLIENT, /dom\.reviveChest\?\.addEventListener\('click', reviveTap\)/, 'toques');
   assert.match(CLIENT, /p\.hp = p\.maxHp\n\s+p\.shieldUntil = now \+ REVIVE\.shieldMs/, 'vida llena y escudo');
   assert.match(CLIENT, /if \(state\.over && afkOn\(\) && dom\.revive/, 'AFK toca el cofre solo');
