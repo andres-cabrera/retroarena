@@ -6277,7 +6277,7 @@ function setupHowto() {
 }
 // Créditos estilo película (Andres): al abrirse, el texto arranca debajo del borde y sube despacio hasta salir
 // por arriba, y vuelve a empezar. La velocidad es fija (CREDITS.pxPerSec), así que la duración sale de la altura.
-// Mouse encima, foco del teclado o dedo apoyado lo frenan para poder tocar los enlaces.
+// Lo frenan el mouse sobre un enlace (Andres: en el resto sigue), el foco del teclado o el dedo apoyado.
 const CREDITS = { pxPerSec: 38 }
 function setupCreditsRoll() {
     const box = document.querySelector('.howto.credits')
@@ -6297,7 +6297,7 @@ function setupCreditsRoll() {
     }
     box.addEventListener('toggle', start)
     const hold = (on) => () => roll.classList.toggle('is-held', on)
-    roll.addEventListener('pointerdown', hold(true))
+    roll.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') hold(true)() }) // el mouse frena solo sobre un enlace (CSS)
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) roll.addEventListener(ev, hold(false))
 }
 function setupHowtoOne(howto) {

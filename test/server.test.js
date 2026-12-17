@@ -683,7 +683,9 @@ test('the menu has a short How to play section with the controls and the goal', 
   assert.match(CLIENT, /box\.addEventListener\('toggle', start\)/);
   const cssC = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(cssC, /\.credits-track\.is-rolling \{ animation: credits-roll var\(--roll-dur, 40s\) linear infinite; \}/);
-  assert.match(cssC, /\.credits-roll:hover \.credits-track,/);
+  assert.match(cssC, /\.credits-roll:has\(a:hover\) \.credits-track,/);
+  assert.doesNotMatch(cssC, /\.credits-roll:hover/);
+  assert.match(CLIENT, /if \(e\.pointerType !== 'mouse'\) hold\(true\)\(\)/);
   assert.match(cssC, /prefers-reduced-motion: reduce\) \{\n    \.credits-roll \{ overflow-y: auto;/);
   const en = I18N.TEXT['howto.list'].en;
   for (const words of ['Space', 'Shift', 'sword swings by itself', 'Titan Paladin', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'Credits']) assert.ok(en.includes(words), words);

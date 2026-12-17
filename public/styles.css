@@ -1644,7 +1644,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .howto-box ul { padding-top: 8px; }
 .howto-close { display: block; margin: 8px auto 0; }
 /* Créditos estilo película: pantalla oscura, el texto entra por abajo y sale por arriba, en bucle.
-   Con el mouse o el dedo encima se frena (así se pueden tocar los enlaces). Sin animaciones: lista fija con scroll. */
+   Se frena con el mouse sobre un enlace (Andres: en otro lado sigue subiendo) o con el dedo apoyado. Sin animaciones: lista fija con scroll. */
 .howto-box.credits-box {
     width: min(720px, 96vw);
     height: 88dvh;
@@ -1667,7 +1667,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     will-change: transform;
 }
 .credits-track.is-rolling { animation: credits-roll var(--roll-dur, 40s) linear infinite; }
-.credits-roll:hover .credits-track,
+.credits-roll:has(a:hover) .credits-track,
 .credits-roll:focus-within .credits-track,
 .credits-roll.is-held .credits-track { animation-play-state: paused; }
 @keyframes credits-roll {
