@@ -1003,6 +1003,26 @@
                 ring(t, [890, 1370], 0.14, 0.05)
             }))
         },
+        /**
+         * Gema de experiencia juntada: un "tin" cristalino cortito. n es la cadena: si juntás varias seguidas, cada
+         * una suena un semitono más aguda (sube dos octavas y vuelve a empezar). Una por cuadro como mucho.
+         */
+        gem(n = 0) {
+            return play('gem', 38, (t) => {
+                const f = 988 * Math.pow(2, (n % 24) / 12)
+                tone(sfxBus, { type: 'triangle', freq: f, at: t, dur: 0.07, vol: 0.075, attack: 0.002, filter: 9000 })
+                tone(sfxBus, { type: 'sine', freq: f * 2, at: t + 0.012, dur: 0.06, vol: 0.035, attack: 0.002 })
+            })
+        },
+        /** Imán agarrado: un barrido que sube y un brillo, como si todo se aspirara hacia vos. */
+        magnet() {
+            return play('magnet', 400, (t) => {
+                tone(sfxBus, { type: 'sawtooth', freq: 160, slideTo: 1400, at: t, dur: 0.65, vol: 0.12, attack: 0.02, filter: 2400 })
+                tone(sfxBus, { type: 'sine', freq: 320, slideTo: 2200, at: t + 0.05, dur: 0.6, vol: 0.14, attack: 0.02 })
+                hiss(sfxBus, { at: t, dur: 0.7, vol: 0.22, type: 'bandpass', freq: 500, freqTo: 6000, q: 1.5 })
+                for (const [k, d] of [[2093, 0.55], [2637, 0.62], [3136, 0.69]]) tone(sfxBus, { type: 'triangle', freq: k, at: t + d, dur: 0.12, vol: 0.07 })
+            })
+        },
         /** Rata eliminada: un chillido cortito que cae y un golpecito. */
         pop() {
             return play('pop', 80, (t) => {

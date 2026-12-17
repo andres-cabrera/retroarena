@@ -544,7 +544,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /heal: 0\.3,/);
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
-  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
+  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\); maybeDropMagnet\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
   assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Solo los muslos de pollo te curan/);
@@ -1114,4 +1114,14 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
   assert.match(CLIENT, /const NICK_KEY = 'retroarena\.nick'/);
   assert.match(CLIENT, /if \(!NICK\) open\(false\)/, 'asked first when there is none');
   assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
+});
+
+test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
+  const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');
+  assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems fly to you when close');
+  assert.match(CLIENT, /sound\?\.gem\?\.\(c\.n\)/, 'chained pickup sound');
+  assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
+  assert.match(audio, /gem\(n = 0\) \{/);
+  assert.match(CLIENT, /`\$\{L\('Knight', 'Caballero'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
 });

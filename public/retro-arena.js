@@ -836,6 +836,7 @@ class Champion {
             const tag = document.createElement('div')
             tag.className = 'map-tag'
             const label = document.createElement('span')
+            label.className = 'tag-label'
             const bar = document.createElement('div')
             bar.className = 'hp-bar'
             bar.appendChild(document.createElement('div'))
@@ -880,8 +881,16 @@ class Champion {
         const tag = this.el.lastChild
         tag.hidden = this.dead
         const [label, bar, ult, rollBar] = tag.children
-        const text = `${this.label} · Lv${this.level}`
-        if (label.textContent !== text) label.textContent = text
+        // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
+        const name = this === state.player ? NICK || this.label : this.label
+        const sub = this === state.player ? `${L('Knight', 'Caballero')} Lv. ${this.level}` : `Lv. ${this.level}`
+        if (label.dataset.text !== `${name}|${sub}`) {
+            label.dataset.text = `${name}|${sub}`
+            label.replaceChildren(
+                Object.assign(document.createElement('span'), { className: 'tag-name', textContent: name }),
+                Object.assign(document.createElement('span'), { className: 'tag-sub', textContent: sub }),
+            )
+        }
         label.style.color = color
         tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
         // barra de vida debajo del nombre: verde, amarilla bajo la mitad, roja bajo un cuarto
@@ -937,6 +946,10 @@ function startGame(mode = 'single', ng = null) {
     state.kills = 0
     state.xp = 0
     state.food = []
+    state.gems = [] // experiencia en el piso (ver gemRules)
+    state.magnets = []
+    state.magnetAt = demo ? clock() + 20000 : 0 // demo: el primer imán a los 20 s
+    state.gemChain = { n: 0, at: -1e9 }
     state.strikes = [] // rayos del cielo que están cayendo
     state.dashes = [] // estelas del salto de rayo
     state.shakeAt = -1e9
@@ -1076,18 +1089,14 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
         victim.diedAt = now
         state.projectiles = state.projectiles.filter((pr) => pr.owner !== victim.id)
         // en Play, una rata que mataste puede soltar comida y, muy rara vez, una pieza Excellent
-        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now) }
+        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now); maybeDropMagnet(victim, now) }
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
             if (killer === state.player && state.practice) {
                 state.kills++
-                let xp = (state.xp || 0) + (state.demo ? DEMO.killXp(killer.level) : victim.xp ?? 1)
-                let lv = killer.level
-                const max = maxLevelNow()
-                while (lv < max && xp >= xpToNextNow(lv)) { xp -= xpToNextNow(lv); lv++ }
-                if (lv !== killer.level) setPlayerLevel(lv, demoStageText(lv))
-                state.xp = lv >= max ? 0 : xp
+                // la experiencia queda en el piso como gema: se junta pasando cerca (ver gemRules)
+                dropGems(victim, state.demo ? DEMO.killXp(killer.level) : victim.xp ?? 1, now)
             } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, L(`You defeated ${victim.label}!`, `¡Venciste a ${victim.label}!`))
@@ -1567,6 +1576,7 @@ function drawMinimap(view) {
     for (const e of state.enemies) if (e.foe && !e.dead && !e.boss) dot(e.x + e.size / 2, e.y + e.size / 2, r1, 'rgba(255, 80, 70, 0.9)')
     for (const f of state.food) dot(f.x, f.y, r1 + 1, '#ffd34d')
     for (const l of state.loot) dot(l.x, l.y, r1 + 1, '#46e0e6')
+    for (const m of state.magnets || []) dot(m.x, m.y, r1 + 1, '#78c8ff')
     for (const boss of state.enemies) if (boss.boss && !boss.dead) dot(boss.x + boss.size / 2, boss.y + boss.size / 2, r1 + 2, '#c27bff')
     ctx.fillStyle = '#10141c'
     ctx.fillRect(Math.round(pcx - r1 - 2), Math.round(pcy - r1 - 2), (r1 + 2) * 2, (r1 + 2) * 2)
@@ -1604,6 +1614,188 @@ function drawMelee(view) {
     ctx.stroke()
     ctx.restore()
 }
+
+// ================= GEMAS DE EXPERIENCIA =================
+// Cada bicho que matás deja su experiencia en el piso como una gema. Al pasar cerca, las gemas saltan un poquito
+// hacia atrás y salen volando hacia el caballero, como un imán; cada una suena con un tono un poco más agudo que la
+// anterior si las juntás seguidas. De vez en cuando aparece un imán 🧲: al tocarlo, todas las gemas del mapa vienen.
+const GEM = {
+    magnet: 0.11, // radio en el que empiezan a volar hacia vos (dos caballeros: lo que matás con la espada se junta solo)
+    pick: 0.022, // se juntan al llegar acá
+    hop: 0.18, // salto hacia atrás al empezar a volar
+    accel: 3.2, // aceleración hacia vos
+    maxSpeed: 1.7, // fracción del mapa por segundo
+    max: 360, // como mucho estas en el piso: las que sobran se suman a la más cercana
+    chainMs: 450, // si juntás otra antes de esto, la cadena de tonos sigue subiendo
+    tiers: { small: '#5fd8ff', mid: '#6dff8a', big: '#ff5d8f' }, // celeste, verde y rosa: según el bicho
+}
+const MAGNET = {
+    firstMs: 90000, // en Play, el primero puede salir desde el minuto y medio
+    cooldownMs: 75000, // y después, como mucho uno cada 75 s
+    drop: 1 / 500, // chance de que lo suelte cada bicho que matás
+    demoEveryMs: 40000, // en la demo aparece uno cerca del caballero cada 40 s
+    lifeMs: 40000, // si no lo agarrás, desaparece
+    pick: 0.05,
+}
+const gemTier = (v) => (v.boss || v.elite ? 'big' : v.big || v.special || (v.kind && v.kind !== 'rat') ? 'mid' : 'small')
+
+/** Deja la experiencia del bicho en el piso: una gema (los titanes dejan un puñado, desparramadas). */
+function dropGems(victim, value, now) {
+    const n = victim.boss ? 10 : 1
+    const tier = gemTier(victim)
+    const cx = victim.x + victim.size / 2
+    const cy = victim.y + victim.size / 2
+    for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2
+        const r = n > 1 ? victim.size * (0.2 + Math.random() * 0.5) : 0
+        addGem(cx + Math.cos(a) * r, cy + Math.sin(a) * r, value / n, tier, now)
+    }
+}
+
+function addGem(x, y, v, tier, now) {
+    const gems = state.gems
+    if (gems.length >= GEM.max) { // muchas en el piso: se suma a la más cercana (no se pierde nada)
+        let best = gems[0]
+        let bd = Infinity
+        for (const g of gems) {
+            const d = Math.abs(g.x - x) + Math.abs(g.y - y)
+            if (d < bd) { bd = d; best = g }
+        }
+        best.v += v
+        if (tier === 'big' || (tier === 'mid' && best.tier === 'small')) best.tier = tier
+        return
+    }
+    gems.push({ x, y, v, tier, at: now, seed: Math.random() * 10, fly: false, speed: 0 })
+}
+
+/** Suma experiencia y sube de nivel si corresponde (lo mismo que antes pasaba al matar). */
+function gainXp(amount) {
+    const p = state.player
+    if (!p || !state.practice) return
+    let xp = (state.xp || 0) + amount
+    let lv = p.level
+    const max = maxLevelNow()
+    while (lv < max && xp >= xpToNextNow(lv)) { xp -= xpToNextNow(lv); lv++ }
+    if (lv !== p.level) setPlayerLevel(lv, demoStageText(lv))
+    state.xp = lv >= max ? 0 : xp
+}
+
+/** Gemas que vuelan hacia el caballero, imanes que aparecen y se juntan. */
+function gemRules(now, dt) {
+    const p = state.player
+    if (!p || !state.gems) return
+    // imanes: aparecen (demo: cada tanto, cerca; Play: los suelta algún bicho) y se van si no los agarrás
+    state.magnets = state.magnets.filter((m) => now - m.at < MAGNET.lifeMs)
+    if (state.demo && !state.demo.manual && !state.magnets.length && now >= (state.magnetAt || 0)) {
+        state.magnetAt = now + MAGNET.demoEveryMs
+        const a = Math.random() * Math.PI * 2
+        const spot = Terrain.nearestSpot(p.x + Math.cos(a) * 0.14, p.y + Math.sin(a) * 0.14, SIZE)
+        state.magnets.push({ x: spot.x + SIZE / 2, y: spot.y + SIZE / 2, at: now, seed: Math.random() * 10, magnet: true })
+    }
+    if (p.dead) return
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const mag = state.magnets.find((m) => Math.hypot(m.x - cx, m.y - cy) < MAGNET.pick)
+    if (mag) {
+        state.magnets = state.magnets.filter((m) => m !== mag)
+        for (const g of state.gems) if (!g.fly) { g.fly = true; g.speed = 0 } // todas, desde cualquier lado del mapa
+        sound?.magnet?.()
+        showMapMessage(L('🧲 Magnet! Every gem is coming to you', '🧲 ¡Imán! Todas las gemas vienen a vos'), 2200)
+    }
+    let got = 0
+    let gotXp = 0
+    const keep = []
+    for (const g of state.gems) {
+        const dx = cx - g.x
+        const dy = cy - g.y
+        const d = Math.hypot(dx, dy) || 1e-6
+        if (!g.fly && d < GEM.magnet) { g.fly = true; g.speed = -GEM.hop } // saltito hacia atrás y sale volando
+        if (g.fly) {
+            g.speed = Math.min(GEM.maxSpeed, g.speed + GEM.accel * dt)
+            const step = Math.min(d, g.speed * dt)
+            g.x += (dx / d) * step
+            g.y += (dy / d) * step
+            if (d - step < GEM.pick) { got++; gotXp += g.v; continue }
+        }
+        keep.push(g)
+    }
+    state.gems = keep
+    if (!got) return
+    const c = state.gemChain
+    c.n = now - c.at < GEM.chainMs ? c.n + got : 0
+    c.at = now
+    sound?.gem?.(c.n) // una por cuadro como mucho; el tono sube con la cadena
+    gainXp(gotXp)
+}
+
+const GEM_ART = ['..1..', '.122.', '12223', '.233.', '..3..'] // un rombo de 5x5: 1 brillo, 2 color, 3 sombra
+const shade = (hex, k) => {
+    const n = parseInt(hex.slice(1), 16)
+    const f = (c) => Math.max(0, Math.min(255, Math.round(c * k)))
+    return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`
+}
+const GEM_COLORS = Object.fromEntries(Object.entries(GEM.tiers).map(([t, hex]) => [t, { 1: '#ffffff', 2: hex, 3: shade(hex, 0.55) }]))
+function drawGems(view) {
+    if (!state.gems?.length && !state.magnets?.length) return
+    const u = Math.max(1, Math.round((SIZE * view.world) / 22))
+    const W = dom.canvas.width
+    const H = dom.canvas.height
+    for (const g of state.gems) {
+        const x = Math.round(g.x * view.world - view.camX)
+        const y = Math.round(g.y * view.world - view.camY)
+        if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue
+        const big = g.tier === 'big' ? 2 : 1
+        const bob = g.fly ? 0 : Math.round(Math.sin(view.time / 260 + g.seed) * 1.2) * u
+        const colors = GEM_COLORS[g.tier]
+        const uu = u * big
+        for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 5; c++) {
+                const ch = GEM_ART[r][c]
+                if (ch === '.') continue
+                ctx.fillStyle = colors[ch]
+                ctx.fillRect(x + (c - 2) * uu, y + bob + (r - 2) * uu, uu, uu)
+            }
+        }
+    }
+    // imán: una herradura roja con las puntas plateadas, que late y brilla
+    const mu = Math.max(2, Math.round((SIZE * view.world) / 14))
+    for (const m of state.magnets) {
+        const x = Math.round(m.x * view.world - view.camX)
+        const y = Math.round(m.y * view.world - view.camY)
+        if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue
+        const left = MAGNET.lifeMs - (view.time - m.at)
+        if (left < 4000 && Math.floor(view.time / 150) % 2) continue
+        const bob = Math.round(Math.sin(view.time / 280 + m.seed) * 1.5) * mu
+        const pulse = 0.35 + 0.2 * Math.sin(view.time / 160)
+        const glow = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, mu * 9)
+        glow.addColorStop(0, `rgba(120, 200, 255, ${pulse})`)
+        glow.addColorStop(1, 'rgba(120, 200, 255, 0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - mu * 9, y + bob - mu * 9, mu * 18, mu * 18)
+        ctx.fillStyle = 'rgba(0,0,0,.35)'
+        ctx.fillRect(x - mu * 3, y + mu * 5, mu * 6, mu)
+        for (let r = 0; r < MAGNET_ART.length; r++) {
+            for (let c = 0; c < MAGNET_ART[r].length; c++) {
+                const ch = MAGNET_ART[r][c]
+                if (ch === '.') continue
+                ctx.fillStyle = MAGNET_COLORS[ch]
+                ctx.fillRect(x + (c - 4) * mu, y + bob + (r - 4) * mu, mu, mu)
+            }
+        }
+    }
+}
+const MAGNET_ART = [
+    '.........',
+    '.112.211.',
+    '.122.221.',
+    '.122.221.',
+    '.122.221.',
+    '.1222221.',
+    '..12221..',
+    '...111...',
+    '.........',
+].map((r, i) => (i === 1 ? '.334.433.' : r))
+const MAGNET_COLORS = { 1: '#5a0d12', 2: '#e2343a', 3: '#e8eef5', 4: '#9aa7b8' }
 
 /** Enemigos pegados a vos: te sacan vida cada FOE.tickMs mientras te tocan (el doble los del elemento del escenario). */
 function contactRules(now) {
@@ -1842,6 +2034,9 @@ function demoThink(now) {
         ai.checkX = p.x
         ai.checkY = p.y
     }
+    const magnet = state.magnets?.[0]
+    if (magnet && ai.target !== magnet) ai.target = magnet // va a buscar el imán para que se vea
+    if (!magnet && ai.target?.magnet) ai.target = null
     if (!ai.target || ai.target.dead) {
         ai.target = alive.reduce((best, d) => (!best || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? d : best), null)
         ai.wander = Math.random() < 0.5 ? 1 : -1 // sentido en el que da vueltas
@@ -1856,7 +2051,7 @@ function demoThink(now) {
         const dx = ai.target.x - p.x
         const dy = ai.target.y - p.y
         const dist = Math.hypot(dx, dy) || 1
-        const towards = clamp((dist - DEMO.orbit) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea
+        const towards = clamp((dist - (ai.target.magnet ? 0 : DEMO.orbit)) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea (al imán, hasta pisarlo)
         vx = (dx / dist) * towards + (-dy / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
         vy = (dy / dist) * towards + (dx / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
         // ultimate cuando tiene varias ratas cerca
@@ -2427,6 +2622,7 @@ class Boss extends Foe {
 function spawnBoss(now) {
     const m = state.match
     m.boss = true
+    for (const g of state.gems || []) if (!g.fly) { g.fly = true; g.speed = 0 } // llega el jefe: todas las gemas que quedaron vienen a vos
     sound?.music?.play?.('boss') // llega el jefe: Epic Battle (en loop)
     let spot = null
     for (let i = 0; i < 40 && !spot; i++) {
@@ -2861,6 +3057,8 @@ function wrapWorld() {
     state.enemies.forEach(fit)
     state.projectiles.forEach(fit)
     state.food.forEach(fit)
+    ;(state.gems || []).forEach(fit)
+    ;(state.magnets || []).forEach(fit)
     state.loot.forEach(fit)
     ;(state.strikes || []).forEach(fit)
     // la estela del salto de rayo: se corre entera (las dos puntas) a la copia más cercana
@@ -3078,6 +3276,15 @@ function maybeDropExcellent(victim, now) {
     if (!left.length || Math.random() >= EXC.drop) return
     state.excAt = now
     state.loot.push({ piece: randomOf(left), x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10 })
+}
+
+/** En Play, muy de vez en cuando un bicho suelta un imán 🧲 (uno por vez, con espera entre uno y otro). */
+function maybeDropMagnet(victim, now) {
+    if (!state.match || state.magnets.length || now - state.match.at < MAGNET.firstMs) return
+    if (state.magnetAt && now - state.magnetAt < MAGNET.cooldownMs) return
+    if (Math.random() >= MAGNET.drop) return
+    state.magnetAt = now
+    state.magnets.push({ x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10, magnet: true })
 }
 
 function addFood(x, y, now) {
@@ -3539,6 +3746,7 @@ function gameLoop(ts) {
 
     wrapWorld()
     waveRules(now, dt)
+    gemRules(now, dt)
     matchRules(now)
     updateCombat(now, dt)
 
@@ -3870,6 +4078,7 @@ function draw() {
     drawArenaEdge(view)
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
     drawFood(view)
+    drawGems(view)
     drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     drawBlades(view)

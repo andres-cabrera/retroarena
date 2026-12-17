@@ -331,6 +331,19 @@ button:focus-visible {
     text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000;
 }
 
+/* nombre arriba; clase y nivel abajo, más chicos y apagados */
+.map-tag .tag-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3em;
+}
+.map-tag .tag-sub {
+    font-size: 0.72em;
+    color: var(--text);
+    opacity: 0.85;
+}
+
 /* Barra de vida debajo del nombre */
 .hp-bar {
     width: 6em;
