@@ -234,7 +234,7 @@ const SHEET = {
         melee: { row: 7, ms: 40 }, // espadazo: tajo de espada de arriba abajo (el rayo de luz sigue con el escudo)
     },
 }
-const SKIN = knightSkin()
+let SKIN = knightSkin()
 Object.assign(SHEET, KNIGHT_SKINS[SKIN])
 // La armadura mejora con el nivel: 1 la original, 2 acero pulido, 3 blanca y dorada (con alas), 4 dorada (alas grandes)
 const ARMOR_STAGES = [1, 5, 15, 30] // nivel desde el que se ve cada etapa
@@ -497,8 +497,8 @@ const WING_PALETTES = {
     paladin: { fill: [[12, 12, 28], [20, 20, 46], [30, 28, 66], [42, 38, 90], [56, 48, 112]], edge: [[226, 150, 72], [176, 104, 46]], outline: [8, 6, 16], gap: [10, 8, 22], boneDark: [14, 10, 22], bone: [[170, 102, 46], [132, 76, 34]] },
     classic: { fill: [[28, 6, 10], [46, 10, 16], [68, 14, 22], [92, 20, 30], [118, 28, 38]], edge: [[214, 220, 230], [150, 158, 172]], outline: [12, 5, 7], gap: [20, 6, 10], boneDark: [18, 10, 12], bone: [[186, 192, 204], [128, 134, 148]] },
 }
-const WING_COLORS = WING_PALETTES[SKIN] || WING_PALETTES.paladin
-const WING_FILL = WING_COLORS.fill
+let WING_COLORS = WING_PALETTES[SKIN] || WING_PALETTES.paladin
+let WING_FILL = WING_COLORS.fill
 const wingCache = new Map()
 
 function wingSprite(size, step) {
@@ -3915,8 +3915,8 @@ function setPlayerLevel(level, reason) {
 // ================= FONDO DEL MENÚ =================
 // Los mapas del juego (la pradera de New Game y la oscuridad de la demo) se turnan con el mismo círculo y
 // destello que el cambio de mapa del juego.
-// Liviano: solo redibuja cuando cambia el cuadro de la animación (o durante el cambio de arena),
-// se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" pasa a un fundido lento.
+// La cámara pasea despacio por el mapa (redibuja a ~30 cuadros por segundo),
+// se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" queda quieta y cambia con un fundido lento.
 const menuBackground = (() => {
     const canvas = $('bg-arena')
     const order = ['MEADOW', 'DARK'] // solo los mapas que se juegan hoy (las arenas viejas por elemento ya no)
@@ -3940,7 +3940,10 @@ const menuBackground = (() => {
 
     // la arena cubre la pantalla como un object-fit: cover. Los mapas grandes que dan la vuelta (pradera y
     // oscuridad) miden WIDE_K veces el de siempre por lado: se muestra el centro, con el zoom del juego.
-    function paint(mapId, phase) {
+    // En el menú la cámara pasea despacio por el mapa (drift de -1 a 1 por eje, una fracción del margen que
+    // sobra alrededor del centro). Para que no salte de a un pixel del mapa, la parte entera mueve el recorte
+    // y el resto se corre en pantalla.
+    function paint(mapId, phase, drift = null) {
         const frames = getArenaFrames(mapId)
         const frame = frames[phase % frames.length]
         const { width, height } = canvas
@@ -3950,7 +3953,28 @@ const menuBackground = (() => {
         const k = Math.max(width / sw, height / sh)
         const w = sw * k
         const h = sh * k
-        bg.drawImage(frame, (frame.width - sw) / 2, (frame.height - sh) / 2, sw, sh, (width - w) / 2, (height - h) / 2, w, h)
+        let sx = (frame.width - sw) / 2
+        let sy = (frame.height - sh) / 2
+        if (!drift || crop <= 1) {
+            bg.drawImage(frame, sx, sy, sw, sh, (width - w) / 2, (height - h) / 2, w, h)
+            return
+        }
+        sx += drift.x * Math.min(sx - 1, sw * PAN.x)
+        sy += drift.y * Math.min(sy - 1, sh * PAN.y)
+        const ix = Math.floor(sx)
+        const iy = Math.floor(sy)
+        bg.drawImage(frame, ix, iy, sw + 1, sh + 1,
+            Math.round((width - w) / 2 - (sx - ix) * k), Math.round((height - h) / 2 - (sy - iy) * k), w + k, h + k)
+    }
+
+    // paseo suave de la cámara: dos ondas lentas por eje, para que no se note la vuelta
+    const PAN = { x: 0.14, y: 0.1 }
+    function driftAt(now) {
+        const t = now / 1000
+        return {
+            x: 0.7 * Math.sin(t * 0.09) + 0.3 * Math.sin(t * 0.037 + 1.3),
+            y: 0.7 * Math.sin(t * 0.067 + 0.8) + 0.3 * Math.cos(t * 0.029),
+        }
     }
 
     function frame(now) {
@@ -3965,12 +3989,14 @@ const menuBackground = (() => {
         const k = (now - since - SHOW_MS) / SWITCH_MS // 0..1 durante el cambio
         const switching = k >= 0 && k < 1
         const phase = still ? 0 : Math.floor(now / ARENA_FRAME_MS)
-        const key = switching ? `s${Math.floor(now / 33)}` : `${index}:${phase}`
+        // con la cámara paseando se redibuja a ~30 cuadros por segundo; con "reducir movimiento", quieta
+        const drift = still ? null : driftAt(now)
+        const key = switching || drift ? `s${Math.floor(now / 33)}` : `${index}:${phase}`
         if (key !== last) {
             last = key
             const { width, height } = canvas
             bg.imageSmoothingEnabled = false
-            paint(order[index], phase)
+            paint(order[index], phase, drift)
             if (switching) {
                 const next = order[(index + 1) % order.length]
                 const ease = 1 - Math.pow(1 - k, 3)
@@ -3986,7 +4012,7 @@ const menuBackground = (() => {
                     bg.beginPath()
                     bg.arc(width / 2, height / 2, r, 0, Math.PI * 2)
                     bg.clip()
-                    paint(next, phase)
+                    paint(next, phase, drift)
                     bg.restore()
                     bg.save()
                     bg.lineWidth = Math.max(6, width * 0.008)
@@ -4200,6 +4226,11 @@ const classSelect = (() => {
         }
     }
     let drawn = false
+    /** Otra armadura: si la miniatura del caballero ya estaba dibujada, se redibuja con la nueva. */
+    function redrawKnight() {
+        if (!drawn) return
+        document.querySelectorAll('[data-class-thumb="knight"]').forEach(drawKnight)
+    }
     function drawThumbs() {
         if (drawn) return
         drawn = true
@@ -4229,17 +4260,39 @@ const classSelect = (() => {
             }
         })
     }
-    return { open, setup }
+    return { open, setup, redrawKnight }
 })()
 
 // ================= CABALLERO DEL MENÚ =================
 // En la pantalla de inicio: el caballero en su evolución completa (armadura dorada y alas), quieto y respirando
+/** Cambia la armadura del caballero en el momento: hojas, resplandor y color de las alas. Queda guardada. */
+function setKnightSkin(skin) {
+    if (!KNIGHT_SKINS[skin] || skin === SKIN) return
+    SKIN = skin
+    Object.assign(SHEET, KNIGHT_SKINS[skin])
+    WING_COLORS = WING_PALETTES[skin] || WING_PALETTES.paladin
+    WING_FILL = WING_COLORS.fill
+    wingCache.clear()
+    try { localStorage.setItem(KNIGHT_KEY, skin) } catch (e) { /* nada */ }
+    // si la armadura venía en la dirección (?knight=), se saca para que al recargar valga la elegida
+    try {
+        const url = new URL(location.href)
+        if (url.searchParams.has('knight')) {
+            url.searchParams.delete('knight')
+            history.replaceState(null, '', url)
+        }
+    } catch (e) { /* nada */ }
+    heroKnight.reload()
+    classSelect.redrawKnight()
+}
+
 const heroKnight = (() => {
     const canvas = dom.hero
     const c = canvas?.getContext('2d')
-    const img = new Image()
+    let img = new Image()
     img.src = sheetOf(ARMOR_STAGES.length)
     let raf = null
+    let still = false
     const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo (S)
     function paint(now) {
         const W = canvas.clientWidth || 260
@@ -4272,11 +4325,21 @@ const heroKnight = (() => {
             if (!c || raf) return
             // con movimiento reducido queda quieto: un solo dibujo
             if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                still = true
                 img.addEventListener('load', () => paint(0))
                 paint(0)
                 return
             }
             raf = requestAnimationFrame(loop)
+        },
+        /** Otra armadura: baja la hoja nueva y recién ahí la cambia, así el caballero no desaparece un instante. */
+        reload() {
+            const next = new Image()
+            next.onload = () => {
+                img = next
+                if (still && c) paint(0)
+            }
+            next.src = sheetOf(ARMOR_STAGES.length)
         },
     }
 })()
@@ -4609,13 +4672,14 @@ function init() {
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
     dom.skipButton?.addEventListener('click', skipAhead)
-    // cambiar el look del caballero (armadura oscura / clásica): queda guardado y recarga
+    // cambiar el look del caballero (paladín / clásica): queda guardado y cambia solo el caballero, sin recargar
+    // la página (el menú, la música y el fondo siguen como estaban)
     const knightBtn = $('knight-button')
     if (knightBtn) {
         knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
         knightBtn.addEventListener('click', () => {
-            try { localStorage.setItem(KNIGHT_KEY, SKIN === 'paladin' ? 'classic' : 'paladin') } catch (e) { /* nada */ }
-            location.reload()
+            setKnightSkin(SKIN === 'paladin' ? 'classic' : 'paladin')
+            knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
         })
     }
     dom.againButton?.addEventListener('click', () => startGame(state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
