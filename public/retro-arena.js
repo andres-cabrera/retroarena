@@ -239,20 +239,19 @@ const clock = () => performance.now() - (state.pausedMs || 0)
 // Sprites: el caballero del pack "2D HD Character Knight" (Small Scale Interactive, licencia comercial),
 // procesado con scripts/build-champions.py. Una hoja por etapa de armadura: una fila por animación
 // y dirección, 8 cuadros por fila. Direcciones del pack: E, SE, S, SW, W, NW, N, NE.
-// Dos looks del caballero (las mismas hojas del pack, recoloreadas con scripts/build-paladin.py): el paladín
-// iluminado, de placas claras y doradas con un escudo azul y una cruz dorada que brilla más en cada nivel (por
-// defecto), y la armadura clásica. Se cambia con el botón del menú (queda guardado) o con ?knight=classic / ?knight=paladin.
+// El caballero del jugador es siempre el paladín iluminado (las hojas del pack recoloreadas con
+// scripts/build-paladin.py): placas claras y doradas, escudo azul con una cruz dorada que brilla más en cada etapa.
+// La 5ª etapa (scripts/build-paladin-5.py) es la 4ª encendida: oro más cálido y escudo carmesí. Andres sacó la
+// armadura clásica como opción del jugador; sus hojas (knight-*.png) quedan solo para el Titán.
 // glow: el resplandor dorado alrededor del paladín en cada etapa de armadura (radio en px, opacidad).
 const KNIGHT_SKINS = {
-    paladin: { file: 'paladin', get label() { return L('Paladin', 'Paladín') }, glow: [null, [3, 0.25], [5, 0.4], [7, 0.55], [10, 0.75]] },
-    classic: { file: 'knight', get label() { return L('Classic', 'Clásica') }, glow: null },
+    paladin: { file: 'paladin', get label() { return L('Paladin', 'Paladín') }, glow: [null, [3, 0.25], [5, 0.4], [7, 0.55], [10, 0.75], [13, 0.9]] },
 }
-/** Resplandor sagrado del paladín según su etapa de armadura (nada con la armadura clásica). */
+/** Resplandor sagrado del paladín según su etapa de armadura. */
 const knightGlow = (stage) => {
     const g = SHEET.glow?.[stage]
     return g ? `drop-shadow(0 0 ${g[0]}px rgba(255, 214, 120, ${g[1]}))` : ''
 }
-const KNIGHT_KEY = 'retroarena.knight'
 // nickname: se pide al abrir el juego la primera vez y se guarda solo en este navegador (no va a ningún servidor)
 const NICK_KEY = 'retroarena.nick'
 const NICK_RE = /^[\p{L}\p{N} _.\-]{3,16}$/u // de 3 a 16 letras o números (con tildes), espacio, _, - y punto
@@ -285,8 +284,8 @@ const saveMaster = () => { try { localStorage.setItem(MASTER_KEY, JSON.stringify
 // Son sobre todo estéticas: el bono es chico a propósito (Andres), así lo que más pesa sigue siendo lo que mejorás
 // al subir de nivel dentro del mapa. Los bonos se suman y tienen un tope (INV.cap). Solo valen en Nueva partida y
 // en el modo AFK, no en la demo.
-// Armaduras: las 8 hojas que ya tiene el juego (la clásica y la del paladín, cada una en sus 4 etapas), cada una
-// con su nombre. La armadura que tenés puesta es el look del caballero toda la partida (ya no cambia con el nivel
+// Armaduras: solo la línea del paladín (Andres: 4 o 5 sets, sin la clásica): sus 4 etapas y la 5ª encendida, cada
+// una con su nombre. Lo guardado con una armadura que ya no existe (las clásicas) vuelve a la primera. La armadura que tenés puesta es el look del caballero toda la partida (ya no cambia con el nivel
 // del mapa); reemplaza al botón Paladín / Clásica. Espada y escudo dan solo el bono (el dibujo ya lleva los suyos).
 // Wings of Paladin: las alas del paladín (diseño propio), en el master level 400.
 // dmg: daño que hacés de más; red: daño que recibís de menos (fracciones).
@@ -294,14 +293,11 @@ const INV_KEY = 'retroarena.inventory'
 const INV = {
     cap: { dmg: 0.15, red: 0.15 },
     armor: [
-        { id: 'recruit', skin: 'classic', stage: 1, ml: 1, dmg: 0, red: 0.01, get name() { return L("Recruit's Mail", 'Cota del Recluta') } },
-        { id: 'watch', skin: 'classic', stage: 2, ml: 20, dmg: 0.01, red: 0.01, get name() { return L("Watchman's Steel", 'Acero del Vigía') } },
-        { id: 'sentinel', skin: 'classic', stage: 3, ml: 50, dmg: 0.01, red: 0.02, get name() { return L('Sentinel Plate', 'Placas del Centinela') } },
-        { id: 'oldgold', skin: 'classic', stage: 4, ml: 100, dmg: 0.02, red: 0.02, get name() { return L('Old Gold Cuirass', 'Coraza de Oro Viejo') } },
-        { id: 'dawn', skin: 'paladin', stage: 1, ml: 175, dmg: 0.02, red: 0.03, get name() { return L('Dawn Vestment', 'Vestidura del Alba') } },
-        { id: 'aurora', skin: 'paladin', stage: 2, ml: 275, dmg: 0.03, red: 0.04, get name() { return L('Aurora Plate', 'Placas de la Aurora') } },
-        { id: 'oath', skin: 'paladin', stage: 3, ml: 450, dmg: 0.04, red: 0.05, get name() { return L('Oathbound Armor', 'Armadura del Juramento') } },
-        { id: 'sun', skin: 'paladin', stage: 4, ml: 800, dmg: 0.05, red: 0.06, get name() { return L('Eternal Sun Glory', 'Gloria del Sol Eterno') } },
+        { id: 'dawn', skin: 'paladin', stage: 1, ml: 1, dmg: 0, red: 0.01, get name() { return L('Dawn Vestment', 'Vestidura del Alba') } },
+        { id: 'aurora', skin: 'paladin', stage: 2, ml: 50, dmg: 0.01, red: 0.02, get name() { return L('Aurora Plate', 'Placas de la Aurora') } },
+        { id: 'oath', skin: 'paladin', stage: 3, ml: 150, dmg: 0.02, red: 0.03, get name() { return L('Oathbound Armor', 'Armadura del Juramento') } },
+        { id: 'sun', skin: 'paladin', stage: 4, ml: 350, dmg: 0.03, red: 0.04, get name() { return L('Eternal Sun Glory', 'Gloria del Sol Eterno') } },
+        { id: 'crimson', skin: 'paladin', stage: 5, ml: 800, dmg: 0.05, red: 0.06, get name() { return L('Crimson Sun Armor', 'Armadura del Sol Carmesí') } },
     ],
     sword: [
         { id: 'squire', ml: 10, dmg: 0.01, red: 0, get name() { return L("Squire's Edge", 'Filo del Escudero') } },
@@ -360,11 +356,7 @@ function flightLift(c, d, now) {
     return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
 }
 const flightSpeedK = (c) => (flying(c) ? 1 + FLIGHT.speed : 1)
-const knightSkin = () => {
-    const q = new URLSearchParams(location.search).get('knight')
-    if (q && KNIGHT_SKINS[q]) return q
-    return equippedArmor().skin // el look sale de la armadura del Inventario
-}
+const knightSkin = () => 'paladin' // un solo look; la etapa sale de la armadura del Inventario
 const SHEET = {
     frameW: 84,
     frameH: 78,
@@ -382,8 +374,7 @@ const SHEET = {
         melee: { row: 7, ms: 40 }, // espadazo: tajo de espada de arriba abajo (el rayo de luz sigue con el escudo)
     },
 }
-let SKIN = knightSkin()
-Object.assign(SHEET, KNIGHT_SKINS[SKIN])
+Object.assign(SHEET, KNIGHT_SKINS[knightSkin()])
 // La armadura mejora con el nivel: 1 la original, 2 acero pulido, 3 blanca y dorada (con alas), 4 dorada (alas grandes)
 const ARMOR_STAGES = [1, 5, 15, 30] // nivel desde el que se ve cada etapa
 const WINGS_FROM = 15
@@ -5104,22 +5095,6 @@ const classSelect = (() => {
 
 // ================= CABALLERO DEL MENÚ =================
 // En la pantalla de inicio: el caballero con lo que tenés puesto en el Inventario (armadura y, si las tenés, alas)
-/** Cambia la hoja del caballero (clásica o paladín) en el momento. La elige la armadura del Inventario. */
-function setKnightSkin(skin) {
-    if (!KNIGHT_SKINS[skin] || skin === SKIN) return
-    SKIN = skin
-    Object.assign(SHEET, KNIGHT_SKINS[skin])
-    // si la armadura venía en la dirección (?knight=), se saca para que al recargar valga la elegida
-    try {
-        const url = new URL(location.href)
-        if (url.searchParams.has('knight')) {
-            url.searchParams.delete('knight')
-            history.replaceState(null, '', url)
-        }
-    } catch (e) { /* nada */ }
-    heroKnight.reload()
-    classSelect.redrawKnight()
-}
 
 const heroKnight = (() => {
     const canvas = dom.hero
@@ -5355,27 +5330,97 @@ const invDialog = (() => {
     }
     const ICON = { sword: '🗡️', shield: '🛡️', wings: '🪽' }
     const sheetCache = new Map()
-    /** Miniatura de una armadura: el caballero quieto, mirando hacia abajo, con esa hoja. */
-    function drawArmor(canvas, it) {
-        const src = `./assets/champions/${KNIGHT_SKINS[it.skin].file}-${it.stage}.png?v=fk2`
+    const sheetImg = (it) => {
+        const src = sheetOf(it.stage)
         let img = sheetCache.get(src)
-        if (!img) { img = new Image(); img.src = src; sheetCache.set(src, img) }
-        const paint = () => {
-            const g = canvas.getContext('2d')
-            g.clearRect(0, 0, canvas.width, canvas.height)
-            g.imageSmoothingEnabled = false
-            const row = SHEET.anims.idle.row * 8 + 2
-            g.drawImage(img, 0, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, 0, 0, canvas.width, canvas.height)
+        if (!img) {
+            img = new Image()
+            img.src = src
+            img.addEventListener('load', () => { if (still()) paintAll(0) }) // con movimiento reducido, un dibujo al bajar
+            sheetCache.set(src, img)
         }
-        if (img.complete && img.naturalWidth) paint()
-        else img.addEventListener('load', paint, { once: true })
+        return img
+    }
+    // Andres: que se vean animadas. Mientras el Inventario está abierto, cada armadura respira en su cuadro (el
+    // caballero quieto con esa hoja), las alas aletean flotando y el caballero de arriba vuela si las tiene puestas.
+    // Con movimiento reducido queda todo quieto: un solo dibujo.
+    const still = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    let painters = []
+    let raf = null
+    let lastPaint = -1e9
+    /** El caballero quieto, mirando hacia abajo, con la hoja de esa armadura (cuadro n de la animación). */
+    function drawKnight(g, it, now, x, y, w, h) {
+        const img = sheetImg(it)
+        if (!img.complete || !img.naturalWidth) return
+        const n = Math.floor(now / SHEET.anims.idle.ms) % SHEET.frames
+        const row = SHEET.anims.idle.row * 8 + 2
+        g.imageSmoothingEnabled = false
+        g.filter = knightGlow(it.stage) || 'none'
+        g.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, x, y, w, h)
+        g.filter = 'none'
+    }
+    function armorPainter(canvas, it) {
+        const g = canvas.getContext('2d')
+        return (now) => {
+            g.clearRect(0, 0, canvas.width, canvas.height)
+            drawKnight(g, it, now, 0, 0, canvas.width, canvas.height)
+        }
+    }
+    /** Las alas solas, aleteando y subiendo y bajando un poco, como cuando vuela. */
+    function wingsPainter(canvas) {
+        const g = canvas.getContext('2d')
+        return (now) => {
+            const W = canvas.width
+            const H = canvas.height
+            g.clearRect(0, 0, W, H)
+            const d = W / 2.4
+            const bob = d * FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz)
+            drawWings(g, W / 2, H * 0.62 - bob, d, lookWingsMax(), now / 1000)
+        }
+    }
+    /** El caballero de arriba: la armadura puesta y, con las alas puestas, volando sobre su sombra. */
+    function previewPainter(canvas) {
+        const g = canvas.getContext('2d')
+        return (now) => {
+            const W = canvas.width
+            const H = canvas.height
+            g.clearRect(0, 0, W, H)
+            const d = Math.min(H * 0.5, W * 0.42)
+            const h = d * SHEET.hK
+            const w = h * (SHEET.frameW / SHEET.frameH)
+            const cx = W / 2
+            const feet = H * 0.95
+            const wings = wingsOn()
+            const lift = wings ? d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz)) : 0
+            if (wings) {
+                g.fillStyle = 'rgba(0,0,0,.28)'
+                g.beginPath()
+                g.ellipse(cx, feet, d * 0.3, d * 0.07, 0, 0, Math.PI * 2)
+                g.fill()
+                drawWings(g, cx, feet - lift - d * 1.35 * 0.43, d, lookWingsMax(), now / 1000)
+            }
+            drawKnight(g, equippedArmor(), now, cx - w / 2, feet - lift - h * SHEET.feet, w, h)
+        }
+    }
+    function paintAll(now) { for (const p of painters) p(now) }
+    function loop(now) {
+        raf = null
+        if (!wrap || wrap.hidden) return
+        raf = requestAnimationFrame(loop)
+        if (document.hidden || now - lastPaint < 40) return // unos 25 dibujos por segundo alcanzan (liviano en el celular)
+        lastPaint = now
+        paintAll(now)
+    }
+    function animate() {
+        if (still()) { paintAll(0); return }
+        paintAll(performance.now())
+        if (!raf) raf = requestAnimationFrame(loop)
     }
     function equip(slot, id) {
         const it = invItem(slot, id)
         if (!it || !invOpen(it)) return
         if (slot === 'armor') {
             inventory.armor = id
-            setKnightSkin(it.skin)
             heroKnight.reload()
             classSelect.redrawKnight()
         } else {
@@ -5394,7 +5439,7 @@ const invDialog = (() => {
         const total = invBonusText(b) || L('no bonus', 'sin bono')
         const fly = wingsOn() ? L(' · flies, +8% speed', ' · vuela, +8% de velocidad') : ''
         wrap.querySelector('[data-inv-total]').textContent = `${equippedArmor().name}\n${L('Equipped', 'Puesto')}: ${total}${fly}\n${L(`Cap: ${pctOf(INV.cap.dmg)}% each`, `Tope: ${pctOf(INV.cap.dmg)}% cada uno`)}`
-        drawArmor(wrap.querySelector('[data-inv-knight]'), equippedArmor())
+        painters = [previewPainter(wrap.querySelector('[data-inv-knight]'))]
         const slots = wrap.querySelector('[data-inv-slots]')
         slots.replaceChildren(...INV_SLOTS.map((slot) => {
             const box = document.createElement('section')
@@ -5415,7 +5460,14 @@ const invDialog = (() => {
                     const cv = document.createElement('canvas')
                     cv.width = SHEET.frameW
                     cv.height = SHEET.frameH
-                    drawArmor(cv, it)
+                    painters.push(armorPainter(cv, it))
+                    icon.append(cv)
+                } else if (slot === 'wings') {
+                    const cv = document.createElement('canvas')
+                    cv.width = 96
+                    cv.height = 64
+                    painters.push(wingsPainter(cv))
+                    icon.classList.add('inv-icon-wings')
                     icon.append(cv)
                 } else icon.textContent = ICON[slot]
                 const text = document.createElement('span')
@@ -5445,12 +5497,18 @@ const invDialog = (() => {
             box.append(title, list)
             return box
         }))
+        animate()
     }
     function open() {
         if (!wrap) return
         render()
         wrap.hidden = false
-        wrap.querySelector('[data-inv-close]')?.focus?.()
+        // Andres: que abra desde arriba. El foco en Cerrar (al fondo) lo bajaba entero: ahora no mueve la vista.
+        const box = wrap.querySelector('.inv-box')
+        wrap.querySelector('[data-inv-close]')?.focus?.({ preventScroll: true })
+        if (box) box.scrollTop = 0
+        wrap.scrollTop = 0
+        requestAnimationFrame(() => { if (box) box.scrollTop = 0 })
     }
     function close() { if (wrap) wrap.hidden = true }
     function init() {
@@ -5713,7 +5771,7 @@ function init() {
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
     dom.skipButton?.addEventListener('click', skipAhead)
-    // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza a Paladín / Clásica)
+    // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
     dom.againButton?.addEventListener('click', () => startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()

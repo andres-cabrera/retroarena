@@ -374,14 +374,16 @@ test('armor stages and wings follow the level; every stage sheet exists with the
       assert.deepEqual(pngSize(`${skin}-${n}.png`), [frameW * frames, frameH * Object.keys(SHEET_ANIMS).length * 8], `${skin} stage ${n} sheet`);
     }
   }
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png', 'paladin-1.png', 'paladin-2.png', 'paladin-3.png', 'paladin-4.png']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png', 'paladin-1.png', 'paladin-2.png', 'paladin-3.png', 'paladin-4.png', 'paladin-5.png']);
 });
 
-test('the illuminated paladin is the default look, with a golden glow by armor stage; the classic armor stays as an option', () => {
+test('the illuminated paladin is the only player look, with a golden glow by armor stage (classic only for the Titán)', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.match(CLIENT, /paladin: \{ file: 'paladin', get label\(\) \{ return L\('Paladin', 'Paladín'\) \}, glow: \[null(, \[\d+, [\d.]+\]){4}\] \}/);
-  assert.match(CLIENT, /classic: \{ file: 'knight', get label\(\) \{ return L\('Classic', 'Clásica'\) \}, glow: null \}/);
-  assert.match(CLIENT, /return equippedArmor\(\)\.skin \/\/ el look sale de la armadura del Inventario/, 'the Inventory armor picks the look');
+  assert.match(CLIENT, /paladin: \{ file: 'paladin', get label\(\) \{ return L\('Paladin', 'Paladín'\) \}, glow: \[null(, \[\d+, [\d.]+\]){5}\] \}/);
+  assert.doesNotMatch(CLIENT, /classic: \{ file: 'knight'/, 'no classic player armor');
+  assert.doesNotMatch(CLIENT, /setKnightSkin/);
+  assert.match(CLIENT, /const knightSkin = \(\) => 'paladin'/);
+  assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin-5.py')));
   assert.match(html, /id="inv-button"[^>]*>🎒 Inventario</);
   assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin.py')));
 });
@@ -795,7 +797,7 @@ test('the sword swing plays a real sword strike, the light bolt keeps the shield
   assert.match(js, /c\.act\('attack', now, angle\)/, 'the bolt keeps the shield move');
   assert.match(js, /else if \(kind === 'melee'\) this\.swingAt = now/);
   assert.match(js, /\?v=fk2`/, 'browsers fetch the new sheets');
-  for (const f of ['knight-1', 'knight-4', 'paladin-1', 'paladin-4']) {
+  for (const f of ['knight-1', 'knight-4', 'paladin-1', 'paladin-4', 'paladin-5']) {
     const b = fs.readFileSync(path.join(__dirname, `../public/assets/champions/${f}.png`));
     assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [84 * 8, 78 * 8 * 8], `${f}: 8 animations x 8 directions`);
   }
@@ -1084,7 +1086,7 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
   assert.match(CLIENT, /const drift = still \? null : driftAt\(now\)/);
   // cambiar de armadura en el Inventario cambia solo el caballero: no recarga la página
   const eq = CLIENT.slice(CLIENT.indexOf('    function equip(slot, id) {'), CLIENT.indexOf('    function render() {'));
-  assert.match(eq, /setKnightSkin\(it\.skin\)/);
+  assert.match(eq, /heroKnight\.reload\(\)/);
   assert.ok(!eq.includes('location.reload'));
 });
 
@@ -1177,7 +1179,10 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   assert.match(CLIENT, /cap: \{ dmg: 0\.15, red: 0\.15 \}/, 'bonus cap 15%');
   assert.match(CLIENT, /\{ id: 'paladin-wings', ml: 400, dmg: 0\.05, red: 0\.05, name: 'Wings of Paladin' \}/, 'wings at Master level 400');
   const sets = CLIENT.match(/skin: '(classic|paladin)', stage: \d, ml: \d+/g);
-  assert.equal(sets.length, 8, '8 sets from the existing sheets');
+  assert.equal(sets.length, 5, '5 sets, paladin line only');
+  assert.ok(sets.every((x) => x.startsWith("skin: 'paladin'")), 'no classic sets');
+  assert.match(CLIENT, /previewPainter|armorPainter/, 'animated previews in the Inventario');
+  assert.match(CLIENT, /focus\?\.\(\{ preventScroll: true \}\)/, 'opens at the top');
   assert.match(CLIENT, /const powerOf = \(c, now, kind\) => \(kind === 'sword' \? 1 \+ gearBonus\(c, 'weapon'\) : 1\) \* invDmgK\(c\)/, 'damage bonus');
   assert.match(CLIENT, /\* \(1 - gearBonus\(p, 'shield'\)\) \* \(1 - invRed\(p\)\)/, 'damage taken bonus');
   assert.match(CLIENT, /const invActive = \(c\) => Boolean\(c && c === state\.player && state\.waves && !state\.demo\)/, 'only in Nueva partida and AFK');
