@@ -1222,7 +1222,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.20'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.21'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1300,9 +1300,9 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
 });
 
 test('en la compu el mapa no pasa de la proporción de 1920x1080 en pantalla completa', () => {
-  assert.match(CLIENT, /maxAspect: 1\.95/);
-  assert.match(CLIENT, /touch \? wide : Math\.min\(wide, Math\.round\(dom\.canvas\.height \* VIEW\.maxAspect\)\)/);
-  // pantalla completa 1890x974 (1,94) no cambia; ventana 1890x830 queda en 1619x830
-  assert.ok(1890 / 974 < 1.95);
-  assert.equal(Math.min(1890, Math.round(830 * 1.95)), 1619);
+  assert.match(CLIENT, /maxAspect: 1\.86/);
+  assert.match(CLIENT, /touch \|\| full \? wide/);
+  assert.match(CLIENT, /touch \|\| full \? wide : Math\.min\(wide, Math\.round\(dom\.canvas\.height \* VIEW\.maxAspect\)\)/);
+  // ventana 1890x830 queda en 1544x830 (las líneas de Andres); en pantalla completa no hay tope
+  assert.equal(Math.min(1890, Math.round(830 * 1.86)), 1544);
 });
