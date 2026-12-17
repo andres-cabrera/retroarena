@@ -3388,12 +3388,13 @@ function setPlayerLevel(level, reason) {
 }
 
 // ================= FONDO DEL MENÚ =================
-// Las 5 arenas pasan una tras otra con el mismo círculo y destello que el cambio de mapa del juego.
+// Los mapas del juego (la pradera de New Game y la oscuridad de la demo) se turnan con el mismo círculo y
+// destello que el cambio de mapa del juego.
 // Liviano: solo redibuja cuando cambia el cuadro de la animación (o durante el cambio de arena),
 // se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" pasa a un fundido lento.
 const menuBackground = (() => {
     const canvas = $('bg-arena')
-    const order = ['NEUTRAL', 'FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']
+    const order = ['MEADOW', 'DARK'] // solo los mapas que se juegan hoy (las arenas viejas por elemento ya no)
     const SHOW_MS = 6000
     const SWITCH_MS = 1200
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -3412,15 +3413,19 @@ const menuBackground = (() => {
         if (inGame()) paintGame()
     }
 
-    // la arena cubre la pantalla como un object-fit: cover
+    // la arena cubre la pantalla como un object-fit: cover. Los mapas grandes que dan la vuelta (pradera y
+    // oscuridad) miden WIDE_K veces el de siempre por lado: se muestra el centro, con el zoom del juego.
     function paint(mapId, phase) {
         const frames = getArenaFrames(mapId)
         const frame = frames[phase % frames.length]
         const { width, height } = canvas
-        const k = Math.max(width / frame.width, height / frame.height)
-        const w = frame.width * k
-        const h = frame.height * k
-        bg.drawImage(frame, (width - w) / 2, (height - h) / 2, w, h)
+        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) : 1
+        const sw = frame.width / crop
+        const sh = frame.height / crop
+        const k = Math.max(width / sw, height / sh)
+        const w = sw * k
+        const h = sh * k
+        bg.drawImage(frame, (frame.width - sw) / 2, (frame.height - sh) / 2, sw, sh, (width - w) / 2, (height - h) / 2, w, h)
     }
 
     function frame(now) {
@@ -3444,7 +3449,7 @@ const menuBackground = (() => {
             if (switching) {
                 const next = order[(index + 1) % order.length]
                 const ease = 1 - Math.pow(1 - k, 3)
-                const rgb = ArenaArt.ACCENT[next]
+                const rgb = ArenaArt.ACCENT[themeOf(next)] || ArenaArt.ACCENT.NEUTRAL
                 if (still) {
                     // reducir movimiento: fundido lento, sin círculo ni destello
                     bg.globalAlpha = k

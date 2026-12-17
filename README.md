@@ -22,7 +22,7 @@ npm test         # tests
 
 **Pantalla de juego:** durante la partida la página no se mueve (sin scroll); arriba van el título, el estado y el botón para volver al menú, y los controles de dirección y el ⚡ van chiquitos sobre el mapa, abajo a la derecha.
 
-**Fondo del menú:** las 6 arenas pasan una tras otra con el mismo círculo del cambio de mapa (con reducir movimiento, un fundido lento).
+**Fondo del menú:** se turnan los dos mapas que se juegan, la pradera de New Game y la oscuridad de la demo, con el mismo círculo del cambio de mapa (con reducir movimiento, un fundido lento). Durante la partida, lo que asoma alrededor del mapa es el mismo mapa que se está jugando.
 
 **Demo:** el botón **Demo** del inicio (o `?demo=1` en la URL, que arranca solo) pone al caballero a jugar sin manos, para mirar. Arranca en el nivel máximo de la demo (armadura dorada y alas grandes, con aura), con todas las piezas de equipo al máximo (también los dos poderes de late game) y el set Excellent completo, en la oscuridad grande: un mapa del tamaño de la pradera, con pozos de vacío, que también da la vuelta por los bordes y tiene minimapa. Una horda enorme de ratas no para de llegar: hasta 110 a la vez, en manadas cada 0,35 s y un anillo entero alrededor cada 9 s, casi todas comunes y algunas de colores. Las ratas son de nivel bajo y caen de uno o dos golpes, así que hay tajos, rayos de luz, números excelentes en verde y el ultimate cada pocos segundos. En la demo el caballero no recibe daño y no cae comida ni piezas. Una IA simple va a la rata más cercana, pelea dando vueltas a su alrededor y tira el ultimate cuando tiene 4 o más cerca; si choca contra un borde prueba otra dirección, y si sigue trabado reaparece en otro lado. Arriba se ve el contador de ratas eliminadas.
 
@@ -38,7 +38,7 @@ npm test         # tests
 
 **Marco del mapa:** el borde, el contorno y el brillo toman los colores del elemento de la arena actual (neutra, fuego, agua, naturaleza, rayo, sombra), en estilo pixel art (escalones duros, bisel y remaches en las esquinas), y cambian con una transición y un destello corto cuando cambia la arena.
 
-**Pantalla de inicio:** muestra al caballero en su evolución completa sobre el fondo de las arenas, con **New Game**, **New Game+** (bloqueado con 🔒 hasta ganar una partida en normal) y **Demo**. Abajo, **Armor** cambia entre el paladín iluminado (por defecto) y la armadura clásica; queda guardado (o `?knight=paladin` / `?knight=classic` en la URL). El menú entra entero en una pantalla, sin scroll: el título, el caballero (que se achica en pantallas bajas), los tres modos uno al lado del otro (en el celular, en filas) y un bloque de ajustes con el volumen, el idioma, la armadura y **Cómo jugar**, que se abre en una ventana encima del menú (se cierra con Cerrar, Esc o tocando afuera).
+**Pantalla de inicio:** muestra al caballero en su evolución completa sobre el fondo de la pradera y la oscuridad, con **New Game**, **New Game+** (bloqueado con 🔒 hasta ganar una partida en normal) y **Demo**. Abajo, **Armor** cambia entre el paladín iluminado (por defecto) y la armadura clásica; queda guardado (o `?knight=paladin` / `?knight=classic` en la URL). El menú entra entero en una pantalla, sin scroll: el título, el caballero (que se achica en pantallas bajas), los tres modos uno al lado del otro (en el celular, en filas) y un bloque de ajustes con el volumen, el idioma, la armadura y **Cómo jugar**, que se abre en una ventana encima del menú (se cierra con Cerrar, Esc o tocando afuera).
 
 ### El caballero y su evolución
 

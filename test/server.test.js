@@ -678,4 +678,7 @@ test('in a match the page background is the map being played, never the old fire
   assert.match(js, /function paintGame\(\)[\s\S]*?paint\(state\.mapId, 0\)/);
   assert.match(js, /if \(bg && inGame\(\)\) paintGame\(\)/);
   assert.match(js, /menuBackground\.refresh\(\) \/\/ el fondo de la página pasa a ser el mapa de la partida/);
+  // el menú ya no pasa por las arenas viejas por elemento: solo la pradera y la oscuridad
+  assert.match(js, /const order = \['MEADOW', 'DARK'\]/);
+  assert.doesNotMatch(js, /order = \['NEUTRAL', 'FIRE'/);
 });
