@@ -549,13 +549,23 @@ const AURA_COLORS = {
 const HERO_RING = { fromLevel: 20, appearMs: 900 }
 
 /**
- * Anillo de tu caballero en el piso: brillo dorado suave y un óvalo que late despacio. Solo se ve
- * (no hace nada); es tenue para no tapar a las ratas que pasan por encima. s: tamaño en pantalla.
+ * Anillo de tu caballero en el piso (diseño propio): brillo dorado que late, un aro principal, un aro de trazos que gira
+ * despacio al revés, dos ondas que se abren hacia afuera y una corona de puntas (conos) alrededor del borde que giran
+ * y se estiran en ola (Andres: mejor animación y puntas en los bordes). Todo se dibuja aplastado contra el piso. Solo
+ * se ve (no hace nada); es tenue para no tapar a las ratas que pasan por encima. s: tamaño en pantalla.
  * t: cuánto apareció (0 recién en el nivel 20, 1 ya completo): crece desde más grande y se aclara.
+ * Con "reducir movimiento" queda quieto (sin giro, ondas ni pulso).
  */
+const RING = { spikes: 14, turnS: 14, rippleS: 1.8, flat: 0.3, tilt: 0.6 }
+const ringStill = (() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    return () => Boolean(mq && mq.matches)
+})()
 function drawHeroRing(cx, feet, s, time, t = 1) {
     const rgb = AURA_COLORS.HOLY
-    const pulse = 0.5 + 0.5 * Math.sin(time / 380)
+    const still = ringStill()
+    const sec = still ? 0 : time / 1000
+    const pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(time / 380)
     if (t < 1) {
         // destello al aparecer: un óvalo que se abre y se apaga
         ctx.save()
@@ -569,28 +579,84 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
         ctx.restore()
         s *= 1 + 0.5 * (1 - t)
     }
-    ctx.globalAlpha = t
+    const spin = (sec / RING.turnS) * Math.PI * 2 // giro lento de las puntas (el aro de trazos va al revés)
+    const R = s * 0.58 // radio del aro principal (en el piso se ve como un óvalo)
+    const lw = Math.max(1.5, s * 0.035)
     ctx.save()
+    ctx.globalAlpha = t
     ctx.translate(cx, feet)
-    ctx.scale(1, 0.3)
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 0.8)
-    glow.addColorStop(0, `rgba(${rgb}, ${0.22 + 0.08 * pulse})`)
+    ctx.scale(1, RING.flat)
+    ctx.globalCompositeOperation = 'lighter'
+    // brillo de fondo que late
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.45)
+    glow.addColorStop(0, `rgba(${rgb}, ${0.2 + 0.08 * pulse})`)
+    glow.addColorStop(0.7, `rgba(${rgb}, ${0.08 + 0.04 * pulse})`)
     glow.addColorStop(1, `rgba(${rgb}, 0)`)
     ctx.fillStyle = glow
     ctx.beginPath()
-    ctx.arc(0, 0, s * 0.8, 0, Math.PI * 2)
+    ctx.arc(0, 0, R * 1.45, 0, Math.PI * 2)
     ctx.fill()
-    ctx.restore()
+    // ondas que nacen en el aro y se abren apagándose
+    if (!still) {
+        for (let i = 0; i < 2; i++) {
+            const p = (sec / RING.rippleS + i / 2) % 1
+            ctx.strokeStyle = `rgba(${rgb}, ${0.4 * (1 - p) ** 2})`
+            ctx.lineWidth = lw * (1.4 - p) / RING.flat * 0.5
+            ctx.beginPath()
+            ctx.arc(0, 0, R * (0.75 + 0.6 * p), 0, Math.PI * 2)
+            ctx.stroke()
+        }
+    }
+    // aro de trazos por dentro, girando al revés
     ctx.save()
-    ctx.strokeStyle = `rgba(${rgb}, ${0.45 + 0.3 * pulse})`
-    ctx.lineWidth = Math.max(1.5, s * 0.035)
-    ctx.shadowColor = `rgba(${rgb}, 0.9)`
-    ctx.shadowBlur = s * 0.15
+    ctx.rotate(-spin * 1.6)
+    ctx.setLineDash([R * 0.16, R * 0.1])
+    ctx.strokeStyle = `rgba(${rgb}, ${0.35 + 0.2 * pulse})`
+    ctx.lineWidth = lw * 0.9 / RING.flat * 0.5
     ctx.beginPath()
-    ctx.ellipse(cx, feet, s * (0.58 + 0.04 * pulse), s * (0.17 + 0.012 * pulse), 0, 0, Math.PI * 2)
+    ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
-    ctx.globalAlpha = 1
+    ctx.restore()
+    // aro principal (sin aplastar el trazo, así el grosor queda parejo), con brillo
+    ctx.save()
+    ctx.globalAlpha = t
+    ctx.strokeStyle = `rgba(${rgb}, ${0.5 + 0.3 * pulse})`
+    ctx.lineWidth = lw * 0.8
+    ctx.shadowColor = `rgba(${rgb}, 0.9)`
+    ctx.shadowBlur = s * (0.12 + 0.08 * pulse)
+    ctx.beginPath()
+    ctx.ellipse(cx, feet, R * (1 + 0.04 * pulse), R * RING.flat * (1 + 0.04 * pulse), 0, 0, Math.PI * 2)
+    ctx.stroke()
+    // corona de puntas: conos que salen del borde hacia afuera, giran despacio y se estiran en ola (largos y cortos
+    // alternados). Se apoyan en el óvalo pero apuntan menos aplastados (tilt), así se ven también adelante y atrás.
+    ctx.shadowBlur = 0
+    ctx.globalCompositeOperation = 'lighter'
+    const n = RING.spikes
+    for (let i = 0; i < n; i++) {
+        const a = spin + (i / n) * Math.PI * 2
+        const wave = still ? 0.5 : 0.5 + 0.5 * Math.sin(sec * 3 - i * 0.9)
+        const len = R * (i % 2 ? 0.2 : 0.34) * (0.7 + 0.6 * wave)
+        const half = (Math.PI / n) * (i % 2 ? 0.38 : 0.5)
+        const at = (ang, r) => [cx + Math.cos(ang) * r, feet + Math.sin(ang) * r * RING.flat]
+        const [x0, y0] = at(a - half, R * 0.97)
+        const [x1, y1] = at(a + half, R * 0.97)
+        const [bx, by] = at(a, R * 0.97)
+        const tx = bx + Math.cos(a) * len
+        const ty = by + Math.sin(a) * len * RING.tilt
+        const g = ctx.createLinearGradient(bx, by, tx, ty)
+        g.addColorStop(0, `rgba(255, 240, 200, ${0.45 + 0.25 * wave})`)
+        g.addColorStop(0.5, `rgba(${rgb}, ${0.4 + 0.2 * wave})`)
+        g.addColorStop(1, `rgba(${rgb}, 0.05)`)
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.moveTo(x0, y0)
+        ctx.lineTo(tx, ty)
+        ctx.lineTo(x1, y1)
+        ctx.closePath()
+        ctx.fill()
+    }
+    ctx.restore()
 }
 
 /** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece parejo hasta 2,9 en el nivel 40 (el máximo). */
@@ -960,18 +1026,19 @@ class Champion {
         if (!this.dead) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
 
         // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
+        // (Andres: cuando vuela, el anillo y el aura suben con él, a la altura de sus pies; en el piso queda la sombra)
         // aparece en el nivel 20 (15 en la prueba) con su destello; si la partida ya empieza arriba del 20 (las demos), está desde el principio
         if (this === state.player) {
             const from = state.trial ? TRIAL.ringLevel : HERO_RING.fromLevel // en la prueba sale en el 15, de regalo
             if (this.level < from) this.ringAt = null
             else if (this.ringAt == null) this.ringAt = this.ringSeenLow ? view.time : -Infinity
             if (this.level < from) this.ringSeenLow = true
-            if (!this.dead && this.ringAt != null) drawHeroRing(cx, feet, s, view.time, clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1))
+            if (!this.dead && this.ringAt != null) drawHeroRing(cx, feet - lift, s, view.time, clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1))
         }
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
         const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level)
-        if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
+        if (aura) drawEnergyAura(cx, feet - lift, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         // rodando: estela de polvo en cuadraditos detrás de los pies
         if (!this.dead && view.time < (this.rollUntil || 0)) {
@@ -5153,7 +5220,7 @@ const heroKnight = (() => {
         // aura de luz animada, las alas y el caballero volando sobre su sombra
         const wings = true
         const lift = d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
-        drawEnergyAura(cx, feet, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c)
+        drawEnergyAura(cx, feet - lift, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c) // sube con el caballero
         if (wings) {
             c.fillStyle = 'rgba(0,0,0,.28)'
             c.beginPath()

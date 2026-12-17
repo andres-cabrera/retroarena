@@ -743,9 +743,13 @@ test('your knight has a golden ring on the ground, in Play and in the demo', () 
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   assert.match(js, /function drawHeroRing\(cx, feet, s, time, t = 1\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
   assert.match(js, /const HERO_RING = \{ fromLevel: 20, appearMs: 900 \}/);
+  assert.match(js, /const RING = \{ spikes: 14, turnS: 14, rippleS: 1\.8, flat: 0\.3, tilt: 0\.6 \}/, 'floor ring: spikes, slow spin and ripples (Andres)');
+  assert.match(js, /const ringStill = /, 'floor ring stays still with reduced motion');
+  assert.match(js, /drawHeroRing\(cx, feet - lift, s, view\.time/, 'ring rises with the flying knight (Andres)');
+  assert.match(js, /drawEnergyAura\(cx, feet - lift, s \* vs, aura/, 'aura rises with the flying knight (Andres)');
   assert.match(js, /if \(this\.level < from\) this\.ringAt = null/);
   assert.match(js, /this\.ringAt = this\.ringSeenLow \? view\.time : -Infinity/);
-  assert.match(js, /drawHeroRing\(cx, feet, s, view\.time, clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\)\)/);
+  assert.match(js, /drawHeroRing\(cx, feet - lift, s, view\.time, clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\)\)/);
 });
 
 test('three rat tiers in every map: normal, big (x2) and elite with the red ring (x3)', () => {
