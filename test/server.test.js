@@ -1445,19 +1445,19 @@ test('maldición propia (hechizo analógico) al tirar la ultimate al máximo: an
   assert.doesNotMatch(py, /Diablo|Blizzard/i);
 });
 
-test('Nueva partida: ratas de dos golpes que muerden 4, barras distintas con la vida en números y cofre para revivir', () => {
+test('Nueva partida: ratas de dos golpes que muerden 6, barras distintas con la vida en números y cofre para revivir', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const STYLES = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   // balance (Andres): la primera rata (42 de vida) aguanta un espadazo de 22; muerde ~4 en nivel 1; el doble de XP
   assert.match(CLIENT, /hpFactor: 0\.42,/, 'más vida a las ratas');
   assert.match(CLIENT, /demoHpFactor: 0\.22,/, 'la demo como antes');
   assert.match(CLIENT, /\(state\.demo \? FOE\.demoHpFactor : FOE\.hpFactor\)/, 'vida según el modo');
-  assert.match(CLIENT, /touch: 0\.33,/, 'mordida 4');
+  assert.match(CLIENT, /touch: 0\.5,/, 'mordida 6');
   assert.match(CLIENT, /bossTouch: 0\.13,/, 'titán y copia como antes');
   assert.match(CLIENT, /xpK: 2,/, 'doble de XP por bicho');
   assert.equal(Math.round(100 * 0.42), 42);
   assert.ok(Math.round(12 * 1.3 * 1.4) < 42 && Math.round(12 * 1.3 * 1.4 * 1.8) < 42, 'ni el golpe Excellent la mata de uno');
-  assert.equal(Math.max(1, Math.round(12 * 0.33)), 4);
+  assert.equal(Math.max(1, Math.round(12 * 0.5)), 6);
   // barras: vida alta con números; ultimate y rodada en una fila, con su ícono y otro color
   assert.match(CLIENT, /hpText\.className = 'hp-text'/, 'texto de la vida');
   assert.match(CLIENT, /skill\('roll-bar', '🌀'\), skill\('ult-bar', '⚡'\)/, 'íconos: rodada a la izquierda, ultimate a la derecha');
