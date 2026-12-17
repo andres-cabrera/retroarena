@@ -3716,8 +3716,8 @@ const levelSelect = (() => {
     return { open, setup }
 })()
 
-// Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; la hechicera y el
-// arquero se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
+// Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; el hechicero y el
+// nigromante se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
 const classSelect = (() => {
     function drawKnight(canvas) {
         const img = new Image()
@@ -3732,37 +3732,39 @@ const classSelect = (() => {
         }
         img.src = sheetOf(4) // la armadura dorada del final, como en el menú
     }
-    /** Silueta oscura con un borde de color: una túnica con bastón (hechicera) o un cuerpo con arco (arquero). */
+    /** Silueta oscura con un borde de color: túnica, sombrero y bastón con piedra (hechicero), o capucha,
+     *  túnica rota y guadaña (nigromante). */
     function drawSilhouette(canvas, kind) {
         canvas.width = 109
         canvas.height = 78
         const g = canvas.getContext('2d')
         const cx = canvas.width / 2
-        const rim = kind === 'sorceress' ? 'rgba(150, 110, 255, 0.9)' : 'rgba(120, 220, 120, 0.9)'
+        const sorcerer = kind === 'sorcerer'
+        const rim = sorcerer ? 'rgba(150, 110, 255, 0.9)' : 'rgba(120, 230, 140, 0.9)'
         g.fillStyle = '#120a14'
         g.strokeStyle = rim
         g.lineWidth = 2
         g.beginPath()
-        g.arc(cx, 20, 8, 0, Math.PI * 2) // cabeza
-        if (kind === 'sorceress') {
-            g.moveTo(cx - 9, 22); g.lineTo(cx, 4); g.lineTo(cx + 9, 22) // sombrero
+        if (sorcerer) {
+            g.arc(cx, 20, 8, 0, Math.PI * 2) // cabeza
+            g.moveTo(cx - 12, 22); g.lineTo(cx + 2, 2); g.lineTo(cx + 12, 22) // sombrero en punta
             g.moveTo(cx - 8, 28); g.lineTo(cx - 18, 72); g.lineTo(cx + 18, 72); g.lineTo(cx + 8, 28); g.closePath() // túnica
         } else {
-            g.moveTo(cx - 9, 28); g.lineTo(cx - 11, 54); g.lineTo(cx - 8, 72); g.lineTo(cx - 2, 72); g.lineTo(cx, 54)
-            g.lineTo(cx + 2, 72); g.lineTo(cx + 8, 72); g.lineTo(cx + 11, 54); g.lineTo(cx + 9, 28); g.closePath() // cuerpo
+            g.moveTo(cx, 6); g.quadraticCurveTo(cx + 13, 14, cx + 10, 30); g.lineTo(cx - 10, 30); g.quadraticCurveTo(cx - 13, 14, cx, 6) // capucha
+            g.moveTo(cx - 10, 28); g.lineTo(cx - 20, 72); g.lineTo(cx - 12, 66); g.lineTo(cx - 5, 72); g.lineTo(cx, 66)
+            g.lineTo(cx + 5, 72); g.lineTo(cx + 12, 66); g.lineTo(cx + 20, 72); g.lineTo(cx + 10, 28); g.closePath() // túnica rota
         }
         g.fill()
         g.stroke()
-        g.beginPath()
-        if (kind === 'sorceress') {
-            g.moveTo(cx + 24, 14); g.lineTo(cx + 24, 74) // bastón
-            g.stroke()
+        if (sorcerer) {
+            g.beginPath(); g.moveTo(cx + 24, 14); g.lineTo(cx + 24, 74); g.stroke() // bastón
             g.fillStyle = rim
             g.beginPath(); g.arc(cx + 24, 12, 5, 0, Math.PI * 2); g.fill() // la piedra del bastón
         } else {
-            g.arc(cx - 20, 44, 22, -1.1, 1.1) // arco
-            g.moveTo(cx - 20 + Math.cos(-1.1) * 22, 44 + Math.sin(-1.1) * 22)
-            g.lineTo(cx - 20 + Math.cos(1.1) * 22, 44 + Math.sin(1.1) * 22) // cuerda
+            g.fillStyle = rim
+            g.fillRect(cx - 5, 17, 3, 3); g.fillRect(cx + 2, 17, 3, 3) // ojos que brillan bajo la capucha
+            g.beginPath(); g.moveTo(cx + 24, 8); g.lineTo(cx + 24, 74) // mango de la guadaña
+            g.moveTo(cx + 24, 8); g.quadraticCurveTo(cx + 6, 2, cx - 4, 14) // hoja
             g.stroke()
         }
     }
