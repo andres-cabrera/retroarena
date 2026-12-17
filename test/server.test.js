@@ -1465,6 +1465,8 @@ test('Nueva partida: ratas de dos golpes que muerden 4, barras distintas con la 
   assert.match(CLIENT, /const hpNum = /, 'formato de la vida');
   assert.match(STYLES, /\.map-tag \.hp-bar \.hp-text \{/, 'estilo del número');
   assert.match(STYLES, /\.hp-bar \{\n\s+position: relative;\n\s+width: 8\.6em;\n\s+height: 1\.4em;/, 'barras más grandes (Andres)');
+  assert.match(STYLES, /\.map-tag \{\n\s+display: flex;\n\s+flex-direction: column;\n\s+align-items: center;\n\s+gap: 0\.12em;/, 'bloque junto');
+  assert.match(CLIENT, /const TAG_RISE = 0\.88/, 'más cerca del caballero');
   assert.match(STYLES, /\.ult-bar \.skill-track > div \{\n\s+background: #9a7bff;/, 'ultimate violeta');
   assert.match(STYLES, /\.ult-bar\.is-ready \.skill-track > div \{\n\s+background: #8ff3ff;/, 'lista: celeste, no dorada como la rodada');
   // derrota: sin horda ni ratas, cofre de 10 toques, hasta 2 veces

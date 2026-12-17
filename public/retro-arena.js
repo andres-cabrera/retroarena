@@ -189,6 +189,8 @@ const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR
 const POWER = { grow: 1.1, maxLevel: 40 }
 const powerScale = (level) => POWER.grow ** (clamp(Math.floor(level || 1), 1, POWER.maxLevel) - 1)
 /** Vida en la barra: tal cual hasta 9999; desde ahí en miles (12.3k), para que entre en la barra. */
+// cuánto sube el cartel (nombre y barras) sobre los pies, en altos del sprite: un poco menos que el alto entero, más cerca de la cabeza (Andres)
+const TAG_RISE = 0.88
 const hpNum = (n) => (n < 10000 ? String(Math.max(0, Math.round(n))) : n < 100000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`)
 const GEAR_CHOICES = 3
 // Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
@@ -1213,7 +1215,7 @@ class Champion {
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
         rollBar.lastChild.firstChild.style.width = `${rollCharge * 100}%`
         rollBar.classList.toggle('is-ready', rollCharge >= 1)
-        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
+        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`
     }
 
     overlaps(other) {

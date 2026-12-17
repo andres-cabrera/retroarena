@@ -378,7 +378,7 @@ button:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.35em;
+    gap: 0.12em; /* Andres: nombre, clase, vida y la fila de abajo bien juntos, como un solo bloque */
 }
 
 .map-tag span {
@@ -392,7 +392,8 @@ button:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.3em;
+    gap: 0.1em;
+    line-height: 1.05;
 }
 .map-tag .tag-sub {
     font-size: 0.72em;
@@ -446,7 +447,7 @@ button:focus-visible {
     display: flex;
     gap: 0.45em;
     width: 8.6em;
-    margin-top: 2px;
+    margin-top: 0;
 }
 
 .skill-bar {
