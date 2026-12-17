@@ -314,7 +314,10 @@ const INV = {
         { id: 'paladin-wings', ml: 400, dmg: 0.05, red: 0.05, name: 'Wings of Paladin' },
     ],
 }
-const INV_SLOTS = ['armor', 'sword', 'shield', 'wings']
+// Andres: por ahora el Inventario es solo armaduras y alas. Espadas y escudos siguen definidos en INV pero no se
+// muestran, no se cargan de lo guardado y no dan bono; para volver a ponerlos: INV_GEAR = true.
+const INV_GEAR = false
+const INV_SLOTS = INV_GEAR ? ['armor', 'sword', 'shield', 'wings'] : ['armor', 'wings']
 const invItem = (slot, id) => INV[slot].find((it) => it.id === id) || null
 const invOpen = (it) => master.lv >= it.ml
 /** Lo equipado: una armadura siempre (la primera es gratis); espada, escudo y alas pueden ir vacíos. */
@@ -329,7 +332,14 @@ const inventory = (() => {
     if (!eq.armor) eq.armor = INV.armor[0].id
     return eq
 })()
-const saveInventory = () => { try { localStorage.setItem(INV_KEY, JSON.stringify(inventory)) } catch (e) { /* nada */ } }
+// guarda encima de lo que ya había, así una espada o un escudo guardados quedan para cuando vuelvan (INV_GEAR)
+const saveInventory = () => {
+    try {
+        let old = {}
+        try { old = JSON.parse(localStorage.getItem(INV_KEY) || '{}') || {} } catch (e) { old = {} }
+        localStorage.setItem(INV_KEY, JSON.stringify({ ...old, ...inventory }))
+    } catch (e) { /* nada */ }
+}
 const equippedArmor = () => invItem('armor', inventory.armor) || INV.armor[0]
 const wingsOn = () => Boolean(inventory.wings)
 /** Bonos del inventario sumados, con tope. */

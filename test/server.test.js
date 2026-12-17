@@ -1192,4 +1192,5 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   assert.match(CLIENT, /if \(lift > 0\) \{/, 'shadow only while flying');
   assert.match(CLIENT, /flightSpeedK\(p\)/);
   assert.match(CLIENT, /🔓 Nuevo en el Inventario/, 'unlock notice');
+  assert.match(CLIENT, /const INV_GEAR = false\nconst INV_SLOTS = INV_GEAR \? \['armor', 'sword', 'shield', 'wings'\] : \['armor', 'wings'\]/, 'only armor and wings for now');
 });
