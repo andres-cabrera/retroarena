@@ -489,6 +489,7 @@ const dom = {
     menuButton: $('menu-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
+    intro: $('map-intro'), // lienzo del cartel de entrada del mapa, encima de todo
     xpBar: $('xp-bar'),
     xpFill: $('xp-fill'),
     xpText: $('xp-text'),
@@ -3546,8 +3547,19 @@ function drawWingFx({ world, camX, camY, time }) {
     ctx.restore()
 }
 
-/** Cartel de entrada del mapa: "Praderas" en grande y "Mapa 1" abajo, con fundido. */
+/**
+ * Cartel de entrada del mapa: "Praderas" en grande y "Mapa 1" abajo, con fundido. Va en su propio lienzo, encima de
+ * los nombres y las barras de vida (que son del DOM, arriba del mapa), para que tape todo mientras está (Andres).
+ */
+const introCtx = dom.intro?.getContext?.('2d') || null
+let introShown = false
 function drawMapIntro() {
+    const ic = introCtx || ctx
+    if (introCtx) {
+        const { width: w, height: h } = dom.canvas
+        if (dom.intro.width !== w || dom.intro.height !== h) { dom.intro.width = w; dom.intro.height = h; introShown = true }
+        if (introShown) { introCtx.clearRect(0, 0, w, h); introShown = false }
+    }
     const it = state.mapIntro
     if (!it) return
     const cfg = MAP_INTRO[it.map]
@@ -3557,33 +3569,34 @@ function drawMapIntro() {
     const total = MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
     if (t < 0) return
     if (t > total) { state.mapIntro = null; return }
+    introShown = true
     const a = t < MAP_INTRO.inMs ? t / MAP_INTRO.inMs : t > MAP_INTRO.inMs + MAP_INTRO.holdMs ? 1 - (t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs : 1
     const { width, height } = dom.canvas
     const big = Math.round(Math.min(width * 0.075, height * 0.1))
     const y = height * 0.36 - (1 - a) * big * 0.25 // sube un poquito al aparecer
-    ctx.save()
-    ctx.globalAlpha = clamp(a, 0, 1)
-    const band = ctx.createLinearGradient(0, 0, width, 0)
+    ic.save()
+    ic.globalAlpha = clamp(a, 0, 1)
+    const band = ic.createLinearGradient(0, 0, width, 0)
     band.addColorStop(0, 'rgba(0,0,0,0)')
     band.addColorStop(0.5, 'rgba(0,0,0,.5)')
     band.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = band
-    ctx.fillRect(0, y - big * 1.05, width, big * 2.2)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = `${big}px "Press Start 2P", monospace`
-    ctx.lineWidth = Math.max(3, big * 0.14)
-    ctx.strokeStyle = '#1b1206'
-    ctx.fillStyle = '#ffd96a'
-    ctx.strokeText(name, width / 2, y)
-    ctx.fillText(name, width / 2, y)
+    ic.fillStyle = band
+    ic.fillRect(0, y - big * 1.05, width, big * 2.2)
+    ic.textAlign = 'center'
+    ic.textBaseline = 'middle'
+    ic.font = `${big}px "Press Start 2P", monospace`
+    ic.lineWidth = Math.max(3, big * 0.14)
+    ic.strokeStyle = '#1b1206'
+    ic.fillStyle = '#ffd96a'
+    ic.strokeText(name, width / 2, y)
+    ic.fillText(name, width / 2, y)
     const small = Math.max(10, Math.round(big * 0.32))
-    ctx.font = `${small}px "Press Start 2P", monospace`
-    ctx.lineWidth = Math.max(2, small * 0.2)
-    ctx.fillStyle = '#f3ead2'
-    ctx.strokeText(cfg.sub, width / 2, y + big * 0.95)
-    ctx.fillText(cfg.sub, width / 2, y + big * 0.95)
-    ctx.restore()
+    ic.font = `${small}px "Press Start 2P", monospace`
+    ic.lineWidth = Math.max(2, small * 0.2)
+    ic.fillStyle = '#f3ead2'
+    ic.strokeText(cfg.sub, width / 2, y + big * 0.95)
+    ic.fillText(cfg.sub, width / 2, y + big * 0.95)
+    ic.restore()
 }
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */

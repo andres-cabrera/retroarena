@@ -1122,6 +1122,14 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
   assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
 });
 
+test('el cartel de entrada del mapa va en su propio lienzo, encima de nombres y barras de vida', () => {
+  const INDEX = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const CSS = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(INDEX, /<div id="map-sprites" class="map-sprites" aria-hidden="true"><\/div>\s*<!--[^\n]*-->\s*<canvas id="map-intro" class="map-intro" aria-hidden="true"><\/canvas>/);
+  assert.match(CSS, /\.map-intro \{[^}]*z-index: 15;/);
+  assert.match(CLIENT, /const introCtx = dom\.intro\?\.getContext\?\.\('2d'\) \|\| null/);
+});
+
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
   assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');

@@ -301,6 +301,16 @@ button:focus-visible {
     pointer-events: none;
 }
 
+/* cartel de entrada del mapa: tapa nombres, barras de vida y el resto del HUD mientras está */
+.map-intro {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 15;
+}
+
 .map-sprite .map-knight,
 .map-sprite .map-tag {
     position: absolute;
