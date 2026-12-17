@@ -541,15 +541,17 @@
     // music.intensity(k) (0 a 1) le dice al tema cuánto va de partida, para sumar capas.
     // Temas en archivo, de PeriTune (ver README): "Epic" en el menú, "Prairie3" en el nivel 1 (la pradera; CC BY 4.0;
     // su versión loop .ogg, con el mp3 por si el navegador no abre .ogg),
-    // "Gothic Dark" cuando llega el Paladín Titán y "Crisis" en el mapa de la oscuridad (la demo). Si un archivo no carga,
+    // "Epic Battle" cuando llega el Paladín Titán y "Crisis" en el mapa de la oscuridad (la demo). Si un archivo no carga,
     // suena el tema propio hecho con Web Audio.
     // vol: un 35% más bajo que al principio (el del nivel, un poco menos, para que se escuchen los efectos).
     const SONGS = {
         menu: { src: './assets/music/epic.mp3', vol: 0.34 }, // Epic viene ~0,5 dB más baja que las otras
-        level1: { loop: './assets/music/prairie3-loop.ogg', src: './assets/music/prairie3.mp3', vol: 0.31 }, // la versión loop oficial (sin intro); ~1 dB más baja que Gothic Dark
-        // el Paladín Titán del mapa 1: las versiones loop oficiales de PeriTune (la intro una vez y después el loop, sin
-        // cortes, con Web Audio). Si el navegador no abre .ogg (Safari viejo), suena el mp3 de siempre en loop.
-        boss: { intro: './assets/music/gothic-dark-intro.ogg', loop: './assets/music/gothic-dark-loop.ogg', src: './assets/music/gothic-dark.mp3', vol: 0.28 },
+        level1: { loop: './assets/music/prairie3-loop.ogg', src: './assets/music/prairie3.mp3', vol: 0.31 }, // la versión loop oficial (sin intro); ~1 dB más baja que Epic Battle
+        // el Paladín Titán del mapa 1: "Epic Battle", la versión loop oficial de PeriTune (se repite sin cortes, con
+        // Web Audio). Si el navegador no abre .ogg (Safari viejo), suena el mp3 en loop. Viene ~0,7 dB más baja que Gothic Dark.
+        boss: { loop: './assets/music/epic-battle-loop.ogg', src: './assets/music/epic-battle.mp3', vol: 0.3 },
+        // "Gothic Dark" (intro y loop) queda guardada para el mapa 2: todavía no suena en ningún lado.
+        // gothic: { intro: './assets/music/gothic-dark-intro.ogg', loop: './assets/music/gothic-dark-loop.ogg', src: './assets/music/gothic-dark.mp3', vol: 0.28 },
         dark: { src: './assets/music/crisis.mp3', vol: 0.34 }, // Crisis viene grabada ~2 dB más baja
     }
     const SONG_FADE_S = 1.2
