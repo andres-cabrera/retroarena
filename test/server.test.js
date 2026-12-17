@@ -1192,7 +1192,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.17'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.18'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1257,8 +1257,9 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
   assert.match(CLIENT, /fxR: 1\.25, perLv: 0\.1 \}/);
   assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* swordK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
-  assert.match(CLIENT, /backFlashHit\(p, pc, angle, state\.slash\.side, power, now, cut\)/, 'back flash cuts once per enemy');
-  assert.match(CLIENT, /power: 0\.4 \} \/\/ power: daño respecto del tajo/);
+  assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 1\.15, len: 2\.6, width: 0\.009, power: 0\.4, raysMin: 3, raysMax: 7, tail: 0\.45 \}/);
+  assert.doesNotMatch(CLIENT, /drawBackFlash/, 'no more arc behind the knight');
   assert.match(CLIENT, /b\.radius = Combat\.PROJECTILE_RADIUS \* \(1 \+ LIGHT_ORB\.perLv \* lv\)/, 'light bolts grow');
   assert.match(CLIENT, /if \(pr\.fancy\) drawLightOrb/);
   assert.match(CLIENT, /b\.fancy = true \/\/ el mismo aspecto/, 'ultimate balls too');

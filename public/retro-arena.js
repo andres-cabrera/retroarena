@@ -64,7 +64,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.17'
+const GAME_VERSION = '0.18'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -1397,7 +1397,7 @@ function swordRules(p, now) {
     const angle = Math.atan2(best.y + best.size / 2 - pc.y, best.x + best.size / 2 - pc.x)
     p.face = angle
     p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
-    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: swordK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX), side: Math.random() < 0.5 ? 1 : -1 }
+    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: swordK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX) }
     p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
     const power = MELEE.power * powerOf(p, now, 'sword')
@@ -1426,28 +1426,48 @@ function swordRules(p, now) {
         landHit(e, dmg, killed, p.id, 1, now, excellent)
         cut.add(e)
     }
-    backFlashHit(p, pc, angle, state.slash.side, power, now, cut)
+    state.stab = { at: now, x: pc.x, y: pc.y, angle, k: swordK(p), rays: stabRays(p, angle) }
+    stabRaysHit(p, pc, state.stab.rays, power, now, cut)
 }
 
 /**
- * El destello hacia la espalda también corta (Andres): le pega una vez a cada enemigo que queda en su recorrido
- * (la franja curva que va de la punta del arco hasta detrás del caballero), con BACK_FLASH.power del daño del tajo.
- * Crece con la espada del equipo igual que el tajo.
+ * Estocada de luz (Andres, con su dibujo; diseño propio): con cada espadazo, ráfagas de viento y luz nacen detrás del
+ * caballero, abiertas en abanico, y viajan hacia él hasta cerrarse en su espalda; ahí sale una estocada recta hacia
+ * adelante. Las ráfagas y la estocada cortan una vez a cada enemigo por donde pasan, con STAB.power del daño del
+ * tajo. Con la espada del equipo hay más ráfagas (3 sin espada, 7 en nivel 5, y siempre 7 en la Demo automática) y
+ * más largas (×1,5 en nivel 5).
  */
-function backFlashHit(p, pc, angle, side, power, now, cut) {
-    const rw = MELEE.reach * swordK(p) * MELEE.fxR
-    const a0 = angle + side * (MELEE.arc / 2)
+const STAB = { ms: 460, meet: 0.55, spread: 1.15, len: 2.6, width: 0.009, power: 0.4, raysMin: 3, raysMax: 7, tail: 0.45 }
+function stabRays(p, angle) {
+    const lv = state.demo ? GEAR_MAX : gearLv(p, 'weapon')
+    const n = Math.round(STAB.raysMin + ((STAB.raysMax - STAB.raysMin) * lv) / GEAR_MAX)
+    const len = MELEE.reach * swordK(p) * STAB.len
+    const spread = STAB.spread * (0.55 + 0.45 * (n - 1) / (STAB.raysMax - 1))
+    const back = angle + Math.PI
+    const rays = []
+    for (let i = 0; i < n; i++) {
+        const k = n === 1 ? 0.5 : i / (n - 1)
+        const mid = 1 - Math.abs(k - 0.5) * 2 // 1 en el centro, 0 en los bordes
+        rays.push({ a: back - spread / 2 + spread * k + (Math.random() - 0.5) * 0.06, len: len * (0.72 + 0.28 * mid) * (0.92 + Math.random() * 0.16), lag: Math.random() * 0.12 })
+    }
+    rays.push({ a: angle, len: len * 0.9, forward: true }) // la estocada hacia adelante
+    return rays
+}
+
+function stabRaysHit(p, pc, rays, power, now, cut) {
+    const start = MELEE.reach * swordK(p) * 0.25 // del cuerpo del caballero hacia afuera
     for (const e of [...state.enemies]) {
         if (e.dead || cut.has(e) || !Combat.canBeHit(e, now)) continue
-        const dx = e.x + e.size / 2 - pc.x
-        const dy = e.y + e.size / 2 - pc.y
-        const d = Math.hypot(dx, dy)
-        if (d < rw * 0.6 - e.size * 0.5 || d > rw * 1.05 + e.size * 0.35) continue
-        let da = (Math.atan2(dy, dx) - a0) * side // cuánto avanzó desde la punta, en el sentido del destello
-        da = ((da % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
-        if (da > BACK_FLASH.turn) continue
+        const ex = e.x + e.size / 2 - pc.x
+        const ey = e.y + e.size / 2 - pc.y
+        const hit = rays.some((r) => {
+            const along = ex * Math.cos(r.a) + ey * Math.sin(r.a)
+            if (along < start - e.size * 0.5 || along > r.len + e.size * 0.35) return false
+            return Math.abs(-ex * Math.sin(r.a) + ey * Math.cos(r.a)) < e.size * 0.45 + STAB.width
+        })
+        if (!hit) continue
         const excellent = Math.random() < excChance(p)
-        const dmg = Combat.damage(p.element, e.element, p.level, power * BACK_FLASH.power * powerScale(p.level) * (excellent ? EXC.power : 1))
+        const dmg = Combat.damage(p.element, e.element, p.level, power * STAB.power * powerScale(p.level) * (excellent ? EXC.power : 1))
         e.hp = Math.max(0, e.hp - dmg)
         e.lastHitAt = now
         const killed = e.hp === 0
@@ -1941,46 +1961,88 @@ function drawMelee(view) {
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
     if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
-    drawBackFlash(x, y, r, sl.angle, sl.side || 1, t)
     ctx.restore()
 }
 
 /**
- * Destello hacia la espalda (idea de Andres; diseño propio): cuando el tajo termina, sale un rayo fino de luz desde
- * la punta de la espada que da la vuelta por fuera y se estira hasta detrás del caballero, y se apaga. Crece con el
- * tajo (y con la espada del equipo); es una línea con degradé, no tapa a los enemigos.
+ * Dibujo de la estocada de luz: cada ráfaga es una estela fina blanca con brillo celeste que viaja desde lejos, detrás
+ * del caballero, hasta su espalda (con un poco de retraso cada una, para que se vean llegar); cuando se cierran sale
+ * la estocada hacia adelante, rápida, y se apaga.
  */
-const BACK_FLASH = { from: 0.35, turn: 2.1, steps: 12, power: 0.4 } // power: daño respecto del tajo
-function drawBackFlash(x, y, r, angle, side, t) {
-    if (t < BACK_FLASH.from) return
-    const u = (t - BACK_FLASH.from) / (1 - BACK_FLASH.from) // 0 → 1
-    const grow = Math.min(1, u * 2.2)
-    const fade = 1 - u
-    const a0 = angle + side * (MELEE.arc / 2) // una de las dos puntas del arco (al azar en cada tajo)
-    const da = side * BACK_FLASH.turn * grow // va girando hacia la espalda
-    let px = x + Math.cos(a0) * r * 1.02
-    let py = y + Math.sin(a0) * r * 1.02
-    for (let i = 1; i <= BACK_FLASH.steps; i++) {
-        const k = i / BACK_FLASH.steps
-        const a = a0 + da * k
-        const rr = r * (1.02 - 0.32 * k) // se cierra un poco al llegar atrás
-        const qx = x + Math.cos(a) * rr
-        const qy = y + Math.sin(a) * rr
-        const w = Math.max(1, r * 0.11 * (1 - k * 0.8))
-        ctx.strokeStyle = `rgba(255, ${235 - 40 * k}, ${200 - 110 * k}, ${0.9 * fade * (1 - k * 0.5)})`
-        ctx.lineWidth = w
-        ctx.beginPath()
-        ctx.moveTo(px, py)
-        ctx.lineTo(qx, qy)
-        ctx.stroke()
-        px = qx
-        py = qy
+function drawStab(view) {
+    const st = state.stab
+    if (!st) return
+    const t = (view.time - st.at) / STAB.ms
+    if (t < 0 || t >= 1) {
+        if (t >= 1) state.stab = null
+        return
     }
-    // brillo donde nace, en la punta
-    ctx.fillStyle = `rgba(255, 255, 240, ${0.9 * fade})`
-    ctx.beginPath()
-    ctx.arc(x + Math.cos(a0) * r * 1.02, y + Math.sin(a0) * r * 1.02, Math.max(2, r * 0.07), 0, Math.PI * 2)
-    ctx.fill()
+    const world = view.world
+    const x = st.x * world - view.camX
+    const y = st.y * world - view.camY
+    const start = MELEE.reach * st.k * 0.25 * world
+    const w = Math.max(2, STAB.width * world)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const r of st.rays) {
+        const c = Math.cos(r.a)
+        const s = Math.sin(r.a)
+        const far = start + r.len * world
+        let head
+        let tail
+        let fade
+        if (r.forward) {
+            // la estocada: sale cuando llegan las ráfagas
+            const u = (t - STAB.meet) / (1 - STAB.meet)
+            if (u <= 0) continue
+            head = start + (far - start) * Math.min(1, u * 2.2)
+            tail = start + (far - start) * Math.max(0, u * 1.4 - 0.4)
+            fade = 1 - Math.max(0, u - 0.45) / 0.55
+        } else {
+            // la ráfaga: viaja de lejos hacia la espalda
+            const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
+            if (u <= 0) continue
+            head = far - (far - start) * Math.min(1, u)
+            tail = Math.min(far, head + (far - start) * STAB.tail)
+            fade = u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25
+        }
+        const hx = x + c * head // punta brillante
+        const hy = y + s * head
+        const tx = x + c * tail
+        const ty = y + s * tail
+        const ww = r.forward ? w * 1.5 : w
+        // brillo celeste, ancho en la punta y afinado hacia la cola
+        ctx.fillStyle = `rgba(120, 190, 255, ${0.5 * fade})`
+        ctx.beginPath()
+        ctx.moveTo(hx - s * ww * 1.4, hy + c * ww * 1.4)
+        ctx.lineTo(tx, ty)
+        ctx.lineTo(hx + s * ww * 1.4, hy - c * ww * 1.4)
+        ctx.closePath()
+        ctx.fill()
+        ctx.fillStyle = `rgba(240, 250, 255, ${0.95 * fade})`
+        ctx.beginPath()
+        ctx.moveTo(hx - s * ww * 0.45, hy + c * ww * 0.45)
+        ctx.lineTo(tx, ty)
+        ctx.lineTo(hx + s * ww * 0.45, hy - c * ww * 0.45)
+        ctx.closePath()
+        ctx.fill()
+        ctx.fillStyle = `rgba(215, 238, 255, ${0.85 * fade})`
+        ctx.fillRect(hx - ww * 0.7, hy - ww * 0.7, ww * 1.4, ww * 1.4)
+    }
+    // destello en la espalda cuando se cierran las ráfagas
+    const m = 1 - Math.abs(t - STAB.meet) / 0.12
+    if (m > 0) {
+        const bx = x - Math.cos(st.angle) * start
+        const by = y - Math.sin(st.angle) * start
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, w * 5)
+        g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * m})`)
+        g.addColorStop(1, 'rgba(120, 190, 255, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(bx, by, w * 5, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
 }
 
 /**
@@ -3842,6 +3904,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
+    if (state.stab) fit(state.stab)
 }
 
 /** Ruido de la horda: cada 1 a 2,5 s, chillidos y patitas según cuántas ratas hay cerca del caballero. */
@@ -5041,6 +5104,7 @@ function draw() {
     drawStrikes(view)
     drawDashes(view)
     drawMelee(view)
+    drawStab(view)
     drawBursts(view)
     drawWingFx(view)
     drawBlind(view)
