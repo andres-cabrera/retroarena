@@ -682,8 +682,9 @@ test('the menu has a short How to play section with the controls and the goal', 
   assert.match(CLIENT, /const CREDITS = \{ pxPerSec: 38 \}/);
   // Andres: el cartel de Navidad dice que es una prueba especial, no un evento
   assert.match(CLIENT, /L\('Special holiday test', 'Prueba especial por fiestas'\)/);
-  assert.match(CLIENT, /sub\.textContent = L\('Merry Christmas!', '¡Feliz Navidad!'\)/);
-  assert.ok(html.includes('<strong data-xmas-title>Prueba especial por fiestas</strong><small data-xmas-sub>¡Feliz Navidad!</small>'));
+  assert.match(CLIENT, /t\.textContent = L\('Merry Christmas!', '¡Feliz Navidad!'\)/);
+  assert.match(CLIENT, /sub\.textContent = L\('Special holiday test', 'Prueba especial por fiestas'\)/);
+  assert.ok(html.includes('<strong data-xmas-title>¡Feliz Navidad!</strong><small data-xmas-sub>Prueba especial por fiestas</small>'));
   assert.doesNotMatch(html + CLIENT, /Evento de Navidad|Christmas event/);
   assert.match(CLIENT, /box\.addEventListener\('toggle', start\)/);
   const cssC = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
