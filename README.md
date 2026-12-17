@@ -24,7 +24,9 @@ npm test         # tests
 
 **Selector de niveles:** **Nueva partida** abre una pantalla para elegir el nivel (cabe en una pantalla, sin scroll, con ← Volver o Esc para regresar). Por ahora solo se juega el **Nivel 1: Pradera**. Los demás aparecen bloqueados como 🔒 Próximamente, de verde a rojo: **2 Bosque** (árboles que tapan la vista y arañas), **3 Ruinas del desierto** (escorpiones y trampas), **4 Volcán** (lava y enemigos de fuego) y el **Nivel final: Oscuridad**, donde juega la demo con todo al máximo. New Game+ y Demo arrancan directo.
 
-**Anillo del caballero:** debajo de tu caballero brilla un anillo dorado que late despacio, en Nueva partida y en la demo. Es solo visual y tenue, para no tapar a las ratas. El anillo rojo que tienen algunas ratas sí avisa algo: son del elemento del mapa y muerden el doble (en la oscuridad, las violetas; en la pradera no hay ninguna).
+**Tipos de rata:** en todos los mapas hay ratas normales, ratas grandes (más grandes, con el doble de vida y de daño) y ratas élite, con un aro rojo que late debajo y el triple de vida y de daño (una cada 25; en partida avisan con un siseo). Encima de eso, las ratas se ponen más duras con el tiempo.
+
+**Anillo del caballero:** debajo de tu caballero brilla un anillo dorado que late despacio, en Nueva partida y en la demo. Es solo visual y tenue, para no tapar a las ratas. 
 
 **Fondo del menú:** se turnan los dos mapas que se juegan, la pradera de New Game y la oscuridad de la demo, con el mismo círculo del cambio de mapa (con reducir movimiento, un fundido lento). Durante la partida, lo que asoma alrededor del mapa es el mismo mapa que se está jugando.
 

@@ -440,7 +440,7 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
   assert.match(CLIENT, /const SPECIAL = \{ firstMs: 20000,/);
   for (const el of ['WATER', 'FIRE', 'NATURE', 'LIGHTNING', 'SHADOW']) assert.match(CLIENT, new RegExp(`\\n    ${el}: \\{ icon: `), `${el} effect`);
   assert.match(CLIENT, /if \(e\.special\) applyHex\(p, e\.element, now\)/, 'special rats leave their effect when they bite');
-  assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'the arena bonus stays for later levels');
+  assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'the old arena constant stays for the arena message');
   assert.doesNotMatch(CLIENT, /function spawnOrb|const BUFF =/, 'no buff orbs anymore');
   assert.match(css, /\.map-wrap\.frame-warn/);
   assert.match(CLIENT, /this\.team = 'foes'/);
@@ -711,4 +711,18 @@ test('your knight has a golden ring on the ground, in Play and in the demo', () 
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   assert.match(js, /function drawHeroRing\(cx, feet, s, time\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
   assert.match(js, /if \(!this\.dead && this === state\.player\) drawHeroRing\(cx, feet, s, view\.time\)/);
+});
+
+test('three rat tiers in every map: normal, big (x2) and elite with the red ring (x3)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(js, /big: \{ hp: 2, dmg: 2,/);
+  assert.match(js, /elite: \{ hp: 3, dmg: 3,/);
+  assert.match(js, /const ratTier = \(n\) => \(n % HORDE\.eliteEvery === 0 \? 'elite' : n % HORDE\.bigEvery === 0 \? 'big' : null\)/);
+  assert.match(js, /const hasArenaBonus = \(c\) => Boolean\(c && c\.foe && c\.elite\)/, 'the red ring marks elites, not the map element');
+  assert.doesNotMatch(js, /arena \? ARENA_FOE\.power/, 'no more double damage for the map element');
+  assert.match(js, /new Foe\(w\.n, DEMO\.foeLevel, element, spot, ratTier\(w\.n\)\)/, 'the demo has elites too');
+  I18n.set('en');
+  assert.match(I18n.t('howto.list'), /Elite rats, with a red ring/);
+  I18n.set('es');
+  assert.match(I18n.t('howto.list'), /Las élite, con un aro rojo debajo, el triple/);
 });

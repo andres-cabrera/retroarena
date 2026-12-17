@@ -42,12 +42,13 @@ const KNIGHT = { name: 'Knight', element: 'HOLY' }
 // (sin elemento); cada tanto aparece una rata especial (SPECIAL), que se reconoce por el color, y su mordida deja
 // un efecto (HEX): el hielo congela, el fuego quema un rato, etc.
 // El mapa es grande y fijo, y da la vuelta por los bordes como Pac-Man (wrapWorld), con un minimapa en una esquina.
-// La bonificación del escenario (ARENA_FOE: las ratas de su elemento pegan el doble) queda para los próximos niveles.
+// Tipos de rata (RAT_TIER): normal, grande (x2 vida y daño) y élite con aro rojo (x3), en todos los mapas.
+// La vieja bonificación del escenario (ARENA_FOE) ya no se usa en el daño: el aro rojo ahora marca a la élite.
 // Los enemigos no disparan: te persiguen y te sacan vida mientras te tocan.
 // Vos atacás solo con la espada al más cercano; el rayo de luz se desbloquea como pieza al subir de nivel.
 // La vida no se recupera sola en Play: solo comiendo la comida (FOOD) que aparece muy de vez en cuando.
 const ELEMENT_IDS = Object.keys(ELEMENTS)
-const ARENA_FOE = { power: 2 } // +100%: las ratas del elemento del escenario pegan el doble
+const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las arenas por elemento ya no se juegan)
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 const PLAIN = 'PLAIN' // la rata común no tiene elemento
@@ -1514,15 +1515,15 @@ function contactRules(now) {
         e.biteAt = now + FOE.tickMs
         if (!Combat.canBeHit(p, now)) continue // rodando o recién reaparecido: no te toca
         p.mercyUntil = now + FOE.mercyMs
-        const arena = hasArenaBonus(e)
-        const power = (arena ? ARENA_FOE.power : 1) * (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))
+        // el daño extra de las grandes y las élites ya viene en e.dmg (RAT_TIER)
+        const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))
         const dmg = Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power) * FOE.touch))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0
         if (killed) p.dead = true
         if (!e.boss) sound?.bite?.() // crujido de dientes
-        landHit(p, dmg, killed, e.id, arena ? Combat.ADVANTAGE : 1, now)
+        landHit(p, dmg, killed, e.id, e.elite ? Combat.ADVANTAGE : 1, now) // la mordida de una élite se marca como golpe fuerte
         if (p.dead) return
         if (e.special) applyHex(p, e.element, now)
     }
@@ -1750,9 +1751,18 @@ const HORDE = {
     ringFrom: 4, // desde el minuto 4, cada tanto te rodea un anillo entero de ratas
     ringEveryMs: 45000,
     ring: (m) => Math.round(2 + 2.6 * m),
-    bigEvery: 9, // uno de cada tantos es una rata grande: más vida, da más experiencia
+    bigEvery: 9, // uno de cada tantos es una rata grande (RAT_TIER.big)
+    eliteEvery: 25, // y uno de cada tantos, una rata élite con el aro rojo (RAT_TIER.elite), en todos los mapas
     duringBoss: 0.5, // con el jefe en el mapa, la mitad de manadas
 }
+// Tres tipos de rata en todos los mapas: la normal; la grande, con el doble de vida y de daño; y la élite,
+// con un aro rojo debajo que late y el triple de vida y de daño. Encima de esto va la dificultad que sube con el tiempo.
+const RAT_TIER = {
+    big: { hp: 2, dmg: 2, size: 1.35, xp: 4, speed: 0.85 },
+    elite: { hp: 3, dmg: 3, size: 1.2, xp: 8, speed: 0.95 },
+}
+/** Qué tipo de rata sale en el lugar n de la horda: 'elite', 'big' o null (normal). */
+const ratTier = (n) => (n % HORDE.eliteEvery === 0 ? 'elite' : n % HORDE.bigEvery === 0 ? 'big' : null)
 // Comida: la única forma de curarse en Play. Muy rara: aparece sola en el campo cada tanto y alguna rata la suelta
 // al morir (las especiales y las grandes un poco más). Con poca vida (bajo lowHp) hay una chance extra, chica.
 const FOOD = {
@@ -1810,7 +1820,7 @@ function ratSheet(element) {
 
 /** Enemigo de las oleadas: una rata común o, si es especial, del color de su elemento (el jefe es el Rey Slime, dibujado a mano). */
 class Foe {
-    constructor(id, level, element, spot, big = false, special = false) {
+    constructor(id, level, element, spot, tier = null, special = false) {
         const ng = ngMods(state.ng || 0)
         this.id = `foe-${id}`
         this.foe = true
@@ -1819,14 +1829,16 @@ class Foe {
         this.special = special // rata especial: su mordida deja el efecto de su elemento (HEX)
         this.label = ELEMENTS[element] ? L(`${ELEMENTS[element].label} rat`, `rata de ${ELEMENTS[element].label.toLowerCase()}`) : L('Rat', 'una rata')
         this.level = level
-        this.big = big
-        this.size = SIZE * (big ? 1.35 : 1)
+        const t = RAT_TIER[tier] || null
+        this.big = tier === 'big'
+        this.elite = tier === 'elite' // aro rojo debajo: el triple de vida y de daño
+        this.size = SIZE * (t ? t.size : 1)
         const tough = toughness()
-        this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (big ? 3 : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
+        this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
         this.hp = this.maxHp
-        this.xp = big ? 4 : special ? SPECIAL.xp : 1
-        this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, (clock() - state.match.at) / 60000) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (big ? 0.85 : 1) * (0.92 + Math.random() * 0.16)
-        this.dmg = ng.dmg * (big ? 1.5 : 1) * (1 + TOUGH.dmg * tough)
+        this.xp = t ? t.xp : special ? SPECIAL.xp : 1
+        this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, (clock() - state.match.at) / 60000) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
+        this.dmg = ng.dmg * (t ? t.dmg : 1) * (1 + TOUGH.dmg * tough)
         this.dead = false
         this.diedAt = 0
         this.respawnAt = Infinity
@@ -1925,7 +1937,7 @@ class Foe {
         const shake = view.time - this.hitAt < 160 ? (Math.floor(view.time / 40) % 2 ? u : -u) : 0
         const hop = Math.floor((view.time / 260 + this.seed) % 2) // rebota un píxel
         const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(cx + shake + x * u, feet + (y - hop) * u, w * u, h * u) }
-        // del elemento del escenario (pega el doble): brillo rojo detrás, anillo que late y "x2"
+        // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
         const angry = hasArenaBonus(this)
         if (angry) {
             const glow = ctx.createRadialGradient(cx, feet - s * 0.3, 0, cx, feet - s * 0.3, s * 0.85)
@@ -1997,7 +2009,7 @@ class Foe {
         const h = Math.round(w * RAT.fh / RAT.fw)
         const k = w / RAT.fw
         if (angry && !this.dead) {
-            // del elemento del escenario (pega el doble): brillo rojo detrás y anillo que late
+            // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
             const glow = ctx.createRadialGradient(cx, feet - h * 0.4, 0, cx, feet - h * 0.4, s * 0.85)
             glow.addColorStop(0, 'rgba(255, 60, 40, 0.55)')
             glow.addColorStop(1, 'rgba(255, 60, 40, 0)')
@@ -2318,7 +2330,11 @@ function spawnPack(now) {
             state.enemies.push(new Foe(w.n, level, randomOf(ELEMENT_IDS), spot, false, true))
             sound?.ratHiss?.() // siseo: llegó una rata especial
         }
-        else state.enemies.push(new Foe(w.n, level, element, spot, w.n % HORDE.bigEvery === 0))
+        else {
+            const tier = ratTier(w.n)
+            state.enemies.push(new Foe(w.n, level, element, spot, tier))
+            if (tier === 'elite') sound?.ratHiss?.() // siseo: llegó una rata élite
+        }
     }
     w.spawned = (w.spawned || 0) + n
 }
@@ -2452,7 +2468,7 @@ function demoHorde(now, w, crowd) {
     const kind = () => (Math.random() < DEMO.colored ? randomOf(ELEMENT_IDS) : PLAIN)
     const add = (spot, element) => {
         w.n++
-        state.enemies.push(new Foe(w.n, DEMO.foeLevel, element, spot, w.n % HORDE.bigEvery === 0))
+        state.enemies.push(new Foe(w.n, DEMO.foeLevel, element, spot, ratTier(w.n)))
     }
     let room = DEMO.horde - crowd.length
     if (now >= w.nextAt && room > 0) {
@@ -2776,7 +2792,8 @@ function changeMap(mapId, now, champs) {
 }
 
 /** Las ratas (y el jefe) del elemento del escenario pegan el doble; el caballero nunca. */
-const hasArenaBonus = (c) => Boolean(c && c.foe) && c.element === arenaElement()
+/** Rata élite: lleva el aro rojo (antes era la rata del elemento del mapa). */
+const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
 
 /** Lanza la ráfaga del ultimate si está cargado. */
 function castUltimate(c, now) {
@@ -2856,10 +2873,7 @@ function showMapMessage(text, ms = 3000) {
 
 function arenaStatus() {
     const { icon, label } = ARENAS[state.mapId]
-    // el elemento y su efecto: las ratas de ese elemento pegan el doble
-    return ELEMENTS[arenaElement()]
-        ? L(`${icon} ${label} arena (${label} rats x2 damage)`, `${icon} Arena: ${label} (las ratas de ${label.toLowerCase()} pegan x2)`)
-        : L(`${icon} ${label} arena`, `${icon} Arena: ${label}`)
+    return L(`${icon} ${label} arena`, `${icon} Arena: ${label}`)
 }
 
 function updateMapStatus() {
