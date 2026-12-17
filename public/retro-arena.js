@@ -38,7 +38,7 @@ const ELEMENTS = {
 const ARENAS = {
     NEUTRAL: { icon: '🏛️', get label() { return L('Neutral', 'Neutral') } },
     ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon }]) => [k, { icon, get label() { return ELEMENTS[k].label } }])),
-    MEADOW: { icon: '🌳', get label() { return L('Meadow', 'Pradera') } }, // nivel 1 de New Game: pradera grande con árboles que da la vuelta
+    MEADOW: { icon: '🌳', get label() { return L('Meadows', 'Praderas') } }, // nivel 1 de New Game: pradera grande con árboles que da la vuelta
     DARK: { icon: '🌑', get label() { return L('Dark', 'Oscuridad') } }, // la oscuridad grande que da la vuelta (la demo)
 }
 /** Tema de dibujo de una arena (cada mapa puede tener el suyo; si no, el de su nombre). */
@@ -63,6 +63,16 @@ const ELEMENT_IDS = Object.keys(ELEMENTS)
 const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las arenas por elemento ya no se juegan)
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
+// Cartel al entrar a un mapa: el nombre en grande y, abajo, qué mapa es. Aparece, queda unos segundos y se va.
+// Para un mapa nuevo alcanza con sumarlo acá (el nombre sale de ARENAS).
+const MAP_INTRO = {
+    MEADOW: { get sub() { return L('Map 1', 'Mapa 1') } },
+    DARK: { get sub() { return L('Auto demo', 'Demo automática') } },
+    inMs: 600,
+    holdMs: 2400,
+    outMs: 900,
+    delayMs: 300,
+}
 const PLAIN = 'PLAIN' // la rata común no tiene elemento
 // Ratas especiales: la primera a los firstMs y después una cada every(m) ms (m: minuto), cada vez más seguido.
 // Tienen un poco más de vida y dan más experiencia.
@@ -1041,6 +1051,7 @@ function startGame(mode = 'single', ng = null) {
     updateMapStatus()
     enterMap()
     updateAfkBadge()
+    state.mapIntro = { at: now + MAP_INTRO.delayMs, map: state.mapId }
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
     else if (afk) showMapMessage(L('AFK mode: your knight plays alone (Master level at 33%). Press a game key or tap the map to take control', 'Modo AFK: tu caballero juega solo (master level al 33%). Tocá una tecla de juego o el mapa para tomar el control'), 5000)
     else {
@@ -3080,6 +3091,46 @@ function drawWingFx({ world, camX, camY, time }) {
     ctx.restore()
 }
 
+/** Cartel de entrada del mapa: "Praderas" en grande y "Mapa 1" abajo, con fundido. */
+function drawMapIntro() {
+    const it = state.mapIntro
+    if (!it) return
+    const cfg = MAP_INTRO[it.map]
+    const name = ARENAS[it.map]?.label
+    if (!cfg || !name) return
+    const t = clock() - it.at
+    const total = MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
+    if (t < 0) return
+    if (t > total) { state.mapIntro = null; return }
+    const a = t < MAP_INTRO.inMs ? t / MAP_INTRO.inMs : t > MAP_INTRO.inMs + MAP_INTRO.holdMs ? 1 - (t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs : 1
+    const { width, height } = dom.canvas
+    const big = Math.round(Math.min(width * 0.075, height * 0.1))
+    const y = height * 0.36 - (1 - a) * big * 0.25 // sube un poquito al aparecer
+    ctx.save()
+    ctx.globalAlpha = clamp(a, 0, 1)
+    const band = ctx.createLinearGradient(0, 0, width, 0)
+    band.addColorStop(0, 'rgba(0,0,0,0)')
+    band.addColorStop(0.5, 'rgba(0,0,0,.5)')
+    band.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = band
+    ctx.fillRect(0, y - big * 1.05, width, big * 2.2)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `${big}px "Press Start 2P", monospace`
+    ctx.lineWidth = Math.max(3, big * 0.14)
+    ctx.strokeStyle = '#1b1206'
+    ctx.fillStyle = '#ffd96a'
+    ctx.strokeText(name, width / 2, y)
+    ctx.fillText(name, width / 2, y)
+    const small = Math.max(10, Math.round(big * 0.32))
+    ctx.font = `${small}px "Press Start 2P", monospace`
+    ctx.lineWidth = Math.max(2, small * 0.2)
+    ctx.fillStyle = '#f3ead2'
+    ctx.strokeText(cfg.sub, width / 2, y + big * 0.95)
+    ctx.fillText(cfg.sub, width / 2, y + big * 0.95)
+    ctx.restore()
+}
+
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
 function drawBossBar() {
     const b = state.enemies.find((e) => e.boss && !e.copy && !e.dead) || state.enemies.find((e) => e.boss && !e.dead)
@@ -4409,6 +4460,7 @@ function draw() {
     drawDamageNumbers(view)
     drawMinimap(view)
     drawBossBar()
+    drawMapIntro()
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()

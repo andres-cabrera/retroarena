@@ -1152,3 +1152,10 @@ test('modo AFK: juega torpe, XP de partida completa y 33% de master, se toma el 
   assert.match(CLIENT, /master\.xp \+= amount \* \(afkOn\(\) \? MASTER\.afk : 1\)/, '33% master XP');
   assert.match(CLIENT, /afkTakeOver\(\)/, 'you can take control');
 });
+
+test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
+  assert.match(CLIENT, /MEADOW: \{ icon: '🌳', get label\(\) \{ return L\('Meadows', 'Praderas'\) \} \}/);
+  assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \} \}/);
+  assert.match(CLIENT, /state\.mapIntro = \{ at: now \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
+  assert.match(CLIENT, /drawMapIntro\(\)/);
+});
