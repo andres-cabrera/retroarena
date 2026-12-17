@@ -1570,3 +1570,16 @@ test('todos los scripts del juego cargan sin errores de sintaxis', () => {
     execFileSync(process.execPath, ['--check', require('node:path').join(dir, f)], { stdio: 'pipe' });
   }
 });
+
+test('al abrir: pantalla "Conectando al servidor" con barra que sigue la carga real (Andres)', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.match(html, /<div id="boot-screen" class="boot-screen"/, 'la pantalla va primero en el body');
+  assert.ok(html.indexOf('id="boot-screen"') < html.indexOf('id="bg-arena"'), 'tapa el menú desde el primer momento');
+  assert.match(html, /CONECTANDO AL SERVIDOR/);
+  assert.match(html, /CONNECTING TO SERVER/);
+  assert.match(html, /DOMContentLoaded/, 'la barra sigue la carga de los scripts');
+  assert.match(html, /document\.fonts\.ready/, 'y la de la letra');
+  assert.match(html, /var MIN = reduce \? 600 : 1500, MAX = 8000/, 'mínimo corto y tope por si algo no carga');
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(css, /\.boot-screen \{[^}]*z-index: 200/, 'queda por encima de todo');
+});
