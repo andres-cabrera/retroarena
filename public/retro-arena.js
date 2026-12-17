@@ -267,21 +267,33 @@ let NICK = (() => {
 // 910 cerca del 1000 (Andres: que cueste menos llegar al 1000). Una partida completa de 15 minutos da unos 4.000 de XP:
 // el 50 llega en unas 3 partidas, el 100 en unas 7, el 400 en unas 40 y el 1000 en unas 150.
 // Desbloquea lo del Inventario (ver INV). En el modo AFK suma un 33%. Se guarda solo en este navegador.
+// Andres: por ahora el progreso (master level, su XP y el Inventario) NO se guarda: vive mientras la página está
+// abierta y al recargar vuelve a master level 1 con la Vestidura del Alba. Más adelante él lo va a guardar en una
+// base de datos: alcanza con cambiar progressStore.load / save, todo el juego lee y escribe por acá.
 const MASTER_KEY = 'retroarena.master'
+const progressStore = (() => {
+    const mem = new Map() // solo en memoria
+    // lo que quedó guardado en el navegador de versiones de prueba anteriores se borra, para que no reaparezca
+    try { for (const k of ['retroarena.master', 'retroarena.inventory']) localStorage.removeItem(k) } catch (e) { /* nada */ }
+    return {
+        load: (key) => (mem.has(key) ? JSON.parse(mem.get(key)) : null),
+        save: (key, value) => { mem.set(key, JSON.stringify(value)) },
+    }
+})()
 const MASTER = { max: 1000, base: 200, k: 4, pow: 0.75, afk: 0.33 }
 const masterNeed = (lv) => Math.round((MASTER.base + MASTER.k * lv ** MASTER.pow) / 10) * 10
 const master = (() => {
     try {
-        const o = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}')
+        const o = progressStore.load(MASTER_KEY) || {}
         const lv = Math.min(MASTER.max, Math.max(1, Math.floor(Number(o.lv) || 1)))
         const xp = lv >= MASTER.max ? 0 : Math.min(masterNeed(lv) - 1, Math.max(0, Number(o.xp) || 0))
         return { lv, xp }
     } catch (e) { return { lv: 1, xp: 0 } }
 })()
-const saveMaster = () => { try { localStorage.setItem(MASTER_KEY, JSON.stringify({ lv: master.lv, xp: Math.round(master.xp) })) } catch (e) { /* nada */ } }
+const saveMaster = () => progressStore.save(MASTER_KEY, { lv: master.lv, xp: Math.round(master.xp) })
 
 // ================= INVENTARIO =================
-// Cosas que se desbloquean con el master level y se equipan en el Inventario del menú (se guarda en este navegador).
+// Cosas que se desbloquean con el master level y se equipan en el Inventario del menú (en progressStore).
 // Son sobre todo estéticas: el bono es chico a propósito (Andres), así lo que más pesa sigue siendo lo que mejorás
 // al subir de nivel dentro del mapa. Los bonos se suman y tienen un tope (INV.cap). Solo valen en Nueva partida y
 // en el modo AFK, no en la demo.
@@ -323,7 +335,7 @@ const invOpen = (it) => master.lv >= it.ml
 /** Lo equipado: una armadura siempre (la primera es gratis); espada, escudo y alas pueden ir vacíos. */
 const inventory = (() => {
     let o = {}
-    try { o = JSON.parse(localStorage.getItem(INV_KEY) || '{}') || {} } catch (e) { o = {} }
+    o = progressStore.load(INV_KEY) || {}
     const eq = {}
     for (const slot of INV_SLOTS) {
         const it = invItem(slot, o[slot])
@@ -336,8 +348,8 @@ const inventory = (() => {
 const saveInventory = () => {
     try {
         let old = {}
-        try { old = JSON.parse(localStorage.getItem(INV_KEY) || '{}') || {} } catch (e) { old = {} }
-        localStorage.setItem(INV_KEY, JSON.stringify({ ...old, ...inventory }))
+        old = progressStore.load(INV_KEY) || {}
+        progressStore.save(INV_KEY, { ...old, ...inventory })
     } catch (e) { /* nada */ }
 }
 const equippedArmor = () => invItem('armor', inventory.armor) || INV.armor[0]

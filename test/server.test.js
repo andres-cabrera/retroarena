@@ -1138,7 +1138,10 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
 });
 
 test('master level: persistente, hasta 1000, en paralelo con la XP y no en la demo', () => {
-  assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/, 'saved in localStorage');
+  assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/);
+  assert.match(CLIENT, /const mem = new Map\(\) \/\/ solo en memoria/, 'progress lives only in memory for now (Andres)');
+  assert.match(CLIENT, /localStorage\.removeItem\(k\)/, 'old saved progress is cleared');
+  assert.match(CLIENT, /const saveMaster = \(\) => progressStore\.save\(MASTER_KEY/, 'one place to plug a database in later');
   assert.match(CLIENT, /const MASTER = \{ max: 1000, base: 200, k: 4, pow: 0\.75, afk: 0\.33 \}/, 'curve and AFK share');
   assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');
   assert.match(CLIENT, /if \(state\.demo \|\| !state\.waves \|\| master\.lv >= MASTER\.max/, 'not in the demo');
@@ -1175,7 +1178,7 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(HTML, /id="inv-button"/, 'menu button');
   assert.match(HTML, /id="inv-dialog"/, 'dialog');
-  assert.match(CLIENT, /const INV_KEY = 'retroarena\.inventory'/, 'saved in localStorage');
+  assert.match(CLIENT, /const INV_KEY = 'retroarena\.inventory'/, 'saved through progressStore');
   assert.match(CLIENT, /cap: \{ dmg: 0\.15, red: 0\.15 \}/, 'bonus cap 15%');
   assert.match(CLIENT, /\{ id: 'paladin-wings', ml: 400, dmg: 0\.05, red: 0\.05, name: 'Wings of Paladin' \}/, 'wings at Master level 400');
   const sets = CLIENT.match(/skin: '(classic|paladin)', stage: \d, ml: \d+/g);
