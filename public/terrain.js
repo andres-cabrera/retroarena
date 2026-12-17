@@ -164,14 +164,24 @@
         rect(51, 3, 52, 34)
     })
 
+    // Neutra (coliseo de arena): donde arranca toda partida, no le da ventaja a nadie.
+    // Pozos simétricos y columnas alrededor del centro.
+    const NEUTRAL_GRID = buildGrid(({ rect, blob }) => {
+        rect(0, 0, 52, 1)
+        for (const [c, r] of [[9, 9], [43, 9], [9, 29], [43, 29]]) blob(c, r, 3)
+        for (const [c, r] of [[20, 13], [32, 13], [20, 25], [32, 25], [26, 9], [26, 29]]) rect(c, r, c + 1, r + 1)
+        rect(25, 19, 27, 19)
+    })
+
     const MAPS = {
+        NEUTRAL: { grid: NEUTRAL_GRID, bridges: [] },
         FIRE: { grid: GRID, bridges: BRIDGES },
         WATER: { grid: WATER_GRID, bridges: [] },
         NATURE: { grid: NATURE_GRID, bridges: [] },
         LIGHTNING: { grid: LIGHTNING_GRID, bridges: [] },
         SHADOW: { grid: SHADOW_GRID, bridges: [] },
     }
-    let active = 'FIRE'
+    let active = 'NEUTRAL' // toda partida arranca en la arena neutra
     /** Cambia la arena activa (la que usan las colisiones). */
     function setMap(id) {
         if (MAPS[id]) active = id

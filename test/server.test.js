@@ -78,7 +78,7 @@ test('move is capped: a client cannot teleport', () => {
 
 test('terrain: lava blocks, rocks and bridges do not', () => {
   // puntos del mapa (píxeles de la imagen de 795x555; las dos coordenadas se dividen por el ancho)
-  const at = (px, py) => Terrain.isWalkable(px / 795, py / 795);
+  const at = (px, py) => Terrain.isWalkable(px / 795, py / 795, 'FIRE');
   assert.equal(at(400, 20), false, 'lava de arriba');
   assert.equal(at(255, 250), false, 'foso de lava izquierdo');
   assert.equal(at(530, 330), false, 'foso de lava derecho');
@@ -93,9 +93,9 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
   }
 });
 
-test('the 5 drawn arenas match their terrain: hazard colors only where you cannot walk', () => {
+test('the 6 drawn arenas match their terrain: hazard colors only where you cannot walk', () => {
   const ArenaArt = require('../public/arena-art.js');
-  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), Object.keys(Combat.BEATS).sort(), 'one arena per element');
+  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL'].sort(), 'one arena per element and a neutral one');
   for (const [id, map] of Object.entries(Terrain.MAPS)) {
     for (let phase = 0; phase < 4; phase++) {
       const art = ArenaArt.render(map.grid, phase, id);
@@ -150,6 +150,10 @@ test('every arena is fair: mostly walkable, all of it connected, and spawns work
 
 test('the arena follows the highest level champion; a tie keeps the current arena', () => {
   const c = (element, level) => ({ element, level });
+  assert.equal(Combat.pickMap([c('FIRE', 1)], 'NEUTRAL'), 'NEUTRAL', 'level 1: nobody has earned an arena yet');
+  assert.equal(Combat.pickMap([c('FIRE', 1), c('WATER', 1)], 'NEUTRAL'), 'NEUTRAL');
+  assert.equal(Combat.pickMap([c('FIRE', 2), c('WATER', 1)], 'NEUTRAL'), 'FIRE', 'alone at the top: its arena');
+  assert.equal(Combat.hasMapBonus(c('FIRE', 5), 'NEUTRAL'), false, 'the neutral arena gives no bonus');
   assert.equal(Combat.pickMap([c('WATER', 3), c('FIRE', 2)], 'FIRE'), 'WATER');
   assert.equal(Combat.pickMap([c('WATER', 3), c('WATER', 3), c('FIRE', 1)], 'FIRE'), 'WATER', 'same element at the top');
   assert.equal(Combat.pickMap([c('WATER', 3), c('SHADOW', 3)], 'NATURE'), 'NATURE', 'tie: stays');
@@ -180,11 +184,11 @@ test('server: the arena changes with the top level and nobody is left standing o
   let now = 1000;
   const sent = [];
   const game = new Game((id, msg) => sent.push({ id, msg }), () => now);
-  assert.equal(game.mapId, 'FIRE');
+  assert.equal(game.mapId, 'NEUTRAL', 'every match starts on the neutral arena');
   const a = game.join({ champion: 'Shaman' }).player; // agua
   const b = game.join({ champion: 'Reaper' }).player; // sombra
   game.update();
-  assert.equal(game.mapId, 'FIRE', 'tie at level 1: stays');
+  assert.equal(game.mapId, 'NEUTRAL', 'everyone at level 1: stays neutral');
   b.xp = 2 * XP.kill;
   b.level = 3;
   // lo paramos en un lugar que en la arena de sombra es vacío
@@ -199,7 +203,9 @@ test('server: the arena changes with the top level and nobody is left standing o
   assert.equal(Terrain.currentMap(), 'SHADOW');
   for (const p of [a, b]) assert.ok(Terrain.canStand(p.x, p.y, CFG.championSize), `${p.champion} can stand`);
   assert.ok(sent.some((s) => s.id === a.id && s.msg.type === 'relocate'), 'moved player is told');
-  new Game(() => {}); // vuelve a la arena de fuego para las demás pruebas
+  game.leave(a.id);
+  game.leave(b.id);
+  assert.equal(game.mapId, 'NEUTRAL', 'an empty arena goes back to neutral');
 });
 
 test('server never lets a player step into lava', () => {

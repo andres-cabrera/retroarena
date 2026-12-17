@@ -115,12 +115,14 @@
     const hasMapBonus = (c, mapId) => Boolean(mapId) && c.element === mapId
 
     /**
-     * Qué arena corresponde: la del elemento del campeón de nivel más alto.
-     * Si los de nivel más alto son de elementos distintos (empate), queda la arena actual.
+     * Qué arena corresponde: la del elemento del campeón que quedó solo arriba en nivel.
+     * Toda partida arranca en la arena neutra (sin bonificación): mientras nadie pase del nivel 1,
+     * o si los de nivel más alto son de elementos distintos (empate), queda la arena actual.
      */
     function pickMap(champions, current) {
         let top = 0
         for (const c of champions) top = Math.max(top, c.level || 1)
+        if (top <= 1) return current // nadie se ganó todavía la arena
         const elements = new Set(champions.filter((c) => (c.level || 1) === top).map((c) => c.element))
         return elements.size === 1 ? [...elements][0] : current
     }

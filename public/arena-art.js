@@ -50,6 +50,19 @@
 
     // Cada arena: cómo se pinta el piso, el peligro y sus bordes. Diseños propios.
     const THEMES = {
+        // Neutra: coliseo de arena con pozos oscuros y borde de piedra clara
+        NEUTRAL: {
+            ground: (x, y) => slabs([[120, 98, 62], [142, 118, 76], [164, 138, 90], [184, 158, 106], [204, 180, 126], [222, 200, 148]], x, y, 14),
+            hazard(x, y, phase) {
+                const PIT = [[10, 9, 8], [18, 16, 14], [28, 25, 22], [40, 36, 31], [54, 49, 42]]
+                const dust = vein(x, y, 0.5, phase, 0.4, 71)
+                return pick(PIT, 0.1 + noise(x, y, 12, 72) * 0.5 + (dust < 0.15 ? 0.3 : 0))
+            },
+            shore: [16, 14, 12],
+            shore2: [28, 25, 22],
+            rim: [[236, 230, 214], [176, 168, 150]], // borde de piedra clara
+            cliff: [[70, 64, 56], [92, 84, 72]],
+        },
         FIRE: {
             ground: (x, y) => slabs([[26, 18, 20], [38, 27, 29], [52, 38, 38], [66, 49, 46], [82, 62, 56], [100, 78, 68]], x, y),
             hazard(x, y, phase) {
@@ -216,7 +229,7 @@
     }
 
     /** Colores principales de cada arena, para la transición y los avisos. */
-    const ACCENT = { FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
+    const ACCENT = { NEUTRAL: '236, 226, 200', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
 
     return { CELL, THEMES: Object.keys(THEMES), ACCENT, render }
 })

@@ -921,6 +921,162 @@ input:focus-visible + .champion-matchup {
     75% { transform: translateX(8px); }
 }
 
+/* ---------- En partida: pantalla fija, sin scroll ---------- */
+html.in-game,
+body.in-game {
+    overflow: hidden;
+    overscroll-behavior: none;
+    height: 100%;
+}
+
+body.in-game {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    touch-action: none;
+}
+
+body.in-game .footer {
+    display: none;
+}
+
+body.in-game .app {
+    padding: 8px 8px 6px;
+    max-width: none;
+}
+
+body.in-game #see-map {
+    gap: 6px;
+    animation: none;
+}
+
+.map-bar {
+    width: 100%;
+    max-width: 1600px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.map-bar .game-title--sm {
+    margin: 0;
+    flex-shrink: 0;
+    font-size: clamp(11px, 2vw, 16px);
+}
+
+.map-bar #map-status {
+    flex: 1;
+    min-width: 0;
+    font-size: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.map-bar .btn-sm {
+    flex-shrink: 0;
+    padding: 7px 10px;
+    font-size: 8px;
+}
+
+#see-map .hint {
+    font-size: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+/* Controles sobre el mapa: chiquitos, semitransparentes, abajo a la derecha */
+.map-wrap .dpad {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 3;
+    grid-template-columns: repeat(3, 34px);
+    grid-template-rows: repeat(2, 34px);
+    gap: 4px;
+    opacity: 0.6;
+    transition: opacity 0.15s ease;
+}
+
+.map-wrap .dpad:hover,
+.map-wrap .dpad:active {
+    opacity: 0.9;
+}
+
+.map-wrap .dpad-btn {
+    font-size: 12px;
+    padding: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    box-shadow: 0 3px 0 rgba(13, 3, 6, 0.8);
+    background: linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
+}
+
+.map-wrap .dpad-btn.dpad-ult {
+    background:
+        linear-gradient(to top, rgba(111, 184, 255, 0.55) var(--charge, 0%), transparent var(--charge, 0%)),
+        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
+}
+
+.map-wrap .dpad-btn.dpad-ult.is-ready {
+    background: rgba(255, 242, 107, 0.45);
+}
+
+.map-wrap .dpad-btn.is-pressed,
+.map-wrap .dpad-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(13, 3, 6, 0.8);
+}
+
+/* Marcador del multijugador: chiquito, arriba a la izquierda del mapa */
+.map-wrap .scoreboard {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    width: auto;
+    max-width: 45%;
+    max-height: 40%;
+    overflow: hidden;
+    padding: 6px 8px;
+    gap: 2px;
+    font-size: 8px;
+    background: rgba(14, 4, 8, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+.map-wrap .scoreboard li {
+    padding: 2px 4px;
+}
+
+#see-map .lan-info {
+    padding: 0;
+    gap: 6px;
+    font-size: 8px;
+}
+
+#see-map .lan-info code {
+    font-size: 8px;
+}
+
+#see-map .lan-info .btn-sm {
+    padding: 5px 8px;
+    font-size: 8px;
+}
+
+/* En pantallas táctiles, un poco más grandes para el dedo */
+@media (pointer: coarse) {
+    .map-wrap .dpad {
+        grid-template-columns: repeat(3, 40px);
+        grid-template-rows: repeat(2, 40px);
+    }
+    .map-wrap .dpad-btn { font-size: 14px; }
+}
+
 @media (max-width: 480px) {
     .app { padding: 16px 10px; }
     .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

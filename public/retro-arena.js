@@ -16,6 +16,12 @@ const ELEMENTS = {
     SHADOW: { icon: '🌑', label: 'Shadow', beats: Combat.BEATS.SHADOW },
 }
 
+// Nombres de las arenas: una por elemento y la neutra, donde arranca toda partida (sin bonificación)
+const ARENAS = {
+    NEUTRAL: { icon: '🏛️', label: 'Neutral' },
+    ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon, label }]) => [k, { icon, label }])),
+}
+
 const CHAMPIONS = {
     Sorceress: { sprite: './assets/champions/sorceress.gif', element: 'FIRE', scale: 1.6 },
     Shaman: { sprite: './assets/champions/shaman.gif', element: 'WATER', scale: 1.15 },
@@ -76,7 +82,7 @@ const state = {
     sentY: null,
     camera: { x: 0, y: 0 },
     frame: 0,
-    mapId: 'FIRE', // arena activa: la del elemento del campeón de nivel más alto
+    mapId: 'NEUTRAL', // arena activa: arranca neutra; después, la del campeón que quedó solo arriba en nivel
     mapTransition: null, // { from, to, at } mientras se dibuja el cambio de arena
 }
 
@@ -108,6 +114,9 @@ function getArenaFrames(mapId = state.mapId) {
 function showScreen(name) {
     Object.entries(screens).forEach(([key, el]) => el.classList.toggle('is-active', key === name))
     window.scrollTo({ top: 0 })
+    // en la partida la pantalla queda fija (sin scroll); en los menús vuelve el scroll
+    document.documentElement.classList.toggle('in-game', name === 'map')
+    document.body.classList.toggle('in-game', name === 'map')
     menuBackground.refresh() // durante la partida el fondo se queda quieto
 }
 
@@ -372,7 +381,7 @@ function onSelectChampion() {
 
 // ================= 2A. UN JUGADOR (CPU) =================
 function startSinglePlayer() {
-    setArena('FIRE')
+    setArena('NEUTRAL')
     state.player = new Champion(state.championName, { id: 'you', label: 'You' })
     state.enemies = spawnCpuEnemies()
     state.projectiles = []
@@ -514,7 +523,8 @@ function changeMap(mapId, now, champs) {
         c.x = spot.x
         c.y = spot.y
     }
-    const { icon, label } = ELEMENTS[mapId]
+    const { icon, label } = ARENAS[mapId]
+    if (mapId === 'NEUTRAL') return showMapMessage(`${icon} Neutral arena: no bonus for anyone.`, 4000)
     const mine = state.player?.element === mapId ? ' Your champion is boosted!' : ''
     showMapMessage(`${icon} ${label} arena! ${label} champions: +10% damage, faster ultimate.${mine}`, 4000)
 }
@@ -596,7 +606,7 @@ function handleServerMessage(msg) {
             state.myId = msg.id
             dom.championButton.disabled = false
             dom.selectError.textContent = ''
-            setArena(Terrain.MAPS[msg.map] ? msg.map : 'FIRE')
+            setArena(Terrain.MAPS[msg.map] ? msg.map : 'NEUTRAL')
             state.player = new Champion(state.championName, { id: msg.id, x: msg.x, y: msg.y, label: dom.nameInput.value || 'You' })
             state.enemies = []
             state.projectiles = []
@@ -723,10 +733,18 @@ function leaveMultiplayer() {
 function resizeCanvas() {
     // la escala del mundo sale del alto disponible, así los campeones mantienen su tamaño;
     // el ancho usa toda la ventana para ver más arena a los costados
-    const base = Math.max(240, Math.floor(Math.min(window.innerWidth - 40, (window.innerHeight * 0.74) / Terrain.MAP_H, 980)))
+    // alto disponible: lo que queda debajo de la barra de arriba y encima de la ayuda, sin scroll
+    const wrap = dom.canvas.parentElement
+    let free = window.innerHeight * 0.74
+    if (wrap && wrap.getBoundingClientRect) {
+        let below = 0
+        for (let el = wrap.nextElementSibling; el; el = el.nextElementSibling) if (!el.hidden) below += el.offsetHeight + 6
+        free = window.innerHeight - wrap.getBoundingClientRect().top - below - 12 - 6 // 6: bordes del mapa
+    }
+    const base = Math.max(160, Math.floor(Math.min(window.innerWidth - 24, free / Terrain.MAP_H, 980)))
     state.worldBase = base
     dom.canvas.height = Math.round(base * Terrain.MAP_H)
-    dom.canvas.width = Math.max(240, Math.floor(Math.min(window.innerWidth - 40, base * ZOOM, 1600)))
+    dom.canvas.width = Math.max(240, Math.floor(Math.min(window.innerWidth - 22, base * ZOOM, 1600)))
 }
 
 // Un aviso (eliminación, subida de nivel) se muestra unos segundos y luego vuelve el estado normal
@@ -736,7 +754,7 @@ function showMapMessage(text, ms = 3000) {
 }
 
 function arenaStatus() {
-    const { icon, label } = ELEMENTS[state.mapId]
+    const { icon, label } = ARENAS[state.mapId]
     return `Arena: ${icon} ${label}${hasArenaBonus(state.player) ? ' (+10% damage for you)' : ''}`
 }
 
@@ -1080,7 +1098,7 @@ function setPlayerLevel(level, reason) {
 // se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" pasa a un fundido lento.
 const menuBackground = (() => {
     const canvas = $('bg-arena')
-    const order = ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']
+    const order = ['NEUTRAL', 'FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']
     const SHOW_MS = 6000
     const SWITCH_MS = 1200
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')
