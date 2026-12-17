@@ -1159,3 +1159,9 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /state\.mapIntro = \{ at: now \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
   assert.match(CLIENT, /drawMapIntro\(\)/);
 });
+
+test('versión del juego en el menú y en la partida', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.match(CLIENT, /const GAME_VERSION = '0\.17'/);
+  assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
+});

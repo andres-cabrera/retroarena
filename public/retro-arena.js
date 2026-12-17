@@ -62,6 +62,9 @@ const KNIGHT = { name: 'Knight', element: 'HOLY' }
 const ELEMENT_IDS = Object.keys(ELEMENTS)
 const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las arenas por elemento ya no se juegan)
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
+// Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
+// PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
+const GAME_VERSION = '0.17'
 const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // Cartel al entrar a un mapa: el nombre en grande y, abajo, qué mapa es. Aparece, queda unos segundos y se va.
 // Para un mapa nuevo alcanza con sumarlo acá (el nombre sale de ARENAS).
@@ -5511,6 +5514,7 @@ function init() {
     fpsMeter.init()
     fullscreen.init()
     touchStick.init()
+    document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = `v${GAME_VERSION} alpha` })
     nickDialog.init()
     registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)

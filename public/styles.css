@@ -1755,3 +1755,16 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 }
 @keyframes afk-blink { 50% { opacity: .65; } }
 @media (prefers-reduced-motion: reduce) { .afk-badge { animation: none; } }
+
+/* versión del juego: chiquita y tenue en el menú, casi transparente en la partida (no se toca, no tapa nada) */
+.game-version {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    letter-spacing: .5px;
+    color: rgba(255, 240, 210, .45);
+    pointer-events: none;
+    user-select: none;
+    z-index: 2;
+}
+.game-version--menu { position: fixed; right: 10px; bottom: 8px; }
+.game-version--map { position: absolute; left: 8px; bottom: 6px; color: rgba(255, 255, 255, .22); font-size: 7px; }

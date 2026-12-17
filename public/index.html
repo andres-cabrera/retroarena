@@ -17,13 +17,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797800000" />
-    <script src="./i18n.js?v=1797800000" defer></script>
-    <script src="./terrain.js?v=1797800000" defer></script>
-    <script src="./arena-art.js?v=1797800000" defer></script>
-    <script src="./audio.js?v=1797800000" defer></script>
-    <script src="./combat.js?v=1797800000" defer></script>
-    <script src="./retro-arena.js?v=1797800000" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797810000" />
+    <script src="./i18n.js?v=1797810000" defer></script>
+    <script src="./terrain.js?v=1797810000" defer></script>
+    <script src="./arena-art.js?v=1797810000" defer></script>
+    <script src="./audio.js?v=1797810000" defer></script>
+    <script src="./combat.js?v=1797810000" defer></script>
+    <script src="./retro-arena.js?v=1797810000" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -63,6 +63,8 @@
     <main class="app">
         <!-- 0. Modo de juego -->
         <section id="select-mode" class="screen is-active menu-screen" aria-labelledby="title-mode">
+            <!-- versión del juego, chiquita y tenue abajo a la derecha (ver GAME_VERSION) -->
+            <span class="game-version game-version--menu" data-version>v0.17 alpha</span>
             <h1 id="title-mode" class="game-title">RETRO<span>ARENA</span></h1>
             <!-- el caballero en su evolución completa: armadura dorada y alas -->
             <canvas id="hero-knight" class="hero-knight" aria-label="El caballero en su evolución completa" data-i18n-aria="hero.aria"></canvas>
@@ -79,7 +81,7 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1797800000"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1797810000"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al caballero jugar solo con sus stats al máximo</span>
                 </button>
@@ -275,6 +277,8 @@
                 <!-- joystick táctil: aparece donde apoyás el dedo (ver touchStick en retro-arena.js) -->
                 <!-- cartel del modo AFK, arriba del mapa mientras el caballero juega solo -->
                 <div id="afk-badge" class="afk-badge" role="status" hidden>AFK</div>
+                <!-- versión del juego, casi transparente en la esquina de abajo a la izquierda (ver GAME_VERSION) -->
+                <span class="game-version game-version--map" data-version aria-hidden="true">v0.17 alpha</span>
                 <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><div class="stick-knob"></div></div>
                 <!-- controles sobre el mapa, abajo a la derecha: en la PC chiquitos con flechas; en el celular solo
                      los botones grandes de ultimate y rodada (para moverte, el joystick) -->
