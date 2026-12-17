@@ -17,7 +17,7 @@
     const TEXT = {
         'meta.description': { es: 'Retro Arena: juego de combate en tiempo real contra la horda', en: 'Retro Arena - Real-time elemental battle game' },
         'sound.aria': { es: 'Sonido sí o no (M)', en: 'Sound on or off (M)' },
-        'hero.aria': { es: 'El caballero en su evolución completa', en: 'The knight, fully evolved' },
+        'hero.aria': { es: 'El paladín en su evolución completa', en: 'The paladin, fully evolved' },
         'mode.single.name': { es: 'Nueva partida', en: 'New Game' },
         'mode.single.desc': { es: 'Sobreviví 15 minutos a la horda y vencé al jefe', en: 'Survive the horde 15 minutes and beat the boss' },
         'mode.ng.name': { es: 'Nueva partida+', en: 'New Game+' },
@@ -49,7 +49,7 @@
         'level.soon': { es: '🔒 Próximamente', en: '🔒 Coming soon' },
         'level.back': { es: '← Volver', en: '← Back' },
         'mode.demo.name': { es: 'Demo automática', en: 'Auto demo' },
-        'mode.demo.desc': { es: 'Mirá al caballero jugar solo con sus stats al máximo', en: 'Watch the knight play by itself with maxed-out stats' },
+        'mode.demo.desc': { es: 'Mirá al paladín jugar solo con su build máxima', en: 'Watch the paladin play solo with a maxed-out build' },
         'mode.afk.name': { es: 'Modo AFK', en: 'AFK mode' },
         'mode.afk.desc': { es: 'Tu caballero juega solo, torpe · master level al 33%', en: 'Your knight plays alone, clumsily · Master level at 33%' },
         'mode.demoplay.name': { es: 'Demo jugable', en: 'Playable demo' },

@@ -1093,7 +1093,7 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
   assert.match(html, /<img class="pix-icon" alt="" src="\.\/assets\/icons\/demo\.svg\?v=\d+">/);
   assert.ok(!html.includes('🤖'));
   assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16"/);
-  assert.equal(I18n.t('mode.demo.desc'), 'Mirá al caballero jugar solo con sus stats al máximo');
+  assert.equal(I18n.t('mode.demo.desc'), 'Mirá al paladín jugar solo con su build máxima');
   // la cámara del fondo pasea, pero con "reducir movimiento" queda quieta
   assert.match(CLIENT, /const drift = still \? null : driftAt\(now\)/);
   // cambiar de armadura en el Inventario cambia solo el caballero: no recarga la página
