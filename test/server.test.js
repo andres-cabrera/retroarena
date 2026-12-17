@@ -210,6 +210,14 @@ test('ultimate: 12 big balls in every direction, 1.5x damage, then 15 s to recha
   for (let i = 0; i < 40 && list.length; i++) ({ projectiles: list } = Combat.step(list, [me, target], 0.05, 0, Terrain.MAP_H));
   assert.equal(target.hp, 100 - 18, 'neutral ultimate ball: 12 x 1.5');
 
+  // Andres: el rayo de luz del caballero atraviesa: sigue de largo y le pega una vez a cada uno a su paso
+  const t1 = champ('t1', 'FIRE', 0.6, 0.3), t2 = champ('t2', 'FIRE', 0.7, 0.3);
+  const bolt = Combat.fire(me, 0, 2); bolt.pierce = true;
+  let plist = [bolt], phits = [];
+  for (let i = 0; i < 60 && plist.length; i++) { const r = Combat.step(plist, [me, t1, t2], 0.05, 0, Terrain.MAP_H); plist = r.projectiles; phits.push(...r.hits); }
+  assert.deepEqual(phits.map((h) => h.target.id).sort(), ['t1', 't2'], 'both hit, once each');
+  assert.equal(plist.length, 0, 'it ends at its range, not at the first enemy');
+
   // la CPU lo usa solo con un rival cerca
   const cpu = champ('cpu', 'WATER', 0.5, 0.3, { nextUltimateAt: 0 });
   assert.equal(Combat.cpuWantsUltimate(cpu, [cpu, champ('far', 'FIRE', 0.9, 0.3)], 0), false);

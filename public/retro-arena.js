@@ -4272,6 +4272,8 @@ const shotElementOf = (c) => c.element
 const armed = (c) => c
 /** Multiplicador de daño del caballero: para la espada, la pieza Espada. */
 const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1) * invDmgK(c) // × el bono del Inventario
+/** Rayo de luz que atraviesa (Andres): cada enemigo a su paso recibe power del golpe de antes, una vez por bola. */
+const BOLT_PIERCE = { power: 0.5 }
 /** Las bolas del rayo de luz pegan lo que sume su pieza. */
 function boosted(c, now, balls, kind = 'bolt') {
     if (c !== state.player) return balls
@@ -4282,6 +4284,9 @@ function boosted(c, now, balls, kind = 'bolt') {
         // (nivel 5, y siempre en la Demo automática) se ven con puntas, anillo y chispas
         const lv = gearLv(c, 'bolt')
         for (const b of balls) {
+            // Andres: el rayo de luz sigue de largo y le pega a todos a su paso, con menos daño por enemigo
+            b.pierce = true
+            b.power *= BOLT_PIERCE.power
             b.radius = Combat.PROJECTILE_RADIUS * (1 + LIGHT_ORB.perLv * lv)
             if (state.demo || lv >= GEAR_MAX) b.fancy = true
         }
