@@ -115,14 +115,14 @@ test('the arena follows the highest level champion; a tie keeps the current aren
   assert.equal(Combat.pickMap([], 'LIGHTNING'), 'LIGHTNING', 'nobody: stays');
 });
 
-test('arena bonus: +10% damage (shots and ultimate) and the ultimate charges 10% faster', () => {
+test('arena bonus: +20% damage (shots and ultimate) and the ultimate charges 10% faster', () => {
   const water = { id: 'w', element: 'WATER', level: 1, x: 0.4, y: 0.3, size: 0.05 };
   assert.equal(Combat.fire(water, 0, 1, false, 'FIRE').power || 1, 1, 'no bonus in another arena');
   const shot = Combat.fire(water, 0, 1, false, 'WATER');
-  assert.ok(Math.abs(shot.power - 1.1) < 1e-9);
-  assert.equal(Combat.damage('WATER', 'WATER', 1, shot.power), 13, '12 → 13 (neutral)');
+  assert.ok(Math.abs(shot.power - 1.2) < 1e-9);
+  assert.equal(Combat.damage('WATER', 'WATER', 1, shot.power), 14, '12 → 14 (neutral)');
   const balls = Combat.ultimate({ ...water, nextUltimateAt: 0 }, 1000, 1, 'WATER');
-  assert.ok(balls.every((b) => Math.abs(b.power - Combat.ULTIMATE_POWER * 1.1) < 1e-9));
+  assert.ok(balls.every((b) => Math.abs(b.power - Combat.ULTIMATE_POWER * 1.2) < 1e-9));
   // carga del ultimate: 15 s normales; en su arena, unos 13,6 s
   const timeToCharge = (mapId) => {
     const ch = { ...water, nextUltimateAt: Combat.ULTIMATE_COOLDOWN_MS };
@@ -368,4 +368,34 @@ test('play and demo share the practice rules, with an XP bar and a frame in the 
     assert.match(css, new RegExp(`\\.map-wrap\\[data-arena='${id}'\\]`), `${id} frame colors`);
   }
   assert.match(css, /\.map-wrap \{[^}]*transition:/, 'the frame changes color with a transition');
+});
+
+test('teams: foes of one wave never aim at or hit each other', () => {
+  const a = { id: 'a', team: 'foes', element: 'FIRE', level: 1, x: 0.4, y: 0.3, size: 0.05, hp: 50 };
+  const b = { id: 'b', team: 'foes', element: 'WATER', level: 1, x: 0.45, y: 0.3, size: 0.05, hp: 50 };
+  assert.equal(Combat.aim(a, [a, b], 0), null);
+  let list = [Combat.fire(a, 0, 1)];
+  for (let i = 0; i < 20; i++) ({ projectiles: list } = Combat.step(list, [a, b], 0.05, 0, Terrain.MAP_H));
+  assert.equal(b.hp, 50);
+});
+
+test('play mode: waves of elemental foes, your own element, orbs, and a 3 s warning before the arena changes', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /id="element-button"/, 'touch button to change element');
+  assert.match(CLIENT, /class Foe/);
+  assert.match(CLIENT, /function spawnWave/);
+  assert.match(CLIENT, /function swapElement/);
+  assert.match(CLIENT, /function spawnOrb/);
+  assert.match(CLIENT, /const ARENA_WARN_MS = 3000/);
+  assert.match(CLIENT, /function warnArena/);
+  assert.match(css, /\.map-wrap\.frame-warn/);
+  assert.match(CLIENT, /this\.team = 'foes'/);
+  assert.equal(Combat.MAP_DAMAGE_BONUS, 1.2, 'matching the arena: +20% damage');
+});
+
+test('menu knight shows the max-level look: full wings and an animated aura', () => {
+  const hero = CLIENT.slice(CLIENT.indexOf('const heroKnight'));
+  assert.match(hero, /drawWings\(/);
+  assert.match(hero, /drawEnergyAura\(/);
 });

@@ -29,6 +29,15 @@ const ARENAS = {
 // Un solo personaje: el caballero. No tiene elemento (sus bolas son de luz) y no recibe bonificación de arena.
 const KNIGHT = { name: 'Knight', element: 'HOLY' }
 
+// Modo Play: el caballero tiene su propio elemento (lo cambia con E / 1-5 / el botón, o juntando un orbe).
+// Quien comparte el elemento de la arena (vos o un enemigo) pega Combat.MAP_DAMAGE_BONUS más (+20%).
+const PLAYER_ELEMENTS = Object.keys(ELEMENTS)
+const BONUS_PCT = Math.round((Combat.MAP_DAMAGE_BONUS - 1) * 100)
+const ARENA_WARN_MS = 3000 // el marco titila con el color que viene 3 s antes de que cambie la arena
+const SWAP_MS = 5000 // después de cambiar de elemento con la tecla o el botón, 5 s hasta poder cambiar de nuevo
+const SWAP_PICK_MS = 900 // mientras tocás seguido podés ir pasando de elemento; el bloqueo arranca al soltar
+const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
+
 // Sprites: el caballero del pack "2D HD Character Knight" (Small Scale Interactive, licencia comercial),
 // procesado con scripts/build-champions.py. Una hoja por etapa de armadura: una fila por animación
 // y dirección, 8 cuadros por fila. Direcciones del pack: E, SE, S, SW, W, NW, N, NE.
@@ -61,6 +70,7 @@ const lookWings = (level) => {
     const k = Math.min(1, (level - DEMO.wingsFrom) / (DEMO.maxLevel - DEMO.wingsFrom))
     return 1 + k * (wingSize(Combat.MAX_LEVEL) - 1) // de alas chicas en el 5 a las del nivel 40 en el 10
 }
+const lookWingsMax = () => wingSize(Combat.MAX_LEVEL) // las del nivel máximo (las mismas que en el 10 de la práctica)
 const animMs = (name) => SHEET.anims[name].ms * SHEET.frames
 /** Ángulo de pantalla (radianes, y hacia abajo) → fila de dirección del pack. */
 const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
@@ -80,6 +90,7 @@ const dom = {
     mapTitle: $('title-map'),
     mapStatus: $('map-status'),
     ultimateButton: $('ultimate-button'),
+    elementButton: $('element-button'),
     leaveButton: $('leave-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
@@ -107,6 +118,9 @@ const state = {
     mapId: 'NEUTRAL', // arena activa: arranca neutra; después, la del campeón que quedó solo arriba en nivel
     mapTransition: null, // { from, to, at } mientras se dibuja el cambio de arena
     demo: null, // modo demo: el caballero juega solo (ver DEMO)
+    waves: null, // modo Play: oleadas de enemigos (ver FOE)
+    orbs: [], // orbes de elemento para juntar (modo Play)
+    swap: { lockedUntil: 0, commitAt: 0 }, // cambio de elemento con la tecla o el botón
 }
 
 // ================= UTILIDADES =================
@@ -159,15 +173,15 @@ const auraScale = (level) => (level < 2 ? 0 : 1 + (Math.min(level, Combat.MAX_LE
 
 /**
  * Aura de energía que envuelve al campeón: llamas que suben desde los pies y titilan.
- * Se dibuja con formas al vuelo (no usa imágenes). k = auraScale(nivel).
+ * Se dibuja con formas al vuelo (no usa imágenes). k = auraScale(nivel). g2: en qué canvas (por defecto, el mapa).
  */
-function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
+function drawEnergyAura(cx, feet, d, k, rgb, t, seed, g2 = ctx) {
     const w = d * (0.24 + 0.05 * (k - 1)) // medio ancho: apenas más que el cuerpo en nivel 2
     const h = d * (0.8 + 0.14 * (k - 1)) // alto desde los pies
     const cy = feet - h * 0.42
     const ry = h * 0.5
     const shape = (scale, phase) => {
-        ctx.beginPath()
+        g2.beginPath()
         const n = 48
         for (let i = 0; i <= n; i++) {
             const a = (i / n) * Math.PI * 2
@@ -177,42 +191,42 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
             const tongues = up ** 2 * (0.32 + 0.22 * Math.sin(a * 8 + t * 11 + seed * 2 + phase))
             const x = cx + Math.cos(a) * w * scale * flicker * (1 - 0.25 * up)
             const y = cy + Math.sin(a) * ry * scale * (Math.sin(a) > 0 ? 0.85 : flicker + tongues)
-            if (i) ctx.lineTo(x, y)
-            else ctx.moveTo(x, y)
+            if (i) g2.lineTo(x, y)
+            else g2.moveTo(x, y)
         }
-        ctx.closePath()
+        g2.closePath()
     }
     const top = cy - ry * 1.6
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
+    g2.save()
+    g2.globalCompositeOperation = 'lighter'
     // capa exterior del color del elemento
-    let g = ctx.createLinearGradient(0, feet, 0, top)
+    let g = g2.createLinearGradient(0, feet, 0, top)
     g.addColorStop(0, `rgba(${rgb}, 0.55)`)
     g.addColorStop(0.6, `rgba(${rgb}, 0.3)`)
     g.addColorStop(1, `rgba(${rgb}, 0)`)
-    ctx.fillStyle = g
+    g2.fillStyle = g
     shape(1, 0)
-    ctx.fill()
+    g2.fill()
     // núcleo más claro
-    g = ctx.createLinearGradient(0, feet, 0, top)
+    g = g2.createLinearGradient(0, feet, 0, top)
     g.addColorStop(0, 'rgba(255, 255, 255, 0.35)')
     g.addColorStop(0.5, `rgba(${rgb}, 0.25)`)
     g.addColorStop(1, `rgba(${rgb}, 0)`)
-    ctx.fillStyle = g
+    g2.fillStyle = g
     shape(0.68, 2)
-    ctx.fill()
+    g2.fill()
     // chispas que suben
     const sparks = 2 + Math.round(k)
     for (let i = 0; i < sparks; i++) {
         const life = (t * 0.9 + i / sparks + seed) % 1
         const sx = cx + Math.sin(i * 2.4 + seed + t * 3) * w * 0.8
         const sy = feet - life * h * 1.15
-        ctx.fillStyle = `rgba(${rgb}, ${0.8 * (1 - life)})`
-        ctx.beginPath()
-        ctx.arc(sx, sy, Math.max(1.2, d * 0.018), 0, Math.PI * 2)
-        ctx.fill()
+        g2.fillStyle = `rgba(${rgb}, ${0.8 * (1 - life)})`
+        g2.beginPath()
+        g2.arc(sx, sy, Math.max(1.2, d * 0.018), 0, Math.PI * 2)
+        g2.fill()
     }
-    ctx.restore()
+    g2.restore()
 }
 
 // Las alas se dibujan en pixel art, con el mismo tamaño de píxel que la hoja del caballero
@@ -541,7 +555,8 @@ class Champion {
         const tag = this.el.lastChild
         tag.hidden = this.dead
         const [label, bar, ult] = tag.children
-        const text = `${this.label} · Lv${this.level}${hasArenaBonus(this) ? ' · +10%' : ''}`
+        const mine = state.waves && ELEMENTS[this.element] ? ` · ${ELEMENTS[this.element].icon}` : ''
+        const text = `${this.label} · Lv${this.level}${mine}${hasArenaBonus(this) ? ` · +${BONUS_PCT}%` : ''}`
         if (label.textContent !== text) label.textContent = text
         label.style.color = color
         tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
@@ -572,16 +587,22 @@ class Champion {
 function startGame(mode = 'single') {
     setArena('NEUTRAL')
     const demo = mode === 'demo'
-    // Play y Demo usan las mismas reglas: muñecos de práctica, arena que rota y un nivel cada 2 eliminaciones hasta el 10
-    state.practice = { arenaAt: null, maxedAt: null }
+    // Play y Demo comparten la progresión hasta el nivel 10 y la arena que rota (con aviso 3 s antes).
+    // Demo: muñecos de práctica. Play: oleadas de enemigos con elemento y tu propio elemento.
+    state.practice = { arenaAt: null, maxedAt: null, next: null }
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : Math.min(testLevel(), DEMO.maxLevel) })
     state.enemies = []
     state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
-    for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
+    state.player.team = 'hero'
+    if (demo) for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
     state.projectiles = []
     state.kills = 0
     state.xp = 0
+    state.orbs = []
+    state.swap = { lockedUntil: 0, commitAt: 0 }
     const now = performance.now()
+    state.waves = demo ? null : { n: 0, nextAt: now + 1500, orbAt: now + 3000 }
+    if (!demo) state.player.element = randomOf(PLAYER_ELEMENTS)
     for (const c of [state.player, ...state.enemies]) {
         c.shieldUntil = now + Combat.SHIELD_MS
         c.nextShotAt = now + Math.random() * Combat.SHOT_EVERY_MS // no disparan todos a la vez
@@ -591,6 +612,10 @@ function startGame(mode = 'single') {
     document.body.classList.toggle('is-demo', demo)
     updateMapStatus()
     enterMap()
+    if (!demo) {
+        const { icon, label } = ELEMENTS[state.player.element]
+        showMapMessage(`You are ${icon} ${label} · E or 🔄 to change`, 4000)
+    }
 }
 
 /** Punto para reaparecer: pisable y lejos de los demás campeones vivos. */
@@ -608,6 +633,7 @@ function updateCombat(now, dt) {
     const all = [state.player, ...state.enemies]
     for (const c of all) {
         if (c.dead) {
+            if (c.foe) continue // los enemigos de una oleada no reaparecen
             if (now >= c.respawnAt) {
                 Object.assign(c, c.dummy ? dummySpot() : respawnSpot(c))
                 c.dead = false
@@ -621,7 +647,7 @@ function updateCombat(now, dt) {
             continue
         }
         if (c.dummy) continue // los muñecos de práctica no disparan
-        Combat.regen(c, dt, now)
+        if (!c.foe) Combat.regen(c, dt, now)
         Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         if (now >= c.nextShotAt) {
@@ -629,7 +655,7 @@ function updateCombat(now, dt) {
             if (angle !== null) {
                 state.projectiles.push(Combat.fire(c, angle, state.nextProjectileId++, false, state.mapId))
                 c.act('attack', now, angle)
-                c.nextShotAt = now + Combat.shotEveryMs(c.level)
+                c.nextShotAt = now + Combat.shotEveryMs(c.level) * (c.foe ? FOE.shotSlow : 1)
             }
         }
     }
@@ -642,6 +668,7 @@ function updateCombat(now, dt) {
         const victim = hit.target
         const killer = all.find((c) => c.id === hit.projectile.owner)
         victim.respawnAt = now + Combat.RESPAWN_MS
+        victim.diedAt = now
         state.projectiles = state.projectiles.filter((pr) => pr.owner !== victim.id)
         if (killer) {
             killer.xp += XP.kill
@@ -656,7 +683,7 @@ function updateCombat(now, dt) {
             } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, `You defeated ${victim.label}!`)
-            } else if (level !== killer.level) {
+            } else if (!killer.foe && level !== killer.level) {
                 Combat.levelUp(killer, level)
             }
         }
@@ -664,6 +691,8 @@ function updateCombat(now, dt) {
             showMapMessage(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`)
         }
     }
+    // los enemigos eliminados se van después de su animación
+    if (state.waves) state.enemies = state.enemies.filter((e) => !e.foe || !e.dead || now - e.diedAt < FOE.puffMs)
     // la arena sigue al campeón de nivel más alto (si hay empate en el nivel más alto, queda la actual)
     if (state.practice) return // la arena va rotando sola (ver practiceRules)
     const next = Combat.pickMap(all, state.mapId)
@@ -848,7 +877,7 @@ function practiceRules(now) {
     const r = state.practice
     const p = state.player
     if (!r || !p) return
-    if (p.level >= DEMO.maxLevel) {
+    if (state.demo && p.level >= DEMO.maxLevel) { // en Play te quedás en el máximo; la demo vuelve a empezar
         r.maxedAt ??= now
         if (now - r.maxedAt > DEMO.holdMaxMs) {
             r.maxedAt = null
@@ -858,14 +887,304 @@ function practiceRules(now) {
         r.maxedAt = null
     }
     r.arenaAt ??= now + DEMO.arenaMs
+    // 3 s antes avisa: el marco titila con el color que viene (Demo: en orden; Play: al azar)
+    if (!r.next && now >= r.arenaAt - ARENA_WARN_MS) {
+        r.next = state.demo
+            ? DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
+            : randomOf(PLAYER_ELEMENTS.filter((e) => e !== state.mapId))
+        warnArena(r.next, now)
+    }
     if (now >= r.arenaAt) {
         r.arenaAt = now + DEMO.arenaMs
-        const next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
+        const next = r.next
+        r.next = null
         changeMap(next, now, [p, ...state.enemies])
     }
-    // en práctica las bolas del caballero toman el elemento de la arena (en la neutra, luz: daño neutro)
-    const el = state.mapId === 'NEUTRAL' ? KNIGHT.element : state.mapId
-    if (p.element !== el) p.element = el
+    // en la demo las bolas del caballero toman el elemento de la arena (en la neutra, luz: daño neutro)
+    if (state.demo) {
+        const el = state.mapId === 'NEUTRAL' ? KNIGHT.element : state.mapId
+        if (p.element !== el) p.element = el
+    }
+}
+
+// ================= OLEADAS (modo Play) =================
+// Llegan oleadas de enemigos con elemento (2/3 del elemento de la oleada, el resto al azar). Te persiguen,
+// se quedan a distancia de tiro y disparan bolas de su elemento. Los del elemento de la arena pegan +20%, igual que vos.
+const FOE = {
+    speed: SPEED * 0.55,
+    keep: [0.1, 0.2], // distancia a la que se quedan para disparar
+    spawn: [0.38, 0.55], // aparecen lejos, fuera de la pantalla
+    hpFactor: 0.3, // vida relativa a un campeón de su nivel
+    shotSlow: 1.7, // disparan más lento que el caballero
+    maxAlive: 8,
+    pauseMs: 2500, // descanso entre oleadas
+    puffMs: 600, // animación al morir
+}
+const ORB = { every: 7000, max: 3, lifeMs: 20000, near: [0.14, 0.32], warnNear: [0.1, 0.2], pick: 0.045 }
+
+const foeLevel = (wave) => Math.min(DEMO.maxLevel, 1 + Math.floor((wave - 1) / 2))
+const rgbShade = (rgb, k) => `rgb(${rgb.split(',').map((v) => Math.round(Math.min(255, Number(v) * k))).join(', ')})`
+
+/** Enemigo de las oleadas: un slime en pixel art del color de su elemento. */
+class Foe {
+    constructor(i, wave, element, spot) {
+        this.id = `foe-${wave}-${i}`
+        this.foe = true
+        this.team = 'foes'
+        this.element = element
+        this.label = `${ELEMENTS[element].label} slime`
+        this.level = foeLevel(wave)
+        this.size = SIZE
+        this.maxHp = Math.round(Combat.maxHp(this.level) * FOE.hpFactor)
+        this.hp = this.maxHp
+        this.dead = false
+        this.diedAt = 0
+        this.respawnAt = Infinity
+        this.shieldUntil = 0
+        this.hitAt = -1e9
+        this.nextShotAt = 0
+        this.nextUltimateAt = Infinity // no tienen ultimate
+        this.x = spot.x
+        this.y = spot.y
+        this.strafe = Math.random() < 0.5 ? 1 : -1
+        this.dodge = 0
+        this.dodgeUntil = 0
+        this.seed = Math.random() * 10
+    }
+
+    act() {}
+
+    /** Se acerca hasta tener a tiro al caballero, da vueltas de costado y rodea lo que no se pisa. */
+    think(now, dt) {
+        const p = state.player
+        if (this.dead || !p) return
+        let vx = 0
+        let vy = 0
+        if (now < this.dodgeUntil) {
+            vx = Math.cos(this.dodge)
+            vy = Math.sin(this.dodge)
+        } else if (!p.dead) {
+            const dx = p.x - this.x
+            const dy = p.y - this.y
+            const dist = Math.hypot(dx, dy) || 1
+            const want = dist > FOE.keep[1] ? 1 : dist < FOE.keep[0] ? -1 : 0
+            vx = (dx / dist) * want + (-dy / dist) * this.strafe * 0.5
+            vy = (dy / dist) * want + (dx / dist) * this.strafe * 0.5
+        }
+        const len = Math.hypot(vx, vy)
+        if (!len) return
+        const sx = (vx / len) * FOE.speed * dt
+        const sy = (vy / len) * FOE.speed * dt
+        const nx = clamp(this.x + sx, 0, 1 - this.size)
+        const ny = clamp(this.y + sy, 0, Terrain.MAP_H - this.size)
+        const next = Terrain.slide(this.x, this.y, nx, ny, this.size)
+        const moved = Math.hypot(next.x - this.x, next.y - this.y)
+        this.x = next.x
+        this.y = next.y
+        if (moved < Math.hypot(sx, sy) * 0.4 && now >= this.dodgeUntil) {
+            this.dodge = Math.atan2(vy, vx) + this.strafe * (Math.PI / 2 + Math.random() * 0.8)
+            this.dodgeUntil = now + 500 + Math.random() * 500
+            this.strafe = -this.strafe
+        }
+    }
+
+    draw(_color, view) {
+        const s = this.size * view.world
+        const px = Math.round(this.x * view.world - view.camX)
+        const py = Math.round(this.y * view.world - view.camY)
+        if (px < -s * 2 || py < -s * 2 || px > dom.canvas.width + s * 2 || py > dom.canvas.height + s * 2) return
+        const u = Math.max(2, Math.round(s / 12)) // tamaño de un "píxel"
+        const cx = px + Math.round(s / 2)
+        const feet = py + Math.round(s * 0.95)
+        const rgb = AURA_COLORS[this.element]
+        if (this.dead) {
+            // se deshace en cuadraditos del color de su elemento
+            const k = clamp((view.time - this.diedAt) / FOE.puffMs, 0, 1)
+            ctx.fillStyle = `rgba(${rgb}, ${1 - k})`
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2 + this.seed
+                ctx.fillRect(Math.round(cx + Math.cos(a) * k * 8 * u), Math.round(feet - 5 * u + Math.sin(a) * k * 6 * u), u * 2, u * 2)
+            }
+            return
+        }
+        const shake = view.time - this.hitAt < 160 ? (Math.floor(view.time / 40) % 2 ? u : -u) : 0
+        const hop = Math.floor((view.time / 260 + this.seed) % 2) // rebota un píxel
+        const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(cx + shake + x * u, feet + (y - hop) * u, w * u, h * u) }
+        // anillo que late si la arena es de su elemento (pega +20%)
+        if (hasArenaBonus(this)) {
+            ctx.strokeStyle = `rgba(${rgb}, ${0.5 + 0.4 * Math.sin(view.time / 120)})`
+            ctx.lineWidth = u
+            ctx.beginPath()
+            ctx.ellipse(cx, feet, s * 0.5, s * 0.14, 0, 0, Math.PI * 2)
+            ctx.stroke()
+        }
+        ctx.fillStyle = 'rgba(0,0,0,.35)'
+        ctx.beginPath()
+        ctx.ellipse(cx, feet, s * 0.32, s * 0.08, 0, 0, Math.PI * 2)
+        ctx.fill()
+        const base = `rgb(${rgb})`
+        const dark = rgbShade(rgb, 0.45)
+        const light = rgbShade(rgb, 1.35)
+        box(-6, -2, 12, 2, dark) // base del cuerpo
+        box(-6, -6, 12, 4, base)
+        box(-5, -8, 10, 2, base)
+        box(-3, -9, 6, 1, base)
+        box(-7, -5, 1, 4, dark) // contorno de los costados
+        box(6, -5, 1, 4, dark)
+        box(-4, -8, 2, 1, light) // brillo
+        box(-5, -7, 1, 2, light)
+        box(-3, -6, 2, 2, '#12080c') // ojos
+        box(1, -6, 2, 2, '#12080c')
+        box(-3, -6, 1, 1, '#ffffff')
+        box(1, -6, 1, 1, '#ffffff')
+        box(-1, -3, 2, 1, dark) // boca
+        // vida y su elemento arriba
+        const ratio = clamp(this.hp / this.maxHp, 0, 1)
+        box(-5, -12, 10, 1, 'rgba(0,0,0,.6)')
+        ctx.fillStyle = '#e8574a'
+        ctx.fillRect(cx + shake - 5 * u, feet - (12 + hop) * u, Math.round(10 * u * ratio), u)
+        ctx.save()
+        ctx.font = `${Math.max(10, Math.round(u * 4.5))}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'bottom'
+        ctx.fillText(ELEMENTS[this.element].icon, cx + shake, feet - (13 + hop) * u)
+        ctx.restore()
+    }
+}
+
+/** Lugar pisable a la distancia dada del caballero (range: [mín, máx]), lejos de los otros. */
+function spotNear(range, others = []) {
+    const p = state.player
+    for (let i = 0; i < 80; i++) {
+        const a = Math.random() * Math.PI * 2
+        const r = range[0] + Math.random() * (range[1] - range[0])
+        const x = clamp(p.x + Math.cos(a) * r, 0, 1 - SIZE)
+        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.MAP_H - SIZE)
+        if (Math.hypot(x - p.x, y - p.y) < range[0] * 0.7) continue // el borde lo acercó demasiado
+        if (Terrain.canStand(x, y, SIZE) && others.every((o) => Math.hypot(o.x - x, o.y - y) > 0.06)) return { x, y }
+    }
+    return Terrain.randomSpot(SIZE)
+}
+
+function spawnWave(now) {
+    const w = state.waves
+    w.n++
+    const main = randomOf(PLAYER_ELEMENTS)
+    const count = Math.min(FOE.maxAlive, 1 + w.n)
+    const mains = Math.ceil((count * 2) / 3)
+    for (let i = 0; i < count; i++) {
+        const f = new Foe(i, w.n, i < mains ? main : randomOf(PLAYER_ELEMENTS), spotNear(FOE.spawn, state.enemies))
+        f.nextShotAt = now + 1500 + Math.random() * Combat.SHOT_EVERY_MS
+        state.enemies.push(f)
+    }
+    w.nextAt = null
+    const { icon, label } = ELEMENTS[main]
+    showMapMessage(`Wave ${w.n} · ${icon} ${label} slimes incoming!`, 3500)
+}
+
+/** Oleadas, orbes y el bloqueo del cambio de elemento (solo en Play). */
+function waveRules(now, dt) {
+    const w = state.waves
+    if (!w) return
+    for (const e of state.enemies) if (e.foe) e.think(now, dt)
+    if (w.nextAt === null && !state.enemies.some((e) => e.foe && !e.dead)) w.nextAt = now + FOE.pauseMs
+    if (w.nextAt !== null && now >= w.nextAt) spawnWave(now)
+    // el cambio con la tecla o el botón se bloquea un rato después de elegir
+    const sw = state.swap
+    if (sw.commitAt && now >= sw.commitAt) {
+        sw.lockedUntil = now + SWAP_MS
+        sw.commitAt = 0
+    }
+    // orbes: aparecen cada tanto cerca y se juntan pasando por encima (cambian tu elemento al instante)
+    state.orbs = state.orbs.filter((o) => now - o.at < ORB.lifeMs)
+    if (now >= w.orbAt) {
+        w.orbAt = now + ORB.every
+        if (state.orbs.length < ORB.max) spawnOrb(randomOf(PLAYER_ELEMENTS), now)
+    }
+    const p = state.player
+    if (!p || p.dead) return
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const got = state.orbs.find((o) => Math.hypot(o.x - cx, o.y - cy) < ORB.pick)
+    if (got) {
+        state.orbs = state.orbs.filter((o) => o !== got)
+        setPlayerElement(got.element)
+    }
+}
+
+function spawnOrb(element, now, range = ORB.near) {
+    const spot = spotNear(range, state.orbs.map((o) => ({ x: o.x - SIZE / 2, y: o.y - SIZE / 2 })))
+    state.orbs.push({ element, x: spot.x + SIZE / 2, y: spot.y + SIZE / 2, at: now, seed: Math.random() * 10 })
+}
+
+function setPlayerElement(element) {
+    const p = state.player
+    if (!p || !ELEMENTS[element]) return
+    p.element = element
+    const { icon, label } = ELEMENTS[element]
+    const boosted = element === state.mapId ? ` · +${BONUS_PCT}% in this arena!` : ''
+    showMapMessage(`You are ${icon} ${label}${boosted}`, 2500)
+}
+
+/** Tecla E / botón 🔄: el próximo elemento (o uno directo con 1-5). Tocando seguido vas pasando; al soltar se bloquea 5 s. */
+function swapElement(direct) {
+    const p = state.player
+    if (!state.waves || !p || p.dead) return
+    const now = performance.now()
+    if (now < state.swap.lockedUntil) return
+    const next = direct || PLAYER_ELEMENTS[(PLAYER_ELEMENTS.indexOf(p.element) + 1) % PLAYER_ELEMENTS.length]
+    if (next === p.element) return
+    setPlayerElement(next)
+    state.swap.commitAt = now + SWAP_PICK_MS
+}
+
+// Botón 🔄 del celular: muestra tu elemento y se va cargando mientras está bloqueado
+function updateElementButton(now) {
+    const btn = dom.elementButton
+    const p = state.player
+    if (!btn || !p) return
+    const info = ELEMENTS[p.element]
+    const icon = info ? info.icon : '🔄'
+    if (btn.textContent !== icon) btn.textContent = icon
+    const left = state.swap.lockedUntil - now
+    const pct = left > 0 ? `${Math.round((1 - left / SWAP_MS) * 100)}%` : '100%'
+    if (btn.style.getPropertyValue('--charge') !== pct) btn.style.setProperty('--charge', pct)
+    btn.classList.toggle('is-locked', left > 0)
+    if (info) btn.style.setProperty('--el-rgb', AURA_COLORS[p.element])
+}
+
+/** Orbes en pixel art: una gema que flota y brilla; titila cuando está por desaparecer. */
+function drawOrbs(view) {
+    const u = Math.max(2, Math.round((SIZE * view.world) / 12))
+    for (const o of state.orbs) {
+        const x = Math.round(o.x * view.world - view.camX)
+        const y = Math.round(o.y * view.world - view.camY)
+        if (x < -40 || y < -40 || x > dom.canvas.width + 40 || y > dom.canvas.height + 40) continue
+        const left = ORB.lifeMs - (view.time - o.at)
+        if (left < 3000 && Math.floor(view.time / 150) % 2) continue
+        const rgb = AURA_COLORS[o.element]
+        const bob = Math.round(Math.sin(view.time / 260 + o.seed) * 1.5) * u
+        const glow = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, u * 7)
+        glow.addColorStop(0, `rgba(${rgb}, 0.55)`)
+        glow.addColorStop(1, `rgba(${rgb}, 0)`)
+        ctx.fillStyle = glow
+        ctx.fillRect(x - u * 7, y + bob - u * 7, u * 14, u * 14)
+        ctx.fillStyle = 'rgba(0,0,0,.35)'
+        ctx.fillRect(x - u * 2, y + u * 4, u * 4, u)
+        const px = (dx, dy, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + dx * u, y + bob + dy * u, w * u, h * u) }
+        px(-1, -4, 2, 1, rgbShade(rgb, 1.4)) // rombo, de arriba a abajo
+        px(-2, -3, 4, 1, `rgb(${rgb})`)
+        px(-3, -2, 6, 2, `rgb(${rgb})`)
+        px(-2, 0, 4, 1, rgbShade(rgb, 0.7))
+        px(-1, 1, 2, 1, rgbShade(rgb, 0.5))
+        px(-2, -2, 1, 1, '#ffffff') // brillo
+        ctx.save()
+        ctx.font = `${Math.max(9, u * 4)}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'bottom'
+        ctx.fillText(ELEMENTS[o.element].icon, x, y + bob - u * 5)
+        ctx.restore()
+    }
 }
 
 /** Pone una arena sin animación (al empezar una partida). */
@@ -880,10 +1199,25 @@ function paintFrame(flash) {
     const wrap = document.querySelector('.map-wrap')
     if (!wrap) return
     wrap.dataset.arena = state.mapId
+    wrap.classList.remove('frame-warn')
+    delete wrap.dataset.next
     if (!flash) return
     wrap.classList.remove('frame-flash')
     void wrap.offsetWidth // reinicia la animación
     wrap.classList.add('frame-flash')
+}
+
+/** Aviso de cambio de arena: el marco titila con el color que viene y, en Play, aparece un orbe de ese elemento cerca. */
+function warnArena(next, now) {
+    const wrap = document.querySelector('.map-wrap')
+    if (wrap) {
+        wrap.dataset.next = next
+        wrap.classList.remove('frame-flash')
+        wrap.classList.add('frame-warn')
+    }
+    const { icon, label } = ARENAS[next]
+    showMapMessage(`⚠️ ${icon} ${label} arena in ${ARENA_WARN_MS / 1000} s`, ARENA_WARN_MS)
+    if (state.waves && ELEMENTS[next]) spawnOrb(next, now, ORB.warnNear)
 }
 
 /**
@@ -903,10 +1237,14 @@ function changeMap(mapId, now, champs) {
         c.y = spot.y
     }
     const { icon, label } = ARENAS[mapId]
-    if (state.practice) return showMapMessage(`${icon} ${label} arena`, 3000)
+    if (state.demo) return showMapMessage(`${icon} ${label} arena`, 3000)
+    if (state.practice) {
+        const you = state.player?.element === mapId ? ' You are boosted!' : ''
+        return showMapMessage(`${icon} ${label} arena: ${label} fighters +${BONUS_PCT}% damage.${you}`, 3000)
+    }
     if (mapId === 'NEUTRAL') return showMapMessage(`${icon} Neutral arena: no bonus for anyone.`, 4000)
     const mine = state.player?.element === mapId ? ' Your champion is boosted!' : ''
-    showMapMessage(`${icon} ${label} arena! ${label} champions: +10% damage, faster ultimate.${mine}`, 4000)
+    showMapMessage(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, 4000)
 }
 
 const hasArenaBonus = (c) => Boolean(c) && Combat.hasMapBonus(c, state.mapId)
@@ -953,7 +1291,8 @@ function showMapMessage(text, ms = 3000) {
 
 function arenaStatus() {
     const { icon, label } = ARENAS[state.mapId]
-    return `Arena: ${icon} ${label}${hasArenaBonus(state.player) ? ' (+10% damage for you)' : ''}`
+    // solo el elemento y, entre paréntesis, su efecto: +20% de daño para quien es de ese elemento
+    return ELEMENTS[state.mapId] ? `${icon} ${label} (+${BONUS_PCT}% damage for ${label})` : `${icon} ${label} (no bonus)`
 }
 
 function updateMapStatus() {
@@ -961,7 +1300,7 @@ function updateMapStatus() {
     if (state.message && performance.now() < state.message.until) {
         text = state.message.text
     } else {
-        text = `${state.demo ? 'Demo · ' : ''}Level ${state.player?.level || 1} · ${arenaStatus()}`
+        text = arenaStatus()
     }
     if (dom.mapStatus.textContent !== text) dom.mapStatus.textContent = text
 }
@@ -1008,11 +1347,13 @@ function gameLoop(now) {
         if (state.demo && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
     }
 
+    waveRules(now, dt)
     updateCombat(now, dt)
 
     draw()
     updateMapStatus()
     updateUltimateButton(now)
+    updateElementButton(now)
     updateXpBar()
     state.rafId = requestAnimationFrame(gameLoop)
 }
@@ -1051,7 +1392,7 @@ function updateUltimateButton(now) {
  * el golpe y sube derecho mientras se apaga. mult: 1.5 ventaja, 0.5 desventaja, 1 neutro.
  */
 function addDamageNumber(target, damage, mult) {
-    if (target instanceof Champion || target instanceof Dummy) target.hitAt = performance.now() // se sacude al recibir el golpe
+    if ('hitAt' in target) target.hitAt = performance.now() // se sacude al recibir el golpe
     const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
     state.floaters.push({
         x: target.x + target.size / 2 + (Math.random() - 0.5) * 0.025, // un poco corrido para que no se encimen
@@ -1261,6 +1602,7 @@ function draw() {
     drawArena(view)
     drawArenaEdge(view)
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
+    drawOrbs(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)
     drawProjectiles(view)
@@ -1291,6 +1633,12 @@ function setupControls() {
             if (!e.repeat) useUltimate()
             return
         }
+        // E: el próximo elemento; 1-5: uno directo (solo en Play)
+        if (state.waves && inArena() && !e.repeat) {
+            if (e.key === 'e' || e.key === 'E') return swapElement()
+            const n = Number(e.key)
+            if (n >= 1 && n <= PLAYER_ELEMENTS.length) return swapElement(PLAYER_ELEMENTS[n - 1])
+        }
         const dir = KEY_DIRS[e.key]
         if (!dir || !state.rafId) return
         e.preventDefault()
@@ -1308,6 +1656,13 @@ function setupControls() {
         useUltimate()
     })
     dom.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault())
+    if (dom.elementButton) {
+        dom.elementButton.addEventListener('pointerdown', (e) => {
+            e.preventDefault()
+            swapElement()
+        })
+        dom.elementButton.addEventListener('contextmenu', (e) => e.preventDefault())
+    }
 
     document.querySelectorAll('.dpad-btn[data-dir]').forEach((btn) => {
         const dir = btn.dataset.dir
@@ -1480,7 +1835,9 @@ const heroKnight = (() => {
         const h = d * 1.35 // alto del cuadro del sprite
         const cx = W / 2
         const feet = H * 0.96
-        drawWings(c, cx, feet - h * 0.43, d, wingSize(Combat.MAX_LEVEL), now / 1000)
+        // igual que el caballero en su nivel máximo en combate: alas completas y aura de luz animada
+        drawWings(c, cx, feet - h * 0.43, d, lookWingsMax(), now / 1000)
+        drawEnergyAura(cx, feet, d, auraScale(DEMO.maxLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c)
         if (img.complete && img.naturalWidth) {
             const n = Math.floor(now / SHEET.anims.idle.ms) % SHEET.frames
             const w = h * (SHEET.frameW / SHEET.frameH)

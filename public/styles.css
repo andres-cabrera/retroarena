@@ -243,6 +243,30 @@ button:focus-visible {
     opacity: 0.9;
 }
 
+/* aviso: 3 s antes de cambiar de arena, el marco titila con el color que viene */
+.map-wrap[data-next='NEUTRAL'] { --next: #c9a45a; --next-lo: #5a3b1c; --next-glow: 236, 226, 200; }
+.map-wrap[data-next='FIRE'] { --next: #ff7a28; --next-lo: #7a1a0c; --next-glow: 255, 120, 40; }
+.map-wrap[data-next='WATER'] { --next: #4aa8ff; --next-lo: #123a78; --next-glow: 90, 180, 255; }
+.map-wrap[data-next='NATURE'] { --next: #5fc94a; --next-lo: #1d5a1e; --next-glow: 110, 220, 90; }
+.map-wrap[data-next='LIGHTNING'] { --next: #ffd93a; --next-lo: #6b5410; --next-glow: 255, 228, 80; }
+.map-wrap[data-next='SHADOW'] { --next: #9b5cff; --next-lo: #2e1056; --next-glow: 178, 107, 255; }
+
+.map-wrap.frame-warn {
+    animation: frame-warn 0.5s steps(1) infinite;
+}
+
+@keyframes frame-warn {
+    50% {
+        border-color: var(--next);
+        box-shadow:
+            0 0 0 2px #000,
+            0 0 0 5px var(--next-lo),
+            0 0 0 7px #000,
+            0 0 40px 6px rgba(var(--next-glow), 0.6),
+            var(--shadow);
+    }
+}
+
 /* destello corto cuando cambia la arena */
 .map-wrap.frame-flash {
     animation: frame-flash 0.9s steps(6);
@@ -845,6 +869,27 @@ body.in-game #see-map {
 
 .map-wrap .dpad-btn.dpad-ult.is-ready {
     background: rgba(255, 242, 107, 0.45);
+}
+
+.dpad-btn.dpad-elem {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+/* botón de elemento: muestra el tuyo; mientras está bloqueado se va llenando de abajo hacia arriba */
+.map-wrap .dpad-btn.dpad-elem {
+    border-color: rgba(var(--el-rgb, 255, 255, 255), 0.8);
+    background:
+        linear-gradient(to top, rgba(var(--el-rgb, 255, 255, 255), 0.45) var(--charge, 100%), transparent var(--charge, 100%)),
+        linear-gradient(180deg, rgba(59, 29, 36, 0.75), rgba(34, 9, 15, 0.75));
+}
+
+.map-wrap .dpad-btn.dpad-elem.is-locked {
+    filter: grayscale(0.6);
+}
+
+body.is-demo .dpad-elem {
+    visibility: hidden;
 }
 
 .map-wrap .dpad-btn.is-pressed,

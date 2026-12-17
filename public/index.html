@@ -9,11 +9,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797473598" />
-    <script src="./terrain.js?v=1797473598" defer></script>
-    <script src="./arena-art.js?v=1797473598" defer></script>
-    <script src="./combat.js?v=1797473598" defer></script>
-    <script src="./retro-arena.js?v=1797473598" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797474775" />
+    <script src="./terrain.js?v=1797474775" defer></script>
+    <script src="./arena-art.js?v=1797474775" defer></script>
+    <script src="./combat.js?v=1797474775" defer></script>
+    <script src="./retro-arena.js?v=1797474775" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -30,7 +30,7 @@
                 <button class="mode-card" data-mode="single" type="button">
                     <span class="mode-icon" aria-hidden="true">⚔️</span>
                     <span class="mode-name">Play</span>
-                    <span class="mode-desc">Fight practice dummies with your knight</span>
+                    <span class="mode-desc">Survive waves of elemental slimes</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
                     <span class="mode-icon" aria-hidden="true">🤖</span>
@@ -63,6 +63,7 @@
                     <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
                     <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                     <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
+                    <button id="element-button" class="dpad-btn dpad-elem" type="button" aria-label="Change element (E)">🔄</button>
                     <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
                 </div>
             </div>
@@ -71,7 +72,7 @@
                 <div id="xp-fill" class="xp-fill"></div>
                 <span id="xp-text" class="xp-text"></span>
             </div>
-            <p class="hint">Arrows / WASD or the buttons on the map to move · <kbd>Space</kbd> or ⚡ for your ultimate when its bar is full</p>
+            <p class="hint">Arrows / WASD to move · <kbd>Space</kbd> or ⚡ ultimate · <kbd>E</kbd>, <kbd>1</kbd>-<kbd>5</kbd> or 🔄 change element, or grab an orb · match the arena for +20% damage</p>
         </section>
 
     </main>
