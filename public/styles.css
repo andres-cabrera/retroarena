@@ -1107,13 +1107,58 @@ body.is-demo.is-demo-play .dpad-roll { visibility: visible; } /* en la demo juga
     box-shadow: 0 1px 0 rgba(13, 3, 6, 0.8);
 }
 
-/* En pantallas táctiles, un poco más grandes para el dedo */
-@media (pointer: coarse) {
-    .map-wrap .dpad {
-        grid-template-columns: repeat(4, 40px);
-        grid-template-rows: repeat(2, 40px);
-    }
-    .map-wrap .dpad-btn { font-size: 14px; }
+/* En el celular (body.is-touch): te movés con el joystick, así que las flechas se esconden y quedan
+   dos botones redondos y grandes abajo a la derecha: 🌀 rodada (el más usado, más grande) y ⚡ ultimate,
+   que siguen mostrando su recarga. El mapa no se desplaza ni hace zoom al arrastrar. */
+body.is-touch .map-wrap {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+body.is-touch .map-wrap .dpad {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    grid-template-columns: 58px 72px;
+    grid-template-rows: 58px 72px;
+    gap: 6px;
+    opacity: 0.8;
+}
+body.is-touch .map-wrap .dpad-btn[data-dir] { display: none; }
+body.is-touch .map-wrap .dpad-btn {
+    font-size: 24px;
+    border-radius: 50%;
+    border-width: 2px;
+}
+body.is-touch .map-wrap .dpad-btn.dpad-ult { grid-column: 1; grid-row: 1; }
+body.is-touch .map-wrap .dpad-btn.dpad-roll { grid-column: 2; grid-row: 2; font-size: 30px; }
+
+/* joystick táctil: la base aparece donde apoyás el dedo y la perilla dorada lo sigue */
+.touch-stick {
+    position: absolute;
+    z-index: 3;
+    width: 112px;
+    height: 112px;
+    margin: -56px 0 0 -56px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.3));
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+.touch-stick[hidden] { display: none; }
+.stick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 50px;
+    height: 50px;
+    margin: -25px 0 0 -25px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff1c4, #ffc44d 55%, #8a5a12);
+    border: 2px solid rgba(13, 3, 6, 0.6);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+    opacity: 0.9;
 }
 
 @media (max-width: 480px) {

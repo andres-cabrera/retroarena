@@ -303,6 +303,7 @@ const state = {
     player: null,
     enemies: [], // por ahora la arena es solo tuya; acá van a ir los enemigos del modo roguelite
     pressed: new Set(),
+    stick: null, // joystick táctil: { x, y, push } mientras apoyás el dedo en el mapa
     rafId: null,
     lastFrame: 0,
     projectiles: [], // bolas en vuelo
@@ -489,8 +490,15 @@ const WING_UNIT = 78 / 1.35 // d medido en píxeles del sprite
 const WING_STEPS = 24
 const WING_FPS = 12
 let wingBuiltAt = -1
-// Colores tomados de la referencia: plumas azul noche que van hacia violeta, borde de bronce
-const WING_FILL = [[12, 12, 28], [20, 20, 46], [30, 28, 66], [42, 38, 90], [56, 48, 112]]
+// Colores de las alas según la armadura (se elige en el menú):
+// paladín: plumas azul noche que van hacia violeta, borde de bronce (las de siempre);
+// clásica: plumas carmesí oscuro que van hacia rojo vino, borde y hueso de acero plateado, para combinar con el acero.
+const WING_PALETTES = {
+    paladin: { fill: [[12, 12, 28], [20, 20, 46], [30, 28, 66], [42, 38, 90], [56, 48, 112]], edge: [[226, 150, 72], [176, 104, 46]], outline: [8, 6, 16], gap: [10, 8, 22], boneDark: [14, 10, 22], bone: [[170, 102, 46], [132, 76, 34]] },
+    classic: { fill: [[28, 6, 10], [46, 10, 16], [68, 14, 22], [92, 20, 30], [118, 28, 38]], edge: [[214, 220, 230], [150, 158, 172]], outline: [12, 5, 7], gap: [20, 6, 10], boneDark: [18, 10, 12], bone: [[186, 192, 204], [128, 134, 148]] },
+}
+const WING_COLORS = WING_PALETTES[SKIN] || WING_PALETTES.paladin
+const WING_FILL = WING_COLORS.fill
 const wingCache = new Map()
 
 function wingSprite(size, step) {
@@ -574,7 +582,7 @@ function wingSprite(size, step) {
         const o = (py * w + px) * 4
         data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = a
     }
-    const edge = bright ? [226, 150, 72] : [176, 104, 46]
+    const edge = WING_COLORS.edge[bright ? 0 : 1]
     for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
             const f = label[py * w + px]
@@ -586,8 +594,8 @@ function wingSprite(size, step) {
             })
             // contorno de afuera: rojo donde le da la luz (arriba), casi negro en el resto, como el sprite
             if (n[3] === -1) { put(px, py, edge); continue }
-            if (n.includes(-1)) { put(px, py, [8, 6, 16]); continue }
-            if (n.some((m) => m !== f)) { put(px, py, [10, 8, 22]); continue } // separación entre plumas
+            if (n.includes(-1)) { put(px, py, WING_COLORS.outline); continue }
+            if (n.some((m) => m !== f)) { put(px, py, WING_COLORS.gap); continue } // separación entre plumas
             const { root, tip } = feathers[f]
             const vx = tip[0] - root[0]
             const vy = tip[1] - root[1]
@@ -601,8 +609,8 @@ function wingSprite(size, step) {
         for (let i = 0; i <= steps; i++) fn(Math.floor(x0 + ((x1 - x0) * i) / steps) - ox, Math.floor(y0 + ((y1 - y0) * i) / steps) - oy)
     }
     for (const [a, b, c] of bones) {
-        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => { put(x, y, [14, 10, 22]); put(x + 1, y, [14, 10, 22]); put(x, y + 1, [14, 10, 22]) })
-        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => put(x, y, bright ? [170, 102, 46] : [132, 76, 34]))
+        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => { put(x, y, WING_COLORS.boneDark); put(x + 1, y, WING_COLORS.boneDark); put(x, y + 1, WING_COLORS.boneDark) })
+        for (const [p, q] of [[a, b], [b, c]]) line(p, q, (x, y) => put(x, y, WING_COLORS.bone[bright ? 0 : 1]))
     }
     let canvas = null
     if (typeof document !== 'undefined' && typeof ImageData !== 'undefined') {
@@ -2122,11 +2130,13 @@ class Foe {
 
 // ================= JEFE DEL MAPA 1: PALADÍN TITÁN =================
 // Al final de la partida llega el Paladín Titán: un clon oscuro y gigante de tu propio caballero (la misma hoja de
-// sprites, teñida de negro con los adornos en rojo sangre), con ojos rojos y aura oscura. Te persigue y ataca con
+// sprites de la armadura clásica original, teñida de acero negro), con ojos rojos y aura oscura. Te persigue y ataca con
 // golpes que se ven venir: un tajo amplio de espada, una embestida en línea recta y una onda oscura de su escudo.
 // Con la mitad de la vida se enfurece. Al derrotarlo ganás la partida y las alas (en la prueba, termina la prueba).
 
-/** La hoja de tu caballero (la etapa de armadura blanca) pasada a negro, con el oro en rojo sangre. Se hace una vez. */
+/** La hoja de la armadura clásica original (sin los cambios del paladín, sea cual sea la tuya) pasada a acero negro.
+ *  El tono sigue el brillo de cada píxel (con contraste), así se ven las placas, el escudo y la espada. Se hace una vez. */
+const TITAN_SHEET = './assets/champions/knight-1.png?v=fk2'
 const titanSheet = (() => {
     let canvas = null
     let img = null
@@ -2134,7 +2144,7 @@ const titanSheet = (() => {
         if (canvas) return canvas
         if (!img) {
             img = new Image()
-            img.src = sheetOf(3)
+            img.src = TITAN_SHEET
         }
         if (!img.complete || !img.naturalWidth || typeof document === 'undefined') return null
         const c = document.createElement('canvas')
@@ -2147,14 +2157,12 @@ const titanSheet = (() => {
             const d = data.data
             for (let i = 0; i < d.length; i += 4) {
                 if (!d[i + 3]) continue
-                const r = d[i], gg = d[i + 1], b = d[i + 2]
-                const l = 0.3 * r + 0.59 * gg + 0.11 * b
-                if (r - b > 60 && r > 120) { d[i] = 70 + l * 0.45; d[i + 1] = 6 + l * 0.04; d[i + 2] = 16 + l * 0.06 } // oro: rojo sangre
-                else { d[i] = 6 + l * 0.15; d[i + 1] = 5 + l * 0.11; d[i + 2] = 12 + l * 0.22 } // resto: acero negro
+                const k = ((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255) ** 1.3
+                d[i] = 10 + k * 125; d[i + 1] = 10 + k * 118; d[i + 2] = 16 + k * 140 // acero negro azulado
             }
             g.putImageData(data, 0, 0)
         } catch (e) {
-            // sin acceso a los píxeles: un velo negro encima (se pierde el rojo de los adornos)
+            // sin acceso a los píxeles: un velo negro encima (se pierde el detalle)
             g.globalCompositeOperation = 'source-atop'
             g.fillStyle = 'rgba(10, 6, 18, 0.85)'
             g.fillRect(0, 0, c.width, c.height)
@@ -2968,7 +2976,7 @@ function queueGearPicks(n) {
 function openGearPick() {
     const p = state.player
     if (!state.picks || !p || !dom.gearPick) return
-    state.pressed.clear()
+    clearInput()
     state.choice = rollGearChoices()
     dom.gearCards.textContent = ''
     state.choice.forEach((opt, i) => {
@@ -3285,7 +3293,7 @@ function enterMap() {
 }
 
 function resumeMap() {
-    state.pressed.clear()
+    clearInput()
     state.lastFrame = performance.now()
     cancelAnimationFrame(state.rafId)
     state.rafId = requestAnimationFrame(gameLoop)
@@ -3294,7 +3302,7 @@ function resumeMap() {
 function pauseMap() {
     cancelAnimationFrame(state.rafId)
     state.rafId = null
-    state.pressed.clear()
+    clearInput()
 }
 
 function gameLoop(ts) {
@@ -3318,11 +3326,17 @@ function gameLoop(ts) {
             p.vy = Math.sin(p.rollAngle) * ROLL.speed
         }
     } else {
-        const dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
-        const dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
+        let dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
+        let dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
+        let push = 1 // cuánto empujás el joystick táctil (1 con el teclado)
+        if (!dx && !dy && state.stick) {
+            dx = state.stick.x
+            dy = state.stick.y
+            push = state.stick.push
+        }
         const len = Math.hypot(dx, dy) || 1
         if (dx || dy) p.face = Math.atan2(dy, dx) // recuerda hacia dónde miraste por última vez
-        const speed = SPEED * (1 + gearBonus(p, 'boots')) * hexSpeed(p, now)
+        const speed = SPEED * (1 + gearBonus(p, 'boots')) * hexSpeed(p, now) * push
         p.vx = (dx / len) * speed
         p.vy = (dy / len) * speed
         // rodando: sale disparado hacia donde miraba y no lo controla hasta terminar
@@ -3761,7 +3775,7 @@ function setupControls() {
         const dir = KEY_DIRS[e.key]
         if (dir) state.pressed.delete(dir)
     })
-    window.addEventListener('blur', () => state.pressed.clear())
+    window.addEventListener('blur', clearInput)
 
     dom.ultimateButton.addEventListener('pointerdown', (e) => {
         e.preventDefault() // no toma el foco, así Espacio sigue siendo el ultimate
@@ -4297,7 +4311,7 @@ function setupVolumeSliders() {
 function openOptions() {
     if (!inArena() || state.options || state.over || state.choice) return
     state.options = true
-    state.pressed.clear()
+    clearInput()
     dom.options.hidden = false
     dom.options.querySelector('input[data-level]')?.focus()
 }
@@ -4306,7 +4320,7 @@ function closeOptions() {
     if (!state.options) return
     state.options = false
     dom.options.hidden = true
-    state.pressed.clear()
+    clearInput()
     dom.optionsButton?.blur()
 }
 
@@ -4385,6 +4399,90 @@ function setupHowto() {
 // cuadros que dibuja el navegador y cada medio segundo muestra los FPS y el cuadro más lento (ms):
 // verde desde 50, amarillo de 30 a 49, rojo debajo de 30. Apagado no corre nada.
 const FPS_KEY = 'retroarena.fps'
+// Joystick táctil: en el celular apoyás el dedo en cualquier parte del mapa y ahí aparece la base; arrastrando
+// te movés hacia ese lado, en cualquier dirección, y más rápido cuanto más lejos del centro (con un margen chico que
+// no mueve). Si el dedo se aleja más que el borde, la base lo sigue. Al soltar desaparece. Solo con el dedo o el
+// lápiz: con el mouse y el teclado de la PC todo sigue igual.
+const STICK = { radius: 56, dead: 0.15, full: 0.65, minPush: 0.35 }
+const touchStick = (() => {
+    let el = null
+    let knob = null
+    let wrap = null
+    let id = null
+    let ox = 0
+    let oy = 0
+    const place = () => {
+        const r = wrap.getBoundingClientRect()
+        el.style.left = `${ox - r.left}px`
+        el.style.top = `${oy - r.top}px`
+    }
+    function release() {
+        id = null
+        state.stick = null
+        if (el) {
+            el.hidden = true
+            if (knob) knob.style.transform = ''
+        }
+    }
+    function move(x, y) {
+        let vx = x - ox
+        let vy = y - oy
+        let d = Math.hypot(vx, vy)
+        if (d > STICK.radius) { // la base sigue al dedo
+            ox += vx * (1 - STICK.radius / d)
+            oy += vy * (1 - STICK.radius / d)
+            vx = x - ox
+            vy = y - oy
+            d = STICK.radius
+            place()
+        }
+        if (knob) knob.style.transform = `translate(${Math.round(vx)}px, ${Math.round(vy)}px)`
+        const m = d / STICK.radius
+        state.stick = m < STICK.dead ? null : { x: vx / d, y: vy / d, push: stickPush(m) }
+    }
+    function init() {
+        el = typeof document !== 'undefined' ? document.getElementById('touch-stick') : null
+        wrap = el?.parentElement
+        if (!el || !wrap) return
+        knob = el.querySelector('.stick-knob')
+        if (window.matchMedia?.('(pointer: coarse)').matches) document.body.classList.add('is-touch')
+        wrap.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse') return
+            document.body.classList.add('is-touch')
+            if (id !== null || !inArena() || state.choice || state.options || state.over) return
+            if (state.demo && !state.demo.manual) return
+            if (e.target.closest?.('button, a, input, label, select, [role="dialog"]')) return
+            e.preventDefault()
+            id = e.pointerId
+            ox = e.clientX
+            oy = e.clientY
+            place()
+            el.hidden = false
+            if (knob) knob.style.transform = ''
+            try { wrap.setPointerCapture(e.pointerId) } catch (err) { /* nada */ }
+        })
+        wrap.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== id) return
+            e.preventDefault()
+            move(e.clientX, e.clientY)
+        })
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            wrap.addEventListener(type, (e) => { if (e.pointerId === id) release() })
+        }
+    }
+    return { init, release }
+})()
+/** Cuánto empuja el joystick (0 a 1) según qué tan lejos del centro está el dedo (0 a 1 del radio). */
+function stickPush(m) {
+    if (m < STICK.dead) return 0
+    return Math.min(1, STICK.minPush + (1 - STICK.minPush) * ((m - STICK.dead) / (STICK.full - STICK.dead)))
+}
+/** Suelta todo: teclas apretadas y el joystick táctil (al pausar, elegir pieza, cambiar de pantalla). */
+function clearInput() {
+    state.pressed.clear()
+    touchStick.release()
+}
+
 const fpsMeter = (() => {
     let on = false
     let raf = null
@@ -4519,6 +4617,7 @@ function init() {
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()
+    touchStick.init()
     registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
