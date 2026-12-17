@@ -59,7 +59,7 @@ const SPECIAL = { firstMs: 20000, every: (m) => Math.max(6000, 18000 - 1300 * m)
 const HEX = {
     WATER: { icon: '❄️', get label() { return L('Frozen', 'Congelado') }, ms: 1400, immuneMs: 4000 }, // hielo: te congela (no te movés ni atacás); después, 4 s sin volver a congelarte
     FIRE: { icon: '🔥', get label() { return L('Burning', 'En llamas') }, ms: 3000, tickMs: 500, pct: 0.015 }, // fuego: te quema 1,5% de tu vida máxima cada medio segundo
-    NATURE: { icon: '🌿', get label() { return L('Tangled', 'Enredado') }, ms: 2500, slow: 0.5 }, // espinas: caminás a la mitad
+    NATURE: { icon: '☠️', get label() { return L('Poisoned', 'Envenenado') }, ms: 5000, tickMs: 600, pct: 0.008 }, // veneno: 0,8% de tu vida máxima cada 0,6 s (más largo y más suave que el fuego)
     LIGHTNING: { icon: '⚡', get label() { return L('Shocked', 'Electrocutado') }, ms: 2500, swing: 2 }, // rayo: la espada tarda el doble entre golpes
     SHADOW: { icon: '🌑', get label() { return L('Blinded', 'Cegado') }, ms: 3000, sight: 0.2 }, // oscuridad: ves solo un círculo alrededor tuyo
 }
@@ -224,7 +224,7 @@ const lookWings = (level) => {
     if (!state.demo) return state.player?.wingsAt ? lookWingsMax() : 0 // Play: las da el mini jefe, no el nivel
     if (level < DEMO.wingsFrom) return 0
     const k = Math.min(1, (level - DEMO.wingsFrom) / (DEMO.maxLevel - DEMO.wingsFrom))
-    return 1 + k * (wingSize(Combat.MAX_LEVEL) - 1) // de alas chicas en el 5 a las del nivel 40 en el 10
+    return 1 + k * (wingSize(Combat.MAX_LEVEL) - 1) // de alas chicas en el 5 a las del nivel 40 en el máximo
 }
 const lookWingsMax = () => wingSize(Combat.MAX_LEVEL) // las del nivel máximo (las mismas que en el 10 de la práctica)
 const animMs = (name) => SHEET.anims[name].ms * SHEET.frames
@@ -717,7 +717,7 @@ class Champion {
         if (!this.dead && this === state.player) drawHeroRing(cx, feet, s, view.time)
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
-        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(this.level)
+        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         // rodando: estela de polvo en cuadraditos detrás de los pies
@@ -1540,29 +1540,32 @@ function applyHex(p, element, now) {
     p.hex[element] = now + h.ms
     if (element === 'WATER') p.hex.iceImmuneUntil = now + h.ms + h.immuneMs
     if (element === 'FIRE' && fresh) p.hex.burnAt = now + h.tickMs
+    if (element === 'NATURE' && fresh) p.hex.poisonAt = now + h.tickMs
     if (fresh) showMapMessage(`${h.icon} ${h.label}!`, 1200)
 }
 
 /** ¿Tiene encima el efecto de ese elemento? */
 const hexed = (p, element, now) => Boolean(p && p.hex && now < (p.hex[element] || 0))
 
-/** Fuego: quema un poco cada medio segundo mientras dura. */
+/** Fuego y veneno: sacan un poco de vida cada tanto mientras duran (el fuego pega más y dura menos). */
 function hexRules(now) {
     const p = state.player
     if (!p || p.dead || !p.hex) return
-    const h = HEX.FIRE
-    if (hexed(p, 'FIRE', now) && now >= (p.hex.burnAt || 0)) {
-        p.hex.burnAt = now + h.tickMs
+    for (const [element, key, source] of [['FIRE', 'burnAt', 'burn'], ['NATURE', 'poisonAt', 'poison']]) {
+        const h = HEX[element]
+        if (!hexed(p, element, now) || now < (p.hex[key] || 0)) continue
+        p.hex[key] = now + h.tickMs
         const dmg = Math.max(1, Math.round(p.maxHp * h.pct))
         p.hp = Math.max(0, p.hp - dmg)
         const killed = p.hp === 0
         if (killed) p.dead = true
-        landHit(p, dmg, killed, 'burn', 1, now)
+        landHit(p, dmg, killed, source, 1, now)
+        if (killed) return
     }
 }
 
-/** Velocidad al caminar con los efectos encima (congelado: 0; espinas: la mitad). */
-const hexSpeed = (p, now) => (hexed(p, 'WATER', now) ? 0 : hexed(p, 'NATURE', now) ? HEX.NATURE.slow : 1)
+/** Velocidad al caminar con los efectos encima (congelado: 0). */
+const hexSpeed = (p, now) => (hexed(p, 'WATER', now) ? 0 : 1)
 
 /** Efectos que se ven en el caballero (filtro CSS de su sprite) y en la pantalla. */
 function hexFilter(p, now) {
@@ -1570,7 +1573,7 @@ function hexFilter(p, now) {
     if (hexed(p, 'WATER', now)) return 'sepia(1) hue-rotate(160deg) saturate(2.5) brightness(1.25)'
     if (hexed(p, 'FIRE', now)) return `sepia(1) hue-rotate(-20deg) saturate(${3 + Math.sin(now / 60)}) brightness(1.1)`
     if (hexed(p, 'LIGHTNING', now)) return Math.floor(now / 90) % 2 ? 'sepia(1) hue-rotate(10deg) saturate(4) brightness(1.4)' : ''
-    if (hexed(p, 'NATURE', now)) return 'sepia(1) hue-rotate(60deg) saturate(2)'
+    if (hexed(p, 'NATURE', now)) return `sepia(1) hue-rotate(60deg) saturate(${2.2 + 0.6 * Math.sin(now / 140)})` // veneno: verde que late
     return ''
 }
 
@@ -1610,7 +1613,10 @@ const xpToNextNow = (level) => (state.demo || !state.waves ? DEMO.xpToNext(level
 const DEMO = {
     orbit: 0.05, // distancia a la que pelea, dando vueltas alrededor de la rata que eligió (la espada llega a 0,095)
     map: 'DARK', // la demo se juega en la oscuridad grande, que da la vuelta como la pradera
-    maxLevel: 10, // la demo arranca acá: armadura dorada y alas grandes
+    // la demo arranca acá, con todo al máximo: 10 piezas x 5 niveles = 50 mejoras, una por nivel subido, o sea
+    // nivel 51 como mínimo; redondeado a 60. Las estadísticas de combate topean en el nivel 40 (Combat.MAX_LEVEL).
+    maxLevel: 60,
+    lookLevel: 10, // el tamaño del aura de luz se queda como estaba (en el 60 taparía la pantalla)
     // experiencia (no se usa, porque ya arranca en el máximo; queda para las barras)
     xpToNext: (level) => 100 + 20 * (level - 1),
     killXp: (level) => Math.max(5, Math.round(50 * Math.pow(0.9, level - 1))),
@@ -1630,7 +1636,7 @@ const DEMO = {
 
 const demoStageText = (level) => {
     const msg = state.demo
-        ? { 3: L('Polished steel armor!', '¡Armadura de acero pulido!'), 5: L('White and gold armor, wings!', '¡Armadura blanca y dorada, alas!'), 8: L('Golden armor!', '¡Armadura dorada!'), 10: L('Max level, full wings!', '¡Nivel máximo, alas completas!') }
+        ? { 3: L('Polished steel armor!', '¡Armadura de acero pulido!'), 5: L('White and gold armor, wings!', '¡Armadura blanca y dorada, alas!'), 8: L('Golden armor!', '¡Armadura dorada!'), [DEMO.maxLevel]: L('Max level, everything maxed!', '¡Nivel máximo, todo al máximo!') }
         : { 6: L('Polished steel armor!', '¡Armadura de acero pulido!'), 14: L('White and gold armor!', '¡Armadura blanca y dorada!'), 22: L('Golden armor!', '¡Armadura dorada!'), 30: L('Max level!', '¡Nivel máximo!') }
     return msg[level] || L('Level up!', '¡Subiste de nivel!')
 }
@@ -1762,7 +1768,22 @@ const RAT_TIER = {
     elite: { hp: 3, dmg: 3, size: 1.2, xp: 8, speed: 0.95 },
 }
 /** Qué tipo de rata sale en el lugar n de la horda: 'elite', 'big' o null (normal). */
-const ratTier = (n) => (n % HORDE.eliteEvery === 0 ? 'elite' : n % HORDE.bigEvery === 0 ? 'big' : null)
+// Los otros tres bichos del mismo pack que la rata (luizmelo, CC0), sin elemento y sin tipos, que van
+// apareciendo con el tiempo: desde el minuto 1 el murciélago (vuela por encima de árboles y rocas, rápido y
+// frágil); desde el 2 el slime (avanza a saltos, aguanta y pega un poco más que una rata); y desde el 3 el
+// mímico, un cofre con dientes: lento, muy duro y muerde fuerte.
+const FOE_KINDS = {
+    bat: { hp: 0.5, dmg: 0.6, size: 0.9, xp: 2, speed: 1.55, flies: true, every: 6, from: 1, get label() { return L('Bat', 'un murciélago') } },
+    slime: { hp: 1.6, dmg: 1.2, size: 1.1, xp: 3, speed: 1.05, hops: true, every: 11, from: 2, get label() { return L('Slime', 'un slime') } },
+    mimic: { hp: 4, dmg: 2, size: 1.3, xp: 6, speed: 0.55, every: 47, from: 3, get label() { return L('Mimic', 'un mímico') } },
+}
+/** Qué sale en el lugar n de la horda al minuto m: 'elite', 'mimic', 'big', 'slime', 'bat' o null (rata normal). */
+const ratTier = (n, m = 10) => (n % HORDE.eliteEvery === 0 ? 'elite'
+    : n % FOE_KINDS.mimic.every === 0 && m >= FOE_KINDS.mimic.from ? 'mimic'
+    : n % HORDE.bigEvery === 0 ? 'big'
+    : n % FOE_KINDS.slime.every === 0 && m >= FOE_KINDS.slime.from ? 'slime'
+    : n % FOE_KINDS.bat.every === 0 && m >= FOE_KINDS.bat.from ? 'bat'
+    : null)
 // Comida: la única forma de curarse en Play. Muy rara: aparece sola en el campo cada tanto y alguna rata la suelta
 // al morir (las especiales y las grandes un poco más). Con poca vida (bajo lowHp) hay una chance extra, chica.
 const FOOD = {
@@ -1809,6 +1830,20 @@ const RAT = {
     drawK: 2.3, // ancho del cuadro respecto al tamaño del enemigo
     rows: { run: [0, 8, 80], bite: [1, 12, 60], hurt: [2, 3, 60], die: [3, 6, 100] }, // fila, cuadros, ms por cuadro
 }
+// Murciélago y mímico: hojas armadas con scripts/build-monsters.py (mismo tamaño de píxel que la rata)
+const MONSTER = {
+    bat: { fw: 87, fh: 62, footX: 48, footY: 56, drawK: 2.86, hover: 0.45, rows: { run: [0, 11, 55], bite: [1, 11, 50], hurt: [2, 3, 60], die: [3, 4, 110] } },
+    slime: { fw: 80, fh: 42, footX: 37, footY: 39, drawK: 2.95, rows: { run: [0, 6, 100], bite: [1, 9, 60], hurt: [2, 3, 70], die: [3, 11, 70] } },
+    mimic: { fw: 75, fh: 50, footX: 38, footY: 47, drawK: 3.1, rows: { run: [0, 6, 120], bite: [1, 12, 55], hurt: [2, 3, 70], die: [3, 6, 110] } },
+}
+const monsterSheets = {}
+function monsterSheet(kind) {
+    if (!monsterSheets[kind] && typeof Image === 'function') {
+        monsterSheets[kind] = new Image()
+        monsterSheets[kind].src = `./assets/foes/${kind}.png?v=mon1`
+    }
+    return monsterSheets[kind]
+}
 const ratSheets = {}
 function ratSheet(element) {
     if (!ratSheets[element] && typeof Image === 'function') {
@@ -1829,7 +1864,14 @@ class Foe {
         this.special = special // rata especial: su mordida deja el efecto de su elemento (HEX)
         this.label = ELEMENTS[element] ? L(`${ELEMENTS[element].label} rat`, `rata de ${ELEMENTS[element].label.toLowerCase()}`) : L('Rat', 'una rata')
         this.level = level
-        const t = RAT_TIER[tier] || null
+        const t = RAT_TIER[tier] || FOE_KINDS[tier] || null
+        this.kind = FOE_KINDS[tier] ? tier : 'rat' // rata, murciélago o mímico
+        if (this.kind !== 'rat') {
+            this.element = PLAIN // sin elemento
+            this.label = FOE_KINDS[tier].label
+        }
+        this.flies = Boolean(t && t.flies)
+        this.hops = Boolean(t && t.hops)
         this.big = tier === 'big'
         this.elite = tier === 'elite' // aro rojo debajo: el triple de vida y de daño
         this.size = SIZE * (t ? t.size : 1)
@@ -1897,12 +1939,14 @@ class Foe {
         const len = Math.hypot(vx, vy)
         if (len < 0.05) return
         const k = Math.min(1, len) // si solo lo empujan un poco, se mueve poco
-        const speed = this.speed || FOE.speed
+        // el slime avanza a saltos: rápido en el salto y casi quieto al caer
+        const hop = this.hops ? Math.max(0.15, Math.sin(now / 170 + this.seed) * 1.6) : 1
+        const speed = (this.speed || FOE.speed) * hop
         const sx = (vx / len) * k * speed * dt
         const sy = (vy / len) * k * speed * dt
         const nx = clampX(this.x + sx, this.size)
         const ny = clampY(this.y + sy, this.size)
-        const next = Terrain.slide(this.x, this.y, nx, ny, this.size)
+        const next = this.flies ? { x: nx, y: ny } : Terrain.slide(this.x, this.y, nx, ny, this.size) // el murciélago vuela por encima de todo
         const moved = Math.hypot(next.x - this.x, next.y - this.y)
         this.x = next.x
         this.y = next.y
@@ -1992,7 +2036,8 @@ class Foe {
 
     /** Rata: corre hacia vos, muerde cuando está pegada, se sacude al recibir un golpe y cae al morir. */
     drawRat(view, s, px, py, cx, feet, u, rgb) {
-        const img = ratSheet(this.element)
+        const cfg = MONSTER[this.kind] || RAT
+        const img = this.kind === 'rat' ? ratSheet(this.element) : monsterSheet(this.kind)
         const p = state.player
         if (p && !this.dead) this.faceLeft = p.x + p.size / 2 < this.x + this.size / 2
         const angry = hasArenaBonus(this)
@@ -2001,13 +2046,15 @@ class Foe {
         if (this.dead) { anim = 'die'; t = view.time - this.diedAt }
         else if (view.time - this.hitAt < 180) { anim = 'hurt'; t = view.time - this.hitAt }
         else if (p && !p.dead && Math.hypot(p.x - this.x, p.y - this.y) < touchDist(this, p) * 1.15) anim = 'bite'
-        const [row, count, ms] = RAT.rows[anim]
+        const [row, count, ms] = cfg.rows[anim]
         const frame = anim === 'run' || anim === 'bite' ? Math.floor(t / ms) % count : Math.min(count - 1, Math.floor(t / ms))
         const fade = this.dead ? clamp(1 - (view.time - this.diedAt - 450) / (FOE.puffMs - 450), 0, 1) : 1
         if (fade <= 0) return
-        const w = Math.round(s * RAT.drawK)
-        const h = Math.round(w * RAT.fh / RAT.fw)
-        const k = w / RAT.fw
+        const w = Math.round(s * cfg.drawK * (this.kind === 'rat' ? 1 : this.size / SIZE))
+        const h = Math.round(w * cfg.fh / cfg.fw)
+        const k = w / cfg.fw
+        // el murciélago va en el aire: su sombra queda en el piso y él flota arriba, subiendo y bajando
+        const lift = cfg.hover && !this.dead ? Math.round(s * cfg.hover * (1 + 0.15 * Math.sin(view.time / 160 + this.seed))) : 0
         if (angry && !this.dead) {
             // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
             const glow = ctx.createRadialGradient(cx, feet - h * 0.4, 0, cx, feet - h * 0.4, s * 0.85)
@@ -2031,7 +2078,7 @@ class Foe {
             ctx.imageSmoothingEnabled = false
             ctx.translate(cx, feet)
             if (this.faceLeft) ctx.scale(-1, 1)
-            ctx.drawImage(img, frame * RAT.fw, row * RAT.fh, RAT.fw, RAT.fh, Math.round(-RAT.footX * k), Math.round(-RAT.footY * k), w, h)
+            ctx.drawImage(img, frame * cfg.fw, row * cfg.fh, cfg.fw, cfg.fh, Math.round(-cfg.footX * k), Math.round(-cfg.footY * k) - lift, w, h)
         } else {
             ctx.fillStyle = `rgb(${rgb})`
             ctx.fillRect(cx - s * 0.35, feet - s * 0.35, s * 0.7, s * 0.35)
@@ -2331,7 +2378,7 @@ function spawnPack(now) {
             sound?.ratHiss?.() // siseo: llegó una rata especial
         }
         else {
-            const tier = ratTier(w.n)
+            const tier = ratTier(w.n, m)
             state.enemies.push(new Foe(w.n, level, element, spot, tier))
             if (tier === 'elite') sound?.ratHiss?.() // siseo: llegó una rata élite
         }
@@ -2468,7 +2515,7 @@ function demoHorde(now, w, crowd) {
     const kind = () => (Math.random() < DEMO.colored ? randomOf(ELEMENT_IDS) : PLAIN)
     const add = (spot, element) => {
         w.n++
-        state.enemies.push(new Foe(w.n, DEMO.foeLevel, element, spot, ratTier(w.n)))
+        state.enemies.push(new Foe(w.n, DEMO.foeLevel, element, spot, ratTier(w.n, DEMO.foeMinute)))
     }
     let room = DEMO.horde - crowd.length
     if (now >= w.nextAt && room > 0) {
@@ -3631,7 +3678,7 @@ const heroKnight = (() => {
         const feet = H * 0.96
         // igual que el caballero en su nivel máximo en combate: alas completas y aura de luz animada
         drawWings(c, cx, feet - d * 1.35 * 0.43, d, lookWingsMax(), now / 1000)
-        drawEnergyAura(cx, feet, d, auraScale(DEMO.maxLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c)
+        drawEnergyAura(cx, feet, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c)
         if (img.complete && img.naturalWidth) {
             const n = Math.floor(now / SHEET.anims.idle.ms) % SHEET.frames
             const w = h * (SHEET.frameW / SHEET.frameH)

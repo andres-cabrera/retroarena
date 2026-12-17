@@ -385,7 +385,7 @@ test('demo mode: the knight plays by itself at max level against a huge horde', 
   assert.match(CLIENT, /for \(const piece of Object\.keys\(EXC_SET\)\) state\.player\.exc\[piece\] = true/, 'full Excellent set');
   assert.match(CLIENT, /horde: 110,/, 'a big horde');
   assert.match(CLIENT, /if \(!state\.waves \|\| state\.demo \|\| !p \|\| p\.dead\) return/, 'the demo knight takes no damage');
-  assert.match(CLIENT, /maxLevel: 10,/, 'the demo tops out at level 10');
+  assert.match(CLIENT, /maxLevel: 60,/, 'the demo starts at level 60: 50 upgrades (10 pieces x Lv 5), one per level');
   assert.match(CLIENT, /wingsFrom: 5,/, 'wings show from level 5 in the demo');
 });
 
@@ -446,10 +446,11 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
   assert.match(CLIENT, /this\.team = 'foes'/);
   // ratas del pack de luizmelo (CC0): una hoja por elemento, 4 filas de cuadros de 70x24
   const foes = path.join(__dirname, '../public/assets/foes');
-  assert.deepEqual(fs.readdirSync(foes).sort(), ['rat-fire.png', 'rat-lightning.png', 'rat-nature.png', 'rat-plain.png', 'rat-shadow.png', 'rat-water.png']);
+  assert.deepEqual(fs.readdirSync(foes).sort(), ['bat.png', 'mimic.png', 'rat-fire.png', 'rat-lightning.png', 'rat-nature.png', 'rat-plain.png', 'rat-shadow.png', 'rat-water.png', 'slime.png']);
+  const size = { 'bat.png': [87 * 11, 62 * 4], 'mimic.png': [75 * 12, 50 * 4], 'slime.png': [80 * 11, 42 * 4] };
   for (const f of fs.readdirSync(foes)) {
     const b = fs.readFileSync(path.join(foes, f));
-    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [70 * 12, 24 * 4], f);
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], size[f] || [70 * 12, 24 * 4], f);
   }
   assert.match(CLIENT, /drawRat\(/);
   const drawRat = CLIENT.slice(CLIENT.indexOf('    drawRat('), CLIENT.indexOf('// ================= MINI JEFE'));
@@ -717,12 +718,40 @@ test('three rat tiers in every map: normal, big (x2) and elite with the red ring
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   assert.match(js, /big: \{ hp: 2, dmg: 2,/);
   assert.match(js, /elite: \{ hp: 3, dmg: 3,/);
-  assert.match(js, /const ratTier = \(n\) => \(n % HORDE\.eliteEvery === 0 \? 'elite' : n % HORDE\.bigEvery === 0 \? 'big' : null\)/);
+  assert.match(js, /const ratTier = \(n, m = 10\) => \(n % HORDE\.eliteEvery === 0 \? 'elite'/);
   assert.match(js, /const hasArenaBonus = \(c\) => Boolean\(c && c\.foe && c\.elite\)/, 'the red ring marks elites, not the map element');
   assert.doesNotMatch(js, /arena \? ARENA_FOE\.power/, 'no more double damage for the map element');
-  assert.match(js, /new Foe\(w\.n, DEMO\.foeLevel, element, spot, ratTier\(w\.n\)\)/, 'the demo has elites too');
+  assert.match(js, /new Foe\(w\.n, DEMO\.foeLevel, element, spot, ratTier\(w\.n, DEMO\.foeMinute\)\)/, 'the demo has elites too');
   I18n.set('en');
   assert.match(I18n.t('howto.list'), /Elite rats, with a red ring/);
   I18n.set('es');
   assert.match(I18n.t('howto.list'), /Las élite, con un aro rojo debajo, el triple/);
+});
+
+test('green rats poison, red rats burn, ice rats freeze, each with its own tint', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(js, /NATURE: \{ icon: '☠️'/, 'nature bites poison now, not thorns');
+  assert.match(js, /\[\['FIRE', 'burnAt', 'burn'\], \['NATURE', 'poisonAt', 'poison'\]\]/, 'burn and poison both drain health over time');
+  assert.match(js, /function hexFilter[\s\S]*?NATURE[\s\S]*?hue-rotate/);
+  I18n.set('es');
+  assert.match(I18n.t('howto.list'), /el veneno te saca vida/);
+  I18n.set('en');
+  assert.match(I18n.t('howto.list'), /poison drains your health/);
+  I18n.set('es');
+});
+
+test('the other three luizmelo creatures join the hordes: bat from minute 1, slime from 2, mimic from 3', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(js, /bat: \{ hp: 0\.5,[^\n]*flies: true[^\n]*from: 1/);
+  assert.match(js, /slime: \{ hp: 1\.6,[^\n]*hops: true[^\n]*from: 2/);
+  assert.match(js, /mimic: \{ hp: 4,[^\n]*from: 3/);
+  assert.match(js, /this\.flies \? \{ x: nx, y: ny \} : Terrain\.slide/, 'bats fly over trees and rocks');
+  for (const kind of ['bat', 'slime', 'mimic']) {
+    assert.ok(fs.existsSync(path.join(__dirname, `../public/assets/foes/${kind}.png`)), `${kind} sheet`);
+  }
+  assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/foes/Monsters Creatures Fantasy 2')), 'never the raw pack');
+  I18n.set('en');
+  assert.match(I18n.t('howto.list'), /Other creatures:[\s\S]*bats[\s\S]*slimes[\s\S]*mimics/);
+  I18n.set('es');
+  assert.match(I18n.t('howto.list'), /Otros bichos:[\s\S]*murciélagos[\s\S]*slimes[\s\S]*mímicos/);
 });
