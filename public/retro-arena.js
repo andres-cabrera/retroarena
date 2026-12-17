@@ -60,7 +60,6 @@ const HEX = {
 // La pradera mide Terrain.WIDE_K veces el mapa de siempre por lado; se arranca en el cuadro del centro.
 // Cada minuto (del 1 al steps) los bordes se corren hacia afuera, con una animación de ms y un aviso.
 const GROW = { steps: 8, ms: 1800 }
-const ARENA_WARN_MS = 3000 // el marco titila con el color que viene 3 s antes de que cambie la arena
 // Equipo: cada subida de nivel ofrece 3 piezas; cada una da una mejora y se puede subir hasta GEAR_MAX.
 const pctOf = (v) => Math.round(v * 100)
 // Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
@@ -180,7 +179,7 @@ const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk1`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
-const lookStage = (level) => (state.practice ? (state.waves ? PLAY.armor : DEMO.armor).filter((from) => level >= from).length : stageFor(level))
+const lookStage = (level) => (state.practice ? (state.waves && !state.demo ? PLAY.armor : DEMO.armor).filter((from) => level >= from).length : stageFor(level))
 const lookWings = (level) => {
     if (!state.practice) return wingSize(level)
     if (!state.demo) return state.player?.wingsAt ? lookWingsMax() : 0 // Play: las da el mini jefe, no el nivel
@@ -644,7 +643,7 @@ class Champion {
         if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000)
 
         // en Play el caballero no tiene aura; en la demo, según el nivel
-        const aura = this.dead || (state.waves && this === state.player) ? 0 : auraScale(this.level)
+        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         // rodando: estela de polvo en cuadraditos detrás de los pies
@@ -758,19 +757,20 @@ function startGame(mode = 'single', ng = null) {
     const demo = mode === 'demo'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && !ngUnlocked() && !ng) return
-    // Demo: arranca en la arena neutra y va rotando. New Game: la pradera del nivel 1, del tamaño de siempre.
-    setArena(demo ? 'NEUTRAL' : LEVEL_1.map)
-    if (demo) state.grow = null
-    else startGrow()
+    // Demo: la pradera entera abierta. New Game: la pradera del nivel 1, del tamaño de siempre.
+    setArena(LEVEL_1.map)
+    if (demo) {
+        state.grow = null
+        Terrain.setBounds(LEVEL_1.map, growBounds(GROW.steps))
+    } else startGrow()
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
-    // Demo: muñecos de práctica y la arena que rota (con aviso 3 s antes). Play: hordas de ratas en la pradera.
-    state.practice = { arenaAt: null, maxedAt: null, next: null }
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : Math.min(testLevel(), PLAY.maxLevel) })
-    if (!demo) Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio de la pradera
+    // Demo: el caballero al máximo contra una horda enorme (ver DEMO). Play: hordas de ratas en la pradera.
+    state.practice = {}
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
+    Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio de la pradera
     state.enemies = []
     state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
-    if (demo) for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
     state.projectiles = []
     state.kills = 0
     state.xp = 0
@@ -782,7 +782,14 @@ function startGame(mode = 'single', ng = null) {
     closeGearPick()
     state.player.gear = {}
     const now = clock()
-    state.waves = demo ? null : { n: 0, spawned: 0, nextAt: now + 800, foodAt: now + FOOD.firstMs }
+    if (demo) { // todo desbloqueado: cada pieza al máximo, el set Excellent completo y las alas
+        for (const slot of Object.keys(GEAR_SLOTS)) state.player.gear[slot] = GEAR_MAX
+        for (const piece of Object.keys(EXC_SET)) state.player.exc[piece] = true
+        state.player.wingsAt = Math.max(1, now)
+        fitGearHp(state.player)
+        state.player.hp = state.player.maxHp
+    }
+    state.waves = { n: 0, spawned: 0, nextAt: now + (demo ? 300 : 800), foodAt: demo ? Infinity : now + FOOD.firstMs }
     state.match = demo ? null : { at: now, boss: false, warned: false }
     if (state.ng) state.player.wingsAt = Math.max(1, now) // New Game+: arrancás con las alas
     state.wingFx = 0
@@ -798,7 +805,8 @@ function startGame(mode = 'single', ng = null) {
     document.body.classList.toggle('is-demo', demo)
     updateMapStatus()
     enterMap()
-    if (!demo) showMapMessage(state.ng ? `New Game+${state.ng > 1 ? state.ng : ''}: tougher hordes · the ${BOSS.name} comes at ${MATCH.bossAt / 60000}:00` : `Survive the horde · the ${BOSS.name} comes at ${MATCH.bossAt / 60000}:00`, 4500)
+    if (demo) showMapMessage('Demo: max level knight vs. the whole horde', 3500)
+    else showMapMessage(state.ng ? `New Game+${state.ng > 1 ? state.ng : ''}: tougher hordes · the ${BOSS.name} comes at ${MATCH.bossAt / 60000}:00` : `Survive the horde · the ${BOSS.name} comes at ${MATCH.bossAt / 60000}:00`, 4500)
 }
 
 /** Punto para reaparecer: pisable y lejos de los demás campeones vivos. */
@@ -819,7 +827,7 @@ function updateCombat(now, dt) {
             if (c.foe) continue // los enemigos no reaparecen
             if (c === state.player && state.match) continue // en Play, si te matan termina la partida
             if (now >= c.respawnAt) {
-                Object.assign(c, c.dummy ? dummySpot() : respawnSpot(c))
+                Object.assign(c, respawnSpot(c))
                 c.dead = false
                 c.maxHp = Combat.maxHp(c.level)
                 fitGearHp(c)
@@ -831,13 +839,13 @@ function updateCombat(now, dt) {
             }
             continue
         }
-        if (c.dummy || c.foe) continue // los muñecos y los enemigos no disparan
+        if (c.foe) continue // los enemigos no disparan
         if (!state.waves) Combat.regen(c, dt, now) // en Play la vida solo se recupera comiendo
         Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
-        const play = c === state.player && !state.demo
+        const play = c === state.player
         if (play) swordRules(c, now)
-        // rayo de luz: en la demo siempre; en Play, solo con la pieza "Light bolt". Va al más cercano;
+        // rayo de luz: solo con la pieza "Light bolt" (en la demo, siempre al máximo). Va al más cercano;
         // si no hay nadie a tiro, hacia donde mirás.
         if (play && !gearLv(c, 'bolt')) continue
         if (now >= c.nextShotAt) {
@@ -879,7 +887,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
         victim.diedAt = now
         state.projectiles = state.projectiles.filter((pr) => pr.owner !== victim.id)
         // en Play, una rata que mataste puede soltar comida y, muy rara vez, una pieza Excellent
-        if (killer && killer === state.player && victim.foe && state.waves) { maybeDropFood(victim, now); maybeDropExcellent(victim, now) }
+        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now) }
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
@@ -985,7 +993,7 @@ function drawMelee(view) {
 /** Enemigos pegados a vos: te sacan vida cada FOE.tickMs mientras te tocan (el doble los del elemento del escenario). */
 function contactRules(now) {
     const p = state.player
-    if (!state.waves || !p || p.dead) return
+    if (!state.waves || state.demo || !p || p.dead) return // en la demo el caballero no recibe daño: es para mirar
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
     for (const e of state.enemies) {
         if (!e.foe || e.dead) continue
@@ -1075,8 +1083,8 @@ function drawBlind(view) {
 const touchDist = (e, p) => (e.size + p.size) / 2 * 0.62
 
 // ================= DEMO =================
-// El caballero juega solo contra muñecos de práctica (solo para mirar: todavía no hay enemigos).
-// Sube un nivel por muñeco, pasa por todas las armaduras y las alas, y al rato de llegar al 40 vuelve a empezar.
+// El caballero juega solo, para mirar: arranca en el nivel máximo, con todo el equipo al máximo, el set Excellent
+// completo y las alas, contra una horda enorme de ratas que no para. No recibe daño.
 // Play: hasta el nivel 30 en los 10 minutos. Cada rata da 1 de experiencia (las grandes, más) y cada nivel pide un poco más.
 const PLAY = {
     maxLevel: 30,
@@ -1086,19 +1094,23 @@ const PLAY = {
 const maxLevelNow = () => (state.demo || !state.waves ? DEMO.maxLevel : PLAY.maxLevel)
 const xpToNextNow = (level) => (state.demo || !state.waves ? DEMO.xpToNext(level) : PLAY.xpToNext(level))
 const DEMO = {
-    dummies: 5,
-    dummyHp: 30,
-    near: [0.12, 0.3], // los muñecos aparecen a esta distancia del caballero, para que se vean en pantalla
-    orbit: 0.14, // distancia a la que pelea, dando vueltas alrededor del blanco
-    maxLevel: 10, // la demo llega hasta acá y después vuelve a empezar
-    // experiencia: del 1 al 2 hacen falta 100 y cada nivel pide 20 más; cada muñeco da 50 en el nivel 1 y un 10% menos por nivel
+    orbit: 0.05, // distancia a la que pelea, dando vueltas alrededor de la rata que eligió (la espada llega a 0,095)
+    maxLevel: 10, // la demo arranca acá: armadura dorada y alas grandes
+    // experiencia (no se usa, porque ya arranca en el máximo; queda para las barras)
     xpToNext: (level) => 100 + 20 * (level - 1),
     killXp: (level) => Math.max(5, Math.round(50 * Math.pow(0.9, level - 1))),
     armor: [1, 3, 5, 8], // nivel en que empieza cada armadura: original, acero, blanca y oro, dorada
     wingsFrom: 5, // las alas salen chicas en el 5 y llegan a su tamaño máximo en el 10
-    holdMaxMs: 20000, // cuánto se queda en el nivel máximo antes de reiniciar
-    arenaMs: 15000, // cada cuánto cambia de arena, para mostrar todos los escenarios
-    arenas: ['NEUTRAL', 'FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW'],
+    // la horda de la demo: muchas ratas a la vez, que caen de uno o dos golpes, para que sea un espectáculo
+    horde: 110, // ratas vivas a la vez como mucho
+    packEveryMs: 350, // una manada cada 0,35 s
+    pack: 9, // de 9 ratas
+    ringEveryMs: 9000, // cada 9 s, un anillo entero alrededor del caballero
+    ring: 28,
+    foeLevel: 4, // nivel de las ratas: caen rápido
+    foeMinute: 8, // corren como en el minuto 8 de una partida
+    colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo no muerden)
+    ultClose: 4, // usa el ultimate cuando tiene al menos 4 ratas cerca
 }
 
 const demoStageText = (level) => {
@@ -1106,85 +1118,6 @@ const demoStageText = (level) => {
         ? { 3: 'Polished steel armor!', 5: 'White and gold armor, wings!', 8: 'Golden armor!', 10: 'Max level, full wings!' }
         : { 6: 'Polished steel armor!', 14: 'White and gold armor!', 22: 'Golden armor!', 30: 'Max level!' }
     return msg[level] || 'Level up!'
-}
-
-// Cada muñeco tiene un elemento distinto (el quinto, ninguno) para probar ventaja, desventaja y daño neutro
-const DUMMY_ELEMENTS = ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW']
-
-/** Muñeco de práctica: un poste con una bolsa y una diana, quieto. Solo existe en la demo. */
-class Dummy {
-    constructor(i, spot) {
-        this.id = `dummy-${i}`
-        this.element = DUMMY_ELEMENTS[i % DUMMY_ELEMENTS.length]
-        this.label = ELEMENTS[this.element] ? `${ELEMENTS[this.element].label} dummy` : 'Dummy'
-        this.dummy = true
-        this.level = 1
-        this.size = SIZE
-        this.maxHp = DEMO.dummyHp
-        this.hp = this.maxHp
-        this.dead = false
-        this.respawnAt = 0
-        this.shieldUntil = 0
-        this.hitAt = -1e9
-        this.x = spot.x
-        this.y = spot.y
-    }
-
-    act() {}
-
-    draw(_color, view) {
-        if (this.dead) return
-        const s = this.size * view.world
-        const px = Math.round(this.x * view.world - view.camX)
-        const py = Math.round(this.y * view.world - view.camY)
-        const u = Math.max(2, Math.round(s / 12)) // tamaño de un "píxel"
-        const cx = px + Math.round(s / 2)
-        const feet = py + Math.round(s * 0.95)
-        const shake = view.time - this.hitAt < 160 ? (Math.floor(view.time / 40) % 2 ? u : -u) : 0
-        const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(cx + shake + x * u, feet + y * u, w * u, h * u) }
-        ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.beginPath()
-        ctx.ellipse(cx, feet, s * 0.3, s * 0.07, 0, 0, Math.PI * 2)
-        ctx.fill()
-        box(-1, -16, 2, 16, '#5a3a22') // poste
-        box(-6, -13, 12, 2, '#6b4529') // travesaño
-        box(-4, -14, 8, 10, '#c9a36b') // bolsa de paja
-        box(-4, -14, 8, 1, '#e0c08a')
-        box(-4, -5, 8, 1, '#9c7a48')
-        box(-2, -12, 4, 4, AURA_COLORS[this.element] ? `rgb(${AURA_COLORS[this.element]})` : '#b8322f') // diana del color de su elemento
-        box(-1, -11, 2, 2, '#f3e9d2')
-        box(-3, -19, 6, 5, '#d8b77d') // cabeza
-        box(-3, -19, 6, 1, '#ead09a')
-        // vida
-        const ratio = clamp(this.hp / this.maxHp, 0, 1)
-        box(-5, -22, 10, 1, 'rgba(0,0,0,.6)')
-        ctx.fillStyle = '#e8574a'
-        ctx.fillRect(cx + shake - 5 * u, feet - 22 * u, Math.round(10 * u * ratio), u)
-        // icono del elemento arriba de la vida
-        const info = ELEMENTS[this.element]
-        if (info) {
-            ctx.save()
-            ctx.font = `${Math.max(10, Math.round(u * 5))}px sans-serif`
-            ctx.textAlign = 'center'
-            ctx.textBaseline = 'bottom'
-            ctx.fillText(info.icon, cx + shake, feet - 23 * u)
-            ctx.restore()
-        }
-    }
-}
-
-/** Lugar pisable para un muñeco, cerca del caballero (en la demo la acción queda siempre en pantalla). */
-function dummySpot() {
-    const p = state.player
-    const others = state.enemies.filter((d) => !d.dead)
-    for (let i = 0; i < 60; i++) {
-        const a = Math.random() * Math.PI * 2
-        const r = DEMO.near[0] + Math.random() * (DEMO.near[1] - DEMO.near[0])
-        const x = clamp(p.x + Math.cos(a) * r, 0, Terrain.width() - SIZE)
-        const y = clamp(p.y + Math.sin(a) * r, 0, Terrain.height() - SIZE)
-        if (Terrain.canStand(x, y, SIZE) && others.every((d) => Math.hypot(d.x - x, d.y - y) > 0.07)) return { x, y }
-    }
-    return Terrain.randomSpot(SIZE)
 }
 
 /** El caballero de la demo chocó contra un borde o un pozo: elige otra dirección para rodearlo. */
@@ -1207,12 +1140,12 @@ function demoBlocked(now) {
     ai.wander = -ai.wander
 }
 
-/** La "IA" de la demo: va al muñeco más cercano, pelea dando vueltas a su alrededor y usa el ultimate. */
+/** La "IA" de la demo: va a la rata más cercana, pelea dando vueltas a su alrededor y usa el ultimate. */
 function demoThink(now) {
     const p = state.player
     const ai = state.demo
     const alive = state.enemies.filter((d) => !d.dead)
-    // vigía: si en 1,5 s casi no se movió, cambia de muñeco; si sigue trabado, reaparece en otro lado
+    // vigía: si en 1,5 s casi no se movió, cambia de rata; si sigue trabado, reaparece en otro lado
     if (now >= ai.checkAt) {
         const moved = Math.hypot(p.x - ai.checkX, p.y - ai.checkY)
         if (ai.checkAt && moved < 0.02) {
@@ -1248,43 +1181,14 @@ function demoThink(now) {
         const towards = clamp((dist - DEMO.orbit) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea
         vx = (dx / dist) * towards + (-dy / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
         vy = (dy / dist) * towards + (dx / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
-        // ultimate cuando hay 2 muñecos o más cerca
+        // ultimate cuando tiene varias ratas cerca
         const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
-        if (close >= 2 && Combat.canUltimate(p, now)) castUltimate(p, now)
+        if (close >= DEMO.ultClose && Combat.canUltimate(p, now)) castUltimate(p, now)
     }
     const len = Math.hypot(vx, vy) || 1
-    p.vx = (vx / len) * SPEED * 0.9
-    p.vy = (vy / len) * SPEED * 0.9
-}
-
-/** Reglas de práctica (Play y Demo): la arena rota sola y, al rato de llegar al nivel máximo, vuelve al 1. */
-function practiceRules(now) {
-    const r = state.practice
-    const p = state.player
-    if (!r || !p) return
-    if (state.demo && p.level >= DEMO.maxLevel) { // en Play te quedás en el máximo; la demo vuelve a empezar
-        r.maxedAt ??= now
-        if (now - r.maxedAt > DEMO.holdMaxMs) {
-            r.maxedAt = null
-            setPlayerLevel(1, state.demo ? 'The demo starts over' : 'Back to level 1')
-        }
-    } else {
-        r.maxedAt = null
-    }
-    if (!state.demo) return // en Play el mapa del nivel es fijo (LEVEL_1): no rota
-    const every = DEMO.arenaMs
-    r.arenaAt ??= now + every
-    // 3 s antes avisa: el marco titila con el color que viene (en orden)
-    if (!r.next && now >= r.arenaAt - ARENA_WARN_MS) {
-        r.next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
-        warnArena(r.next, now)
-    }
-    if (now >= r.arenaAt) {
-        r.arenaAt = now + every
-        const next = r.next
-        r.next = null
-        changeMap(next, now, [p, ...state.enemies])
-    }
+    const speed = SPEED * (1 + gearBonus(p, 'boots'))
+    p.vx = (vx / len) * speed
+    p.vy = (vy / len) * speed
 }
 
 // ================= OLEADAS (modo Play) =================
@@ -1386,7 +1290,7 @@ class Foe {
         this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (big ? 3 : special ? SPECIAL.hp : 1) * ng.hp)
         this.hp = this.maxHp
         this.xp = big ? 4 : special ? SPECIAL.xp : 1
-        this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, (clock() - state.match.at) / 60000) : 0) * ng.speed * (big ? 0.85 : 1) * (0.92 + Math.random() * 0.16)
+        this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, (clock() - state.match.at) / 60000) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (big ? 0.85 : 1) * (0.92 + Math.random() * 0.16)
         this.dmg = ng.dmg * (big ? 1.5 : 1)
         this.dead = false
         this.diedAt = 0
@@ -1774,12 +1678,12 @@ function matchRules(now) {
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
-    if (dom.matchHud) dom.matchHud.hidden = !m
+    if (dom.matchHud) dom.matchHud.hidden = !m && !state.demo
     const t = m ? Math.max(0, now - m.at) : 0
     const ng = state.ng ? ` · NG+${state.ng > 1 ? state.ng : ''}` : ''
     const text = !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(t)}${ng}` : `⏱ ${fmtTime(Math.min(t, MATCH.bossAt))} / ${fmtTime(MATCH.bossAt)}${ng}`
     if (dom.matchTimer.textContent !== text) dom.matchTimer.textContent = text
-    const kills = m ? `💀 ${state.kills}` : ''
+    const kills = m || state.demo ? `💀 ${state.kills}` : ''
     if (dom.killCount && dom.killCount.textContent !== kills) dom.killCount.textContent = kills
 }
 
@@ -1941,10 +1845,11 @@ function growRules(now) {
 /** Oleadas y comida (solo en Play). */
 function waveRules(now, dt) {
     const w = state.waves
-    if (!w || !state.match) return
+    if (!w || (!state.match && !state.demo)) return
     growRules(now)
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
+    if (state.demo) return demoHorde(now, w, crowd)
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
     const m = (now - state.match.at) / 60000
     if (now >= w.nextAt) {
@@ -1989,6 +1894,41 @@ function waveRules(now, dt) {
         showMapMessage(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, 3000)
         updateGearBar()
     }
+}
+
+/** Demo: la horda no para. Manadas seguidas y, cada tanto, un anillo entero alrededor del caballero. */
+function demoHorde(now, w, crowd) {
+    const p = state.player
+    if (!p) return
+    const kind = () => (Math.random() < DEMO.colored ? randomOf(ELEMENT_IDS) : PLAIN)
+    const add = (spot, element) => {
+        w.n++
+        state.enemies.push(new Foe(w.n, DEMO.foeLevel, element, spot, w.n % HORDE.bigEvery === 0))
+    }
+    let room = DEMO.horde - crowd.length
+    if (now >= w.nextAt && room > 0) {
+        w.nextAt = now + DEMO.packEveryMs
+        const at = spotNear(FOE.spawn, [])
+        const element = kind()
+        for (let i = 0; i < Math.min(room, DEMO.pack); i++) {
+            const spot = { x: at.x + (Math.random() - 0.5) * 0.08, y: at.y + (Math.random() - 0.5) * 0.08 }
+            add(Terrain.canStand(spot.x, spot.y, SIZE) ? spot : at, element)
+        }
+        room -= DEMO.pack
+    }
+    if (now >= (w.ringAt ??= now + DEMO.ringEveryMs) && room > 0) {
+        w.ringAt = now + DEMO.ringEveryMs
+        const n = Math.min(DEMO.ring, room + 10)
+        const element = kind()
+        for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2
+            const spot = { x: clamp(p.x + Math.cos(a) * 0.36, 0, Terrain.width() - SIZE), y: clamp(p.y + Math.sin(a) * 0.36, 0, Terrain.height() - SIZE) }
+            if (Terrain.canStand(spot.x, spot.y, SIZE)) add(spot, element)
+        }
+    }
+    // las que quedaron muy lejos vuelven a salir cerca
+    for (const e of crowd) if (Math.hypot(e.x - p.x, e.y - p.y) >= FOE.far) Object.assign(e, spotNear(FOE.spawn, []))
+    updateMatchTimer(now) // contador de ratas eliminadas
 }
 
 /** Muy de vez en cuando, una rata muerta suelta una pieza del set Excellent que todavía no tenés. */
@@ -2252,18 +2192,6 @@ function paintFrame(flash) {
     wrap.classList.add('frame-flash')
 }
 
-/** Aviso de cambio de arena: el marco titila con el color que viene. */
-function warnArena(next, now) {
-    const wrap = document.querySelector('.map-wrap')
-    if (wrap) {
-        wrap.dataset.next = next
-        wrap.classList.remove('frame-flash')
-        wrap.classList.add('frame-warn')
-    }
-    const { icon, label } = ARENAS[next]
-    showMapMessage(`⚠️ ${icon} ${label} arena in ${ARENA_WARN_MS / 1000} s`, ARENA_WARN_MS)
-}
-
 /**
  * Cambia de arena con animación. Quien quede parado en lava/agua/vacío se corre al lugar pisable más cercano.
  * champs: a quién mover.
@@ -2410,7 +2338,6 @@ function gameLoop(ts) {
     state.lastFrame = ts
 
     const p = state.player
-    practiceRules(now)
     if (state.demo) {
         demoThink(now)
     } else {

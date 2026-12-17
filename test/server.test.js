@@ -368,24 +368,28 @@ test('the illuminated paladin is the default look, with a golden glow by armor s
   assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin.py')));
 });
 
-test('demo mode: the knight plays by itself against practice dummies', () => {
+test('demo mode: the knight plays by itself at max level against a huge horde', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /data-mode="demo"/);
-  assert.match(CLIENT, /class Dummy/);
+  assert.doesNotMatch(CLIENT, /class Dummy/, 'no practice dummies anymore');
   assert.match(CLIENT, /function demoThink/);
-  assert.match(CLIENT, /if \(c\.dummy \|\| c\.foe\) continue/, 'dummies and foes never shoot');
+  assert.match(CLIENT, /function demoHorde/);
+  assert.match(CLIENT, /if \(c\.foe\) continue \/\/ los enemigos no disparan/, 'foes never shoot');
   assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
   assert.match(CLIENT, /function demoBlocked/, 'the demo knight gets around walls and edges');
-  assert.match(CLIENT, /arenaMs: \d+/, 'the demo rotates the arenas');
+  assert.match(CLIENT, /level: demo \? DEMO\.maxLevel/, 'the demo starts at max level');
+  assert.match(CLIENT, /for \(const slot of Object\.keys\(GEAR_SLOTS\)\) state\.player\.gear\[slot\] = GEAR_MAX/, 'all gear maxed');
+  assert.match(CLIENT, /for \(const piece of Object\.keys\(EXC_SET\)\) state\.player\.exc\[piece\] = true/, 'full Excellent set');
+  assert.match(CLIENT, /horde: 110,/, 'a big horde');
+  assert.match(CLIENT, /if \(!state\.waves \|\| state\.demo \|\| !p \|\| p\.dead\) return/, 'the demo knight takes no damage');
   assert.match(CLIENT, /maxLevel: 10,/, 'the demo tops out at level 10');
   assert.match(CLIENT, /wingsFrom: 5,/, 'wings show from level 5 in the demo');
 });
 
-test('play and demo share the practice rules, with an XP bar and a frame in the arena colors', () => {
+test('play and demo share an XP bar and a frame in the arena colors', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(html, /id="xp-bar"/);
-  assert.match(CLIENT, /function practiceRules/);
   assert.match(CLIENT, /function updateXpBar/);
   assert.match(CLIENT, /function paintFrame/);
   assert.match(CLIENT, /wrap\.dataset\.arena = themeOf\(state\.mapId\)/);
@@ -413,7 +417,7 @@ test('play mode: a meadow that grows, plain rats and special elemental rats with
   assert.match(CLIENT, /function spawnPack/);
   assert.match(CLIENT, /function spawnRing/);
   assert.doesNotMatch(CLIENT, /PLAY_ARENA_MS/, 'the level 1 map does not change element');
-  assert.match(CLIENT, /if \(!state\.demo\) return \/\/ en Play el mapa del nivel es fijo/, 'only the demo rotates arenas');
+  assert.doesNotMatch(CLIENT, /arenaMs:/, 'no arena rotation anymore');
   assert.match(CLIENT, /const LEVEL_1 = \{ map: 'MEADOW' \}/);
   assert.match(CLIENT, /const GROW = \{ steps: 8, ms: 1800 \}/, 'the map grows every minute for 8 minutes');
   assert.match(CLIENT, /function growRules/);
@@ -423,8 +427,6 @@ test('play mode: a meadow that grows, plain rats and special elemental rats with
   assert.match(CLIENT, /if \(e\.special\) applyHex\(p, e\.element, now\)/, 'special rats leave their effect when they bite');
   assert.match(CLIENT, /const ARENA_FOE = \{ power: 2 \}/, 'the arena bonus stays for later levels');
   assert.doesNotMatch(CLIENT, /function spawnOrb|const BUFF =/, 'no buff orbs anymore');
-  assert.match(CLIENT, /const ARENA_WARN_MS = 3000/);
-  assert.match(CLIENT, /function warnArena/);
   assert.match(css, /\.map-wrap\.frame-warn/);
   assert.match(CLIENT, /this\.team = 'foes'/);
   // ratas del pack de luizmelo (CC0): una hoja por elemento, 4 filas de cuadros de 70x24
@@ -493,7 +495,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /heal: 0\.3,/);
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
-  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
+  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
   assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Only chicken legs heal you/);
@@ -507,7 +509,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /neutral: \{ size: 1, top: '#ffaa2a', bottom: '#ff9a1a' \}/, 'normal damage is a flat golden orange');
   assert.match(CLIENT, /if \(state\.waves && !p\.dead\) p\.hp = Math\.max\(1, Math\.round\(p\.maxHp \* ratio\)\)/, 'leveling up does not heal in Play');
   assert.match(CLIENT, /boosted\(c, now, \[Combat\.fire\(armed\(c, now\)/);
-  assert.match(CLIENT, /state\.waves && this === state\.player\) \? 0/, 'no aura in Play');
+  assert.match(CLIENT, /state\.waves && !state\.demo && this === state\.player\) \? 0/, 'no aura in Play (the demo keeps it)');
   assert.equal(Combat.ADVANTAGE, 1.5);
   assert.equal(Combat.DISADVANTAGE, 0.75);
 });
