@@ -3967,10 +3967,12 @@ const menuBackground = (() => {
             Math.round((width - w) / 2 - (sx - ix) * k), Math.round((height - h) / 2 - (sy - iy) * k), w + k, h + k)
     }
 
-    // paseo suave de la cámara: dos ondas lentas por eje, para que no se note la vuelta
-    const PAN = { x: 0.14, y: 0.1 }
+    // paseo de la cámara: dos ondas por eje, para que no se note la vuelta. PAN es cuánto se aleja del centro
+    // (fracción de lo que se ve; el mapa deja hasta ~0,77) y PAN_SPEED, qué tan rápido (1 = el paseo lento del principio).
+    const PAN = { x: 0.35, y: 0.25 }
+    const PAN_SPEED = 1.6
     function driftAt(now) {
-        const t = now / 1000
+        const t = (now / 1000) * PAN_SPEED
         return {
             x: 0.7 * Math.sin(t * 0.09) + 0.3 * Math.sin(t * 0.037 + 1.3),
             y: 0.7 * Math.sin(t * 0.067 + 0.8) + 0.3 * Math.cos(t * 0.029),
