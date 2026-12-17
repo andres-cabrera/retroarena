@@ -3582,7 +3582,26 @@ function setupLanguage(refresh) {
     i18n.apply()
 }
 
+/** Cómo jugar: se abre en una ventana encima del menú; la cierran el botón Cerrar, Esc o tocar afuera. */
+function setupHowto() {
+    const howto = document.querySelector('.howto')
+    if (!howto) return
+    const close = () => {
+        howto.open = false
+        howto.querySelector('summary')?.focus()
+    }
+    howto.querySelector('.howto-close')?.addEventListener('click', close)
+    howto.querySelector('.howto-panel')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) close() })
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && howto.open) {
+            e.preventDefault()
+            close()
+        }
+    })
+}
+
 function init() {
+    setupHowto()
     setupSoundButton()
     setupOptions()
     heroKnight.start()

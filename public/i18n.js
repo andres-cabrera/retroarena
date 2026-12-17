@@ -66,6 +66,7 @@
                 '<li><b>Credits:</b> music "Epic", "Gothic Dark" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0).</li>',
             ].join(''),
         },
+        'howto.close': { es: '✕ Cerrar', en: '✕ Close' },
         'map.levelTest.aria': { es: 'Probar niveles de armadura', en: 'Try armor levels' },
         'map.levelDown.aria': { es: 'Armadura anterior', en: 'Previous armor' },
         'map.levelUp.aria': { es: 'Armadura siguiente', en: 'Next armor' },

@@ -632,6 +632,18 @@ test('excellent damage: a small base chance, raised by the Excellent set that dr
   assert.match(EN, /Excellent set/);
 });
 
+test('the main menu fits in one screen with no scroll: modes, volume, language, armor and How to play all in sight', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /body:not\(\.in-game\) \{\s*height: 100dvh;\s*overflow: hidden;/, 'the menu page does not scroll');
+  assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
+  assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: repeat\(3,/, 'the three modes side by side');
+  assert.match(html, /class="menu-settings">[^]*id="knight-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
+  assert.match(html, /class="howto-panel" role="dialog"/, 'How to play opens over the menu');
+  assert.match(css, /\.howto-panel \{\s*position: fixed;/);
+  assert.match(CLIENT, /function setupHowto\(\)/, 'Close, Esc or a tap outside close How to play');
+});
+
 test('two languages: Spanish by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.equal(I18N.lang, 'es', 'Spanish by default');
