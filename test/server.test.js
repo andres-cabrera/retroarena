@@ -530,7 +530,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n(?:.*afkPick\(ts\).*\n)?\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -1141,4 +1141,15 @@ test('master level: persistente, hasta 100, en paralelo con la XP y no en la dem
   assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');
   assert.match(CLIENT, /if \(state\.demo \|\| !state\.waves \|\| master\.lv >= MASTER\.max/, 'not in the demo');
   assert.match(CLIENT, /masterLine\(\)/, 'shown at the end of the match');
+});
+
+test('modo AFK: juega torpe, mitad de XP y 33% de master, se toma el control', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.match(HTML, /data-mode="afk"/, 'menu card');
+  assert.match(HTML, /id="afk-badge"/, 'visible AFK label');
+  assert.match(CLIENT, /const afk = mode === 'afk'/, 'a normal match');
+  assert.match(CLIENT, /if \(afkOn\(\)\) amount \*= AFK\.xp/, 'half match XP');
+  assert.match(CLIENT, /xp: 0\.5, \/\/ XP de la partida/);
+  assert.match(CLIENT, /master\.xp \+= amount \* \(afkOn\(\) \? MASTER\.afk : 1\)/, '33% master XP');
+  assert.match(CLIENT, /afkTakeOver\(\)/, 'you can take control');
 });

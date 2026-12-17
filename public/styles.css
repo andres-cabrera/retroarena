@@ -1732,3 +1732,26 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .level-card.is-locked .level-desc { opacity: 0.9; }
 
 .mode-card[hidden] { display: none; }
+
+/* modo AFK: cartel arriba del mapa mientras el caballero juega solo */
+.afk-badge {
+    position: absolute;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    max-width: 92%;
+    padding: 4px 12px;
+    border: 2px solid var(--gold, #ffd23f);
+    border-radius: 6px;
+    background: rgba(10, 8, 20, .78);
+    color: #ffe9a8;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    line-height: 1.6;
+    text-align: center;
+    pointer-events: none;
+    animation: afk-blink 2.4s ease-in-out infinite;
+}
+@keyframes afk-blink { 50% { opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .afk-badge { animation: none; } }

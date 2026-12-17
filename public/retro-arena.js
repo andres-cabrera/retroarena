@@ -195,6 +195,23 @@ const DARK = {
     dmgK: 0.6, // daño de sus golpes respecto del Titán
     xpK: 1.5, // deja la experiencia de un nivel y medio
 }
+// Modo AFK: tu caballero juega solo una Nueva partida normal, pero torpe para no ser mejor que vos: piensa cada
+// medio segundo, a veces va para cualquier lado, mide mal el peligro, tira el ultimate tarde y rueda poco.
+// Da la mitad de la XP de la partida y el 33% de la del master level. Si muere, termina como cualquier partida.
+// Al tomar el control (una tecla de juego o tocar el mapa) vuelve a ser una partida tuya, con la XP completa desde ahí.
+const AFK = {
+    thinkMs: [220, 450], // cada cuánto decide (un jugador real reacciona más rápido)
+    wrong: 0.1, // a veces elige una dirección al azar
+    danger: 1, // cuánto le importa la horda (el bot bueno de las pruebas: 1)
+    look: 0.22, // hasta dónde mira bichos y gemas
+    ultNear: 5, // tira el ultimate recién con 5 bichos encima…
+    ultLateMs: 900, // …y un rato después de darse cuenta
+    roll: 0.3, // esquiva un ataque avisado del jefe solo a veces
+    pickMs: [1200, 2600], // tarda en elegir pieza; la mitad de las veces elige al azar
+    picks: ['weapon', 'gloves', 'armor', 'shield', 'boots', 'sky', 'blades', 'bolt', 'helmet', 'pants'], // si no, la primera de esta lista
+    xp: 0.5, // XP de la partida
+}
+const afkOn = () => Boolean(state.afk && !state.afk.manual)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
     const a = [...list]
@@ -954,6 +971,7 @@ class Champion {
 function startGame(mode = 'single', ng = null) {
     // Demo jugable: la misma demo (nivel 60, todo al máximo, alas, la oscuridad y su horda), pero la manejás vos
     const demo = mode === 'demo' || mode === 'demoplay'
+    const afk = mode === 'afk' // una Nueva partida normal que juega tu caballero solo (ver AFK)
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && (!ngUnlocked() || !ENABLE_FULL_MODE) && !ng) return
     if ((mode === 'full' && !ENABLE_FULL_MODE) || (mode === 'demoplay' && !ENABLE_DEMO_PLAY)) return // apagados por ahora
@@ -971,6 +989,8 @@ function startGame(mode = 'single', ng = null) {
     state.enemies = []
     state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
+    state.afk = afk ? { manual: false, nextAt: 0, pickAt: 0, ultAt: 0 } : null
+    clearInput()
     state.projectiles = []
     state.kills = 0
     state.xp = 0
@@ -1021,7 +1041,9 @@ function startGame(mode = 'single', ng = null) {
     document.body.classList.toggle('is-demo-play', mode === 'demoplay')
     updateMapStatus()
     enterMap()
+    updateAfkBadge()
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
+    else if (afk) showMapMessage(L('AFK mode: your knight plays alone (half XP). Press a game key or tap the map to take control', 'Modo AFK: tu caballero juega solo (mitad de XP). Tocá una tecla de juego o el mapa para tomar el control'), 5000)
     else {
         const at = `${MATCH.bossAt / 60000}:00`
         showMapMessage(state.ng
@@ -1702,6 +1724,7 @@ function gainXp(amount) {
     const p = state.player
     if (!p || !state.practice) return
     gainMaster(amount) // el master level suma en paralelo, con la gema entera
+    if (afkOn()) amount *= AFK.xp // AFK: la mitad
     let xp = (state.xp || 0) + amount
     let lv = p.level
     const max = maxLevelNow()
@@ -1713,7 +1736,7 @@ function gainXp(amount) {
 /** Suma al master level (solo en Nueva partida; en AFK, el 33%). Se guarda enseguida para no perderlo. */
 function gainMaster(amount) {
     if (state.demo || !state.waves || master.lv >= MASTER.max || !(amount > 0)) return
-    master.xp += amount * (state.afk ? MASTER.afk : 1)
+    master.xp += amount * (afkOn() ? MASTER.afk : 1)
     let up = 0
     while (master.lv < MASTER.max && master.xp >= masterNeed(master.lv)) {
         master.xp -= masterNeed(master.lv)
@@ -2067,6 +2090,108 @@ function demoBlocked(now) {
 }
 
 /** La "IA" de la demo: va a la rata más cercana, pelea dando vueltas a su alrededor y usa el ultimate. */
+/** AFK: el caballero torpe. Decide cada tanto apretando las mismas teclas que vos, así valen todas las reglas. */
+function afkThink(now) {
+    const a = state.afk
+    const p = state.player
+    if (!p || p.dead || state.over || state.options) return
+    if (state.choice) return
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const foes = state.enemies.filter((e) => !e.dead)
+    const near = foes.filter((e) => Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) < 0.18).length
+    const boss = foes.find((e) => e.boss)
+    // el ultimate: se da cuenta tarde de que lo rodean
+    if (near >= AFK.ultNear || (boss && near >= 1)) {
+        if (!a.ultAt) a.ultAt = now + AFK.ultLateMs
+        else if (now >= a.ultAt) { useUltimate(); a.ultAt = 0 }
+    } else a.ultAt = 0
+    // a veces esquiva el ataque avisado del jefe (si justo estaba mirando)
+    if (boss?.attack && boss.attack.at - now < 300 && !boss.attack.afkSeen) {
+        boss.attack.afkSeen = true
+        if (Math.random() < AFK.roll) roll()
+    }
+    if (now < a.nextAt) return
+    a.nextAt = now + AFK.thinkMs[0] + Math.random() * (AFK.thinkMs[1] - AFK.thinkMs[0])
+    let go = null
+    if (Math.random() < AFK.wrong) go = Math.random() * Math.PI * 2 // se distrae
+    else if (boss) { // con el jefe: se acerca a pegarle y se aleja cuando le queda poca vida, sin mirar mucho los avisos
+        const bx = boss.x + boss.size / 2
+        const by = boss.y + boss.size / 2
+        const away = Math.atan2(cy - by, cx - bx)
+        const d = Math.hypot(bx - cx, by - cy)
+        go = p.hp < p.maxHp * 0.25 ? away : d > 0.12 ? away + Math.PI : away + Math.PI / 2
+    } else {
+        const B = Terrain.bounds()
+        const W = Math.min(0.28, (B.x1 - B.x0) * 0.3, (B.y1 - B.y0) * 0.3)
+        const wa = now / 2600
+        const ox = (B.x0 + B.x1) / 2 + Math.cos(wa) * W
+        const oy = (B.y0 + B.y1) / 2 + Math.sin(wa) * W
+        let best = -Infinity
+        for (let k = 0; k < 12; k++) {
+            const ang = (k / 12) * Math.PI * 2
+            const nx = p.x + Math.cos(ang) * 0.06
+            const ny = p.y + Math.sin(ang) * 0.06
+            if (!Terrain.canStand(nx, ny, p.size) || !Terrain.canStand(p.x + Math.cos(ang) * 0.025, p.y + Math.sin(ang) * 0.025, p.size)) continue
+            const qx = nx + p.size / 2
+            const qy = ny + p.size / 2
+            let sc = -Math.hypot(qx - ox, qy - oy) * 30
+            for (const e of foes) {
+                const d = Math.hypot(e.x + e.size / 2 - qx, e.y + e.size / 2 - qy)
+                if (d < AFK.look + 0.08) sc -= AFK.danger / Math.max(d, 0.02)
+            }
+            for (const o of state.food || []) {
+                const d = Math.hypot(o.x - qx, o.y - qy)
+                if (d < AFK.look) sc += 30 / Math.max(d, 0.03)
+            }
+            for (const g of state.gems || []) {
+                const d = Math.hypot(g.x - qx, g.y - qy)
+                if (d < AFK.look) sc += (g.v || 1) / Math.max(d, 0.04)
+            }
+            for (const m of state.magnets || []) {
+                const d = Math.hypot(m.x - qx, m.y - qy)
+                if (d < AFK.look) sc += 60 / Math.max(d, 0.03)
+            }
+            if (sc > best) { best = sc; go = ang }
+        }
+    }
+    for (const k of ['left', 'right', 'up', 'down']) state.pressed.delete(k)
+    if (go === null) return
+    const dx = Math.round(Math.cos(go) * 1.4)
+    const dy = Math.round(Math.sin(go) * 1.4)
+    if (dx > 0) state.pressed.add('right')
+    if (dx < 0) state.pressed.add('left')
+    if (dy > 0) state.pressed.add('down')
+    if (dy < 0) state.pressed.add('up')
+}
+
+/** AFK: con la partida quieta eligiendo pieza, tarda un poco y elige cualquiera (ts: hora real, no la del juego). */
+function afkPick(ts) {
+    const a = state.afk
+    if (!a.pickAt) a.pickAt = ts + AFK.pickMs[0] + Math.random() * (AFK.pickMs[1] - AFK.pickMs[0])
+    if (ts < a.pickAt) return
+    a.pickAt = 0
+    const rank = state.choice.map((o) => (AFK.picks.indexOf(o.slot) + 1) || 99)
+    pickGear(Math.random() < 0.5 ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
+}
+
+/** Tomás el control en el modo AFK: desde ahí la partida es tuya, con la XP completa. */
+function afkTakeOver() {
+    if (!afkOn()) return
+    state.afk.manual = true
+    clearInput()
+    updateAfkBadge()
+    showMapMessage(L('You took control: full XP from now on', 'Tomaste el control: XP completa desde ahora'), 3000)
+}
+
+/** Cartel AFK arriba del mapa, mientras el caballero juega solo. */
+function updateAfkBadge() {
+    const el = typeof document !== 'undefined' ? document.getElementById('afk-badge') : null
+    if (!el) return
+    el.hidden = !afkOn()
+    el.textContent = L('AFK · half XP · press a game key or tap the map to play · Esc for the menu', 'AFK · mitad de XP · tocá una tecla de juego o el mapa para jugar vos · Esc para el menú')
+}
+
 function demoThink(now) {
     const p = state.player
     const ai = state.demo
@@ -3880,6 +4005,7 @@ function pauseMap() {
 function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     if (state.choice || state.options || state.over || ts < (state.hitstopUntil || 0)) {
+        if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
         state.pausedMs += ts - state.lastFrame
         state.lastFrame = ts
         draw()
@@ -3891,6 +4017,7 @@ function gameLoop(ts) {
     state.lastFrame = ts
 
     const p = state.player
+    if (afkOn()) afkThink(now) // AFK: aprieta las teclas por vos (después todo sigue como una partida normal)
     if (state.demo && !state.demo.manual) {
         demoThink(now)
         if (now < (p.rollUntil || 0)) { // rodando: sale disparado y no cambia de rumbo hasta terminar
@@ -4316,6 +4443,8 @@ function setupControls() {
             if (KEY_DIRS[e.key] || isSpace(e)) e.preventDefault()
             return
         }
+        // AFK: cualquier tecla de juego te devuelve el control
+        if (afkOn() && inArena() && (KEY_DIRS[e.key] || isSpace(e) || e.key === 'Shift' || /^[1-3]$/.test(e.key))) afkTakeOver()
         if (isSpace(e) && inArena() && !state.choice) {
             e.preventDefault()
             if (!e.repeat) useUltimate()
@@ -4353,12 +4482,14 @@ function setupControls() {
 
     dom.ultimateButton.addEventListener('pointerdown', (e) => {
         e.preventDefault() // no toma el foco, así Espacio sigue siendo el ultimate
+        afkTakeOver()
         useUltimate()
     })
     dom.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault())
     if (dom.rollButton) {
         dom.rollButton.addEventListener('pointerdown', (e) => {
             e.preventDefault()
+            afkTakeOver()
             roll()
         })
         dom.rollButton.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -5014,6 +5145,7 @@ const nickDialog = (() => {
             const next = master.lv >= MASTER.max ? L('max level', 'nivel máximo') : `${Math.floor(master.xp)}/${masterNeed(master.lv)} XP`
             btn.title = `${L('Change your nickname', 'Cambiar tu nickname')} · Master level ${master.lv} (${next})`
         })
+        updateAfkBadge() // también cambia de idioma
     }
     function open(editing) {
         if (!wrap) return
@@ -5155,6 +5287,8 @@ const touchStick = (() => {
         knob = el.querySelector('.stick-knob')
         if (window.matchMedia?.('(pointer: coarse)').matches) document.body.classList.add('is-touch')
         wrap.addEventListener('pointerdown', (e) => {
+            // AFK: tocar o hacer clic en el mapa te devuelve el control
+            if (afkOn() && inArena() && !state.options && !state.choice && !e.target.closest?.('button, a, input, label, select, [role="dialog"]')) afkTakeOver()
             if (e.pointerType === 'mouse') return
             document.body.classList.add('is-touch')
             if (id !== null || !inArena() || state.choice || state.options || state.over) return
@@ -5322,7 +5456,7 @@ function init() {
             knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
         })
     }
-    dom.againButton?.addEventListener('click', () => startGame(state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
+    dom.againButton?.addEventListener('click', () => startGame(state.afk && !state.afk.manual ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()

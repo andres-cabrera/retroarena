@@ -17,13 +17,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797760000" />
-    <script src="./i18n.js?v=1797760000" defer></script>
-    <script src="./terrain.js?v=1797760000" defer></script>
-    <script src="./arena-art.js?v=1797760000" defer></script>
-    <script src="./audio.js?v=1797760000" defer></script>
-    <script src="./combat.js?v=1797760000" defer></script>
-    <script src="./retro-arena.js?v=1797760000" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797780000" />
+    <script src="./i18n.js?v=1797780000" defer></script>
+    <script src="./terrain.js?v=1797780000" defer></script>
+    <script src="./arena-art.js?v=1797780000" defer></script>
+    <script src="./audio.js?v=1797780000" defer></script>
+    <script src="./combat.js?v=1797780000" defer></script>
+    <script src="./retro-arena.js?v=1797780000" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -79,9 +79,15 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1797760000"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1797780000"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al caballero jugar solo con sus stats al máximo</span>
+                </button>
+                <!-- modo AFK: tu caballero juega solo una partida normal, torpe, con la mitad de la XP (ver AFK) -->
+                <button class="mode-card" data-mode="afk" type="button">
+                    <span class="mode-icon" aria-hidden="true">💤</span>
+                    <span class="mode-name" data-i18n="mode.afk.name">Modo AFK</span>
+                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu caballero juega solo, torpe · mitad de XP</span>
                 </button>
                 <!-- la misma demo, pero el caballero lo manejás vos (apagada por ahora: ENABLE_DEMO_PLAY) -->
                 <button class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true" hidden>
@@ -267,6 +273,8 @@
                     </div>
                 </div>
                 <!-- joystick táctil: aparece donde apoyás el dedo (ver touchStick en retro-arena.js) -->
+                <!-- cartel del modo AFK, arriba del mapa mientras el caballero juega solo -->
+                <div id="afk-badge" class="afk-badge" role="status" hidden>AFK</div>
                 <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><div class="stick-knob"></div></div>
                 <!-- controles sobre el mapa, abajo a la derecha: en la PC chiquitos con flechas; en el celular solo
                      los botones grandes de ultimate y rodada (para moverte, el joystick) -->
