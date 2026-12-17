@@ -73,6 +73,30 @@ const GEAR_SLOTS = {
     gloves: { icon: '🧤', label: 'Gloves', per: 0.12, text: (v) => `+${pctOf(v)}% attack speed` },
     pants: { icon: '👖', label: 'Pants', per: 0.1, text: (v) => `roll recharges ${pctOf(v)}% faster` },
     boots: { icon: '🥾', label: 'Boots', per: 0.08, text: (v) => `+${pctOf(v)}% move speed` },
+    // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
+    sky: { icon: '🌩️', label: "Heaven's Lightning", per: 0, late: true, text: (v, lv) => `${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s` },
+    blades: { icon: '🗡️', label: 'Radiant Blades', per: 0, late: true, text: (v, lv) => `${BLADES.count(lv)} swords of light circle you` },
+}
+// Poderes de late game (diseño propio): rayos que caen del cielo sobre los grupos de ratas y espadas de luz
+// que giran alrededor del paladín. Cada nivel suma rayos (y recarga más rápido) o espadas (y más radio).
+const LATE = { fromMs: 5 * 60 * 1000, sayMs: 6000 }
+const SKY = {
+    bolts: (lv) => 1 + lv, // 2 rayos en el nivel 1, 6 en el 5
+    everyMs: (lv) => 6000 - 600 * (lv - 1), // 6 s en el nivel 1, 3,6 s en el 5
+    power: (lv) => 1 + 0.2 * lv,
+    radius: 0.075, // lo que alcanza cada rayo al caer
+    range: 0.42, // solo cae sobre ratas cerca tuyo (lo que se ve en pantalla)
+    delayMs: 160, // el círculo dorado avisa antes de que caiga
+    staggerMs: 90, // un rayo detrás del otro
+    fxMs: 520,
+}
+const BLADES = {
+    count: (lv) => 1 + lv, // 2 espadas en el nivel 1, 6 en el 5
+    radius: (lv) => 0.08 + 0.007 * lv,
+    spin: 3.4, // vueltas por segundo, en radianes
+    power: (lv) => 0.4 + 0.1 * lv,
+    hitMs: 400, // cada rata recibe un corte de las espadas cada 0,4 s como mucho
+    touch: 0.028,
 }
 const GEAR_MAX = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
@@ -760,12 +784,10 @@ function startGame(mode = 'single', ng = null) {
     // música: el tema del nivel 1 (en la demo, a toda intensidad desde el arranque)
     sound?.music?.play?.('level1')
     sound?.music?.intensity?.(demo ? 1 : 0)
-    // Demo: la pradera entera abierta. New Game: la pradera del nivel 1, del tamaño de siempre.
-    setArena(LEVEL_1.map)
-    if (demo) {
-        state.grow = null
-        Terrain.setBounds(LEVEL_1.map, growBounds(GROW.steps))
-    } else startGrow()
+    // Demo: la arena de la oscuridad (luce más para mostrar). New Game: la pradera del nivel 1, del tamaño de siempre.
+    setArena(demo ? DEMO.map : LEVEL_1.map)
+    if (demo) state.grow = null
+    else startGrow()
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
     // Demo: el caballero al máximo contra una horda enorme (ver DEMO). Play: hordas de ratas en la pradera.
     state.practice = {}
@@ -778,6 +800,8 @@ function startGame(mode = 'single', ng = null) {
     state.kills = 0
     state.xp = 0
     state.food = []
+    state.strikes = [] // rayos del cielo que están cayendo
+    state.shakeAt = -1e9
     state.loot = []
     state.excAt = 0 // cuándo cayó la última pieza Excellent
     state.player.exc = {}
@@ -847,7 +871,11 @@ function updateCombat(now, dt) {
         Combat.chargeUltimate(c, dt, now, state.mapId) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         const play = c === state.player
-        if (play) swordRules(c, now)
+        if (play) {
+            swordRules(c, now)
+            skyRules(c, now)
+            bladeRules(c, now)
+        }
         // rayo de luz: solo con la pieza "Light bolt" (en la demo, siempre al máximo). Va al más cercano;
         // si no hay nadie a tiro, hacia donde mirás.
         if (play && !gearLv(c, 'bolt')) continue
@@ -960,6 +988,208 @@ function swordRules(p, now) {
             Object.assign(e, Terrain.slide(e.x, e.y, nx, ny, e.size))
         }
         landHit(e, dmg, killed, p.id, 1, now, excellent)
+    }
+}
+
+// ================= PODERES DE LATE GAME =================
+const centerOf = (c) => ({ x: c.x + c.size / 2, y: c.y + c.size / 2 })
+
+/** Un golpe de un poder (rayo del cielo o espada de luz): puede ser excelente, como la espada. */
+function powerHit(p, e, power, now) {
+    const excellent = Math.random() < excChance(p)
+    const dmg = Combat.damage(p.element, e.element, p.level, power * (excellent ? EXC.power : 1))
+    e.hp = Math.max(0, e.hp - dmg)
+    e.lastHitAt = now
+    const killed = e.hp === 0
+    if (killed) e.dead = true
+    landHit(e, dmg, killed, p.id, 1, now, excellent)
+}
+
+/** Rayos del cielo: cada tanto caen varios rayos, cada uno sobre el grupo de ratas más apretado que haya cerca. */
+function skyRules(p, now) {
+    const lv = gearLv(p, 'sky')
+    for (const s of state.strikes || []) { // los rayos que ya cayeron pegan a todo lo que esté en su círculo
+        if (s.hit || now < s.at) continue
+        s.hit = true
+        state.shakeAt = now
+        for (const e of [...state.enemies]) {
+            if (e.dead || !Combat.canBeHit(e, now)) continue
+            const c = centerOf(e)
+            if (Math.hypot(c.x - s.x, c.y - s.y) <= SKY.radius + e.size * 0.3) powerHit(p, e, s.power, now)
+        }
+    }
+    if (state.strikes?.length) state.strikes = state.strikes.filter((s) => !s.hit || now - s.at < SKY.fxMs)
+    if (!lv || p.dead) return
+    if (!p.skyAt || p.skyAt > now + SKY.everyMs(1)) p.skyAt = now + 1500 // al conseguirlo, el primero cae enseguida
+    if (now < p.skyAt) return
+    const pc = centerOf(p)
+    const foes = state.enemies.filter((e) => !e.dead && Combat.canBeHit(e, now)).map((e) => ({ e, c: centerOf(e) }))
+        .filter((f) => Math.hypot(f.c.x - pc.x, f.c.y - pc.y) < SKY.range)
+    if (!foes.length) { p.skyAt = now + 400; return }
+    p.skyAt = now + SKY.everyMs(lv)
+    const spots = []
+    for (let i = 0; i < SKY.bolts(lv); i++) {
+        let best = null
+        let bestN = -1
+        for (const f of foes) {
+            if (spots.some((s) => Math.hypot(s.x - f.c.x, s.y - f.c.y) < SKY.radius * 1.3)) continue // no cae dos veces en el mismo lugar
+            let n = f.e.boss ? 8 : 0
+            for (const o of foes) if (Math.hypot(o.c.x - f.c.x, o.c.y - f.c.y) < SKY.radius) n++
+            if (n > bestN) { bestN = n; best = f.c }
+        }
+        if (!best) break
+        spots.push(best)
+    }
+    spots.forEach((s, i) => state.strikes.push({ x: s.x, y: s.y, at: now + SKY.delayMs + i * SKY.staggerMs, power: SKY.power(lv), seed: Math.random() * 1000, hit: false }))
+    sound?.thunder?.()
+}
+
+/** Espadas de luz: giran alrededor del paladín y cortan a las ratas que tocan. */
+function bladeRules(p, now) {
+    const lv = gearLv(p, 'blades')
+    if (!lv || p.dead) return
+    const n = BLADES.count(lv)
+    const r = BLADES.radius(lv)
+    const pc = centerOf(p)
+    const base = (now / 1000) * BLADES.spin
+    for (let i = 0; i < n; i++) {
+        const a = base + (i * Math.PI * 2) / n
+        const bx = pc.x + Math.cos(a) * r
+        const by = pc.y + Math.sin(a) * r
+        for (const e of state.enemies) {
+            if (e.dead || !Combat.canBeHit(e, now) || now - (e.bladeAt ?? -1e9) < BLADES.hitMs) continue
+            const c = centerOf(e)
+            if (Math.hypot(c.x - bx, c.y - by) > e.size * 0.5 + BLADES.touch) continue
+            e.bladeAt = now
+            powerHit(p, e, BLADES.power(lv), now)
+        }
+    }
+}
+
+/** Número pseudoaleatorio fijo para cada rayo (así el zigzag no tiembla entre cuadros). */
+const seeded = (seed, k) => { const v = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v) }
+
+/** Rayos del cielo: aviso dorado en el piso, el rayo en zigzag blanco con brillo dorado, destello y marca quemada. */
+function drawStrikes(view) {
+    if (!state.strikes?.length) return
+    const { world, camX, camY, time } = view
+    let flash = 0
+    for (const s of state.strikes) {
+        const x = s.x * world - camX
+        const y = s.y * world - camY
+        const R = SKY.radius * world
+        const t = (time - s.at) / SKY.fxMs
+        if (t < 0) { // aviso: un círculo dorado que se achica
+            const k = clamp(1 + (time - s.at) / SKY.delayMs, 0, 1)
+            ctx.strokeStyle = `rgba(255, 214, 110, ${0.35 + 0.45 * k})`
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            ctx.arc(x, y, R * (1.6 - 0.6 * k), 0, Math.PI * 2)
+            ctx.stroke()
+            continue
+        }
+        if (t >= 1) continue
+        // marca quemada en el piso
+        ctx.fillStyle = `rgba(40, 26, 10, ${0.35 * (1 - t)})`
+        ctx.beginPath()
+        ctx.ellipse(x, y, R * 0.7, R * 0.35, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // destello en el lugar del impacto
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, R * 1.5)
+        glow.addColorStop(0, `rgba(255, 255, 240, ${0.85 * (1 - t)})`)
+        glow.addColorStop(0.4, `rgba(255, 210, 100, ${0.5 * (1 - t)})`)
+        glow.addColorStop(1, 'rgba(255, 190, 60, 0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - R * 1.5, y - R * 1.5, R * 3, R * 3)
+        // onda que se abre
+        ctx.strokeStyle = `rgba(255, 236, 170, ${0.7 * (1 - t)})`
+        ctx.lineWidth = 3 * (1 - t) + 1
+        ctx.beginPath()
+        ctx.arc(x, y, R * (0.4 + 1.1 * t), 0, Math.PI * 2)
+        ctx.stroke()
+        // el rayo: baja desde arriba de la pantalla en zigzag, con dos ramitas
+        if (t < 0.4) {
+            const a = 1 - t / 0.4
+            const top = -20
+            const segs = 9
+            const pts = []
+            for (let k = 0; k <= segs; k++) {
+                const f = k / segs
+                const jag = k === 0 || k === segs ? 0 : (seeded(s.seed, k) - 0.5) * R * 1.1
+                pts.push([x + jag + (seeded(s.seed, 50) - 0.5) * R * 2 * (1 - f), top + (y - top) * f])
+            }
+            const path = (list) => { ctx.beginPath(); ctx.moveTo(list[0][0], list[0][1]); for (const q of list.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke() }
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.strokeStyle = `rgba(255, 200, 80, ${0.35 * a})`
+            ctx.lineWidth = 12
+            path(pts)
+            ctx.strokeStyle = `rgba(255, 236, 160, ${0.8 * a})`
+            ctx.lineWidth = 5
+            path(pts)
+            ctx.strokeStyle = `rgba(255, 255, 255, ${a})`
+            ctx.lineWidth = 2
+            path(pts)
+            for (const from of [3, 6]) { // ramitas
+                const [fx, fy] = pts[from]
+                const dir = seeded(s.seed, from + 20) > 0.5 ? 1 : -1
+                const br = [[fx, fy], [fx + dir * R * 0.5, fy + R * 0.5], [fx + dir * R * 0.7, fy + R * 1.1]]
+                ctx.strokeStyle = `rgba(255, 240, 190, ${0.7 * a})`
+                ctx.lineWidth = 1.5
+                path(br)
+            }
+            ctx.lineCap = 'butt'
+            flash = Math.max(flash, a)
+        }
+    }
+    if (flash > 0) { // la pantalla se aclara un instante
+        ctx.fillStyle = `rgba(255, 248, 220, ${0.1 * flash})`
+        ctx.fillRect(0, 0, dom.canvas.width, dom.canvas.height)
+    }
+}
+
+/** Espadas de luz: espadas blancas con guarda dorada, apuntando hacia afuera, con brillo y un anillo tenue. */
+function drawBlades(view) {
+    const p = state.player
+    const lv = gearLv(p, 'blades')
+    if (!lv || p.dead) return
+    const { world, camX, camY, time } = view
+    const u = Math.max(2, Math.round((SIZE * world) / 16))
+    const pc = centerOf(p)
+    const cx = pc.x * world - camX
+    const cy = pc.y * world - camY
+    const r = BLADES.radius(lv) * world
+    const n = BLADES.count(lv)
+    const base = (time / 1000) * BLADES.spin
+    ctx.strokeStyle = 'rgba(255, 228, 150, 0.14)'
+    ctx.lineWidth = u
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.stroke()
+    for (let i = 0; i < n; i++) {
+        const a = base + (i * Math.PI * 2) / n
+        const x = cx + Math.cos(a) * r
+        const y = cy + Math.sin(a) * r
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, u * 7)
+        glow.addColorStop(0, 'rgba(255, 236, 170, 0.45)')
+        glow.addColorStop(1, 'rgba(255, 210, 110, 0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(x - u * 7, y - u * 7, u * 14, u * 14)
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(a) // dibujada a lo largo de +x, con la punta hacia afuera del círculo
+        ctx.fillStyle = '#6a4416'
+        ctx.fillRect(-5 * u, -0.5 * u, 2 * u, u) // empuñadura
+        ctx.fillStyle = '#f0b43c'
+        ctx.fillRect(-6 * u, -0.5 * u, u, u) // pomo
+        ctx.fillRect(-3 * u, -2 * u, u, 4 * u) // guarda
+        ctx.fillStyle = '#ffe9a8'
+        ctx.fillRect(-2 * u, -u, 7 * u, 2 * u) // hoja (borde dorado claro)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(-2 * u, -0.5 * u, 7 * u, u) // centro blanco
+        ctx.fillStyle = '#ffe9a8'
+        ctx.fillRect(5 * u, -0.5 * u, u, u) // punta
+        ctx.restore()
     }
 }
 
@@ -1098,6 +1328,7 @@ const maxLevelNow = () => (state.demo || !state.waves ? DEMO.maxLevel : PLAY.max
 const xpToNextNow = (level) => (state.demo || !state.waves ? DEMO.xpToNext(level) : PLAY.xpToNext(level))
 const DEMO = {
     orbit: 0.05, // distancia a la que pelea, dando vueltas alrededor de la rata que eligió (la espada llega a 0,095)
+    map: 'SHADOW', // la demo se juega en la arena de la oscuridad
     maxLevel: 10, // la demo arranca acá: armadura dorada y alas grandes
     // experiencia (no se usa, porque ya arranca en el máximo; queda para las barras)
     xpToNext: (level) => 100 + 20 * (level - 1),
@@ -1671,6 +1902,10 @@ function matchRules(now) {
         showMapMessage(`${BOSS.icon} The ${BOSS.name} is coming…`, MATCH.warnMs)
     }
     if (!m.boss && elapsed >= MATCH.bossAt) spawnBoss(now)
+    if (!m.lateSaid && elapsed >= LATE.fromMs + LATE.sayMs) {
+        m.lateSaid = true
+        showMapMessage("🌩️ New powers unlocked: Heaven's Lightning and Radiant Blades. Look for them when you level up!", 4000)
+    }
     bossRules(now)
     updateMatchTimer(now)
     const p = state.player
@@ -1992,11 +2227,20 @@ function boosted(c, now, balls, kind = 'bolt') {
 // recargas) y si ya la tenías, sube de nivel (hasta GEAR_MAX). El rayo de luz es una pieza más: la primera lo desbloquea.
 
 
+/** Los poderes de late game salen desde el minuto LATE.fromMs de la partida (en la demo, siempre). */
+const lateOpen = () => Boolean(state.demo || (state.match && (state.match.boss || clock() - state.match.at >= LATE.fromMs)))
+
 /** 3 piezas distintas, cada una de un elemento distinto. */
 function rollGearChoices() {
     const p = state.player
-    const open = Object.keys(GEAR_SLOTS).filter((slot) => gearLv(p, slot) < GEAR_MAX)
-    return shuffled(open).slice(0, GEAR_CHOICES).map((slot) => ({ slot }))
+    const late = lateOpen()
+    const open = Object.keys(GEAR_SLOTS).filter((slot) => gearLv(p, slot) < GEAR_MAX && (late || !GEAR_SLOTS[slot].late))
+    const picks = shuffled(open).slice(0, GEAR_CHOICES)
+    // la primera vez que se abren los poderes de late game, uno de los dos aparece seguro
+    const lateLeft = open.filter((slot) => GEAR_SLOTS[slot].late)
+    const owned = Object.keys(GEAR_SLOTS).some((slot) => GEAR_SLOTS[slot].late && gearLv(p, slot))
+    if (lateLeft.length && !owned && !picks.some((slot) => GEAR_SLOTS[slot].late)) picks[picks.length - 1] = shuffled(lateLeft)[0]
+    return picks.map((slot) => ({ slot }))
 }
 
 /** Suma piezas por elegir (una por nivel ganado) y abre la elección si no está abierta. */
@@ -2071,7 +2315,7 @@ function updateGearBar() {
     if (!bar) return
     bar.hidden = !state.waves || !p
     if (bar.hidden) return
-    bar.innerHTML = Object.entries(GEAR_SLOTS).map(([id, slot]) => {
+    bar.innerHTML = Object.entries(GEAR_SLOTS).filter(([id, slot]) => !slot.late || gearLv(p, id)).map(([id, slot]) => {
         const lv = gearLv(p, id)
         return lv
             ? `<span class="gear-slot" title="${slot.label} Lv ${lv}: ${slot.text(lv * slot.per, lv)}">${slot.icon}<b>${lv}</b></span>`
@@ -2466,7 +2710,7 @@ try {
 function drawDamageNumbers({ world, camX, camY, time }) {
     state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
     if (!state.floaters.length || !damageFont.ready) return
-    const base = Math.max(14, world * 0.026) // Oswald es angosta y alta: va más grande que la letra de 8 bits
+    const base = Math.max(12, world * 0.02) // Oswald es angosta y alta; un 23% más chicos que antes, para que no tapen la horda
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
@@ -2680,10 +2924,13 @@ function draw() {
     const p = state.player
     const world = state.world || worldScale(width, height)
     // tu campeón queda siempre en el centro, también en los bordes: afuera de la arena se ve el vacío
+    // temblor chiquito cuando cae un rayo del cielo
+    const shook = clock() - (state.shakeAt ?? -1e9)
+    const shake = shook >= 0 && shook < 140 ? Math.round(Math.sin(shook * 0.12) * 3) : 0
     const camX = (p.x + p.size / 2) * world - width / 2
     const camY = (p.y + p.size / 2) * world - height / 2
     const view = {
-        world, camX, camY,
+        world, camX: camX + shake, camY: camY - shake,
         time: clock(),
         frame: ++state.frame,
         cssScale: dom.canvas.clientWidth / width || 1,
@@ -2695,8 +2942,10 @@ function draw() {
     drawFood(view)
     drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
+    drawBlades(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
+    drawStrikes(view)
     drawMelee(view)
     drawBursts(view)
     drawWingFx(view)

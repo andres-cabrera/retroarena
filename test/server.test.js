@@ -474,6 +474,21 @@ test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at le
   assert.match(CLIENT, /play && state\.enemies\.some\(\(e\) => !e\.dead\) \? c\.face : null/, 'the light bolt goes where you last faced when nobody is in range');
 });
 
+test('late game powers: Heaven\'s Lightning and Radiant Blades, offered from minute 5, maxed in the demo', () => {
+  assert.match(CLIENT, /sky: \{ icon: '🌩️', label: "Heaven's Lightning", per: 0, late: true/);
+  assert.match(CLIENT, /blades: \{ icon: '🗡️', label: 'Radiant Blades', per: 0, late: true/);
+  assert.match(CLIENT, /const LATE = \{ fromMs: 5 \* 60 \* 1000/);
+  assert.match(CLIENT, /late \|\| !GEAR_SLOTS\[slot\]\.late/, 'late powers stay out of the picks before minute 5');
+  assert.match(CLIENT, /function skyRules\(p, now\)/);
+  assert.match(CLIENT, /function bladeRules\(p, now\)/);
+  assert.match(CLIENT, /skyRules\(c, now\)\n\s+bladeRules\(c, now\)/);
+  assert.match(CLIENT, /drawStrikes\(view\)/);
+  assert.match(CLIENT, /drawBlades\(view\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /thunder\(\) \{/);
+  assert.match(CLIENT, /map: 'SHADOW', \/\/ la demo se juega en la arena de la oscuridad/);
+  assert.match(CLIENT, /setArena\(demo \? DEMO\.map : LEVEL_1\.map\)/);
+});
+
 test('gear: each level up pauses Play and offers 3 pieces; each piece gives a stat and goes up to Lv 5', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /id="gear-pick"/);

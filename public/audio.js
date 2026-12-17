@@ -574,6 +574,14 @@
                 hiss(sfxBus, { at: t, dur: 0.5, vol: 0.25, freq: 600, freqTo: 4000, q: 0.8 })
             })
         },
+        /** Rayo del cielo: chasquido brillante y un trueno grave que se apaga. */
+        thunder() {
+            return play('thunder', 250, (t) => {
+                hiss(sfxBus, { at: t, dur: 0.07, vol: 0.45, type: 'highpass', freq: 2600 })
+                tone(sfxBus, { type: 'sawtooth', freq: 95, slideTo: 38, at: t + 0.02, dur: 0.55, vol: 0.2, filter: 500 })
+                hiss(sfxBus, { at: t + 0.04, dur: 0.8, vol: 0.38, type: 'lowpass', freq: 900, freqTo: 110 })
+            })
+        },
         /** Rodada: soplido que sube y baja. */
         roll() {
             return play('roll', 200, (t) => {
