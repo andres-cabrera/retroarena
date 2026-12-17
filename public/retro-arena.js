@@ -21,9 +21,9 @@ const ENABLE_DEMO_PLAY = false // demo jugable (se abría con 10 toques)
 // ancha y baja (1920 con las pestañas del navegador) mandaba el ancho y se acercaba. Andres: que se vea como en
 // pantalla completa a 1920 × 1080, que queda igual que antes. Con la vista más ancha se ve más mapa a los costados,
 // y las ratas nacen más lejos en la misma proporción (spawnK), así siguen saliendo fuera de la pantalla.
-const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.86 } // en ventana: hasta las líneas amarillas de Andres (1453x780, 1,86)
-const worldScale = (w, h, wrap = Terrain.wraps()) => {
-    if (wrap) return Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * VIEW.byH, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM)
+const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.86, windowK: 0.92 } // en ventana: hasta las líneas amarillas de Andres (1453x780, 1,86)
+const worldScale = (w, h, wrap = Terrain.wraps(), camK = 1) => {
+    if (wrap) return Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * VIEW.byH * camK, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM)
     const base = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM
     return Math.round(Math.max(base, w * 1.02, (h / Terrain.MAP_H) * 1.02))
 }
@@ -156,10 +156,10 @@ const SKY = {
     fxMs: 520,
 }
 const BLADES = {
-    count: (lv) => 1 + lv, // 2 espadas en el nivel 1, 6 en el 5
+    count: () => 3, // Andres: 3 espadas en triángulo (una arriba y una a cada lado), en todos los niveles
     radius: (lv) => 0.08 + 0.007 * lv,
     spin: 3.4, // vueltas por segundo, en radianes
-    power: (lv) => 0.4 + 0.1 * lv,
+    power: (lv) => 0.2 + 0.05 * lv, // Andres: daño por espada a la mitad (antes 0.4 + 0.1·lv)
     hitMs: 400, // cada rata recibe un corte de las espadas cada 0,4 s como mucho
     touch: 0.028,
 }
@@ -1161,7 +1161,7 @@ class Champion {
         const [label, bar, ult, rollBar] = tag.children
         // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
         const name = this === state.player ? NICK || this.label : this.label
-        const sub = this === state.player ? `${L('Knight', 'Caballero')} Lv. ${this.level}` : `Lv. ${this.level}`
+        const sub = this === state.player ? `${L('Paladin', 'Paladín')} Lv. ${this.level}` : `Lv. ${this.level}`
         if (label.dataset.text !== `${name}|${sub}`) {
             label.dataset.text = `${name}|${sub}`
             label.replaceChildren(
@@ -1216,7 +1216,7 @@ function startGame(mode = 'single', ng = null) {
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
     // Demo: el caballero al máximo contra una horda enorme (ver DEMO). Play: hordas de ratas en la pradera.
     state.practice = {}
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Knight', 'Caballero') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
     state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
@@ -1444,18 +1444,21 @@ function swordRules(p, now) {
         landHit(e, dmg, killed, p.id, 1, now, excellent)
         cut.add(e)
     }
-    state.stab = { at: now, x: pc.x, y: pc.y, angle, k: swordK(p), rays: stabRays(p, angle) }
-    stabRaysHit(p, pc, state.stab.rays, power, now, cut)
+    // Andres: cada estocada termina su animación aunque salga la siguiente; la nueva arranca encima, sin esperar
+    if (stabMax(p)) {
+        const st = { at: now, x: pc.x, y: pc.y, angle, k: swordK(p), rays: stabRays(p, angle) }
+        state.stabs = (state.stabs || []).filter((s) => now - s.at < STAB.ms).concat(st)
+        stabRaysHit(p, pc, st.rays, power, now, cut)
+    }
 }
 
 /**
- * Estocada de luz (Andres, con su dibujo; diseño propio): con cada espadazo sale una estocada recta hacia adelante.
- * Con la espada al máximo (nivel 5, y siempre en la Demo automática) se suma una corriente de viento eléctrico: muchas
- * ráfagas largas en zigzag nacen detrás del caballero, abiertas en abanico, y viajan hacia él hasta cerrarse en su
- * espalda justo cuando sale la estocada. Estocada y ráfagas cortan una vez a cada enemigo por donde pasan, con
- * STAB.power del daño del tajo; la estocada es más corta que el alcance de las ráfagas.
+ * Estocada de luz (Andres, con su dibujo; diseño propio): con la espada al máximo (nivel 5, y siempre en la Demo
+ * automática) sale una corriente de viento eléctrico: muchas ráfagas largas en zigzag nacen detrás del caballero,
+ * abiertas en abanico, y viajan hacia él hasta cerrarse en su espalda. Cortan una vez a cada enemigo por donde pasan,
+ * con STAB.power del daño del tajo. Andres sacó el trazo recto hacia adelante (no aportaba): queda solo el viento.
  */
-const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, stab: 1.6, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
+const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
 const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
 const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
 function stabRays(p, angle) {
@@ -1471,7 +1474,6 @@ function stabRays(p, angle) {
             rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
         }
     }
-    rays.push({ a: angle, len: reach * STAB.stab, forward: true }) // la estocada hacia adelante
     return rays
 }
 
@@ -1992,13 +1994,15 @@ function drawMelee(view) {
  * caballero, hasta su espalda; ahí hay un destello cuando se cierran.
  */
 function drawStab(view) {
-    const st = state.stab
-    if (!st) return
+    if (!state.stabs?.length) return
+    state.stabs = state.stabs.filter((st) => (view.time - st.at) / STAB.ms < 1)
+    for (const st of state.stabs) drawOneStab(view, st)
+}
+
+/** Una estocada; varias pueden estar en pantalla a la vez (cada una termina la suya). */
+function drawOneStab(view, st) {
     const t = (view.time - st.at) / STAB.ms
-    if (t < 0 || t >= 1) {
-        if (t >= 1) state.stab = null
-        return
-    }
+    if (t < 0) return
     const world = view.world
     const x = st.x * world - view.camX
     const y = st.y * world - view.camY
@@ -2013,36 +2017,6 @@ function drawStab(view) {
         const c = Math.cos(r.a)
         const s = Math.sin(r.a)
         const far = start + r.len * world
-        if (r.forward) {
-            // la estocada: sale cuando llegan las ráfagas
-            const u = (t - STAB.meet) / (1 - STAB.meet)
-            if (u <= 0) continue
-            const head = start + (far - start) * Math.min(1, u * 2.2)
-            const tail = start + (far - start) * Math.max(0, u * 1.4 - 0.4)
-            const fade = 1 - Math.max(0, u - 0.45) / 0.55
-            const hx = x + c * head
-            const hy = y + s * head
-            const tx = x + c * tail
-            const ty = y + s * tail
-            const ww = w * 1.3
-            ctx.fillStyle = `rgba(120, 190, 255, ${0.5 * fade})`
-            ctx.beginPath()
-            ctx.moveTo(hx - s * ww * 1.4, hy + c * ww * 1.4)
-            ctx.lineTo(tx, ty)
-            ctx.lineTo(hx + s * ww * 1.4, hy - c * ww * 1.4)
-            ctx.closePath()
-            ctx.fill()
-            ctx.fillStyle = `rgba(240, 250, 255, ${0.95 * fade})`
-            ctx.beginPath()
-            ctx.moveTo(hx - s * ww * 0.45, hy + c * ww * 0.45)
-            ctx.lineTo(tx, ty)
-            ctx.lineTo(hx + s * ww * 0.45, hy - c * ww * 0.45)
-            ctx.closePath()
-            ctx.fill()
-            ctx.fillStyle = `rgba(215, 238, 255, ${0.85 * fade})`
-            ctx.fillRect(hx - ww * 0.7, hy - ww * 0.7, ww * 1.4, ww * 1.4)
-            continue
-        }
         // la ráfaga eléctrica: viaja de lejos hacia la espalda
         gusts = true
         const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
@@ -3980,7 +3954,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
-    if (state.stab) fit(state.stab)
+    ;(state.stabs || []).forEach(fit)
 }
 
 /** Ruido de la horda: cada 1 a 2,5 s, chillidos y patitas según cuántas ratas hay cerca del caballero. */
@@ -4494,7 +4468,7 @@ function drawFood(view) {
 /** Pone una arena sin animación (al empezar una partida). */
 function setArena(mapId) {
     state.mapId = Terrain.setMap(mapId)
-    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height) // misma cámara en todos los mapas y modos
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1) // misma cámara en todos los mapas y modos
     state.mapTransition = null
     paintFrame(false)
 }
@@ -4521,7 +4495,7 @@ function changeMap(mapId, now, champs) {
     if (!Terrain.MAPS[mapId] || mapId === state.mapId) return
     const from = state.mapId
     state.mapId = Terrain.setMap(mapId)
-    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height) // misma cámara en todos los mapas y modos
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1) // misma cámara en todos los mapas y modos
     state.mapTransition = { from, to: mapId, at: now }
     paintFrame(true)
     for (const c of champs) {
@@ -4634,9 +4608,12 @@ function resizeCanvas() {
     // Con el zoom del navegador (67%) innerHeight crece en px y parecía pantalla completa: se mira el tamaño de la ventana
     // (outer, que no cambia con el zoom) y el modo de pantalla, nunca innerWidth/innerHeight.
     const full = Boolean(document.fullscreenElement) || Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches)
-        || (window.outerHeight >= screen.height - 1 && window.outerWidth >= screen.width - 1)
+        || (window.outerHeight >= (window.screen?.height ?? Infinity) - 1 && window.outerWidth >= (window.screen?.width ?? Infinity) - 1)
     dom.canvas.width = Math.max(240, touch || full ? wide : Math.min(wide, Math.round(dom.canvas.height * VIEW.maxAspect)))
-    state.world = worldScale(dom.canvas.width, dom.canvas.height)
+    // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
+    // pantalla completa y celulares quedan igual
+    state.camK = touch || full ? 1 : VIEW.windowK
+    state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1)
 }
 
 // Un aviso (eliminación, subida de nivel) se muestra unos segundos y luego vuelve el estado normal
@@ -5209,7 +5186,7 @@ function drawArena(view) {
 function draw() {
     const { width, height } = dom.canvas
     const p = state.player
-    const world = state.world || worldScale(width, height)
+    const world = state.world || worldScale(width, height, undefined, state.camK || 1)
     // tu campeón queda siempre en el centro, también en los bordes: afuera de la arena se ve el vacío
     // temblor chiquito cuando cae un rayo del cielo
     const shook = clock() - (state.shakeAt ?? -1e9)

@@ -301,7 +301,7 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const CAMERA_ZOOM = +src.match(/const CAMERA_ZOOM = ([\d.]+)/)[1];
   assert.ok(CAMERA_ZOOM > 0.7 && CAMERA_ZOOM < 1, 'the camera is a little farther than before');
   const VIEW = { byH: 2.23 };
-  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\)\) => \{[\s\S]*?\n\})/)[1]);
+  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\), camK = 1\) => \{[\s\S]*?\n\})/)[1]);
   for (const [w, h] of [[360, 600], [360, 800], [390, 700], [800, 1200], [1280, 640], [1500, 760], [1900, 900]]) {
     // arena con bordes: el mapa siempre llena la pantalla
     const world = worldScale(w, h, false);
@@ -691,10 +691,10 @@ test('the lightning dash is a visible trip, not a blink: the knight travels the 
   assert.match(CLIENT, /function drawDashGhosts/, 'afterimages along the path');
 });
 
-test('two languages: Spanish by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
+test('two languages: English by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.equal(I18N.lang, 'es', 'Spanish by default');
-  assert.match(html, /<html lang="es">/);
+  assert.equal(I18N.lang, 'en', 'English by default (Andres); a saved choice still wins');
+  assert.match(html, /<html lang="en">/);
   assert.match(html, /<script src="\.\/i18n\.js[^"]*" defer><\/script>\s*<script src="\.\/terrain\.js/, 'the texts load before the game');
   assert.equal((html.match(/data-lang="es"/g) || []).length, 2, 'ES in the menu and in Options');
   assert.equal((html.match(/data-lang="en"/g) || []).length, 2, 'EN in the menu and in Options');
@@ -705,7 +705,7 @@ test('two languages: Spanish by default, an ES / EN switch in the menu and in Op
   assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'retroarena\.lang'/, 'the choice is saved');
   assert.match(CLIENT, /const L = \(en, es\) => \(globalThis\.I18n \? globalThis\.I18n\.L\(en, es\) : es\)/);
   assert.match(CLIENT, /function setupLanguage\(refresh\)/);
-  assert.equal(I18N.L('Victory!', '¡Victoria!'), '¡Victoria!');
+  assert.equal(I18N.L('Victory!', '¡Victoria!'), 'Victory!', 'English by default');
 });
 
 test('in a match the page background is the map being played, never the old fire arena', () => {
@@ -1159,7 +1159,7 @@ test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junt
   assert.match(CLIENT, /sound\?\.gem\?\.\(c\.n\)/, 'chained pickup sound');
   assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
   assert.match(audio, /gem\(n = 0\) \{/);
-  assert.match(CLIENT, /`\$\{L\('Knight', 'Caballero'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
+  assert.match(CLIENT, /`\$\{L\('Paladin', 'Paladín'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
 });
 
 test('play: la copia oscura invade a mitad del mapa con aviso', () => {
@@ -1289,10 +1289,13 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
   assert.match(CLIENT, /minK: 0\.75, curve: 1\.3, slow: 0\.4 \}/, 'slash is half size without a sword and grows to the same max');
   assert.match(CLIENT, /const power = MELEE\.power \* slow \* powerOf\(p, now, 'sword'\)/, 'slower swings hit harder: same damage per second');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
-  assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
-  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
+  assert.match(CLIENT, /stabRaysHit\(p, pc, st\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
   assert.match(CLIENT, /const stabMax = \(p\) => state\.demo \|\| gearLv\(p, 'weapon'\) >= GEAR_MAX/, 'electric gusts only at max sword or in the demo');
   assert.match(CLIENT, /if \(stabMax\(p\)\) \{/);
+  assert.match(CLIENT, /state\.stabs = \(state\.stabs \|\| \[\]\)\.filter\(\(s\) => now - s\.at < STAB\.ms\)\.concat\(st\)/, 'each stab plays to the end and the next one starts on top (Andres)');
+  assert.match(CLIENT, /for \(const st of state\.stabs\) drawOneStab\(view, st\)/);
+  assert.doesNotMatch(CLIENT, /forward: true/, 'no forward stab line (Andres)');
   assert.doesNotMatch(CLIENT, /drawBackFlash/, 'no more arc behind the knight');
   assert.match(CLIENT, /b\.radius = Combat\.PROJECTILE_RADIUS \* \(1 \+ LIGHT_ORB\.perLv \* lv\)/, 'light bolts grow');
   assert.match(CLIENT, /if \(pr\.fancy\) drawLightOrb/);
@@ -1304,7 +1307,15 @@ test('en la compu el mapa no pasa de la proporción de 1920x1080 en pantalla com
   assert.match(CLIENT, /touch \|\| full \? wide/);
   // el zoom del navegador no cuenta como pantalla completa: nada de innerWidth/innerHeight contra screen
   assert.match(CLIENT, /display-mode: fullscreen/);
-  assert.match(CLIENT, /window\.outerHeight >= screen\.height - 1 && window\.outerWidth >= screen\.width - 1/);
+  assert.match(CLIENT, /window\.outerHeight >= \(window\.screen\?\.height \?\? Infinity\) - 1 && window\.outerWidth >= \(window\.screen\?\.width \?\? Infinity\) - 1/);
+  // Andres: en ventana la cámara un poco más lejos, como al 67%; pantalla completa y celulares igual
+  assert.match(CLIENT, /windowK: 0\.92/);
+  assert.match(CLIENT, /state\.camK = touch \|\| full \? 1 : VIEW\.windowK/);
+  assert.match(CLIENT, /Math\.min\(w, h\) \* VIEW\.byH \* camK/);
+  // el personaje es un paladín; 3 espadas en triángulo con la mitad del daño por espada
+  assert.match(CLIENT, /label: demo \? L\('Paladin', 'Paladín'\)/);
+  assert.match(CLIENT, /count: \(\) => 3,/);
+  assert.match(CLIENT, /power: \(lv\) => 0\.2 \+ 0\.05 \* lv,/);
   assert.doesNotMatch(CLIENT, /window\.innerHeight >= screen\.height/);
   assert.match(CLIENT, /touch \|\| full \? wide : Math\.min\(wide, Math\.round\(dom\.canvas\.height \* VIEW\.maxAspect\)\)/);
   // ventana 1890x830 queda en 1544x830 (las líneas de Andres); en pantalla completa no hay tope

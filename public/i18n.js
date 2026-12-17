@@ -1,5 +1,5 @@
 /**
- * Idiomas de RetroArena: español por defecto, con un selector ES / EN en el menú y en Options.
+ * Idiomas de RetroArena: inglés por defecto (Andres), con un selector ES / EN en el menú y en Options.
  * La elección queda guardada entre visitas (localStorage 'retroarena.lang').
  * - En el HTML: data-i18n (texto), data-i18n-html (texto con etiquetas), data-i18n-aria y data-i18n-title.
  * - En el juego: I18n.L('English', 'Español') elige la frase según el idioma activo.
@@ -8,11 +8,11 @@
     'use strict'
     const KEY = 'retroarena.lang'
     const LANGS = ['es', 'en']
-    let lang = 'es'
+    let lang = 'en' // Andres: inglés por defecto; la elección guardada manda
     try {
         const saved = root.localStorage && root.localStorage.getItem(KEY)
         if (LANGS.includes(saved)) lang = saved
-    } catch (e) { /* sin localStorage: queda en español */ }
+    } catch (e) { /* sin localStorage: queda en inglés */ }
 
     const TEXT = {
         'meta.description': { es: 'Retro Arena: juego de combate en tiempo real contra la horda', en: 'Retro Arena - Real-time elemental battle game' },
