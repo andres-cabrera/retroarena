@@ -1521,7 +1521,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     grid-template-areas:
         "volume nick"
         "volume knight"
-        "volume howto";
+        "volume howto"
+        "volume credits";
     gap: 8px 12px;
     align-items: center;
 }
@@ -1541,6 +1542,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     background: none;
     border: 0;
 }
+.menu-settings .howto.credits { grid-area: credits; }
+.howto-box a { color: var(--gold); }
 .menu-settings .lang-switch { margin-top: 6px; justify-content: flex-start; }
 .menu-settings .volume-sliders { gap: 6px; }
 .menu-settings .knight-switch,
@@ -1661,7 +1664,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
         grid-template-columns: 1fr 1fr;
         grid-template-areas:
             "volume volume"
-            "knight howto";
+            "knight howto"
+            "credits credits";
         gap: 6px;
     }
     .menu-settings .knight-switch,

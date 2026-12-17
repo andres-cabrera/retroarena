@@ -6271,8 +6271,10 @@ function setupLanguage(refresh) {
 
 /** Cómo jugar: se abre en una ventana encima del menú; la cierran el botón Cerrar, Esc o tocar afuera. */
 function setupHowto() {
-    const howto = document.querySelector('.howto')
-    if (!howto) return
+    // también los Créditos, que usan la misma ventana
+    for (const howto of document.querySelectorAll('.howto')) setupHowtoOne(howto)
+}
+function setupHowtoOne(howto) {
     const close = () => {
         howto.open = false
         howto.querySelector('summary')?.focus()

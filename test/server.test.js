@@ -669,9 +669,16 @@ test('the menu has a short How to play section with the controls and the goal', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Espacio', 'Shift', 'la espada pega sola', 'Paladín Titán', 'Nueva partida+', 'el hielo te congela', 'como en Pac-Man', 'minimapa', 'Opciones', 'salto de rayo', 'Lv 5', 'PeriTune']) assert.ok(howto.includes(words), words);
+  for (const words of ['Espacio', 'Shift', 'la espada pega sola', 'Paladín Titán', 'Nueva partida+', 'el hielo te congela', 'como en Pac-Man', 'minimapa', 'Opciones', 'salto de rayo', 'Lv 5', 'Créditos']) assert.ok(howto.includes(words), words);
+  // Andres: sección de Créditos en el menú, con los autores de todo lo que no es propio (misma ventana que Cómo jugar)
+  const credits = html.slice(html.indexOf('<details class="howto credits">'), html.indexOf('</details>', html.indexOf('<details class="howto credits">')));
+  assert.ok(credits.length > 0, 'Credits are on the menu');
+  assert.equal(credits.includes(I18N.TEXT['credits.list'].es), true);
+  for (const words of ['Andrés Cabrera', 'Small Scale Interactive', 'luizmelo', 'PeriTune', 'Prairie3', 'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', '400 Sounds Pack', 'Universfield', 'Pixabay', 'Oswald', 'Open Font License'])
+    for (const lang of ['es', 'en']) assert.ok(I18N.TEXT['credits.list'][lang].includes(words), `${lang}: ${words}`);
+  assert.match(CLIENT, /for \(const howto of document\.querySelectorAll\('\.howto'\)\) setupHowtoOne\(howto\)/, 'Close, Esc and tapping outside close it too');
   const en = I18N.TEXT['howto.list'].en;
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Titan Paladin', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'PeriTune']) assert.ok(en.includes(words), words);
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Titan Paladin', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'Credits']) assert.ok(en.includes(words), words);
   assert.equal(howto.includes(I18N.TEXT['howto.list'].es), true, 'the menu shows the Spanish list until the script runs');
 });
 
@@ -955,7 +962,7 @@ test('subir de nivel suena con "Level Up 08" de Universfield, por el bus de efec
   assert.equal((client.match(/sound\?\.levelUp\(/g) || []).length, 1, 'only a real level up plays it');
   assert.match(client, /if \(gained > 0\) sound\?\.levelUp\(\)/, 'played whenever the player gains a level');
   assert.match(readme, /"Level Up 08" de Universfield.*Pixabay/, 'credited in the README with its license');
-  assert.match(i18n, /Universfield \(Pixabay\)/, 'credited in the how-to');
+  assert.match(i18n, /"Level Up 08" de Universfield, en <a href="https:\/\/pixabay\.com\/"/, 'credited in Credits');
 });
 
 test('FPS: un contador chico abajo a la izquierda, que se prende en Opciones o con ?fps=1', () => {
