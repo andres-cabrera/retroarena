@@ -999,7 +999,7 @@ test('app: instalable (manifest y service worker) y con botón de pantalla compl
   assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest" \/>/, 'the page links the manifest');
   assert.equal(man.display, 'fullscreen', 'opens full screen, without the browser bar');
   assert.deepEqual(man.display_override, ['fullscreen', 'standalone']);
-  assert.equal(man.start_url, './', 'relative, so it stays inside /retroarena/');
+  assert.equal(man.start_url, './', 'relative, so it stays inside /titanhorde/');
   assert.equal(man.scope, './');
   for (const icon of man.icons) assert.ok(fs.existsSync(path.join(__dirname, '../public', icon.src)), icon.src);
   assert.ok(man.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'), 'a maskable icon for Android');

@@ -1,6 +1,6 @@
 # Titan Horde
 
-(Antes se llamaba Retro Arena; la dirección andres-cabrera.com/retroarena/ y los nombres de archivo siguen igual por ahora.)
+(Antes se llamaba Retro Arena. La dirección vieja andres-cabrera.com/retroarena/ redirige a andres-cabrera.com/titanhorde/ desde el sitio principal; algunos nombres de archivo, como retro-arena.js, siguen igual.)
 
 Juego retro en el navegador, en camino a un roguelite estilo survivor: un solo caballero en la arena, con la cámara siempre centrada en él. Su armadura mejora de aspecto a medida que sube de nivel y en las etapas altas le salen alas. Los rivales de la CPU y el multijugador se quitaron; los enemigos, los mapas por elemento como progreso y las mejoras vienen en próximos cambios.
 
@@ -91,7 +91,7 @@ Las alas son de diseño propio, en pixel art del mismo tamaño de píxel que el 
 
 **FPS:** para medir si el juego anda fluido (por ejemplo en el celular), **📈 Mostrar FPS** en el menú principal o en **⚙️ Opciones** prende un contador chico abajo a la izquierda del mapa. Muestra los cuadros por segundo y el cuadro más lento del último medio segundo, en ms: verde desde 50 FPS, amarillo de 30 a 49 y rojo debajo de 30. Se recuerda entre visitas, y `?fps=1` en la dirección también lo prende. Apagado no corre nada.
 
-**Como app (PWA):** el juego se puede instalar. En Chrome de Android, en andres-cabrera.com/retroarena/, menú ⋮ > **Agregar a pantalla principal** (o **Instalar app**): queda un ícono con el yelmo y abre en pantalla completa, sin la barra del navegador (`public/manifest.webmanifest`, con `display: fullscreen`). El service worker (`public/sw.js`) solo atiende la carpeta /retroarena/, no el sitio principal, y siempre va primero a la red: cada deploy se ve enseguida y la copia guardada solo se usa sin conexión. Los íconos salen del yelmo propio (`assets/icons/helmet.svg`). Para el que juega en el navegador, **⛶ Pantalla completa** en el menú principal y en ⚙️ Opciones usa la Fullscreen API; en iPhone, que no la tiene, el botón no aparece (ahí se instala con Compartir > Agregar a inicio).
+**Como app (PWA):** el juego se puede instalar. En Chrome de Android, en andres-cabrera.com/titanhorde/, menú ⋮ > **Agregar a pantalla principal** (o **Instalar app**): queda un ícono con el yelmo y abre en pantalla completa, sin la barra del navegador (`public/manifest.webmanifest`, con `display: fullscreen`). El service worker (`public/sw.js`) solo atiende la carpeta /retroarena/, no el sitio principal, y siempre va primero a la red: cada deploy se ve enseguida y la copia guardada solo se usa sin conexión. Los íconos salen del yelmo propio (`assets/icons/helmet.svg`). Para el que juega en el navegador, **⛶ Pantalla completa** en el menú principal y en ⚙️ Opciones usa la Fullscreen API; en iPhone, que no la tiene, el botón no aparece (ahí se instala con Compartir > Agregar a inicio).
 
 **Enemigos:** las ratas salen del pack ["Monsters Creatures Fantasy 2" de luizmelo](https://luizmelo.itch.io/), licencia CC0 1.0 (dominio público, uso comercial permitido, sin atribución obligatoria; igual le damos el crédito). `scripts/build-rats.py` arma la rata común (marrón) y una hoja por elemento con el pelaje, la franja del lomo y los ojos del color del elemento. En el repo solo van las hojas procesadas (`public/assets/foes/`). El Paladín Titán está dibujado en código.
 
@@ -119,7 +119,7 @@ scripts/
 test/              Tests (servidor, terreno, combate y caballero)
 ```
 
-El juego se publica en GitHub Pages (andres-cabrera.com/retroarena/) con el workflow `.github/workflows/pages.yml`, que sube solo la carpeta `public/`. El servidor de Node sirve lo mismo para jugar en local.
+El juego se publica en GitHub Pages (andres-cabrera.com/titanhorde/) con el workflow `.github/workflows/pages.yml`, que sube solo la carpeta `public/`. El servidor de Node sirve lo mismo para jugar en local.
 
 Al navegador solo se sirve `public/`. El código del servidor y el `.env` nunca quedan expuestos.
 

@@ -1,5 +1,5 @@
 # Publica el juego (carpeta public/) en GitHub Pages.
-# Solo afecta a la página de este repo (andres-cabrera.com/retroarena/),
+# Solo afecta a la página de este repo (andres-cabrera.com/titanhorde/),
 # no al sitio principal, que sale del repo andres-cabrera.github.io.
 # Requiere Settings > Pages > Source: "GitHub Actions".
 name: Deploy game to GitHub Pages
