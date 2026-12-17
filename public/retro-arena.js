@@ -241,7 +241,8 @@ const clock = () => performance.now() - (state.pausedMs || 0)
 // y dirección, 8 cuadros por fila. Direcciones del pack: E, SE, S, SW, W, NW, N, NE.
 // El caballero del jugador es siempre el paladín iluminado (las hojas del pack recoloreadas con
 // scripts/build-paladin.py): placas claras y doradas, escudo azul con una cruz dorada que brilla más en cada etapa.
-// La 5ª etapa (scripts/build-paladin-5.py) es la 4ª encendida: oro más cálido y escudo carmesí. Andres sacó la
+// Para el Inventario hay dos hojas más (scripts/build-paladin-extra.py): la 0, la 1ª apagada (acero gris, bronce
+// gastado, escudo de madera), y la 5, la 4ª encendida (oro más cálido, escudo carmesí). Andres sacó la
 // armadura clásica como opción del jugador; sus hojas (knight-*.png) quedan solo para el Titán.
 // glow: el resplandor dorado alrededor del paladín en cada etapa de armadura (radio en px, opacidad).
 const KNIGHT_SKINS = {
@@ -284,8 +285,8 @@ const saveMaster = () => { try { localStorage.setItem(MASTER_KEY, JSON.stringify
 // Son sobre todo estéticas: el bono es chico a propósito (Andres), así lo que más pesa sigue siendo lo que mejorás
 // al subir de nivel dentro del mapa. Los bonos se suman y tienen un tope (INV.cap). Solo valen en Nueva partida y
 // en el modo AFK, no en la demo.
-// Armaduras: solo la línea del paladín (Andres: 4 o 5 sets, sin la clásica): sus 4 etapas y la 5ª encendida, cada
-// una con su nombre. Lo guardado con una armadura que ya no existe (las clásicas) vuelve a la primera. La armadura que tenés puesta es el look del caballero toda la partida (ya no cambia con el nivel
+// Armaduras: solo la línea del paladín (Andres: 4 o 5 sets, sin la clásica), de la más ordinaria a la mejor: la hoja
+// 0 (la básica), la 2, la 3, la 4 y la 5 (encendida). La 1 casi no se distingue de la 2, así que queda solo para la demo. Lo guardado con una armadura que ya no existe (las clásicas) vuelve a la primera. La armadura que tenés puesta es el look del caballero toda la partida (ya no cambia con el nivel
 // del mapa); reemplaza al botón Paladín / Clásica. Espada y escudo dan solo el bono (el dibujo ya lleva los suyos).
 // Wings of Paladin: las alas del paladín (diseño propio), en el master level 400.
 // dmg: daño que hacés de más; red: daño que recibís de menos (fracciones).
@@ -293,7 +294,7 @@ const INV_KEY = 'retroarena.inventory'
 const INV = {
     cap: { dmg: 0.15, red: 0.15 },
     armor: [
-        { id: 'dawn', skin: 'paladin', stage: 1, ml: 1, dmg: 0, red: 0.01, get name() { return L('Dawn Vestment', 'Vestidura del Alba') } },
+        { id: 'dawn', skin: 'paladin', stage: 0, ml: 1, dmg: 0, red: 0.01, get name() { return L('Dawn Vestment', 'Vestidura del Alba') } },
         { id: 'aurora', skin: 'paladin', stage: 2, ml: 50, dmg: 0.01, red: 0.02, get name() { return L('Aurora Plate', 'Placas de la Aurora') } },
         { id: 'oath', skin: 'paladin', stage: 3, ml: 150, dmg: 0.02, red: 0.03, get name() { return L('Oathbound Armor', 'Armadura del Juramento') } },
         { id: 'sun', skin: 'paladin', stage: 4, ml: 350, dmg: 0.03, red: 0.04, get name() { return L('Eternal Sun Glory', 'Gloria del Sol Eterno') } },
@@ -349,13 +350,15 @@ const invDmgK = (c) => (invActive(c) ? 1 + invBonus().dmg : 1)
 const invRed = (c) => (invActive(c) ? invBonus().red : 0)
 // Vuelo de las Wings of Paladin (sin sprites nuevos): el caballero flota a 0,12 de su tamaño sobre su sombra y
 // sube y baja despacio; rodando o al morir baja al piso. También caminás un 8% más rápido.
-const FLIGHT = { lift: 0.12, bob: 0.035, hz: 0.45, speed: 0.08 }
-const flying = (c) => Boolean(invActive(c) && wingsOn() && !c.dead)
+const FLIGHT = { lift: 0.3, bob: 0.07, hz: 0.5, speed: 0.08 } // Andres: con 0,12 no se notaba que volaba
+// vuela siempre que tu caballero tenga alas: en Nueva partida y AFK con las Wings of Paladin, y en la demo desde que
+// le salen. El +8% de velocidad es solo de las Wings of Paladin.
+const flying = (c) => Boolean(c && c === state.player && !c.dead && lookWings(c.level) > 0)
 function flightLift(c, d, now) {
     if (!flying(c) || now < (c.rollUntil || 0)) return 0
     return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
 }
-const flightSpeedK = (c) => (flying(c) ? 1 + FLIGHT.speed : 1)
+const flightSpeedK = (c) => (invActive(c) && wingsOn() && !c.dead ? 1 + FLIGHT.speed : 1)
 const knightSkin = () => 'paladin' // un solo look; la etapa sale de la armadura del Inventario
 const SHEET = {
     frameW: 84,
@@ -954,12 +957,13 @@ class Champion {
             }
         }
 
-        // la sombra queda en el piso; si vuela, se achica y se aclara un poco
-        const fly = lift / (s * vs * FLIGHT.lift || 1)
-        ctx.fillStyle = `rgba(0,0,0,${0.35 - 0.1 * fly})`
-        ctx.beginPath()
-        ctx.ellipse(cx, feet, s * 0.35 * (1 - 0.15 * fly), s * 0.08 * (1 - 0.15 * fly), 0, 0, Math.PI * 2)
-        ctx.fill()
+        // Andres: la sombra redonda solo cuando vuela (queda en el piso, un poco más chica y clara)
+        if (lift > 0) {
+            ctx.fillStyle = 'rgba(0,0,0,0.25)'
+            ctx.beginPath()
+            ctx.ellipse(cx, feet, s * 0.3, s * 0.07, 0, 0, Math.PI * 2)
+            ctx.fill()
+        }
 
         // caballero animado (hoja de sprites) y nombre, en el DOM encima del canvas
         if (!this.el) {
@@ -5094,13 +5098,15 @@ const classSelect = (() => {
 })()
 
 // ================= CABALLERO DEL MENÚ =================
-// En la pantalla de inicio: el caballero con lo que tenés puesto en el Inventario (armadura y, si las tenés, alas)
+// En la pantalla de inicio: el paladín como al máximo (Andres): la armadura más alta, las alas y volando, aunque
+// todavía no las tengas. Lo que tenés puesto se ve en el Inventario.
+const HERO_ARMOR = () => INV.armor[INV.armor.length - 1]
 
 const heroKnight = (() => {
     const canvas = dom.hero
     const c = canvas?.getContext('2d')
     let img = new Image()
-    img.src = sheetOf(equippedArmor().stage)
+    img.src = sheetOf(HERO_ARMOR().stage)
     let raf = null
     let still = false
     const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo (S)
@@ -5110,13 +5116,13 @@ const heroKnight = (() => {
         if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H }
         c.clearRect(0, 0, W, H)
         // con las alas completas el dibujo mide unos 2,2 d de ancho y 1,8 d de alto (de la punta del ala a los pies)
-        const d = Math.min(H * 0.5, W * 0.42)
+        const d = Math.min(H * 0.46, W * 0.4) // un poco más chico: volando sube
         const h = d * SHEET.hK // alto del cuadro del sprite
         const cx = W / 2
         const feet = H * 0.96
-        // aura de luz animada; con las Wings of Paladin puestas, las alas y el caballero flotando sobre su sombra
-        const wings = wingsOn()
-        const lift = wings ? d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz)) : 0
+        // aura de luz animada, las alas y el caballero volando sobre su sombra
+        const wings = true
+        const lift = d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
         drawEnergyAura(cx, feet, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c)
         if (wings) {
             c.fillStyle = 'rgba(0,0,0,.28)'
@@ -5129,7 +5135,7 @@ const heroKnight = (() => {
             const n = Math.floor(now / SHEET.anims.idle.ms) % SHEET.frames
             const w = h * (SHEET.frameW / SHEET.frameH)
             c.imageSmoothingEnabled = false
-            c.filter = knightGlow(equippedArmor().stage) || 'none'
+            c.filter = knightGlow(HERO_ARMOR().stage) || 'none'
             c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - lift - h * SHEET.feet, w, h)
             c.filter = 'none'
         }
@@ -5157,7 +5163,7 @@ const heroKnight = (() => {
                 img = next
                 if (still && c) paint(0)
             }
-            next.src = sheetOf(equippedArmor().stage)
+            next.src = sheetOf(HERO_ARMOR().stage)
         },
     }
 })()
