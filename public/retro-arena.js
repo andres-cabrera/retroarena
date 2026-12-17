@@ -3798,7 +3798,7 @@ function xmasDecor() {
     const t = document.querySelector('[data-xmas-title]')
     const sub = document.querySelector('[data-xmas-sub]')
     if (t) t.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
-    if (sub) sub.textContent = L('Christmas event in RetroArena', 'Evento de Navidad en RetroArena')
+    if (sub) sub.textContent = L('Special Christmas test', 'Prueba especial de Navidad') // Andres: es una prueba, no un evento
 }
 
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */

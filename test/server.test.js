@@ -680,6 +680,10 @@ test('the menu has a short How to play section with the controls and the goal', 
   // Andres: los créditos suben como en una película, en bucle; se frenan con el mouse o el dedo; sin animaciones, lista fija
   assert.ok(credits.includes('class="credits-roll"') && credits.includes('class="credits-track"'));
   assert.match(CLIENT, /const CREDITS = \{ pxPerSec: 38 \}/);
+  // Andres: el cartel de Navidad dice que es una prueba especial, no un evento
+  assert.match(CLIENT, /L\('Special Christmas test', 'Prueba especial de Navidad'\)/);
+  assert.ok(html.includes('<small data-xmas-sub>Prueba especial de Navidad</small>'));
+  assert.doesNotMatch(html + CLIENT, /Evento de Navidad|Christmas event/);
   assert.match(CLIENT, /box\.addEventListener\('toggle', start\)/);
   const cssC = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(cssC, /\.credits-track\.is-rolling \{ animation: credits-roll var\(--roll-dur, 40s\) linear infinite; \}/);
