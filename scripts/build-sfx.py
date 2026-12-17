@@ -431,6 +431,40 @@ def titan_cry():
     return reverb(mix(1.6, (0, 0.8 * roar), (0, 0.7 * boom)), 0.8, 0.28, tone=2500)
 
 
+def curse():
+    """Maldición: coro fantasmal y épico, propio de punta a punta (síntesis, sin grabaciones).
+    Un acorde menor oscuro cantado por un coro de voces (cada una con su vibrato y su temblor) que abre de "uu" a "aa",
+    sube medio tono al entrar, un zumbido grave debajo, un soplido que sube y un brillo agudo, con mucha sala.
+    Andres pidió el clima de unas voces épicas; no copia ni usa audio de otro juego."""
+    d = 2.2
+    t = tt(d)
+    voices = np.zeros(len(t))
+    # re menor con la quinta y la octava arriba (Re2 abajo de todo)
+    for f0, w in ((73.42, 0.9), (146.83, 1.0), (174.61, 0.8), (220.0, 0.9), (293.66, 0.55), (349.23, 0.35)):
+        for k in range(4):  # cuatro cantantes por nota, cada uno un poco desafinado
+            det = 1 + rng.uniform(-0.006, 0.006)
+            glide = expo(0.944, 1.0, 0.35)  # entran medio tono abajo y suben
+            bend = np.concatenate([glide, np.ones(len(t) - len(glide))])
+            vib = 1 + 0.006 * np.sin(2 * np.pi * rng.uniform(4.6, 5.8) * t + rng.uniform(0, 6.28))
+            f = f0 * det * bend * vib * jitter(d, 0.004, 12)
+            voices += w * osc(f, 'saw', phase=rng.uniform(0, 6.28), harmonics=40) / 4
+    voices += 0.06 * svf(noise(d), 1800, 0.8, 'bp')  # aire de las voces
+    # la boca del coro va de "uu" a "aa" (formantes que se abren)
+    f1 = line(320, 720, d, 0.6)
+    f2 = line(800, 1150, d, 0.6)
+    f3 = line(2300, 2600, d, 0.6)
+    choir = formant(voices, ((f1, 4.0, 1.0), (f2, 5.0, 0.7), (f3, 7.0, 0.35)))
+    choir *= env(d, attack=0.32, hold=0.75, curve=3.2)
+    # zumbido grave
+    drone = (0.7 * np.sin(2 * np.pi * 36.71 * t) + 0.35 * svf(osc(np.full(len(t), 36.71), 'saw'), 160, 0.8)) * env(d, 0.25, hold=0.6, curve=3)
+    # soplido que sube (viento oscuro) y brillo agudo que tiembla
+    whoosh = fnoise(1.1, 250, 1.6, 'bp', f2=3200) * env(1.1, 0.7, curve=5) * 0.9
+    shimmer = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) for f in (1174.7, 1760.0, 2349.3)) / 3
+    shimmer *= (0.5 + 0.5 * np.sin(2 * np.pi * 9 * t)) * env(d, 0.5, hold=0.4, curve=4) * 0.12
+    x = mix(d, (0, 1.0 * choir), (0, 0.55 * drone), (0.05, whoosh), (0.2, shimmer))
+    return reverb(sat(x, 1.3), 1.4, 0.55, tone=3200, pre=0.03)
+
+
 # ---------- mezclas: lo propio más grabaciones del 400 Sounds Pack (CC0) ----------
 PACK_ROOT = None  # la carpeta del pack, con sus subcarpetas (Weapons, Combat and Gore, Materials...)
 
@@ -601,6 +635,7 @@ SOUNDS = {
     'titan-cry': titan_cry,
     'titan-warning': titan_warning,
     'ult-spin': ult_spin_mix,
+    'curse': curse,  # todavía no suena en el juego: Andres decide para qué es
 }
 
 
@@ -635,7 +670,7 @@ def import_pack(folder):
 # los que suenan muy seguido: cola corta, así no se amontonan
 SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3}
 # los largos: el aviso de la invasión dura más que el resto
-LONG = {'titan-warning': 6.0}
+LONG = {'titan-warning': 6.0, 'curse': 3.2}
 
 def write_mp3(name, x):
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
