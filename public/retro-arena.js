@@ -101,6 +101,7 @@ const state = {
     bursts: [], // ondas del ultimate
     floaters: [], // números de daño que saltan al pegar
     kills: 0,
+    xp: 0, // experiencia hacia el próximo nivel (práctica)
     camera: { x: 0, y: 0 },
     frame: 0,
     mapId: 'NEUTRAL', // arena activa: arranca neutra; después, la del campeón que quedó solo arriba en nivel
@@ -579,6 +580,7 @@ function startGame(mode = 'single') {
     for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
     state.projectiles = []
     state.kills = 0
+    state.xp = 0
     const now = performance.now()
     for (const c of [state.player, ...state.enemies]) {
         c.shieldUntil = now + Combat.SHIELD_MS
@@ -646,7 +648,11 @@ function updateCombat(now, dt) {
             const level = levelFromXp(killer.xp)
             if (killer === state.player && state.practice) {
                 state.kills++
-                if (killer.level < DEMO.maxLevel && state.kills % DEMO.killsPerLevel === 0) setPlayerLevel(killer.level + 1, demoStageText(killer.level + 1))
+                let xp = (state.xp || 0) + DEMO.killXp(killer.level)
+                let lv = killer.level
+                while (lv < DEMO.maxLevel && xp >= DEMO.xpToNext(lv)) { xp -= DEMO.xpToNext(lv); lv++ }
+                if (lv !== killer.level) setPlayerLevel(lv, demoStageText(lv))
+                state.xp = lv >= DEMO.maxLevel ? 0 : xp
             } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, `You defeated ${victim.label}!`)
@@ -673,7 +679,9 @@ const DEMO = {
     near: [0.12, 0.3], // los muñecos aparecen a esta distancia del caballero, para que se vean en pantalla
     orbit: 0.14, // distancia a la que pelea, dando vueltas alrededor del blanco
     maxLevel: 10, // la demo llega hasta acá y después vuelve a empezar
-    killsPerLevel: 2,
+    // experiencia: del 1 al 2 hacen falta 100 y cada nivel pide 20 más; cada muñeco da 50 en el nivel 1 y un 10% menos por nivel
+    xpToNext: (level) => 100 + 20 * (level - 1),
+    killXp: (level) => Math.max(5, Math.round(50 * Math.pow(0.9, level - 1))),
     armor: [1, 3, 5, 8], // nivel en que empieza cada armadura: original, acero, blanca y oro, dorada
     wingsFrom: 5, // las alas salen chicas en el 5 y llegan a su tamaño máximo en el 10
     holdMaxMs: 20000, // cuánto se queda en el nivel máximo antes de reiniciar
@@ -686,13 +694,16 @@ const demoStageText = (level) => {
     return msg[level] || 'Level up!'
 }
 
+// Cada muñeco tiene un elemento distinto (el sexto, ninguno) para probar ventaja, desventaja y daño neutro
+const DUMMY_ELEMENTS = ['FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW', 'NONE']
+
 /** Muñeco de práctica: un poste con una bolsa y una diana, quieto. Solo existe en la demo. */
 class Dummy {
     constructor(i, spot) {
         this.id = `dummy-${i}`
-        this.label = 'Dummy'
+        this.element = DUMMY_ELEMENTS[i % DUMMY_ELEMENTS.length]
+        this.label = ELEMENTS[this.element] ? `${ELEMENTS[this.element].label} dummy` : 'Dummy'
         this.dummy = true
-        this.element = 'NONE'
         this.level = 1
         this.size = SIZE
         this.maxHp = DEMO.dummyHp
@@ -726,7 +737,7 @@ class Dummy {
         box(-4, -14, 8, 10, '#c9a36b') // bolsa de paja
         box(-4, -14, 8, 1, '#e0c08a')
         box(-4, -5, 8, 1, '#9c7a48')
-        box(-2, -12, 4, 4, '#b8322f') // diana
+        box(-2, -12, 4, 4, AURA_COLORS[this.element] ? `rgb(${AURA_COLORS[this.element]})` : '#b8322f') // diana del color de su elemento
         box(-1, -11, 2, 2, '#f3e9d2')
         box(-3, -19, 6, 5, '#d8b77d') // cabeza
         box(-3, -19, 6, 1, '#ead09a')
@@ -735,6 +746,16 @@ class Dummy {
         box(-5, -22, 10, 1, 'rgba(0,0,0,.6)')
         ctx.fillStyle = '#e8574a'
         ctx.fillRect(cx + shake - 5 * u, feet - 22 * u, Math.round(10 * u * ratio), u)
+        // icono del elemento arriba de la vida
+        const info = ELEMENTS[this.element]
+        if (info) {
+            ctx.save()
+            ctx.font = `${Math.max(10, Math.round(u * 5))}px sans-serif`
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'bottom'
+            ctx.fillText(info.icon, cx + shake, feet - 23 * u)
+            ctx.restore()
+        }
     }
 }
 
@@ -842,6 +863,9 @@ function practiceRules(now) {
         const next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
         changeMap(next, now, [p, ...state.enemies])
     }
+    // en práctica las bolas del caballero toman el elemento de la arena (en la neutra, luz: daño neutro)
+    const el = state.mapId === 'NEUTRAL' ? KNIGHT.element : state.mapId
+    if (p.element !== el) p.element = el
 }
 
 /** Pone una arena sin animación (al empezar una partida). */
@@ -997,12 +1021,12 @@ function gameLoop(now) {
 function updateXpBar() {
     const p = state.player
     if (!p || !dom.xpBar) return
-    const per = DEMO.killsPerLevel
+    const per = DEMO.xpToNext(p.level)
     const max = p.level >= DEMO.maxLevel
     // la barra toma el color del elemento de la arena activa
     const rgb = ArenaArt.ACCENT[state.mapId] || '255, 196, 77'
     if (dom.xpBar.style.getPropertyValue('--xp-rgb') !== rgb) dom.xpBar.style.setProperty('--xp-rgb', rgb)
-    const got = max ? per : state.kills % per
+    const got = max ? per : Math.min(per, Math.floor(state.xp || 0))
     const pct = Math.round((got / per) * 100)
     const text = max ? `Lv ${p.level} · XP MAX` : `Lv ${p.level} · XP ${got}/${per} · next Lv ${p.level + 1}`
     if (dom.xpText.textContent !== text) {
@@ -1322,7 +1346,10 @@ function stepLevel(delta) {
 }
 
 function setPlayerLevel(level, reason) {
-    if (level !== state.player.level) Combat.levelUp(state.player, level)
+    if (level !== state.player.level) {
+        Combat.levelUp(state.player, level)
+        state.xp = 0
+    }
     showMapMessage(`Lv ${level} · ${reason}`)
 }
 
