@@ -755,3 +755,18 @@ test('the other three luizmelo creatures join the hordes: bat from minute 1, sli
   I18n.set('es');
   assert.match(I18n.t('howto.list'), /Otros bichos:[\s\S]*murciélagos[\s\S]*slimes[\s\S]*mímicos/);
 });
+
+test('the sword swing plays a real sword strike, the light bolt keeps the shield move, and the minimap is bigger', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(js, /melee: \{ row: 7, ms: 40 \}/);
+  assert.match(js, /p\.act\('melee', now, angle\)/, 'the sword uses the strike');
+  assert.match(js, /c\.act\('attack', now, angle\)/, 'the bolt keeps the shield move');
+  assert.match(js, /else if \(kind === 'melee'\) this\.swingAt = now/);
+  assert.match(js, /\?v=fk2`/, 'browsers fetch the new sheets');
+  for (const f of ['knight-1', 'knight-4', 'paladin-1', 'paladin-4']) {
+    const b = fs.readFileSync(path.join(__dirname, `../public/assets/champions/${f}.png`));
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [84 * 8, 78 * 8 * 8], `${f}: 8 animations x 8 directions`);
+  }
+  assert.match(fs.readFileSync(path.join(__dirname, '../scripts/build-champions.py'), 'utf8'), /\('melee', 'Melee2'\)/);
+  assert.match(js, /const MINIMAP = \{ css: 176, maxFrac: 0\.3/);
+});

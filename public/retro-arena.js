@@ -206,6 +206,7 @@ const SHEET = {
         hit: { row: 4, ms: 45 },
         die: { row: 5, ms: 110 },
         roll: { row: 6, ms: 50 }, // rodada del pack (8 cuadros en 0,4 s)
+        melee: { row: 7, ms: 40 }, // espadazo: tajo de espada de arriba abajo (el rayo de luz sigue con el escudo)
     },
 }
 const SKIN = knightSkin()
@@ -214,7 +215,7 @@ Object.assign(SHEET, KNIGHT_SKINS[SKIN])
 const ARMOR_STAGES = [1, 5, 15, 30] // nivel desde el que se ve cada etapa
 const WINGS_FROM = 15
 const stageFor = (level) => ARMOR_STAGES.filter((from) => level >= from).length
-const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk1` // ?v: que el navegador baje la hoja nueva
+const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk2` // ?v: que el navegador baje la hoja nueva
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
@@ -614,6 +615,7 @@ class Champion {
         this.movingUntil = 0
         this.attackAt = -1e9 // cuándo disparó, lanzó el ultimate o recibió un golpe (para animar)
         this.castAt = -1e9
+        this.swingAt = -1e9 // último espadazo
         this.hitAt = -1e9
         this.deadSince = null
         this.lastX = null
@@ -679,6 +681,9 @@ class Champion {
         } else if (since(this.hitAt) < animMs('hit')) {
             name = 'hit'
             t0 = this.hitAt
+        } else if (since(this.swingAt) < animMs('melee') && !(this.attackAt > this.swingAt && since(this.attackAt) < animMs('attack'))) {
+            name = 'melee' // espadazo (si justo después tiró el rayo de luz, se ve el rayo)
+            t0 = this.swingAt
         } else if (since(this.attackAt) < animMs('attack')) {
             name = 'attack'
             t0 = this.attackAt
@@ -696,6 +701,7 @@ class Champion {
     act(kind, now, angle) {
         if (angle !== undefined && angle !== null) this.dir = dirRow(angle)
         if (kind === 'ultimate') this.castAt = now
+        else if (kind === 'melee') this.swingAt = now
         else this.attackAt = now
     }
 
@@ -1018,7 +1024,7 @@ function swordRules(p, now) {
     p.face = angle
     p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
     state.slash = { at: now, angle, x: pc.x, y: pc.y }
-    p.act('attack', now, angle)
+    p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
     const power = MELEE.power * powerOf(p, now, 'sword')
     for (const e of [...state.enemies]) {
@@ -1397,7 +1403,7 @@ function drawBlades(view) {
 // Arriba a la derecha, solo en la pradera que da la vuelta: el mapa entero chiquito (pasto y árboles), un recuadro
 // con lo que se ve en pantalla, las ratas en rojo, el jefe en violeta, la comida en amarillo, las piezas Excellent
 // en celeste y vos en blanco.
-const MINIMAP = { css: 128, margin: 8 }
+const MINIMAP = { css: 176, maxFrac: 0.3, margin: 8 } // 176 px de ancho, sin pasar del 30% de la pantalla (celulares)
 let minimapArt = null // { mapId, canvas }
 function minimapBase(mapId) {
     if (minimapArt && minimapArt.mapId === mapId) return minimapArt.canvas
@@ -1432,7 +1438,7 @@ function drawMinimap(view) {
     const k = 1 / (view.cssScale || 1) // px del canvas por px de pantalla
     const W = Terrain.width()
     const H = Terrain.height()
-    const mw = Math.round(MINIMAP.css * k)
+    const mw = Math.round(Math.min(MINIMAP.css * k, dom.canvas.width * MINIMAP.maxFrac))
     const mh = Math.round(mw * (H / W))
     const x0 = dom.canvas.width - mw - Math.round(MINIMAP.margin * k)
     const y0 = Math.round(MINIMAP.margin * k)
