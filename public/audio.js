@@ -756,6 +756,7 @@
         titanWave: { src: ['titan-wave.mp3'], vol: 0.65 },
         titanCry: { src: ['titan-cry.mp3'], vol: 0.62 },
         titanWarning: { src: ['titan-warning.mp3'], vol: 0.8 }, // aviso de invasión de titanes (demo)
+        titanVoice: { src: ['titan-voice.mp3'], vol: 0.95 }, // la voz del Titán en el aviso: grabada por Andrés Cabrera, procesada (más grave, saturada, eco)
         upgrade: { src: ['weapon-upgrade.mp3'], vol: 0.42 },
         equip: { src: ['weapon-equip.mp3'], vol: 0.4 },
         unsheath: { src: ['sword-unsheath.mp3'], vol: 0.38 },
@@ -1059,10 +1060,11 @@
         /**
          * Ataques del Titán, más pesados que los del jugador: slash (espadazo grave), charge (embestida con
          * pisadas), wave (golpe al piso que tiembla), cry (grito al llegar o al enfurecerse) y warning (cuerno,
-         * tambores y rugido lejano: se acerca una invasión de titanes).
+         * tambores y rugido lejano: se acerca una invasión de titanes) y voice (la voz del Titán, que entra sobre los tambores).
          * Sin el archivo, usa los del jugador.
          */
         titan(kind) {
+            if (kind === 'voice') return play('titan-voice', 1000, (t) => sample('titanVoice', t, () => {}, 0)) // sin el archivo, nada: no hay voz sintetizada
             const FILE = { slash: 'titanSlash', charge: 'titanCharge', wave: 'titanWave', cry: 'titanCry', warning: 'titanWarning' }
             const SYNTH = { slash: 'swing', charge: 'roll', wave: 'ultimate', cry: 'ultimate', warning: 'ultimate' }
             if (!FILE[kind]) return false

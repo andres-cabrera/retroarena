@@ -586,7 +586,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -1067,6 +1067,7 @@ test('efectos en archivo: muertes, espada, golpes y el Titán, con más cuerpo y
   assert.equal(hear(() => S.hurt()), 'harsh-thud.mp3');
   for (const [fn, file] of [[() => S.ultimate(), 'ultimate'], [() => S.roll(), 'roll'], [() => S.zap(), 'dash'], [() => S.bite(), 'bite'], [() => S.upgrade(), 'weapon-upgrade'], [() => S.equip(), 'weapon-equip'], [() => S.unsheath(), 'sword-unsheath']]) assert.equal(hear(fn), file + '.mp3');
   for (const k of ['slash', 'charge', 'wave', 'cry']) assert.equal(hear(() => S.titan(k)), `titan-${k}.mp3`);
+  assert.equal(hear(() => S.titan('voice')), 'titan-voice.mp3', "Andrés's voice for the titan warning");
   assert.match(hear(() => S.death('rat')), /^death-rat-\d\.mp3$/);
   assert.match(hear(() => S.death('rat', { big: true })), /^death-rat-big-\d\.mp3$/);
   for (const k of ['bat', 'slime', 'mimic', 'boss']) assert.equal(hear(() => S.death(k)), `death-${k}.mp3`);
@@ -1101,6 +1102,10 @@ test('demo: invasión de titanes con aviso, solo en la Demo automática', () => 
   assert.match(CLIENT, /sound\?\.titan\?\.\('warning'\)/, 'the warning plays its own sound');
   assert.match(CLIENT, /if \(victim\.boss\) \(victim\.copy \? copyDefeated\(now\) : victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader or the dark copy does not end the match');
   assert.match(audio, /titanWarning: \{ src: \['titan-warning\.mp3'\]/);
+  assert.match(audio, /titanVoice: \{ src: \['titan-voice\.mp3'\]/, 'the titan voice file');
+  assert.match(CLIENT, /now - inv\.warnAt >= cfg\.voiceMs\) \{\s*inv\.voiced = true\s*sound\?\.titan\?\.\('voice'\)/, 'the voice comes in over the drums, once per warning');
+  assert.match(CLIENT, /inv\.warnAt = now\s*inv\.voiced = false/, 'every warning has its voice');
+  assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /Voz del Titán:\*\* la voz .* es de Andrés Cabrera/, 'credited');
 });
 
 test('demo: el caballero recibe daño de verdad pero no muere', () => {

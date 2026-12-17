@@ -2521,6 +2521,7 @@ const DEMO = {
         firstMs: 45000, // la primera, a los 45 s de demo
         everyMs: 150000, // después, una cada 2 min 30 s (contando desde que termina la anterior)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
+        voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
         count: 5, // titanes por invasión
         gapMs: 1600, // llegan de a uno
         scale: 0.72, // tamaño respecto del Titán del mapa 1
@@ -4080,8 +4081,13 @@ function invasionRules(now) {
         if (inv.warnAt === null && now >= inv.nextAt - cfg.warnMs) {
             // el aviso: cuerno de guerra, tambores, la tierra que tiembla cada vez más y la pantalla que late en rojo
             inv.warnAt = now
+            inv.voiced = false
             sound?.titan?.('warning')
             showMapMessage(L('⚠️ The ground shakes… a Titan invasion is coming!', '⚠️ La tierra tiembla… ¡se acerca una invasión de titanes!'), cfg.warnMs)
+        }
+        if (inv.warnAt !== null && !inv.voiced && now - inv.warnAt >= cfg.voiceMs) {
+            inv.voiced = true
+            sound?.titan?.('voice') // la voz del Titán (Andrés) entra sobre el cuerno y los tambores
         }
         if (inv.warnAt !== null && now < inv.nextAt) {
             const k = clamp((now - inv.warnAt) / cfg.warnMs, 0, 1)

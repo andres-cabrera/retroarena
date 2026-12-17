@@ -90,7 +90,7 @@
                 '<li><b>Nueva partida+:</b> se desbloquea cuando ganás. Hordas más duras.</li>',
                 '<li><b>Inventario 🎒:</b> con el master level (sube con la XP de cada partida, hasta el 1000) desbloqueás armaduras y las Wings of Paladin (master level 400, para volar). Dan un bono chico: lo que más pesa es lo que mejorás en el mapa.</li>',
                 '<li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón del Inventario.</li>',
-                '<li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay).</li>',
+                '<li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay). Voz del Titán: Andrés Cabrera.</li>',
             ].join(''),
             en: [
                 '<li><b>Move:</b> arrows or WASD. On a phone, put your finger anywhere on the map and drag.</li>',
@@ -109,7 +109,7 @@
                 '<li><b>New Game+:</b> unlocks when you win. Tougher hordes.</li>',
                 '<li><b>Inventory 🎒:</b> Master level (it grows with the XP of every match, up to 1000) unlocks armor sets and the Wings of Paladin (Master level 400, to fly). They give a small bonus: what matters most is what you upgrade on the map.</li>',
                 '<li><b>Options:</b> ⚙️ or <kbd>Esc</kbd> during a match pauses it and lets you set the music and effects volume and the language, also here below the Inventory button.</li>',
-                '<li><b>Credits:</b> music "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0). Level-up sound by Universfield (Pixabay).</li>',
+                '<li><b>Credits:</b> music "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0). Level-up sound by Universfield (Pixabay). Titan voice: Andrés Cabrera.</li>',
             ].join(''),
         },
         'howto.close': { es: '✕ Cerrar', en: '✕ Close' },
