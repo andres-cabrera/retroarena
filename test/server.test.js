@@ -558,7 +558,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n(?:.*afkPick\(ts\).*\n)?\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,700}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -1198,7 +1198,7 @@ test('daño recibido: número rojo chiquito sobre el caballero, en el lienzo de 
 
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
-  assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');
+  assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : \(victim\.xp \?\? 1\) \* \(victim\.boss \? 1 : FOE\.xpK\), now\)/, 'xp drops as a gem');
   assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet && now - g\.at >= GEM\.restMs\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems rest on the floor, then fly to you when close');
   assert.match(CLIENT, /magnet: 0\.05,/, 'you walk near to pick them up, in every mode');
   assert.match(CLIENT, /if \(!p\.dead && !state\.over && !state\.magnets\.length && now >= \(state\.magnetAt \|\| 0\)\) \{/, 'the magnet spawns in every mode');
@@ -1304,7 +1304,7 @@ test('escala de poder: el daño y la vida crecen con el nivel y los enemigos nac
   assert.match(CLIENT, /this\.pw = powerScale\(state\.player\?\.level\)[^\n]*\n\s+this\.maxHp = Math\.round\(this\.pw \* BOSS\.hp/, 'titans and the dark copy');
   assert.match(CLIENT, /Math\.round\(Combat\.maxHp\(c\.level\) \* powerScale\(c\.level\) \* \(1 \+ gearBonus\(c, 'armor'\)\)\)/, 'player HP');
   assert.match(CLIENT, /power \* powerScale\(p\.level\) \* \(excellent/, 'sword');
-  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* FOE\.touch/, 'bites');
+  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* \(e\.boss \? FOE\.bossTouch : FOE\.touch\)/, 'bites');
   const S = (l) => 1.1 ** (Math.min(40, Math.max(1, l)) - 1);
   assert.ok(Math.round(S(60) * 46) > 1000, 'demo hits in the thousands');
 });
@@ -1443,4 +1443,34 @@ test('maldición propia (hechizo analógico) al tirar la ultimate al máximo: an
   assert.match(CLIENT, /invDmgK\(p\) \* curseK\(p\)/, 'powers');
   assert.match(CLIENT, /s \*= 1 \+ \(CURSE\.grow - 1\) \* boost/, 'the floor ring grows');
   assert.doesNotMatch(py, /Diablo|Blizzard/i);
+});
+
+test('Nueva partida: ratas de dos golpes que muerden 4, barras distintas con la vida en números y cofre para revivir', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const STYLES = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  // balance (Andres): la primera rata (42 de vida) aguanta un espadazo de 22; muerde ~4 en nivel 1; el doble de XP
+  assert.match(CLIENT, /hpFactor: 0\.42,/, 'más vida a las ratas');
+  assert.match(CLIENT, /demoHpFactor: 0\.22,/, 'la demo como antes');
+  assert.match(CLIENT, /\(state\.demo \? FOE\.demoHpFactor : FOE\.hpFactor\)/, 'vida según el modo');
+  assert.match(CLIENT, /touch: 0\.33,/, 'mordida 4');
+  assert.match(CLIENT, /bossTouch: 0\.13,/, 'titán y copia como antes');
+  assert.match(CLIENT, /xpK: 2,/, 'doble de XP por bicho');
+  assert.equal(Math.round(100 * 0.42), 42);
+  assert.ok(Math.round(12 * 1.3 * 1.4) < 42 && Math.round(12 * 1.3 * 1.4 * 1.8) < 42, 'ni el golpe Excellent la mata de uno');
+  assert.equal(Math.max(1, Math.round(12 * 0.33)), 4);
+  // barras: vida alta con números; ultimate y rodada en una fila, con su ícono y otro color
+  assert.match(CLIENT, /hpText\.className = 'hp-text'/, 'texto de la vida');
+  assert.match(CLIENT, /skill\('ult-bar', '⚡'\), skill\('roll-bar', '🌀'\)/, 'íconos');
+  assert.match(CLIENT, /const hpNum = /, 'formato de la vida');
+  assert.match(STYLES, /\.map-tag \.hp-bar \.hp-text \{/, 'estilo del número');
+  assert.match(STYLES, /\.ult-bar \.skill-track > div \{\n\s+background: #9a7bff;/, 'ultimate violeta');
+  assert.match(STYLES, /\.ult-bar\.is-ready \.skill-track > div \{\n\s+background: #8ff3ff;/, 'lista: celeste, no dorada como la rodada');
+  // derrota: sin horda ni ratas, cofre de 10 toques, hasta 2 veces
+  assert.doesNotMatch(CLIENT, /La horda te atrapó/, 'sin la horda');
+  assert.match(HTML, /id="revive-chest"/, 'cofre en el cartel');
+  assert.match(CLIENT, /const REVIVE = \{ max: 2, taps: 10, shieldMs: 3000/, 'reglas');
+  assert.match(CLIENT, /const can = !won && m && !state\.demo && left > 0/, 'solo al perder, no en la demo, quedan vidas');
+  assert.match(CLIENT, /dom\.reviveChest\?\.addEventListener\('click', reviveTap\)/, 'toques');
+  assert.match(CLIENT, /p\.hp = p\.maxHp\n\s+p\.shieldUntil = now \+ REVIVE\.shieldMs/, 'vida llena y escudo');
+  assert.match(CLIENT, /if \(state\.over && afkOn\(\) && dom\.revive/, 'AFK toca el cofre solo');
 });

@@ -188,6 +188,8 @@ const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR
 // el máximo (la Demo automática).
 const POWER = { grow: 1.1, maxLevel: 40 }
 const powerScale = (level) => POWER.grow ** (clamp(Math.floor(level || 1), 1, POWER.maxLevel) - 1)
+/** Vida en la barra: tal cual hasta 9999; desde ahí en miles (12.3k), para que entre en la barra. */
+const hpNum = (n) => (n < 10000 ? String(Math.max(0, Math.round(n))) : n < 100000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`)
 const GEAR_CHOICES = 3
 // Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
 // La recarga baja con el nivel: 10 s en el nivel 1 y 4 s en el máximo (nivel 10)
@@ -506,6 +508,9 @@ const dom = {
     matchEnd: $('match-end'),
     endTitle: $('match-end-title'),
     endText: $('match-end-text'),
+    revive: $('revive'),
+    reviveChest: $('revive-chest'),
+    reviveHint: $('revive-hint'),
     againButton: $('again-button'),
     menuButton: $('menu-button'),
     canvas: $('map'),
@@ -1122,16 +1127,30 @@ class Champion {
             tag.className = 'map-tag'
             const label = document.createElement('span')
             label.className = 'tag-label'
+            // Andres: que se distingan las tres barras y que la vida se lea en números.
+            // Vida: la más alta, verde, con "actual/máxima" encima. Debajo, en una fila y más finitas,
+            // ⚡ ultimate (violeta, celeste brillante cuando está lista) y 🌀 rodada (dorada).
             const bar = document.createElement('div')
             bar.className = 'hp-bar'
-            bar.appendChild(document.createElement('div'))
-            const ult = document.createElement('div') // carga del ultimate, debajo de la vida
-            ult.className = 'ult-bar'
-            ult.appendChild(document.createElement('div'))
-            const rollBar = document.createElement('div') // recarga de la rodada, debajo del ultimate
-            rollBar.className = 'roll-bar'
-            rollBar.appendChild(document.createElement('div'))
-            tag.append(label, bar, ult, rollBar)
+            const hpText = document.createElement('span')
+            hpText.className = 'hp-text'
+            bar.append(document.createElement('div'), hpText)
+            const skills = document.createElement('div')
+            skills.className = 'skill-bars'
+            const skill = (cls, icon) => {
+                const el = document.createElement('div')
+                el.className = `skill-bar ${cls}`
+                const ic = document.createElement('span')
+                ic.className = 'skill-icon'
+                ic.textContent = icon
+                const track = document.createElement('div')
+                track.className = 'skill-track'
+                track.appendChild(document.createElement('div'))
+                el.append(ic, track)
+                return el
+            }
+            skills.append(skill('ult-bar', '⚡'), skill('roll-bar', '🌀'))
+            tag.append(label, bar, skills)
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
@@ -1165,7 +1184,8 @@ class Champion {
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
         tag.hidden = this.dead
-        const [label, bar, ult, rollBar] = tag.children
+        const [label, bar, skills] = tag.children
+        const [ult, rollBar] = skills.children
         // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
         const name = this === state.player ? NICK || this.label : this.label
         const sub = this === state.player ? `${L('Paladin', 'Paladín')} Lv. ${this.level}` : `Lv. ${this.level}`
@@ -1182,14 +1202,16 @@ class Champion {
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
         bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
+        const hpNow = `${hpNum(this.dead ? 0 : Math.ceil(this.hp))}/${hpNum(this.maxHp)}`
+        if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
-        ult.firstChild.style.width = `${charge * 100}%`
+        ult.lastChild.firstChild.style.width = `${charge * 100}%`
         ult.classList.toggle('is-ready', charge >= 1)
         // barrita amarilla de la rodada: se va llenando mientras se recarga (también en la demo)
         const rollCd = this.rollCd || rollCooldown(this.level)
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
-        rollBar.firstChild.style.width = `${rollCharge * 100}%`
+        rollBar.lastChild.firstChild.style.width = `${rollCharge * 100}%`
         rollBar.classList.toggle('is-ready', rollCharge >= 1)
         tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
     }
@@ -1387,7 +1409,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
             if (killer === state.player && state.practice) {
                 state.kills++
                 // la experiencia queda en el piso como gema: se junta pasando cerca (ver gemRules)
-                dropGems(victim, state.demo ? DEMO.killXp(killer.level) : victim.xp ?? 1, now)
+                dropGems(victim, state.demo ? DEMO.killXp(killer.level) : (victim.xp ?? 1) * (victim.boss ? 1 : FOE.xpK), now)
             } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, L(`You defeated ${victim.label}!`, `¡Venciste a ${victim.label}!`))
@@ -2369,7 +2391,7 @@ function contactRules(now) {
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
-            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * FOE.touch))
+            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0 && !demoSecondWind(p, now)
@@ -2750,8 +2772,11 @@ function demoThink(now) {
 const FOE = {
     speed: SPEED * 0.6,
     spawn: [0.34 / CAMERA_ZOOM, 0.46 / CAMERA_ZOOM], // aparecen lejos, fuera de la pantalla (más lejos si la cámara se aleja)
-    hpFactor: 0.22, // vida relativa a un campeón de su nivel
-    touch: 0.13, // cada toque saca esta fracción de un golpe normal de su nivel (poco, porque la vida no se cura sola)...
+    hpFactor: 0.42, // vida relativa a un campeón de su nivel: las primeras ratas (42) caen de dos espadazos de 22, no de uno
+    demoHpFactor: 0.22, // en la demo, como antes (el caballero al máximo las barre de un golpe)
+    touch: 0.33, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 4 en nivel 1 (la vida no se cura sola)...
+    bossTouch: 0.13, // ...el contacto con el titán y la copia oscura, como antes
+    xpK: 2, // cada bicho da el doble de experiencia: caen la mitad de rápido (dos golpes), así subís de nivel al mismo ritmo
     tickMs: 500, // ...cada medio segundo mientras te toca
     mercyMs: 500, // y después de una mordida hay 0,5 s en que ninguna otra rata te muerde
     puffMs: 700, // animación al morir
@@ -2890,7 +2915,7 @@ class Foe {
         this.size = SIZE * (t ? t.size : 1)
         const tough = toughness()
         this.pw = powerScale(state.player?.level) // nace con la escala de tu nivel (vida y mordida)
-        this.maxHp = Math.round(this.pw * Combat.maxHp(level) * FOE.hpFactor * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
+        this.maxHp = Math.round(this.pw * Combat.maxHp(level) * (state.demo ? FOE.demoHpFactor : FOE.hpFactor) * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
         this.hp = this.maxHp
         this.xp = t ? t.xp : special ? SPECIAL.xp : 1
         this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, curveMin(clock() - state.match.at)) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
@@ -3826,6 +3851,7 @@ function endTrial(now) {
         masterLine(),
     ]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
+    if (dom.revive) dom.revive.hidden = true
     dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
     dom.againButton.dataset.ng = '0'
     dom.matchEnd.hidden = false
@@ -3844,15 +3870,91 @@ function endMatch(now, won) {
     dom.endTitle.textContent = won ? (NICK ? L(`Victory, ${NICK}!`, `¡Victoria, ${NICK}!`) : L('Victory!', '¡Victoria!')) : NICK ? L(`Defeated, ${NICK}`, `Derrota, ${NICK}`) : L('Defeated', 'Derrota')
     const lines = won
         ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time}`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: hordas más duras`)]
-        : [L(`The horde got you at ${time}`, `La horda te atrapó a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`)]
+        : [] // Andres: en la derrota, sin "la horda te atrapó" ni las ratas eliminadas; solo el master level
     lines.push(masterLine())
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
+    reviveOffer(won)
     dom.againButton.textContent = won ? `${L('New Game+', 'Nueva partida+')}${ngLabel((state.ng || 0) + 1)} ✨` : L('Try again', 'Reintentar')
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
     dom.matchEnd.hidden = false
     updateNgCard()
     if (won) sound?.fanfare()
-    dom.againButton.focus?.()
+    if (dom.revive && !dom.revive.hidden) dom.reviveChest.focus?.()
+    else dom.againButton.focus?.()
+}
+
+// Revivir en Nueva partida (Andres): en el cartel de derrota hay un cofre; lo tocás 10 veces, sale un corazón
+// y seguís donde caíste, hasta 2 veces por partida. Volvés con la vida llena, 3 s sin que te toquen (parpadeando)
+// y una onda que espanta a las ratas de alrededor (caen sin dar experiencia). En AFK el caballero toca el cofre
+// solo (juega por vos); en la demo no hay cofre (tiene su segundo aire).
+const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, afkTapMs: 220 }
+
+function reviveOffer(won) {
+    if (!dom.revive) return
+    const m = state.match
+    const left = REVIVE.max - (m?.revives || 0)
+    const can = !won && m && !state.demo && left > 0
+    dom.revive.hidden = !can
+    if (!can) return
+    m.reviveTaps = 0
+    dom.revive.classList.remove('is-open')
+    dom.reviveChest.disabled = false
+    reviveHint()
+}
+
+function reviveHint() {
+    const m = state.match
+    const left = REVIVE.max - (m.revives || 0)
+    const need = REVIVE.taps - (m.reviveTaps || 0)
+    const lives = left === 1 ? L('1 extra life left', 'te queda 1 vida extra') : L(`${left} extra lives left`, `te quedan ${left} vidas extra`)
+    dom.reviveHint.textContent = m.reviveTaps
+        ? L(`${need} more ${need === 1 ? 'tap' : 'taps'}… · ${lives}`, `${need} ${need === 1 ? 'toque más' : 'toques más'}… · ${lives}`)
+        : L(`Tap the chest ${REVIVE.taps} times to revive · ${lives}`, `Tocá el cofre ${REVIVE.taps} veces para revivir · ${lives}`)
+}
+
+function reviveTap() {
+    const m = state.match
+    if (!m || !state.over || dom.revive.hidden || dom.reviveChest.disabled) return
+    m.reviveTaps = (m.reviveTaps || 0) + 1
+    // el cofre se sacude con cada toque (se reinicia la animación)
+    dom.reviveChest.classList.remove('is-shaking')
+    void dom.reviveChest.offsetWidth
+    dom.reviveChest.classList.add('is-shaking')
+    if (m.reviveTaps < REVIVE.taps) {
+        sound?.pickup?.()
+        reviveHint()
+        return
+    }
+    // décimo toque: se abre el cofre, sale el corazón y volvés a la partida
+    dom.reviveChest.disabled = true
+    dom.revive.classList.add('is-open')
+    dom.reviveHint.textContent = L('One more life!', '¡Una vida más!')
+    sound?.levelUp?.()
+    state.revive = { at: performance.now() + REVIVE.heartMs, match: m } // el corazón sube y después volvés (lo mira el gameLoop)
+}
+
+function revivePlayer() {
+    const m = state.match
+    const p = state.player
+    if (!m || !p || !state.over) return
+    m.revives = (m.revives || 0) + 1
+    m.lostAt = null
+    hideMatchEnd()
+    const now = clock()
+    p.dead = false
+    p.hp = p.maxHp
+    p.shieldUntil = now + REVIVE.shieldMs
+    p.lastHitAt = now
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    for (const e of state.enemies) {
+        if (!e.foe || e.boss || e.dead) continue
+        if (Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) > REVIVE.clear) continue
+        e.hp = 0
+        e.dead = true
+        e.diedAt = now
+    }
+    updateMapStatus()
 }
 
 /** Tarjeta "New Game+" del menú: siempre está; bloqueada (con candado) hasta que ganes la partida normal. */
@@ -4709,6 +4811,15 @@ function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     if (state.choice || state.options || state.over || ts < (state.hitstopUntil || 0)) {
         if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
+        if (state.over && state.revive && ts >= state.revive.at) {
+            const r = state.revive
+            state.revive = null
+            if (r.match === state.match) revivePlayer()
+        }
+        if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
+            state.afkTapAt = ts + REVIVE.afkTapMs
+            reviveTap()
+        }
         state.pausedMs += ts - state.lastFrame
         state.lastFrame = ts
         draw()
@@ -6548,6 +6659,7 @@ function init() {
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
+    dom.reviveChest?.addEventListener('click', reviveTap)
     dom.againButton?.addEventListener('click', () => startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()

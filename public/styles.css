@@ -400,14 +400,15 @@ button:focus-visible {
     opacity: 0.85;
 }
 
-/* Barra de vida debajo del nombre */
+/* Barra de vida debajo del nombre: la más alta, con la vida actual/máxima encima (Andres) */
 .hp-bar {
-    width: 6em;
-    height: 0.7em;
-    min-height: 5px;
+    position: relative;
+    width: 6.6em;
+    height: 1.05em;
+    min-height: 9px;
     padding: 1px;
-    background: rgba(0, 0, 0, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.7);
     border-radius: 3px;
 }
 
@@ -415,65 +416,90 @@ button:focus-visible {
     height: 100%;
     width: 100%;
     border-radius: 2px;
-    background: #4cdc5a;
+    background: linear-gradient(#7af08a, #2fae45);
     transition: width 0.15s ease-out, background-color 0.2s;
 }
 
 .hp-bar[data-level="mid"] > div {
-    background: #ffcf3a;
+    background: linear-gradient(#ffe27a, #e0a91c);
 }
 
 .hp-bar[data-level="low"] > div {
-    background: #ff4b3a;
+    background: linear-gradient(#ff8a7a, #d3261a);
 }
 
-.ult-bar {
-    width: 6em;
-    height: 0.38em;
-    min-height: 3px;
-    margin-top: 2px;
+.map-tag .hp-bar .hp-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.62em;
+    line-height: 1;
+    color: #fff;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000;
+    pointer-events: none;
+}
+
+/* Debajo, en una fila y más finitas: ⚡ ultimate (violeta) y 🌀 rodada (dorada), cada una con su ícono */
+.skill-bars {
+    display: flex;
+    gap: 0.35em;
+    width: 6.6em;
+    margin-top: 1px;
+}
+
+.skill-bar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.15em;
+    min-width: 0;
+}
+
+.map-tag .skill-icon {
+    font-family: system-ui, sans-serif;
+    font-size: 0.62em;
+    line-height: 1;
+    text-shadow: none;
+    filter: drop-shadow(0 0 1px #000);
+}
+
+.skill-track {
+    flex: 1;
+    height: 0.42em;
+    min-height: 4px;
     padding: 1px;
-    background: rgba(0, 0, 0, 0.75);
+    background: rgba(0, 0, 0, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 3px;
 }
 
-.ult-bar > div {
+.skill-track > div {
     height: 100%;
     width: 0;
     border-radius: 2px;
-    background: #6fb8ff;
 }
 
-.ult-bar.is-ready > div {
-    background: #fff26b;
-    box-shadow: 0 0 6px #fff26b;
+.ult-bar .skill-track > div {
+    background: #9a7bff;
+}
+
+.ult-bar.is-ready .skill-track {
+    border-color: #8ff3ff;
+}
+
+.ult-bar.is-ready .skill-track > div {
+    background: #8ff3ff;
+    box-shadow: 0 0 6px #8ff3ff;
     animation: ult-ready 0.6s ease-in-out infinite alternate;
 }
 
-.roll-bar {
-    width: 6em;
-    height: 0.38em;
-    min-height: 3px;
-    margin-top: 2px;
-    padding: 1px;
-    background: rgba(0, 0, 0, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 3px;
-}
-
-.roll-bar[hidden] {
-    display: none;
-}
-
-.roll-bar > div {
-    height: 100%;
-    width: 0;
-    border-radius: 2px;
+.roll-bar .skill-track > div {
     background: var(--gold);
 }
 
-.roll-bar.is-ready > div {
+.roll-bar.is-ready .skill-track > div {
     box-shadow: 0 0 6px var(--gold);
 }
 
@@ -1967,3 +1993,51 @@ body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
 .inv-item.is-locked .btn { cursor: not-allowed; opacity: 0.6; }
 
 @media (max-width: 420px) { .inv-item { grid-template-columns: 92px 1fr; } .inv-item .btn { grid-column: 1 / -1; } .inv-icon { width: 92px; height: 104px; } .inv-icon canvas { width: 88px; height: 98px; } .inv-icon-wings { height: 64px; } .inv-icon-wings canvas { width: 92px; height: 61px; } .inv-preview { flex-direction: column; } }
+
+/* Revivir en la derrota (Andres): cofre que se toca 10 veces; al abrirse sale un corazón */
+.revive { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
+.revive[hidden] { display: none; }
+.revive-chest {
+    position: relative;
+    width: 64px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.revive-chest:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 4px; }
+.revive-chest .chest-art { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
+.revive-chest .chest-lid { transform-origin: 1px 6px; transition: transform 0.2s ease-out; }
+.revive.is-open .chest-lid { transform: rotate(-28deg) translateY(-1px); }
+.revive-chest.is-shaking { animation: chest-shake 0.22s ease-out; }
+.revive-heart {
+    position: absolute;
+    left: 50%;
+    top: 30%;
+    font-size: 26px;
+    line-height: 1;
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.4);
+    pointer-events: none;
+}
+.revive.is-open .revive-heart { animation: heart-pop 0.9s ease-out forwards; }
+.revive-hint { margin: 0; font-size: 10px; line-height: 1.5; color: var(--gold); }
+@keyframes chest-shake {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    25% { transform: translateX(-3px) rotate(-4deg); }
+    50% { transform: translateX(3px) rotate(4deg); }
+    75% { transform: translateX(-2px) rotate(-2deg); }
+}
+@keyframes heart-pop {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
+    35% { opacity: 1; transform: translate(-50%, -34px) scale(1.25); }
+    70% { opacity: 1; transform: translate(-50%, -40px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -52px) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .revive-chest.is-shaking { animation: none; }
+    .revive.is-open .revive-heart { animation: none; opacity: 1; transform: translate(-50%, -36px); }
+}
