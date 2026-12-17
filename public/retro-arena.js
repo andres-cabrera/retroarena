@@ -81,7 +81,9 @@ const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 const GAME_VERSION = '0.23'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
-const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
+// lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
+// con lights: false se ocultan y el código queda)
+const XMAS = { enabled: true, lights: true, from: [12, 1], to: [1, 6] }
 const xmasOn = (d = new Date()) => {
     if (!XMAS.enabled) return false
     const md = (d.getMonth() + 1) * 100 + d.getDate()
@@ -586,12 +588,15 @@ const ARENA_FRAMES = 4
 const ARENA_FRAME_MS = 220
 const MAP_TRANSITION_MS = 900
 const arenaFramesCache = {}
+const xmasLights = () => XMAS.lights && xmasOn()
 function getArenaFrames(mapId = state.mapId) {
-    let arenaFrames = arenaFramesCache[mapId]
+    const lights = xmasLights()
+    const key = lights ? `${mapId}+xmas` : mapId
+    let arenaFrames = arenaFramesCache[key]
     if (!arenaFrames) {
-        arenaFrames = arenaFramesCache[mapId] = []
+        arenaFrames = arenaFramesCache[key] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
-            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId))
+            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId), { lights })
             const canvas = document.createElement('canvas')
             canvas.width = art.width
             canvas.height = art.height
@@ -3676,7 +3681,7 @@ function drawMapIntro() {
     const y = height * 0.36
     // Andres: entra deslizándose desde la izquierda (frena al llegar al centro) y se va hacia la derecha; el texto
     // chico llega un poquito después que el nombre
-    const slide = (k) => -(1 - k) ** 3 * width * 0.6 + outK ** 2 * width * 0.35
+    const slide = (k) => -((1 - k) ** 3) * width * 0.6 + outK ** 2 * width * 0.35
     const subIn = clamp((t - MAP_INTRO.inMs * 0.25) / MAP_INTRO.inMs, 0, 1)
     const font = (px) => `${px}px "Press Start 2P", monospace`
     ic.save()

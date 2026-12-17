@@ -1264,7 +1264,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /MEADOW: \{ icon: '🌳', get label\(\) \{ return L\('Meadows', 'Praderas'\) \} \}/);
   assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \}, top: '#e9ffb0'/, 'map colors (Andres)');
   assert.match(CLIENT, /DARK: \{ get sub\(\) \{ return L\('Auto demo', 'Demo automática'\) \}, top: '#f1dcff'/);
-  assert.match(CLIENT, /const slide = \(k\) => -\(1 - k\) \*\* 3 \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
+  assert.match(CLIENT, /const slide = \(k\) => -\(\(1 - k\) \*\* 3\) \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
   assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t\)/);
   assert.match(CLIENT, /state\.mapIntro = \{ at: now \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
   assert.match(CLIENT, /drawMapIntro\(\)/);
@@ -1326,7 +1326,9 @@ test('modo admin oculto: 15 toques en la versión, trucos escondidos', () => {
 
 test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const XMAS = \{ enabled: true, from: \[12, 1\], to: \[1, 6\] \}/);
+  assert.match(CLIENT, /const XMAS = \{ enabled: true, lights: true, from: \[12, 1\], to: \[1, 6\] \}/);
+  assert.match(CLIENT, /const xmasLights = \(\) => XMAS\.lights && xmasOn\(\)/, 'bush lights only on those dates, with a switch (Andres)');
+  assert.match(CLIENT, /ArenaArt\.render\(Terrain\.MAPS\[mapId\]\.grid, phase, themeOf\(mapId\), \{ lights \}\)/);
   assert.match(HTML, /class="xmas-banner" data-xmas hidden/);
   assert.match(HTML, /class="xmas-snow" data-xmas/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'xmas-tree.svg')));
@@ -1559,4 +1561,12 @@ test('pradera: no quedan huecos finos entre arbustos; todo el pasto se puede pis
     }
   }
   T.setMap('NEUTRAL');
+});
+
+test('todos los scripts del juego cargan sin errores de sintaxis', () => {
+  const { execFileSync } = require('node:child_process');
+  const dir = require('node:path').join(__dirname, '..', 'public');
+  for (const f of require('node:fs').readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+    execFileSync(process.execPath, ['--check', require('node:path').join(dir, f)], { stdio: 'pipe' });
+  }
 });
