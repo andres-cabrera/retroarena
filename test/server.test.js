@@ -612,7 +612,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem-soft.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -1203,9 +1203,9 @@ test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junt
   assert.match(CLIENT, /magnet: 0\.05,/, 'you walk near to pick them up, in every mode');
   assert.match(CLIENT, /if \(!p\.dead && !state\.over && !state\.magnets\.length && now >= \(state\.magnetAt \|\| 0\)\) \{/, 'the magnet spawns in every mode');
   assert.doesNotMatch(CLIENT, /maybeDropMagnet/);
-  assert.match(CLIENT, /sound\?\.gem\?\.\(c\.n\)/, 'chained pickup sound');
+  assert.match(CLIENT, /sound\?\.gemMagnet\?\.\(c\.n\)/, 'chained pickup sound with the magnet');
   assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
-  assert.match(audio, /gem\(n = 0\) \{/);
+  assert.match(audio, /gemMagnet\(n = 0\) \{/);
   assert.match(CLIENT, /`\$\{L\('Paladin', 'Paladín'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
 });
 
@@ -1508,12 +1508,17 @@ test('AFK con pericia: Novato por defecto, Aprendiz/Veterano/Experto con master 
   assert.match(CLIENT, /afk: 0\.33/, 'el master level sigue al 33% con cualquier pericia');
 });
 
-test('juntar gemas suena con coin_2 del 400 Sounds Pack (CC0), sin amontonarse', () => {
+test('gemas: la normal suena fija y bajita (menu_blip) y las del imán en cadena (coin_2), del 400 Sounds Pack (CC0)', () => {
   const AUDIO = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
   const PY = fs.readFileSync(path.join(__dirname, '../scripts/build-sfx.py'), 'utf8');
-  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/sfx/gem.mp3')), 'el mp3 está');
-  assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/sfx/coin_2.wav')), 'sin el .wav original');
+  for (const f of ['gem.mp3', 'gem-soft.mp3']) assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/sfx/', f)), f);
+  assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/sfx/coin_2.wav')), 'sin los .wav originales');
   assert.match(PY, /'Retro\/coin_2\.wav': 'gem'/);
-  assert.match(AUDIO, /gem: \{ src: \['gem\.mp3'\], vol: 0\.12 \}/);
-  assert.match(AUDIO, /play\('gem', 90, \(t\) => \{\n\s*if \(playSample\('gem', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 24\)/, 'sube de tono con la cadena, una cada 90 ms');
+  assert.match(PY, /'Retro\/menu_blip\.wav': 'gem-soft'/);
+  assert.match(AUDIO, /gem: \{ src: \['gem-soft\.mp3'\], vol: 0\.1 \}/, 'normal: bajita');
+  assert.match(AUDIO, /gemMagnet: \{ src: \['gem\.mp3'\], vol: 0\.3 \}/, 'imán: se nota');
+  assert.match(AUDIO, /play\('gem', 120, \(t\) => \{\n\s*if \(playSample\('gem', t\)\) return/, 'normal: siempre el mismo tono');
+  assert.match(AUDIO, /play\('gemMagnet', 60, \(t\) => \{\n\s*if \(playSample\('gemMagnet', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 12\)/, 'imán: sube de tono');
+  assert.match(CLIENT, /g\.mag = true/, 'las gemas del imán quedan marcadas');
+  assert.match(CLIENT, /if \(gotMag\) sound\?\.gemMagnet\?\.\(c\.n\)\n\s*else sound\?\.gem\?\.\(\)/);
 });

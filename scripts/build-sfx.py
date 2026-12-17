@@ -696,7 +696,8 @@ PACK = {
     'Weapons/weapon_upgrade.wav': 'weapon-upgrade',  # mejorás una pieza del equipo
     'Weapons/weapon_equip_short.wav': 'weapon-equip',  # juntás una pieza Excellent
     'Weapons/sword_unsheath.wav': 'sword-unsheath',  # arranca la partida
-    'Retro/coin_2.wav': 'gem',  # juntás una gema de experiencia (Andres lo eligió del pack; recortado corto)
+    'Retro/coin_2.wav': 'gem',  # el imán trae todas las gemas: la cadena que sube de tono (Andres lo eligió del pack)
+    'Retro/menu_blip.wav': 'gem-soft',  # juntás una gema normal: un toque cortito, fijo y bajito
 }
 
 
@@ -716,7 +717,7 @@ def import_pack(folder):
 
 
 # los que suenan muy seguido: cola corta, así no se amontonan
-SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3, 'gem': 0.24}
+SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3, 'gem': 0.24, 'gem-soft': 0.1}
 # los largos: el aviso de la invasión dura más que el resto
 LONG = {'titan-warning': 6.0, 'curse': 3.2}
 

@@ -2295,12 +2295,13 @@ function gemRules(now, dt) {
     const mag = state.magnets.find((m) => Math.hypot(m.x - cx, m.y - cy) < MAGNET.pick)
     if (mag) {
         state.magnets = state.magnets.filter((m) => m !== mag)
-        for (const g of state.gems) if (!g.fly) { g.fly = true; g.speed = 0 } // todas, desde cualquier lado del mapa
+        for (const g of state.gems) if (!g.fly) { g.fly = true; g.speed = 0; g.mag = true } // todas, desde cualquier lado del mapa
         sound?.magnet?.()
         showMapMessage(L('🧲 Magnet! Every gem is coming to you', '🧲 ¡Imán! Todas las gemas vienen a vos'), 2200)
     }
     let got = 0
     let gotXp = 0
+    let gotMag = 0
     const keep = []
     for (const g of state.gems) {
         const dx = cx - g.x
@@ -2312,7 +2313,7 @@ function gemRules(now, dt) {
             const step = Math.min(d, g.speed * dt)
             g.x += (dx / d) * step
             g.y += (dy / d) * step
-            if (d - step < GEM.pick) { got++; gotXp += g.v; continue }
+            if (d - step < GEM.pick) { got++; gotXp += g.v; if (g.mag) gotMag++; continue }
         }
         keep.push(g)
     }
@@ -2321,7 +2322,9 @@ function gemRules(now, dt) {
     const c = state.gemChain
     c.n = now - c.at < GEM.chainMs ? c.n + got : 0
     c.at = now
-    sound?.gem?.(c.n) // una por cuadro como mucho; el tono sube con la cadena
+    // Andres: la gema normal suena fija y bajita (no molesta jugando); las que trae el imán, en cadena que sube de tono
+    if (gotMag) sound?.gemMagnet?.(c.n)
+    else sound?.gem?.()
     gainXp(gotXp)
 }
 
