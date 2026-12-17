@@ -179,6 +179,9 @@
     // No tiene bordes: da la vuelta como en Pac-Man (al salir por la derecha entrás por la izquierda, y lo mismo
     // arriba y abajo). '.' acá son los árboles (no se pasa a través); los que caen en un borde siguen del otro lado.
     const WIDE_K = 3
+    // separación entre copas del mapa grande: min celdas de pasto entre dos árboles separados (los pies del caballero
+    // ocupan 1,6 celdas), merge celdas compartidas para que cuente como un solo arbusto, nudge cuánto se puede correr
+    const TREE_GAP = { min: 2, merge: 3, nudge: 3 }
     // salt: cambia el desorden, así cada mapa grande tiene su propio dibujo (0 la pradera, 1 la oscuridad)
     const wideGrid = (salt) => buildGrid(({ rect }) => {
         const cols = COLS * WIDE_K
@@ -189,13 +192,86 @@
             const rr = ((r % rows) + rows) % rows
             rect(cc, rr, cc, rr)
         }
-        const block = (c0, r0, c1, r1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cell(c, r) }
+        // Andres: dos copas casi pegadas (a 0 o 1 celda, o tocándose por una esquina) dejaban ver un hueco fino que no
+        // se podía pasar, porque los pies del caballero necesitan casi 2 celdas. Ahora un árbol nuevo o se junta bien
+        // con otro (comparte por lo menos TREE_GAP.merge celdas: un solo arbusto grande, como los bosquecitos) o queda
+        // a TREE_GAP.min celdas de pasto de todos, así el pasillo que se ve siempre se puede caminar. Si no entra donde
+        // le toca, se corre un poco (hasta TREE_GAP.nudge celdas); si tampoco, no se pone.
+        const occ = new Int32Array(cols * rows) // 0 pasto; n + 1 la celda es del árbol n
+        const parent = [] // árboles que se juntaron en un mismo arbusto (unión de conjuntos)
+        const root = (n) => (parent[n] === n ? n : (parent[n] = root(parent[n])))
+        const at = (c, r) => (((r % rows) + rows) % rows) * cols + (((c % cols) + cols) % cols)
+        const footprint = (c, r, big) => {
+            const out = []
+            const add = (c0, r0, c1, r1) => { for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) out.push([x, y]) }
+            if (big) {
+                add(c - 1, r - 2, c + 1, r + 2)
+                add(c - 2, r - 1, c - 2, r + 1)
+                add(c + 2, r - 1, c + 2, r + 1)
+            } else add(c - 1, r - 1, c + 1, r + 1)
+            return out
+        }
+        // ¿entra el árbol? devuelve los arbustos con los que se junta (vacío si queda suelto) o null si no entra
+        const fits = (fp) => {
+            let shared = 0
+            const joins = new Set()
+            for (const [x, y] of fp) {
+                const o = occ[at(x, y)]
+                if (o) { shared++; joins.add(root(o - 1)) }
+            }
+            if (shared && shared < TREE_GAP.merge) return null // se tocaría apenas: cuello fino
+            const own = new Set(fp.map(([x, y]) => at(x, y)))
+            const d = TREE_GAP.min
+            for (const [x, y] of fp)
+                for (let dy = -d; dy <= d; dy++)
+                    for (let dx = -d; dx <= d; dx++) {
+                        const k = at(x + dx, y + dy)
+                        if (occ[k] && !own.has(k) && !joins.has(root(occ[k] - 1))) return null // otro arbusto demasiado cerca
+                    }
+            return joins
+        }
+        const NUDGES = []
+        for (let dy = -TREE_GAP.nudge; dy <= TREE_GAP.nudge; dy++)
+            for (let dx = -TREE_GAP.nudge; dx <= TREE_GAP.nudge; dx++) NUDGES.push([dx, dy])
+        NUDGES.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
         // un árbol: copa redonda de 5x5 celdas (sin las esquinas) o, si es chico, de 3x3
         const tree = (c, r, big) => {
-            if (big) {
-                block(c - 1, r - 2, c + 1, r + 2)
-                block(c - 2, r - 1, c + 2, r + 1)
-            } else block(c - 1, r - 1, c + 1, r + 1)
+            // primero donde le toca; si no entra, se corre lo menos posible, mejor a un lugar suelto que pegado a otro
+            // (correrlo hasta juntarlo alinea las copas y quedan columnas rectas)
+            let pick = null
+            for (const [dx, dy] of NUDGES) {
+                const fp = footprint(c + dx, r + dy, big)
+                const joins = fits(fp)
+                if (!joins) continue
+                if (!(dx || dy) || !joins.size) { pick = [fp, joins]; break }
+                pick ||= [fp, joins]
+            }
+            if (pick) {
+                const [fp, joins] = pick
+                const n = parent.length
+                parent.push(n)
+                for (const j of joins) parent[j] = n
+                for (const [x, y] of fp) if (!occ[at(x, y)]) { occ[at(x, y)] = n + 1; cell(x, y) }
+            }
+        }
+        // repaso final: dentro de un mismo arbusto (árboles juntos), el pasto que queda de 1 celda entre dos copas (o
+        // donde se tocan solo por una esquina) pasa a ser árbol, así no queda una ranura que parece pasable. Una sola
+        // pasada: no se rellena de más.
+        const seal = () => {
+            {
+                const fill = []
+                for (let y = 0; y < rows; y++)
+                    for (let x = 0; x < cols; x++) {
+                        if (occ[at(x, y)]) continue
+                        const t = (dx, dy) => occ[at(x + dx, y + dy)] > 0
+                        // pasillo de 1 celda (árbol a los dos lados) o esquina con esquina (árbol al costado y abajo,
+                        // pasto en la diagonal de abajo)
+                        const thin = (t(-1, 0) && t(1, 0)) || (t(0, -1) && t(0, 1)) ||
+                            (t(-1, 0) && t(0, 1) && !t(-1, 1)) || (t(1, 0) && t(0, 1) && !t(1, 1))
+                        if (thin) fill.push([x, y])
+                    }
+                for (const [x, y] of fill) { occ[at(x, y)] = 1; cell(x, y) }
+            }
         }
         const rnd = (i, j, k = 0) => {
             let h = (i * 374761393 + j * 668265263 + (k + salt * 31) * 1442695041) | 0
@@ -218,6 +294,7 @@
             if (c > COLS - 6 && c < COLS * 2 + 6 && r > ROWS - 6 && r < ROWS * 2 + 6) continue
             for (let t = 0; t < 6; t++) tree(c + Math.round((rnd(i, t, 7) - 0.5) * 12), r + Math.round((rnd(i, t, 8) - 0.5) * 9), true)
         }
+        seal()
     }, COLS * WIDE_K, ROWS * WIDE_K)
     const MEADOW_GRID = wideGrid(0)
     // Oscuridad grande (la demo): el mismo tipo de mapa que la pradera, pero con pozos de vacío en lugar de árboles

@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.22'
+const GAME_VERSION = '0.23'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -98,9 +98,13 @@ const adminOn = () => {
 const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // Cartel al entrar a un mapa: el nombre en grande y, abajo, qué mapa es. Aparece, queda unos segundos y se va.
 // Para un mapa nuevo alcanza con sumarlo acá (el nombre sale de ARENAS).
+// Andres: el nombre va con los colores de su mapa (hojas para Praderas, violeta para la oscuridad): letras con
+// degradé en franjas (pixel art), borde oscuro del mismo tono, sombra dura, un brillo que las cruza una vez y una
+// banda de fondo teñida. top/mid/low: franjas de la letra de arriba abajo; edge: borde; glow: tono de la banda y del
+// brillo (r, g, b); sub: color del texto chico.
 const MAP_INTRO = {
-    MEADOW: { get sub() { return L('Map 1', 'Mapa 1') } },
-    DARK: { get sub() { return L('Auto demo', 'Demo automática') } },
+    MEADOW: { get sub() { return L('Map 1', 'Mapa 1') }, top: '#e9ffb0', mid: '#a6e05a', low: '#4f9a2c', edge: '#0d2610', glow: '64, 150, 52', subColor: '#e4f6cc' },
+    DARK: { get sub() { return L('Auto demo', 'Demo automática') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
     inMs: 600,
     holdMs: 2400,
     outMs: 900,
@@ -3666,30 +3670,130 @@ function drawMapIntro() {
     const a = t < MAP_INTRO.inMs ? t / MAP_INTRO.inMs : t > MAP_INTRO.inMs + MAP_INTRO.holdMs ? 1 - (t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs : 1
     const { width, height } = dom.canvas
     const big = Math.round(Math.min(width * 0.075, height * 0.1))
-    const y = height * 0.36 - (1 - a) * big * 0.25 // sube un poquito al aparecer
+    const inK = clamp(t / MAP_INTRO.inMs, 0, 1)
+    const outK = clamp((t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs, 0, 1)
+    const pop = 1
+    const y = height * 0.36
+    // Andres: entra deslizándose desde la izquierda (frena al llegar al centro) y se va hacia la derecha; el texto
+    // chico llega un poquito después que el nombre
+    const slide = (k) => -(1 - k) ** 3 * width * 0.6 + outK ** 2 * width * 0.35
+    const subIn = clamp((t - MAP_INTRO.inMs * 0.25) / MAP_INTRO.inMs, 0, 1)
+    const font = (px) => `${px}px "Press Start 2P", monospace`
     ic.save()
     ic.globalAlpha = clamp(a, 0, 1)
+    // banda de fondo teñida con el color del mapa, con filos finos arriba y abajo
     const band = ic.createLinearGradient(0, 0, width, 0)
-    band.addColorStop(0, 'rgba(0,0,0,0)')
-    band.addColorStop(0.5, 'rgba(0,0,0,.5)')
-    band.addColorStop(1, 'rgba(0,0,0,0)')
+    band.addColorStop(0, `rgba(${cfg.glow}, 0)`)
+    band.addColorStop(0.5, 'rgba(0, 0, 0, .55)')
+    band.addColorStop(1, `rgba(${cfg.glow}, 0)`)
     ic.fillStyle = band
-    ic.fillRect(0, y - big * 1.05, width, big * 2.2)
+    const bandTop = y - big * 1.05
+    const bandH = big * 2.2
+    ic.fillRect(0, bandTop, width, bandH)
+    const edgeLine = ic.createLinearGradient(0, 0, width, 0)
+    edgeLine.addColorStop(0, `rgba(${cfg.glow}, 0)`)
+    edgeLine.addColorStop(0.5, `rgba(${cfg.glow}, .9)`)
+    edgeLine.addColorStop(1, `rgba(${cfg.glow}, 0)`)
+    ic.fillStyle = edgeLine
+    const hair = Math.max(2, Math.round(big * 0.05))
+    ic.fillRect(0, bandTop, width, hair)
+    ic.fillRect(0, bandTop + bandH - hair, width, hair)
+    // el nombre se arma aparte (degradé, brillo) y se pega con su borde y su sombra
+    const px = Math.round(big * pop)
+    ic.font = font(px)
+    const tw = Math.ceil(ic.measureText(name).width)
+    const pad = Math.ceil(px * 0.3)
+    const art = mapIntroArt(name, px, tw, pad, cfg, t)
+    const x0 = Math.round(width / 2 - art.width / 2 + slide(inK))
+    const y0 = Math.round(y - art.height / 2)
+    const sh = Math.max(3, Math.round(px * 0.08)) // sombra dura, abajo a la derecha
+    ic.save()
+    ic.globalAlpha *= 0.85
+    ic.drawImage(art.shadow, x0 + sh, y0 + sh)
+    ic.restore()
+    ic.drawImage(art.canvas, x0, y0)
+    // texto chico con rayitas a los costados, en el tono del mapa
+    const small = Math.max(10, Math.round(big * 0.32))
+    const sy = y + big * 0.95
+    ic.translate(Math.round(slide(subIn)), 0)
+    ic.font = font(small)
     ic.textAlign = 'center'
     ic.textBaseline = 'middle'
-    ic.font = `${big}px "Press Start 2P", monospace`
-    ic.lineWidth = Math.max(3, big * 0.14)
-    ic.strokeStyle = '#1b1206'
-    ic.fillStyle = '#ffd96a'
-    ic.strokeText(name, width / 2, y)
-    ic.fillText(name, width / 2, y)
-    const small = Math.max(10, Math.round(big * 0.32))
-    ic.font = `${small}px "Press Start 2P", monospace`
+    const sw = ic.measureText(cfg.sub).width
     ic.lineWidth = Math.max(2, small * 0.2)
-    ic.fillStyle = '#f3ead2'
-    ic.strokeText(cfg.sub, width / 2, y + big * 0.95)
-    ic.fillText(cfg.sub, width / 2, y + big * 0.95)
+    ic.strokeStyle = cfg.edge
+    ic.fillStyle = cfg.subColor
+    ic.strokeText(cfg.sub, width / 2, sy)
+    ic.fillText(cfg.sub, width / 2, sy)
+    const dash = Math.round(small * 2.2 * subIn)
+    const gap = Math.round(small * 0.8)
+    const lh = Math.max(2, Math.round(small * 0.22))
+    ic.fillStyle = cfg.mid
+    for (const side of [-1, 1]) {
+        const xEdge = width / 2 + side * (sw / 2 + gap)
+        ic.fillRect(side < 0 ? xEdge - dash : xEdge, Math.round(sy - lh / 2), dash, lh)
+        ic.fillRect(side < 0 ? xEdge - dash - lh * 3 : xEdge + dash + lh * 2, Math.round(sy - lh / 2), lh, lh) // puntito
+    }
     ic.restore()
+}
+
+// lienzo aparte para el nombre del mapa: degradé en franjas, borde y un brillo que lo cruza una vez
+const introArt = { canvas: null, shadow: null }
+function mapIntroArt(name, px, tw, pad, cfg, t) {
+    const w = tw + pad * 2
+    const h = Math.ceil(px * 1.3) + pad * 2
+    for (const k of ['canvas', 'shadow']) {
+        if (!introArt[k]) introArt[k] = document.createElement('canvas')
+        if (introArt[k].width !== w || introArt[k].height !== h) { introArt[k].width = w; introArt[k].height = h }
+    }
+    const c = introArt.canvas.getContext('2d')
+    const cx = w / 2
+    const cy = h / 2
+    const top = cy - px / 2
+    c.clearRect(0, 0, w, h)
+    c.font = `${px}px "Press Start 2P", monospace`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    // letra: tres franjas duras de arriba abajo (claro, medio, oscuro), como el pixel art
+    const fill = c.createLinearGradient(0, top, 0, top + px)
+    fill.addColorStop(0, cfg.top)
+    fill.addColorStop(0.34, cfg.top)
+    fill.addColorStop(0.34, cfg.mid)
+    fill.addColorStop(0.68, cfg.mid)
+    fill.addColorStop(0.68, cfg.low)
+    fill.addColorStop(1, cfg.low)
+    c.fillStyle = fill
+    c.fillText(name, cx, cy)
+    // brillo: una franja clara en diagonal cruza las letras una vez, apenas terminan de entrar
+    const sweepMs = 900
+    const st = (t - MAP_INTRO.inMs * 0.6) / sweepMs
+    if (st > 0 && st < 1) {
+        const bx = -w * 0.3 + st * w * 1.6
+        const shine = c.createLinearGradient(bx - px, 0, bx + px, px * 0.6)
+        shine.addColorStop(0, 'rgba(255,255,255,0)')
+        shine.addColorStop(0.5, 'rgba(255,255,255,.85)')
+        shine.addColorStop(1, 'rgba(255,255,255,0)')
+        c.globalCompositeOperation = 'source-atop'
+        c.fillStyle = shine
+        c.fillRect(0, 0, w, h)
+        c.globalCompositeOperation = 'source-over'
+    }
+    // borde: uno oscuro del tono del mapa por detrás de la letra
+    c.globalCompositeOperation = 'destination-over'
+    c.lineJoin = 'miter'
+    c.lineWidth = Math.max(4, px * 0.2)
+    c.strokeStyle = cfg.edge
+    c.strokeText(name, cx, cy)
+    c.globalCompositeOperation = 'source-over'
+    // sombra: la misma silueta, toda del color del borde
+    const s = introArt.shadow.getContext('2d')
+    s.clearRect(0, 0, w, h)
+    s.drawImage(introArt.canvas, 0, 0)
+    s.globalCompositeOperation = 'source-in'
+    s.fillStyle = cfg.edge
+    s.fillRect(0, 0, w, h)
+    s.globalCompositeOperation = 'source-over'
+    return { canvas: introArt.canvas, shadow: introArt.shadow, width: w, height: h }
 }
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */

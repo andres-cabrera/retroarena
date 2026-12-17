@@ -1262,14 +1262,17 @@ test('modo AFK: juega torpe toda la partida, XP de partida completa y 33% de mas
 
 test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /MEADOW: \{ icon: '🌳', get label\(\) \{ return L\('Meadows', 'Praderas'\) \} \}/);
-  assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \} \}/);
+  assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \}, top: '#e9ffb0'/, 'map colors (Andres)');
+  assert.match(CLIENT, /DARK: \{ get sub\(\) \{ return L\('Auto demo', 'Demo automática'\) \}, top: '#f1dcff'/);
+  assert.match(CLIENT, /const slide = \(k\) => -\(1 - k\) \*\* 3 \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
+  assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t\)/);
   assert.match(CLIENT, /state\.mapIntro = \{ at: now \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
   assert.match(CLIENT, /drawMapIntro\(\)/);
 });
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.22'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.23'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1521,4 +1524,39 @@ test('gemas: la normal suena fija y bajita (menu_blip) y las del imán en cadena
   assert.match(AUDIO, /play\('gemMagnet', 60, \(t\) => \{\n\s*if \(playSample\('gemMagnet', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 12\)/, 'imán: sube de tono');
   assert.match(CLIENT, /g\.mag = true/, 'las gemas del imán quedan marcadas');
   assert.match(CLIENT, /if \(gotMag\) sound\?\.gemMagnet\?\.\(c\.n\)\n\s*else sound\?\.gem\?\.\(\)/);
+});
+
+test('pradera: no quedan huecos finos entre arbustos; todo el pasto se puede pisar (Andres)', () => {
+  const T = require('../public/terrain.js');
+  for (const id of ['MEADOW', 'DARK']) {
+    const m = T.MAPS[id], g = m.grid, R = g.length, C = g[0].length;
+    const comp = Array.from({ length: R }, () => Array(C).fill(-1));
+    const w = (c, r) => [((c % C) + C) % C, ((r % R) + R) % R];
+    let n = 0;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (g[r][c] !== '.' || comp[r][c] >= 0) continue;
+      const st = [[c, r]]; comp[r][c] = n;
+      while (st.length) {
+        const [x, y] = st.pop();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [a, b] = w(x + dx, y + dy); if (g[b][a] === '.' && comp[b][a] < 0) { comp[b][a] = n; st.push([a, b]); } }
+      }
+      n++;
+    }
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (comp[r][c] < 0) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const [a, b] = w(c + dx, r + dy);
+        assert.ok(comp[b][a] < 0 || comp[b][a] === comp[r][c], `${id}: two bushes almost touching near ${c},${r}`);
+      }
+    }
+    T.setMap(id);
+    const cw = m.w / C, S = 0.05;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (g[r][c] === '.') continue;
+      let ok = false;
+      for (let k = 0; k < 5 && !ok; k++) ok = T.canStand((c + (k + 0.5) / 5) * cw - S / 2, (r + 0.5) * cw - S * 0.92, S);
+      assert.ok(ok, `${id}: grass at ${c},${r} looks walkable but the knight does not fit`);
+    }
+  }
+  T.setMap('NEUTRAL');
 });
