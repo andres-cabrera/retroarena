@@ -1378,9 +1378,11 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     margin: 0 auto;
 }
 .menu-screen .modes {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr); /* una columna por tarjeta visible (hoy son 3) */
     gap: clamp(8px, 1.4vw, 14px);
-    max-width: 920px;
+    max-width: 760px;
     flex-shrink: 0;
 }
 .menu-screen .mode-card {
@@ -1465,7 +1467,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 
 /* celulares y pantallas angostas: los modos en filas (ícono a la izquierda) y los ajustes uno debajo del otro */
 @media (max-width: 640px) {
-    .menu-screen .modes { grid-template-columns: 1fr; gap: 6px; }
+    .menu-screen .modes { grid-template-columns: 1fr; grid-auto-flow: row; gap: 6px; }
     .menu-screen .mode-card {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -1570,3 +1572,5 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .level-card--volcano .level-thumb--tease { background: radial-gradient(circle at 50% 60%, #ff7a28, #4a0c06 75%); }
 .level-card--final { border-color: rgba(178, 107, 255, 0.45); }
 .level-card.is-locked .level-desc { opacity: 0.9; }
+
+.mode-card[hidden] { display: none; }

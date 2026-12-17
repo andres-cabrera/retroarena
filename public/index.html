@@ -9,13 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797559500" />
-    <script src="./i18n.js?v=1797559500" defer></script>
-    <script src="./terrain.js?v=1797559500" defer></script>
-    <script src="./arena-art.js?v=1797559500" defer></script>
-    <script src="./audio.js?v=1797559500" defer></script>
-    <script src="./combat.js?v=1797559500" defer></script>
-    <script src="./retro-arena.js?v=1797559500" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797561000" />
+    <script src="./i18n.js?v=1797561000" defer></script>
+    <script src="./terrain.js?v=1797561000" defer></script>
+    <script src="./arena-art.js?v=1797561000" defer></script>
+    <script src="./audio.js?v=1797561000" defer></script>
+    <script src="./combat.js?v=1797561000" defer></script>
+    <script src="./retro-arena.js?v=1797561000" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -38,7 +38,7 @@
                     <span class="mode-desc" data-i18n="mode.single.desc">Sobreviví 15 minutos a la horda y vencé al jefe</span>
                 </button>
                 <!-- bloqueada hasta que derrotás al jefe; después empezás con alas y las hordas son más duras -->
-                <button class="mode-card is-locked" data-mode="ngplus" type="button" disabled aria-disabled="true">
+                <button class="mode-card is-locked" data-mode="ngplus" type="button" disabled aria-disabled="true" hidden>
                     <span class="mode-icon" aria-hidden="true">🔒</span>
                     <span class="mode-name">Nueva partida+</span>
                     <span class="mode-desc">Ganá la partida normal para desbloquearla</span>
@@ -48,17 +48,17 @@
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al caballero jugar solo</span>
                 </button>
-                <!-- la misma demo, pero el caballero lo manejás vos; se ve bloqueada y se abre con 10 toques seguidos -->
-                <button class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true">
+                <!-- la misma demo, pero el caballero lo manejás vos (apagada por ahora: ENABLE_DEMO_PLAY) -->
+                <button class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true" hidden>
                     <span class="mode-icon" aria-hidden="true">🔒</span>
                     <span class="mode-name" data-i18n="mode.demoplay.name">Demo jugable</span>
                     <span class="mode-desc" data-i18n="mode.demoplay.desc">Bloqueada</span>
                 </button>
-                <!-- el juego completo, sin el tope de la prueba: se ve bloqueado y se abre con 15 toques seguidos -->
-                <button class="mode-card is-locked" data-mode="full" type="button" aria-disabled="true">
-                    <span class="mode-icon" aria-hidden="true">🔒</span>
-                    <span class="mode-name" data-i18n="mode.full.name">Modo completo (VIP)</span>
-                    <span class="mode-desc" data-i18n="mode.full.desc">Solo para jugadores que compraron el juego</span>
+                <!-- por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta -->
+                <button class="mode-card mode-buy" data-mode="buy" type="button">
+                    <span class="mode-icon" aria-hidden="true">🛒</span>
+                    <span class="mode-name" data-i18n="mode.buy.name">Comprar juego</span>
+                    <span class="mode-desc" data-i18n="mode.buy.desc">El juego completo</span>
                 </button>
             </div>
             <!-- ajustes del menú, todos a la vista (sin scroll): volumen e idioma a la izquierda; armadura y cómo jugar a la derecha -->
@@ -83,7 +83,7 @@
                 <div class="howto-panel" role="dialog" aria-modal="true" aria-labelledby="howto-heading">
                 <div class="howto-box">
                 <p id="howto-heading" class="howto-heading" data-i18n="howto.title">📜 Cómo jugar</p>
-                <ul data-i18n-html="howto.list"><li><b>Moverte:</b> flechas, WASD o el pad en pantalla.</li><li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li><li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li><li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li><li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li><li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li><li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li><li><b>Mapa:</b> una pradera grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li><li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🟢 el veneno te saca vida un rato, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li><li><b>Ratas grandes y élite:</b> las grandes tienen el doble de vida y de daño. Las élite, con un aro rojo debajo, el triple.</li><li><b>Otros bichos:</b> 🦇 desde el minuto 1, murciélagos rápidos y frágiles que vuelan por encima de árboles y rocas; desde el 2, slimes que avanzan a saltos y aguantan más; desde el 3, mímicos: cofres con dientes, lentos, muy duros y que muerden fuerte.</li><li><b>Objetivo:</b> sobreviví 15 minutos. Después llega el Rey Slime 👑: vencelo para ganar y conseguir tus alas. Si morís, la partida termina.</li><li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li><li><b>Nueva partida+:</b> se desbloquea cuando ganás. Empezás con alas contra hordas más duras.</li><li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón de la armadura.</li><li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Gothic Dark" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0).</li></ul>
+                <ul data-i18n-html="howto.list"><li><b>Moverte:</b> flechas, WASD o el pad en pantalla.</li><li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li><li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li><li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li><li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li><li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li><li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li><li><b>Mapa:</b> una pradera grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li><li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🟢 el veneno te saca vida un rato, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li><li><b>Ratas grandes y élite:</b> las grandes tienen el doble de vida y de daño. Las élite, con un aro rojo debajo, el triple.</li><li><b>Otros bichos:</b> 🦇 desde el minuto 1, murciélagos rápidos y frágiles que vuelan por encima de árboles y rocas; desde el 2, slimes que avanzan a saltos y aguantan más; desde el 3, mímicos: cofres con dientes, lentos, muy duros y que muerden fuerte.</li><li><b>Objetivo:</b> sobreviví 15 minutos. Después llega el Paladín Titán ⚔️: vencelo para ganar y conseguir tus alas. Si morís, la partida termina.</li><li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li><li><b>Nueva partida+:</b> se desbloquea cuando ganás. Empezás con alas contra hordas más duras.</li><li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón de la armadura.</li><li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Gothic Dark" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0).</li></ul>
                 <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
                 </div>
                 </div>
@@ -124,7 +124,7 @@
                     <canvas class="level-thumb" data-level-thumb="MEADOW" aria-hidden="true"></canvas>
                     <span class="level-num" data-i18n="level.1.num">Nivel 1</span>
                     <span class="level-name" data-i18n="level.1.name">🌳 Pradera</span>
-                    <span class="level-desc" data-i18n="level.1.desc">Ratas comunes y alguna especial. Sobreviví 15 minutos y vencé al Rey Slime.</span>
+                    <span class="level-desc" data-i18n="level.1.desc">Ratas comunes y alguna especial. Sobreviví 15 minutos y vencé al Paladín Titán.</span>
                 </button>
                 <button class="level-card level-card--forest is-locked" type="button" disabled aria-disabled="true">
                     <span class="level-thumb level-thumb--tease" aria-hidden="true">🌲🕷️</span>

@@ -10,6 +10,10 @@ const WORLD_MAX = 2600
 /** Tamaño en px del ancho del mundo para una vista de w × h. */
 // Cámara: 1 es el zoom de antes; menos de 1 la aleja (se ve más mapa y todo un poco más chico). Se ajusta solo acá.
 const CAMERA_ZOOM = 0.85
+// Menú: por ahora solo Nueva partida (la prueba), Demo automática y Comprar juego. Estos modos quedan en el código,
+// apagados y fuera del menú; nada llega a ellos. Para volver a mostrarlos, true.
+const ENABLE_FULL_MODE = false // modo completo (sin el final de la prueba) y New Game+, que es parte del juego completo
+const ENABLE_DEMO_PLAY = false // demo jugable (se abría con 10 toques)
 // el mapa sigue siendo apenas más grande que la pantalla aunque la cámara se aleje
 // El piso (1,02 pantallas) es solo para las arenas con bordes, así el mapa llena la pantalla. Los mapas que dan
 // la vuelta (pradera y oscuridad, que usan todos los modos) no tienen bordes: ahí el zoom se aplica entero.
@@ -97,7 +101,7 @@ const GEAR_SLOTS = {
 }
 // Poderes de late game (diseño propio): rayos que caen del cielo sobre los grupos de ratas y espadas de luz
 // que giran alrededor del paladín. Cada nivel suma rayos (y recarga más rápido) o espadas (y más radio).
-// Largo de la partida en minutos (al final llega el Rey Slime). La curva de las hordas se diseñó para 10 minutos:
+// Largo de la partida en minutos (al final llega el Paladín Titán). La curva de las hordas se diseñó para 10 minutos:
 // curveMin() estira el tiempo real a esa escala, así la dificultad sube parejo en toda la partida.
 const MATCH_MIN = 15
 const curveMin = (ms) => (ms / 60000) * (10 / MATCH_MIN)
@@ -143,7 +147,7 @@ const rollCooldown = (level) => {
 const sound = typeof Sound !== 'undefined' ? Sound : null
 const STEP_MS = 300 // un paso cada 0,3 s mientras camina (dos por vuelta de la animación de correr)
 // Partida de Play: MATCH_MIN minutos de hordas (las pausas para elegir pieza no cuentan). Al final llega el mini jefe,
-// el Rey Slime; al derrotarlo ganás la partida y las alas, y se desbloquea New Game+ (empezás con alas, más difícil).
+// el Paladín Titán; al derrotarlo ganás la partida y las alas, y se desbloquea New Game+ (empezás con alas, más difícil).
 // Si te matan, perdés la partida.
 const MATCH = { bossAt: MATCH_MIN * 60 * 1000, warnMs: 5000, skipTo: 5000, winHoldMs: 2500 }
 const NG_KEY = 'retroarena.ngplus' // vuelta más alta desbloqueada (0: ninguna)
@@ -156,19 +160,27 @@ const ngUnlocked = () => {
     return Math.max(0, saved, ngWon)
 }
 const BOSS = {
-    get name() { return L('Slime King', 'Rey Slime') },
-    icon: '👑',
+    get name() { return L('Titan Paladin', 'Paladín Titán') },
+    get title() { return L('Boss of map 1', 'Jefe del mapa 1') },
+    icon: '⚔️',
     element: 'SHADOW', // oscuridad: en el escenario oscuro pega el doble
-    sizeK: 2.4, // tamaño respecto a una rata común
-    hp: 1500, // la mitad de antes, por la misma razón
+    sizeK: 2.6, // caja de golpe respecto a tu caballero (justa: se le pega desde afuera de su alcance de contacto)
+    drawK: 4.6, // tamaño dibujado: un titán, 4,6 veces tu caballero
+    hp: 1500,
     level: 13, // un poco abajo de MAP_LEVELS[0], el nivel con el que llegás al final del mapa 1
     power: 1.8, // su contacto pega 1,8 veces lo que una rata de su nivel
     speedK: 0.42, // respecto a la velocidad del caballero
-    lungeMs: 5000, // cada cuánto embiste
-    chargeMs: 700, // se infla antes de embestir (para que lo veas venir)
-    lungeForMs: 450,
+    lungeForMs: 450, // embestida: dura esto
     lungeSpeedK: 2.6,
-    reach: 0.32, // embiste si estás así de cerca
+    // ataques avisados: se ven venir (zona roja en el piso) y se esquivan alejándote o con la rodada.
+    // hit: parte de tu vida máxima que saca cada golpe (la armadura del escudo la baja)
+    slash: { reach: 0.17, r: 0.21, arc: 2.4, windMs: 700, hit: 0.2, cdMs: 2400 }, // tajo amplio de espada
+    charge: { reach: 0.5, windMs: 850, hit: 0.18, cdMs: 3000 }, // embestida en línea recta
+    wave: { reach: 0.4, r: 0.42, band: 0.04, windMs: 750, growMs: 900, hit: 0.14, cdMs: 7000 }, // onda oscura del escudo
+    rageAt: 0.5, // con la mitad de la vida se enfurece: más rápido y ataca más seguido
+    rage: { speed: 1.35, pace: 0.7, hit: 1.15 },
+    introMs: 3200, // entrada: temblor, destello y su nombre en grande
+    dieMs: 1800, // tarda en caer
     killXp: 0,
 }
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
@@ -889,7 +901,8 @@ function startGame(mode = 'single', ng = null) {
     // Demo jugable: la misma demo (nivel 60, todo al máximo, alas, la oscuridad y su horda), pero la manejás vos
     const demo = mode === 'demo' || mode === 'demoplay'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
-    if (mode === 'ngplus' && !ngUnlocked() && !ng) return
+    if (mode === 'ngplus' && (!ngUnlocked() || !ENABLE_FULL_MODE) && !ng) return
+    if ((mode === 'full' && !ENABLE_FULL_MODE) || (mode === 'demoplay' && !ENABLE_DEMO_PLAY)) return // apagados por ahora
     // música: el tema del mapa (pradera: Prairie3; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
     sound?.music?.play?.(themeOf(demo ? DEMO.map : LEVEL_1.map) === 'SHADOW' ? 'dark' : 'level1')
     sound?.music?.intensity?.(demo ? 1 : 0)
@@ -910,6 +923,9 @@ function startGame(mode = 'single', ng = null) {
     state.strikes = [] // rayos del cielo que están cayendo
     state.dashes = [] // estelas del salto de rayo
     state.shakeAt = -1e9
+    state.quake = null
+    state.flash = null
+    state.bossIntroAt = null
     state.loot = []
     state.excAt = 0 // cuándo cayó la última pieza Excellent
     state.player.exc = {}
@@ -926,8 +942,8 @@ function startGame(mode = 'single', ng = null) {
     }
     state.waves = { n: 0, spawned: 0, nextAt: now + (demo ? 300 : 800), foodAt: demo ? Infinity : now + FOOD.firstMs }
     state.match = demo ? null : { at: now, boss: false, warned: false }
-    // la partida normal es la prueba (hasta el nivel 20); el modo completo (VIP) no tiene tope
-    state.full = mode === 'full'
+    // la partida normal es la prueba; el modo completo (apagado por ahora, ENABLE_FULL_MODE) no termina en el jefe
+    state.full = ENABLE_FULL_MODE && mode === 'full'
     state.trial = demo || state.full ? null : {}
     if (state.ng) state.player.wingsAt = Math.max(1, now) // New Game+: arrancás con las alas
     state.wingFx = 0
@@ -1014,7 +1030,7 @@ function updateCombat(now, dt) {
     state.projectiles = res.projectiles
     for (const hit of res.hits) landHit(hit.target, hit.damage, hit.killed, hit.projectile.owner, 1, now)
     // los enemigos eliminados se van después de su animación
-    if (state.waves) state.enemies = state.enemies.filter((e) => !e.foe || !e.dead || now - e.diedAt < FOE.puffMs)
+    if (state.waves) state.enemies = state.enemies.filter((e) => !e.foe || !e.dead || now - e.diedAt < (e.boss ? BOSS.dieMs : FOE.puffMs))
     // la arena sigue al campeón de nivel más alto (si hay empate en el nivel más alto, queda la actual)
     if (state.practice) return // la arena va rotando sola (ver practiceRules)
     const next = Combat.pickMap(all, state.mapId)
@@ -1924,7 +1940,7 @@ function ratSheet(element) {
     return ratSheets[element]
 }
 
-/** Enemigo de las oleadas: una rata común o, si es especial, del color de su elemento (el jefe es el Rey Slime, dibujado a mano). */
+/** Enemigo de las oleadas: una rata común o, si es especial, del color de su elemento (el jefe es el Paladín Titán, con su propio dibujo). */
 class Foe {
     constructor(id, level, element, spot, tier = null, special = false) {
         const ng = ngMods(state.ng || 0)
@@ -1979,8 +1995,8 @@ class Foe {
         if (now < (this.lungeUntil || 0)) {
             vx = Math.cos(this.lungeAngle) * BOSS.lungeSpeedK
             vy = Math.sin(this.lungeAngle) * BOSS.lungeSpeedK
-        } else if (now < (this.chargeAt ?? -1)) {
-            return // se está inflando para embestir
+        } else if (now < (this.chargeAt ?? -1) || now < (this.busyUntil || 0)) {
+            return // está avisando un ataque: se queda quieto
         } else if (now < this.dodgeUntil) {
             vx = Math.cos(this.dodge)
             vy = Math.sin(this.dodge)
@@ -2038,71 +2054,7 @@ class Foe {
         const cx = px + Math.round(s / 2)
         const feet = py + Math.round(s * 0.95)
         const rgb = AURA_COLORS[this.element]
-        if (!this.boss) return this.drawRat(view, s, px, py, cx, feet, u, rgb)
-        if (this.dead) {
-            // se deshace en cuadraditos del color de su elemento
-            const k = clamp((view.time - this.diedAt) / FOE.puffMs, 0, 1)
-            ctx.fillStyle = `rgba(${rgb}, ${1 - k})`
-            for (let i = 0; i < 8; i++) {
-                const a = (i / 8) * Math.PI * 2 + this.seed
-                ctx.fillRect(Math.round(cx + Math.cos(a) * k * 8 * u), Math.round(feet - 5 * u + Math.sin(a) * k * 6 * u), u * 2, u * 2)
-            }
-            return
-        }
-        const shake = view.time - this.hitAt < 160 ? (Math.floor(view.time / 40) % 2 ? u : -u) : 0
-        const hop = Math.floor((view.time / 260 + this.seed) % 2) // rebota un píxel
-        const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(cx + shake + x * u, feet + (y - hop) * u, w * u, h * u) }
-        // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
-        const angry = hasArenaBonus(this)
-        if (angry) {
-            const glow = ctx.createRadialGradient(cx, feet - s * 0.3, 0, cx, feet - s * 0.3, s * 0.85)
-            glow.addColorStop(0, 'rgba(255, 60, 40, 0.55)')
-            glow.addColorStop(1, 'rgba(255, 60, 40, 0)')
-            ctx.fillStyle = glow
-            ctx.fillRect(cx - s, feet - s * 1.2, s * 2, s * 1.6)
-            ctx.strokeStyle = `rgba(255, 90, 60, ${0.6 + 0.4 * Math.sin(view.time / 100)})`
-            ctx.lineWidth = u * 1.5
-            ctx.beginPath()
-            ctx.ellipse(cx, feet, s * 0.55, s * 0.16, 0, 0, Math.PI * 2)
-            ctx.stroke()
-        }
-        ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.beginPath()
-        ctx.ellipse(cx, feet, s * 0.32, s * 0.08, 0, 0, Math.PI * 2)
-        ctx.fill()
-        const base = `rgb(${rgb})`
-        const dark = rgbShade(rgb, 0.45)
-        const light = rgbShade(rgb, 1.35)
-        box(-6, -2, 12, 2, dark) // base del cuerpo
-        box(-6, -6, 12, 4, base)
-        box(-5, -8, 10, 2, base)
-        box(-3, -9, 6, 1, base)
-        box(-7, -5, 1, 4, dark) // contorno de los costados
-        box(6, -5, 1, 4, dark)
-        box(-4, -8, 2, 1, light) // brillo
-        box(-5, -7, 1, 2, light)
-        box(-3, -6, 2, 2, '#12080c') // ojos
-        box(1, -6, 2, 2, '#12080c')
-        box(-3, -6, 1, 1, '#ffffff')
-        box(1, -6, 1, 1, '#ffffff')
-        box(-1, -3, 2, 1, dark) // boca
-        if (angry) { box(-4, -7, 3, 1, '#12080c'); box(1, -7, 3, 1, '#12080c') } // cejas enojadas
-        // vida y su elemento arriba (con muchos en pantalla, solo los heridos, los gordos, el jefe y los que pegan doble)
-        const ratio = clamp(this.hp / this.maxHp, 0, 1)
-        if (ratio >= 1 && !this.big && !this.boss && !angry && state.enemies.length > 25) {
-            if (this.boss) this.drawCrown(box, view, cx + shake, feet - hop * u, u)
-            return
-        }
-        box(-5, -12, 10, 1, 'rgba(0,0,0,.6)')
-        ctx.fillStyle = '#e8574a'
-        ctx.fillRect(cx + shake - 5 * u, feet - (12 + hop) * u, Math.round(10 * u * ratio), u)
-        ctx.save()
-        ctx.font = `${Math.max(10, Math.round(u * 4.5))}px sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'bottom'
-        ctx.fillText(`${this.icon || ELEMENTS[this.element].icon}${angry ? 'x2' : ''}`, cx + shake, feet - (13 + hop) * u)
-        ctx.restore()
-        if (this.boss) this.drawCrown(box, view, cx + shake, feet - hop * u, u)
+        return this.drawRat(view, s, px, py, cx, feet, u, rgb) // el jefe tiene su propio dibujo (Boss.draw)
     }
 
     /** Rata: corre hacia vos, muerde cuando está pegada, se sacude al recibir un golpe y cae al morir. */
@@ -2168,9 +2120,53 @@ class Foe {
     }
 }
 
-// ================= MINI JEFE (modo Play) =================
-// Al final de la partida llega el Rey Slime: un slime oscuro gigante con corona. Te persigue, pega fuerte por contacto
-// y cada tanto se infla y embiste. Al derrotarlo ganás la partida y las alas (en Play no salen por subir de nivel).
+// ================= JEFE DEL MAPA 1: PALADÍN TITÁN =================
+// Al final de la partida llega el Paladín Titán: un clon oscuro y gigante de tu propio caballero (la misma hoja de
+// sprites, teñida de negro con los adornos en rojo sangre), con ojos rojos y aura oscura. Te persigue y ataca con
+// golpes que se ven venir: un tajo amplio de espada, una embestida en línea recta y una onda oscura de su escudo.
+// Con la mitad de la vida se enfurece. Al derrotarlo ganás la partida y las alas (en la prueba, termina la prueba).
+
+/** La hoja de tu caballero (la etapa de armadura blanca) pasada a negro, con el oro en rojo sangre. Se hace una vez. */
+const titanSheet = (() => {
+    let canvas = null
+    let img = null
+    return () => {
+        if (canvas) return canvas
+        if (!img) {
+            img = new Image()
+            img.src = sheetOf(3)
+        }
+        if (!img.complete || !img.naturalWidth || typeof document === 'undefined') return null
+        const c = document.createElement('canvas')
+        c.width = img.naturalWidth
+        c.height = img.naturalHeight
+        const g = c.getContext('2d')
+        g.drawImage(img, 0, 0)
+        try {
+            const data = g.getImageData(0, 0, c.width, c.height)
+            const d = data.data
+            for (let i = 0; i < d.length; i += 4) {
+                if (!d[i + 3]) continue
+                const r = d[i], gg = d[i + 1], b = d[i + 2]
+                const l = 0.3 * r + 0.59 * gg + 0.11 * b
+                if (r - b > 60 && r > 120) { d[i] = 70 + l * 0.45; d[i + 1] = 6 + l * 0.04; d[i + 2] = 16 + l * 0.06 } // oro: rojo sangre
+                else { d[i] = 6 + l * 0.15; d[i + 1] = 5 + l * 0.11; d[i + 2] = 12 + l * 0.22 } // resto: acero negro
+            }
+            g.putImageData(data, 0, 0)
+        } catch (e) {
+            // sin acceso a los píxeles: un velo negro encima (se pierde el rojo de los adornos)
+            g.globalCompositeOperation = 'source-atop'
+            g.fillStyle = 'rgba(10, 6, 18, 0.85)'
+            g.fillRect(0, 0, c.width, c.height)
+        }
+        canvas = c
+        return canvas
+    }
+})()
+// dónde queda la cabeza en cada dirección del cuadro (x, y en píxeles de la hoja), para los ojos rojos.
+// De espaldas (5, 6 y 7) no se le ven.
+const TITAN_HEAD = [[45, 24], [39, 26], [36, 24], [38, 22], [35, 20], null, null, null]
+
 class Boss extends Foe {
     constructor(spot, now) {
         super('boss', BOSS.level, BOSS.element, spot)
@@ -2183,41 +2179,181 @@ class Boss extends Foe {
         this.maxHp = Math.round(BOSS.hp * ng.hp)
         this.hp = this.maxHp
         this.xp = BOSS.killXp
-        this.speed = SPEED * BOSS.speedK * ng.speed
+        this.baseSpeed = SPEED * BOSS.speedK * ng.speed
+        this.speed = this.baseSpeed
         this.dmg = ng.dmg
         this.shieldUntil = now + Combat.SHIELD_MS
-        this.lungeAt = now + 3000
         this.chargeAt = null
+        this.attack = null // ataque que está avisando: { kind, at, angle }
+        this.nextAttackAt = now + BOSS.introMs // primero se presenta
+        this.nextWaveAt = now + BOSS.introMs + 2000
+        this.bornAt = now
+        this.face = Math.PI / 2
+        this.dir = 2
+        this.swingAt = -1e9
+        this.castAt = -1e9
     }
 
-    drawCrown(box, view, cx, feet, u) {
-        // corona dorada arriba de la cabeza
-        const gold = '#ffd34d'
-        const dark = '#b8860b'
-        box(-4, -11, 8, 2, gold)
-        box(-4, -13, 2, 2, gold)
-        box(-1, -14, 2, 3, gold)
-        box(2, -13, 2, 2, gold)
-        box(-4, -10, 8, 1, dark)
-        box(-1, -11, 2, 1, '#e8574a') // joya
-        // se infla antes del anillo: un aro que late y se achica
-        if (this.chargeAt != null) {
-            const k = clamp(1 - (this.chargeAt - view.time) / BOSS.chargeMs, 0, 1)
-            ctx.save()
-            ctx.strokeStyle = `rgba(${AURA_COLORS.SHADOW}, ${0.4 + 0.5 * k})`
-            ctx.lineWidth = Math.max(2, u * (1 + k))
-            ctx.beginPath()
-            ctx.arc(cx, feet - 5 * u, (14 - 6 * k) * u, 0, Math.PI * 2)
-            ctx.stroke()
-            ctx.restore()
+    /** Pose de la hoja: tajo, onda, embestida, caminar o quieto (y caer al morir). */
+    titanPose(now) {
+        const A = SHEET.anims
+        const at = (name, t0) => {
+            const n = Math.floor((now - t0) / A[name].ms)
+            return { row: A[name].row * 8 + this.dir, frame: A[name].loop ? n % SHEET.frames : Math.min(n, SHEET.frames - 1) }
         }
+        if (this.dead) return at('die', this.diedAt)
+        if (now < (this.lungeUntil || 0)) return { row: A.run.row * 8 + this.dir, frame: Math.floor(now / 45) % SHEET.frames }
+        if (now - this.swingAt < A.melee.ms * SHEET.frames) return at('melee', this.swingAt)
+        if (now - this.castAt < A.ultimate.ms * SHEET.frames) return at('ultimate', this.castAt)
+        if (this.attack) return { row: A.idle.row * 8 + this.dir, frame: 0 } // junta fuerza
+        const moving = this.lastX != null && Math.hypot(this.x - this.lastX, this.y - this.lastY) > 0.00005
+        return at(moving ? 'run' : 'idle', 0)
+    }
+
+    draw(_color, view) {
+        const now = view.time
+        const s = this.size * view.world
+        const cx = Math.round((this.x + this.size / 2) * view.world - view.camX)
+        const feet = Math.round((this.y + this.size * 0.95) * view.world - view.camY)
+        const h = SIZE * view.world * SPRITE_ZOOM * SHEET.hK * BOSS.drawK // un titán: BOSS.drawK veces tu caballero
+        const w = h * (SHEET.frameW / SHEET.frameH)
+        if (cx < -w || cx > dom.canvas.width + w || feet < -h * 0.3 || feet - h > dom.canvas.height + h * 0.3) {
+            this.lastX = this.x
+            this.lastY = this.y
+            return
+        }
+        if (!this.dead && !(now < (this.lungeUntil || 0))) this.dir = dirRow(this.face)
+        const pose = this.titanPose(now)
+        this.lastX = this.x
+        this.lastY = this.y
+        const z = h / SHEET.frameH
+        const left = cx - w / 2
+        const top = feet - h * SHEET.feet
+        const fade = this.dead ? clamp(1 - (now - this.diedAt - BOSS.dieMs * 0.55) / (BOSS.dieMs * 0.45), 0, 1) : clamp((now - this.bornAt) / 700, 0, 1)
+        if (fade <= 0) return
+        const rage = this.enraged ? 1 : 0
+        const pulse = 0.5 + 0.5 * Math.sin(now / 220)
+        if (!this.dead) this.drawTelegraph(view, cx, feet)
+        ctx.save()
+        ctx.globalAlpha = fade
+        // aura oscura detrás (roja cuando se enfurece) y humo que sube
+        const ac = rage ? '150, 20, 40' : '90, 40, 150'
+        const glow = ctx.createRadialGradient(cx, feet - h * 0.35, 0, cx, feet - h * 0.35, h * 0.55)
+        glow.addColorStop(0, `rgba(${ac}, ${0.45 + 0.2 * pulse})`)
+        glow.addColorStop(1, `rgba(${ac}, 0)`)
+        ctx.fillStyle = glow
+        ctx.fillRect(cx - h * 0.6, feet - h * 0.95, h * 1.2, h * 1.1)
+        const u = Math.max(2, Math.round(h / 60))
+        for (let i = 0; i < 14; i++) {
+            const t = ((now / 1800 + i / 14) % 1)
+            const x = cx + Math.sin(i * 2.3 + now / 900) * w * 0.22
+            const y = feet - t * h * 0.8
+            ctx.fillStyle = `rgba(${rage ? '60, 8, 20' : '30, 12, 50'}, ${0.55 * (1 - t)})`
+            ctx.fillRect(Math.round(x), Math.round(y), u * 2, u * 2)
+        }
+        // sombra en el piso
+        ctx.fillStyle = 'rgba(0,0,0,.45)'
+        ctx.beginPath()
+        ctx.ellipse(cx, feet, w * 0.28, h * 0.06, 0, 0, Math.PI * 2)
+        ctx.fill()
+        const sheet = titanSheet()
+        const shake = now - this.hitAt < 140 ? (Math.floor(now / 40) % 2 ? u : -u) : 0
+        if (sheet) {
+            ctx.imageSmoothingEnabled = false
+            ctx.drawImage(sheet, pose.frame * SHEET.frameW, pose.row * SHEET.frameH, SHEET.frameW, SHEET.frameH, Math.round(left + shake), Math.round(top), Math.round(w), Math.round(h))
+        } else {
+            ctx.fillStyle = '#120a1c'
+            ctx.fillRect(cx - w * 0.15, feet - h * 0.6, w * 0.3, h * 0.6)
+        }
+        // ojos rojos que brillan
+        const head = TITAN_HEAD[this.dir]
+        if (head && !this.dead) {
+            const hx = left + shake + head[0] * z
+            const hy = top + head[1] * z + 1.5 * z
+            const side = this.dir === 0 ? 1 : this.dir === 4 ? -1 : 0
+            const eyes = side ? [hx + side * 1.2 * z] : [hx - 1.4 * z, hx + 1.4 * z]
+            ctx.globalCompositeOperation = 'lighter'
+            for (const ex of eyes) {
+                const eg = ctx.createRadialGradient(ex, hy, 0, ex, hy, z * (2.4 + pulse))
+                eg.addColorStop(0, 'rgba(255, 60, 40, 0.95)')
+                eg.addColorStop(1, 'rgba(255, 30, 20, 0)')
+                ctx.fillStyle = eg
+                ctx.fillRect(ex - z * 4, hy - z * 4, z * 8, z * 8)
+                ctx.fillStyle = '#ffd0c0'
+                ctx.fillRect(Math.round(ex - z * 0.5), Math.round(hy - z * 0.4), Math.max(2, Math.round(z)), Math.max(2, Math.round(z * 0.8)))
+            }
+        }
+        ctx.restore()
+    }
+
+    /** Lo que avisa cada ataque en el piso: zona roja que se llena y, la onda, un aro que crece. */
+    drawTelegraph(view, cx, feet) {
+        const now = view.time
+        const a = this.attack
+        const world = view.world
+        const ccy = Math.round((this.y + this.size / 2) * world - view.camY)
+        ctx.save()
+        if (a) {
+            const k = clamp(1 - (a.at - now) / a.windMs, 0, 1)
+            if (a.kind === 'slash') {
+                const r = BOSS.slash.r * world
+                ctx.fillStyle = `rgba(230, 40, 40, ${0.12 + 0.25 * k})`
+                ctx.strokeStyle = `rgba(255, 80, 60, ${0.5 + 0.5 * k})`
+                ctx.lineWidth = Math.max(2, world * 0.003)
+                ctx.beginPath()
+                ctx.moveTo(cx, ccy)
+                ctx.arc(cx, ccy, r, a.angle - BOSS.slash.arc / 2, a.angle + BOSS.slash.arc / 2)
+                ctx.closePath()
+                ctx.fill()
+                ctx.stroke()
+                ctx.fillStyle = `rgba(255, 60, 40, ${0.35 * k})`
+                ctx.beginPath()
+                ctx.moveTo(cx, ccy)
+                ctx.arc(cx, ccy, r * k, a.angle - BOSS.slash.arc / 2, a.angle + BOSS.slash.arc / 2)
+                ctx.closePath()
+                ctx.fill()
+            } else if (a.kind === 'charge') {
+                const len = BOSS.lungeSpeedK * this.speed * (BOSS.lungeForMs / 1000) * world + this.size * world
+                const wd = this.size * world * 0.8
+                ctx.translate(cx, ccy)
+                ctx.rotate(a.angle)
+                ctx.fillStyle = `rgba(230, 40, 40, ${0.12 + 0.25 * k})`
+                ctx.fillRect(0, -wd / 2, len, wd)
+                ctx.fillStyle = `rgba(255, 60, 40, ${0.3 * k})`
+                ctx.fillRect(0, -wd / 2, len * k, wd)
+                ctx.strokeStyle = `rgba(255, 80, 60, ${0.5 + 0.5 * k})`
+                ctx.lineWidth = Math.max(2, world * 0.003)
+                ctx.strokeRect(0, -wd / 2, len, wd)
+            } else if (a.kind === 'wave') {
+                ctx.strokeStyle = `rgba(170, 90, 255, ${0.3 + 0.6 * k})`
+                ctx.lineWidth = Math.max(2, world * 0.004 * (1 + k))
+                ctx.beginPath()
+                ctx.ellipse(cx, ccy, this.size * world * (1.4 - 0.6 * k), this.size * world * (0.7 - 0.3 * k), 0, 0, Math.PI * 2)
+                ctx.stroke()
+            }
+        }
+        // la onda oscura: un aro violeta que se agranda desde el titán
+        const wv = this.wave
+        if (wv && now - wv.at < BOSS.wave.growMs) {
+            const t = (now - wv.at) / BOSS.wave.growMs
+            const r = t * BOSS.wave.r * world
+            ctx.strokeStyle = `rgba(150, 70, 255, ${0.85 * (1 - t * 0.6)})`
+            ctx.lineWidth = BOSS.wave.band * world
+            ctx.beginPath()
+            ctx.arc(wv.x * world - view.camX, wv.y * world - view.camY, r, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.strokeStyle = `rgba(255, 220, 255, ${0.6 * (1 - t)})`
+            ctx.lineWidth = Math.max(2, world * 0.003)
+            ctx.stroke()
+        }
+        ctx.restore()
     }
 }
 
 function spawnBoss(now) {
     const m = state.match
     m.boss = true
-    sound?.music?.play?.('boss') // llega el jefe: Gothic Dark (si no carga, el tema propio con guitarras)
+    sound?.music?.play?.('boss') // llega el jefe: Gothic Dark (intro y loop)
     let spot = null
     for (let i = 0; i < 40 && !spot; i++) {
         const s = spotNear([0.3, 0.42], state.enemies)
@@ -2226,28 +2362,96 @@ function spawnBoss(now) {
     const boss = new Boss(spot || Terrain.randomSpot(SIZE * BOSS.sizeK), now)
     boss.team = 'foes'
     state.enemies.push(boss)
+    // entrada de jefe: temblor fuerte, destello oscuro y su nombre en grande
+    state.bossIntroAt = now
+    state.quake = { at: now, ms: 1100, px: 9 }
+    state.flash = { at: now, ms: 650, rgb: '60, 10, 90' }
     sound?.ultimate()
     showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to earn your wings`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar tus alas`), 5000)
 }
 
-/** El jefe te persigue y, cada tanto, se infla y embiste hacia donde estás (se esquiva con la rodada). */
+/** Golpe de un ataque del titán: saca una parte de tu vida máxima (la rodada lo esquiva). */
+function titanHit(b, p, frac, now) {
+    if (!Combat.canBeHit(p, now)) return false
+    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield'))
+    const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
+    p.hp = Math.max(0, p.hp - dmg)
+    p.lastHitAt = now
+    p.mercyUntil = now + FOE.mercyMs
+    const killed = p.hp === 0
+    if (killed) p.dead = true
+    landHit(p, dmg, killed, b.id, Combat.ADVANTAGE, now)
+    state.quake = { at: now, ms: 300, px: 5 }
+    return true
+}
+
+/** El titán te persigue y elige un ataque según la distancia; cada uno se avisa antes de pegar. */
 function bossRules(now) {
     const b = state.enemies.find((e) => e.boss && !e.dead)
     const p = state.player
     if (!b || !p || p.dead) return
     const from = { x: b.x + b.size / 2, y: b.y + b.size / 2 }
     const to = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    if (b.chargeAt != null && now >= b.chargeAt) {
-        b.chargeAt = null
-        b.lungeAngle = Math.atan2(to.y - from.y, to.x - from.x)
-        b.lungeUntil = now + BOSS.lungeForMs
-        b.lungeAt = now + BOSS.lungeMs
-        sound?.roll()
+    const dist = Math.hypot(to.x - from.x, to.y - from.y)
+    const toward = Math.atan2(to.y - from.y, to.x - from.x)
+    if (!b.attack && !(now < (b.lungeUntil || 0))) b.face = toward
+    // con la mitad de la vida se enfurece
+    if (!b.enraged && b.hp <= b.maxHp * BOSS.rageAt) {
+        b.enraged = true
+        b.speed = b.baseSpeed * BOSS.rage.speed
+        state.quake = { at: now, ms: 900, px: 8 }
+        state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
+        sound?.ultimate()
+        showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
+    }
+    const pace = b.enraged ? BOSS.rage.pace : 1
+    // la embestida pega una vez si te alcanza
+    if (now < (b.lungeUntil || 0)) {
+        if (!b.lungeHit && dist < touchDist(b, p) * 1.3 && titanHit(b, p, BOSS.charge.hit, now)) b.lungeHit = true
         return
     }
-    if (b.chargeAt == null && now >= b.lungeAt && Math.hypot(to.x - from.x, to.y - from.y) < BOSS.reach) {
-        b.chargeAt = now + BOSS.chargeMs
+    // la onda sigue creciendo: pega una vez cuando el aro te pasa por encima
+    const wv = b.wave
+    if (wv && !wv.hit && now - wv.at < BOSS.wave.growMs) {
+        const r = ((now - wv.at) / BOSS.wave.growMs) * BOSS.wave.r
+        const d = Math.hypot(to.x - wv.x, to.y - wv.y)
+        if (Math.abs(d - r) < BOSS.wave.band + p.size * 0.3 && titanHit(b, p, BOSS.wave.hit, now)) wv.hit = true
     }
+    const a = b.attack
+    if (a) {
+        if (now < a.at) return
+        b.attack = null
+        if (a.kind === 'slash') {
+            b.swingAt = now
+            sound?.swing?.()
+            const off = Math.abs(((toward - a.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
+            if (dist < BOSS.slash.r + p.size * 0.3 && off < BOSS.slash.arc / 2) titanHit(b, p, BOSS.slash.hit, now)
+        } else if (a.kind === 'charge') {
+            b.lungeAngle = a.angle
+            b.face = a.angle
+            b.lungeUntil = now + BOSS.lungeForMs
+            b.lungeHit = false
+            sound?.roll()
+        } else if (a.kind === 'wave') {
+            b.castAt = now
+            b.wave = { at: now, x: from.x, y: from.y, hit: false }
+            state.quake = { at: now, ms: 350, px: 6 }
+            sound?.ultimate()
+        }
+        return
+    }
+    if (now < b.nextAttackAt) return
+    let kind = null
+    if (dist < BOSS.slash.reach) kind = 'slash'
+    if (now >= b.nextWaveAt && dist < BOSS.wave.reach && (kind === null || Math.random() < 0.35)) kind = 'wave'
+    if (!kind && dist < BOSS.charge.reach) kind = 'charge'
+    if (!kind) return
+    const cfg = BOSS[kind]
+    const windMs = cfg.windMs * (b.enraged ? 0.8 : 1)
+    b.attack = { kind, at: now + windMs, windMs, angle: toward }
+    b.busyUntil = now + windMs
+    b.nextAttackAt = now + windMs + cfg.cdMs * pace
+    if (kind === 'wave') b.nextWaveAt = now + BOSS.wave.cdMs * pace
 }
 
 /** Jefe derrotado: el caballero gana las alas, con un destello dorado. */
@@ -2296,25 +2500,64 @@ function drawWingFx({ world, camX, camY, time }) {
     ctx.restore()
 }
 
-/** Barra de vida del jefe arriba del mapa mientras está vivo. */
+/** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
 function drawBossBar() {
     const b = state.enemies.find((e) => e.boss && !e.dead)
+    const { width, height } = dom.canvas
+    const now = clock()
+    // destello de pantalla (entrada del jefe, se enfurece)
+    const f = state.flash
+    if (f && now - f.at < f.ms) {
+        ctx.fillStyle = `rgba(${f.rgb}, ${0.55 * (1 - (now - f.at) / f.ms)})`
+        ctx.fillRect(0, 0, width, height)
+    }
     if (!b) return
-    const { width } = dom.canvas
-    const w = Math.min(width * 0.6, 420 * (state.dpr || 1))
-    const h = Math.max(6, Math.round(width * 0.012))
+    const dpr = state.dpr || 1
+    const w = Math.round(Math.min(width * 0.72, 600 * dpr))
+    const h = Math.max(10, Math.round(Math.min(width * 0.018, 16 * dpr)))
     const x = Math.round((width - w) / 2)
-    const y = Math.round(80 * (state.dpr || 1)) // debajo del reloj de la partida
+    const y = Math.round(84 * dpr) // debajo del reloj de la partida
+    const ratio = clamp(b.hp / b.maxHp, 0, 1)
     ctx.save()
-    ctx.fillStyle = 'rgba(0,0,0,.6)'
-    ctx.fillRect(x - 2, y - 2, w + 4, h + 4)
-    ctx.fillStyle = `rgb(${AURA_COLORS.SHADOW})`
-    ctx.fillRect(x, y, Math.round(w * clamp(b.hp / b.maxHp, 0, 1)), h)
-    ctx.font = `bold ${Math.max(11, h * 1.4)}px sans-serif`
+    ctx.fillStyle = 'rgba(0,0,0,.75)'
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6)
+    ctx.strokeStyle = b.enraged ? '#e0473a' : '#8a5cd6'
+    ctx.lineWidth = 2
+    ctx.strokeRect(x - 3, y - 3, w + 6, h + 6)
+    const g = ctx.createLinearGradient(x, 0, x + w, 0)
+    g.addColorStop(0, '#5b0f1c')
+    g.addColorStop(1, b.enraged ? '#e0473a' : '#7a3fd0')
+    ctx.fillStyle = g
+    ctx.fillRect(x, y, Math.round(w * ratio), h)
+    ctx.fillStyle = 'rgba(255,255,255,.18)'
+    ctx.fillRect(x, y, Math.round(w * ratio), Math.max(2, Math.round(h * 0.3)))
+    ctx.fillStyle = 'rgba(255,255,255,.7)'
+    ctx.fillRect(Math.round(x + w * BOSS.rageAt) - 1, y - 2, 2, h + 4) // la mitad: ahí se enfurece
+    ctx.font = `bold ${Math.max(12, Math.round(h * 1.25))}px Oswald, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
     ctx.fillStyle = '#fff'
-    ctx.fillText(`${BOSS.icon} ${BOSS.name}`, width / 2, y - 3)
+    const rage = b.enraged ? L(' · enraged', ' · furioso') : ''
+    ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
+    // entrada: su nombre en grande en el medio de la pantalla
+    const t = (now - (state.bossIntroAt ?? -1e9)) / BOSS.introMs
+    if (t >= 0 && t < 1) {
+        const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
+        const big = Math.round(Math.min(width * 0.09, height * 0.12))
+        ctx.globalAlpha = a
+        ctx.fillStyle = 'rgba(0,0,0,.55)'
+        ctx.fillRect(0, height * 0.34, width, big * 2.1)
+        ctx.textBaseline = 'middle'
+        ctx.font = `bold ${big}px Oswald, sans-serif`
+        ctx.fillStyle = '#f2e6ff'
+        ctx.strokeStyle = '#3a0d5c'
+        ctx.lineWidth = Math.max(2, big * 0.08)
+        ctx.strokeText(BOSS.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+        ctx.fillText(BOSS.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+        ctx.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
+        ctx.fillStyle = '#e0473a'
+        ctx.fillText(BOSS.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
+    }
     ctx.restore()
 }
 
@@ -2373,11 +2616,11 @@ function skipAhead() {
 const ngLabel = (n) => (n > 1 ? String(n) : '')
 
 // Prueba: la partida normal es la prueba. No tiene tope de nivel; el aura del piso sale antes (nivel 15, de regalo)
-// y al vencer al Rey Slime del mapa 1 termina con las gracias y el aviso de comprar el juego. El modo completo
-// (VIP) sigue sin cortes y con el aura desde el 20.
+// y al vencer al Paladín Titán del mapa 1 termina con las gracias y el aviso de comprar el juego. El modo completo
+// (apagado por ahora) sigue sin cortes y con el aura desde el 20.
 const TRIAL = { ringLevel: 15 }
 
-/** Fin de la prueba (venciste al Rey Slime): se congela como el fin de partida y pide comprar el juego. */
+/** Fin de la prueba (venciste al Paladín Titán): se congela como el fin de partida y pide comprar el juego. */
 function endTrial(now) {
     const m = state.match
     state.over = true
@@ -2386,7 +2629,7 @@ function endTrial(now) {
     const p = state.player
     dom.endTitle.textContent = L('Thanks so much for playing!', '¡Muchas gracias por jugar!')
     const lines = [
-        L("You reached the end of the trial. To keep playing, buy the game from Andrés.", 'Llegaste al final de la prueba. Para seguir jugando, comprale el juego a Andrés.'),
+        L("You reached the end of the trial. The full game is in development and not for sale yet.", 'Llegaste al final de la prueba. El juego completo está en desarrollo y todavía no está a la venta.'),
         L(`${BOSS.icon} You beat the ${BOSS.name} at ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} rats defeated`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} ratas eliminadas`),
     ]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
@@ -2423,7 +2666,7 @@ function updateNgCard() {
     const card = document.querySelector('[data-mode="ngplus"]')
     if (!card) return
     const n = ngUnlocked()
-    card.hidden = false
+    card.hidden = !ENABLE_FULL_MODE // fuera del menú mientras el juego completo esté apagado
     card.disabled = !n
     card.classList.toggle('is-locked', !n)
     card.setAttribute('aria-disabled', String(!n))
@@ -3422,7 +3665,10 @@ function draw() {
     // tu campeón queda siempre en el centro, también en los bordes: afuera de la arena se ve el vacío
     // temblor chiquito cuando cae un rayo del cielo
     const shook = clock() - (state.shakeAt ?? -1e9)
-    const shake = shook >= 0 && shook < 140 ? Math.round(Math.sin(shook * 0.12) * 3) : 0
+    const q = state.quake
+    const quaked = q ? clock() - q.at : 1e9
+    const shake = shook >= 0 && shook < 140 ? Math.round(Math.sin(shook * 0.12) * 3)
+        : q && quaked >= 0 && quaked < q.ms ? Math.round(Math.sin(quaked * 0.09) * q.px * (1 - quaked / q.ms)) : 0 // temblor fuerte del jefe
     const camX = (p.x + p.size / 2) * world - width / 2
     const camY = (p.y + p.size / 2) * world - height / 2
     const view = {
@@ -3551,7 +3797,7 @@ function setupControls() {
 }
 
 // Demo jugable: en el menú se ve bloqueada; con 10 toques seguidos (sin pausas de más de 2,5 s) se abre y arranca.
-// Modo completo (VIP): igual, con 15 toques; arranca la partida normal sin el tope de la prueba.
+// Modo completo: igual, con 15 toques, arranca la partida sin el final de la prueba (ver ENABLE_FULL_MODE, arriba).
 const SECRET = { taps: 10, gapMs: 2500, openMs: 700 }
 const VIP = { taps: 15 }
 const secretCard = (mode, need, keys, openIcon) => (() => {
@@ -3591,6 +3837,22 @@ const secretCard = (mode, need, keys, openIcon) => (() => {
 })()
 const secretDemo = secretCard('demoplay', SECRET.taps, 'mode.demoplay', '🎮')
 const secretFull = secretCard('full', VIP.taps, 'mode.full', '👑')
+
+/** Comprar juego: por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta. */
+const buyCard = (() => {
+    let back = null
+    return {
+        tap(btn) {
+            const desc = btn.querySelector('.mode-desc')
+            btn.classList.remove('secret-tap')
+            void btn.offsetWidth // reinicia la sacudida
+            btn.classList.add('secret-tap')
+            if (desc) desc.textContent = I18n.t('mode.buy.soon')
+            clearTimeout(back)
+            back = setTimeout(() => { if (desc) desc.textContent = I18n.t('mode.buy.desc') }, 4000)
+        },
+    }
+})()
 
 // ================= 4. NIVELES =================
 // Por ahora no hay enemigos para subir de nivel: en la arena, los botones − y + de la barra de arriba
@@ -4120,7 +4382,7 @@ function init() {
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
     dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open()
-        : btn.dataset.mode === 'demoplay' ? secretDemo.tap(btn) : btn.dataset.mode === 'full' ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
+        : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
     classSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
