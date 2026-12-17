@@ -17,10 +17,19 @@ const ENABLE_DEMO_PLAY = false // demo jugable (se abría con 10 toques)
 // el mapa sigue siendo apenas más grande que la pantalla aunque la cámara se aleje
 // El piso (1,02 pantallas) es solo para las arenas con bordes, así el mapa llena la pantalla. Los mapas que dan
 // la vuelta (pradera y oscuridad, que usan todos los modos) no tienen bordes: ahí el zoom se aplica entero.
+// En los mapas que dan la vuelta el zoom sale del alto de la vista (VIEW.byH), no del ancho: antes, en una ventana
+// ancha y baja (1920 con las pestañas del navegador) mandaba el ancho y se acercaba. Andres: que se vea como en
+// pantalla completa a 1920 × 1080, que queda igual que antes. Con la vista más ancha se ve más mapa a los costados,
+// y las ratas nacen más lejos en la misma proporción (spawnK), así siguen saliendo fuera de la pantalla.
+const VIEW = { byH: 2.23, refHalfW: 0.52 }
 const worldScale = (w, h, wrap = Terrain.wraps()) => {
+    if (wrap) return Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * VIEW.byH, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM)
     const base = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM
-    return Math.round(wrap ? base : Math.max(base, w * 1.02, (h / Terrain.MAP_H) * 1.02))
+    return Math.round(Math.max(base, w * 1.02, (h / Terrain.MAP_H) * 1.02))
 }
+/** Cuánto más ancha que la de pantalla completa es la vista (1 o más): las ratas nacen y vuelven a salir más lejos. */
+const spawnK = () => (dom.canvas?.width && state.world ? clamp(dom.canvas.width / 2 / state.world / VIEW.refHalfW, 1, 2) : 1)
+const spawnRange = () => FOE.spawn.map((r) => r * spawnK())
 // Idioma: español por defecto, inglés con el selector ES / EN (public/i18n.js). L('English', 'Español')
 const L = (en, es) => (globalThis.I18n ? globalThis.I18n.L(en, es) : es)
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
@@ -64,7 +73,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.18'
+const GAME_VERSION = '0.19'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -3895,7 +3904,7 @@ function spawnPack(now) {
     if (special) w.specialAt = now + SPECIAL.every(m)
     const n = Math.min(room, HORDE.pack(m))
     const level = Math.min(Combat.MAX_LEVEL, HORDE.level(m))
-    const at = spotNear(FOE.spawn, [])
+    const at = spotNear(spawnRange(), [])
     for (let i = 0; i < n; i++) {
         let spot = { x: at.x + (Math.random() - 0.5) * 0.08, y: at.y + (Math.random() - 0.5) * 0.08 }
         if (!Terrain.canStand(spot.x, spot.y, SIZE)) spot = at
@@ -4006,8 +4015,8 @@ function waveRules(now, dt) {
     // los que quedaron muy lejos vuelven a salir cerca (fuera de la pantalla)
     const p = state.player
     if (p) for (const e of crowd) {
-        if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) < FOE.far) continue
-        Object.assign(e, spotNear(FOE.spawn, []))
+        if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) < FOE.far * spawnK()) continue
+        Object.assign(e, spotNear(spawnRange(), []))
     }
     // comida: muy de vez en cuando aparece en el campo; se junta pasando por encima y cura
     state.food = state.food.filter((f) => now - f.at < FOOD.lifeMs)
@@ -4050,7 +4059,7 @@ function demoHorde(now, w, crowd) {
     let room = DEMO.horde - crowd.length
     if (now >= w.nextAt && room > 0) {
         w.nextAt = now + DEMO.packEveryMs
-        const at = spotNear(FOE.spawn, [])
+        const at = spotNear(spawnRange(), [])
         const element = kind()
         for (let i = 0; i < Math.min(room, DEMO.pack); i++) {
             const spot = { x: at.x + (Math.random() - 0.5) * 0.08, y: at.y + (Math.random() - 0.5) * 0.08 }
@@ -4070,7 +4079,7 @@ function demoHorde(now, w, crowd) {
         }
     }
     // las que quedaron muy lejos vuelven a salir cerca (los titanes no: caminan hacia el caballero)
-    for (const e of crowd) if (!e.boss && Math.hypot(e.x - p.x, e.y - p.y) >= FOE.far) Object.assign(e, spotNear(FOE.spawn, []))
+    for (const e of crowd) if (!e.boss && Math.hypot(e.x - p.x, e.y - p.y) >= FOE.far * spawnK()) Object.assign(e, spotNear(spawnRange(), []))
     invasionRules(now)
     updateMatchTimer(now) // contador de ratas eliminadas
 }

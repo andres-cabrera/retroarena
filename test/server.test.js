@@ -300,6 +300,7 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const WORLD_MAX = +src.match(/const WORLD_MAX = (\d+)/)[1];
   const CAMERA_ZOOM = +src.match(/const CAMERA_ZOOM = ([\d.]+)/)[1];
   assert.ok(CAMERA_ZOOM > 0.7 && CAMERA_ZOOM < 1, 'the camera is a little farther than before');
+  const VIEW = { byH: 2.23 };
   const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\)\) => \{[\s\S]*?\n\})/)[1]);
   for (const [w, h] of [[360, 600], [360, 800], [390, 700], [800, 1200], [1280, 640], [1500, 760], [1900, 900]]) {
     // arena con bordes: el mapa siempre llena la pantalla
@@ -309,10 +310,16 @@ test('camera: the world is always bigger than the view, in portrait and landscap
     assert.ok(world >= WORLD_MIN * CAMERA_ZOOM && world <= WORLD_MAX);
     // mapas que dan la vuelta (todos los modos): el zoom entero, y el mapa sigue siendo más grande que la pantalla
     const wide = worldScale(w, h, true);
-    const plain = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15));
+    const plain = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.23, (h / Terrain.MAP_H) * 1.15));
     assert.equal(wide, Math.round(plain * CAMERA_ZOOM), `${w}x${h}: same zoom everywhere`);
     assert.ok(wide * Terrain.WIDE_K > w && wide * Terrain.MAP_H * Terrain.WIDE_K > h);
   }
+  // Andres: 1920 × 1080 en ventana (más baja) se ve como en pantalla completa: el zoom sale del alto, no del ancho
+  const full = worldScale(1890, 974, true), windowed = worldScale(1890, 830, true);
+  assert.ok(Math.abs(full - 1848) < 10, `fullscreen stays as before (${full})`);
+  assert.ok(Math.abs(974 / full - 830 / windowed) < 0.01, 'same map height in view, windowed or fullscreen');
+  assert.match(src, /spotNear\(spawnRange\(\), \[\]\)/, 'rats are born farther when the view is wider');
+  assert.ok(!src.includes('spotNear(FOE.spawn'), 'every spawn uses the view');
   // un solo cálculo de cámara para todos los modos (demos, prueba, VIP, New Game+), también al cambiar de mapa y en el fondo
   assert.equal(src.match(/state\.world = worldScale\(/g).length >= 2, true);
   assert.match(src, /state\.mapId = Terrain\.setMap\(mapId\)\n    if \(dom\.canvas\?\.width\) state\.world = worldScale/);
@@ -1215,7 +1222,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.18'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.19'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
