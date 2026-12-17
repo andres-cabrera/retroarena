@@ -1219,3 +1219,35 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   assert.match(CLIENT, /🔓 Nuevo en el Inventario/, 'unlock notice');
   assert.match(CLIENT, /const INV_GEAR = false\nconst INV_SLOTS = INV_GEAR \? \['armor', 'sword', 'shield', 'wings'\] : \['armor', 'wings'\]/, 'only armor and wings for now');
 });
+
+test('escala de poder: el daño y la vida crecen con el nivel y los enemigos nacen a tu escala', () => {
+  assert.match(CLIENT, /const POWER = \{ grow: 1\.1, maxLevel: 40 \}/);
+  assert.match(CLIENT, /const powerScale = \(level\) => POWER\.grow \*\* \(clamp\(Math\.floor\(level \|\| 1\), 1, POWER\.maxLevel\) - 1\)/);
+  assert.match(CLIENT, /this\.pw = powerScale\(state\.player\?\.level\)[^\n]*\n\s+this\.maxHp = Math\.round\(this\.pw \* Combat\.maxHp/, 'rats');
+  assert.match(CLIENT, /this\.pw = powerScale\(state\.player\?\.level\)[^\n]*\n\s+this\.maxHp = Math\.round\(this\.pw \* BOSS\.hp/, 'titans and the dark copy');
+  assert.match(CLIENT, /Math\.round\(Combat\.maxHp\(c\.level\) \* powerScale\(c\.level\) \* \(1 \+ gearBonus\(c, 'armor'\)\)\)/, 'player HP');
+  assert.match(CLIENT, /power \* powerScale\(p\.level\) \* \(excellent/, 'sword');
+  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* FOE\.touch/, 'bites');
+  const S = (l) => 1.1 ** (Math.min(40, Math.max(1, l)) - 1);
+  assert.ok(Math.round(S(60) * 46) > 1000, 'demo hits in the thousands');
+});
+
+test('modo admin oculto: 15 toques en la versión, trucos escondidos', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(CLIENT, /const ADMIN = \{ taps: 15, gapMs: 1500, key: 'retroarena\.admin' \}/);
+  assert.match(CLIENT, /function stepLevel\(delta\) \{\n\s+const p = state\.player\n\s+if \(!p \|\| !adminOn\(\)\) return/, 'level buttons');
+  assert.match(CLIENT, /m\.boss \|\| !adminOn\(\)\) return/, 'skip');
+  assert.match(CLIENT, /if \(!adminOn\(\)\) return 1/, '?level only in admin');
+  assert.match(CSS, /\.map-bar \.level-test \{ display: ?none/);
+  assert.match(CSS, /body\.is-admin \.map-bar \.level-test/);
+  assert.match(HTML, /game-version--menu/);
+});
+
+test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.match(CLIENT, /const XMAS = \{ enabled: true, from: \[12, 1\], to: \[1, 6\] \}/);
+  assert.match(HTML, /class="xmas-banner" data-xmas hidden/);
+  assert.match(HTML, /class="xmas-snow" data-xmas/);
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'xmas-tree.svg')));
+});

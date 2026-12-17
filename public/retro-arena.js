@@ -65,6 +65,22 @@ const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
 const GAME_VERSION = '0.17'
+// Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
+// diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
+const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
+const xmasOn = (d = new Date()) => {
+    if (!XMAS.enabled) return false
+    const md = (d.getMonth() + 1) * 100 + d.getDate()
+    return md >= XMAS.from[0] * 100 + XMAS.from[1] || md <= XMAS.to[0] * 100 + XMAS.to[1]
+}
+// Modo admin oculto (Andres): los trucos de prueba (armadura −/+, saltar al jefe ⏩, ?level=N en la dirección) no
+// los tiene el jugador. Se prenden y se apagan tocando 15 veces seguidas la versión del juego en el menú, y quedan
+// guardados en este navegador. Es un truco para probar, no seguridad: todo corre en el navegador.
+const ADMIN = { taps: 15, gapMs: 1500, key: 'retroarena.admin' }
+let adminMem = false // por si el navegador no deja guardar
+const adminOn = () => {
+    try { return localStorage.getItem(ADMIN.key) === '1' } catch (e) { return adminMem }
+}
 const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // Cartel al entrar a un mapa: el nombre en grande y, abajo, qué mapa es. Aparece, queda unos segundos y se va.
 // Para un mapa nuevo alcanza con sumarlo acá (el nombre sale de ARENAS).
@@ -143,6 +159,13 @@ const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
 const gearBonus = (c, slot) => gearLv(c, slot) * GEAR_SLOTS[slot].per
 // Espada (ataque principal en Play): tajo automático al enemigo más cercano que esté a su alcance
 const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 200 }
+// Escala de poder (Andres: que al máximo se note, con daños de miles): encima de lo de siempre, todo tu daño y tu
+// vida crecen un 10% por nivel, hasta el 40 (donde topean las estadísticas). Las ratas, los titanes y la copia oscura
+// nacen con la escala de tu nivel en ese momento (vida y mordida), así la dificultad queda igual que antes en
+// cualquier nivel y lo que cambia es el tamaño de los números: decenas en el nivel 1, unos cien en el 15 y miles en
+// el máximo (la Demo automática).
+const POWER = { grow: 1.1, maxLevel: 40 }
+const powerScale = (level) => POWER.grow ** (clamp(Math.floor(level || 1), 1, POWER.maxLevel) - 1)
 const GEAR_CHOICES = 3
 // Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
 // La recarga baja con el nivel: 10 s en el nivel 1 y 4 s en el máximo (nivel 10)
@@ -1213,6 +1236,8 @@ function startGame(mode = 'single', ng = null) {
     }
     state.waves = { n: 0, spawned: 0, nextAt: now + (demo ? 300 : 800), foodAt: demo ? Infinity : now + FOOD.firstMs }
     state.match = demo ? null : { at: now, boss: false, warned: false }
+    fitGearHp(state.player) // vida con la escala de poder de su nivel
+    state.player.hp = state.player.maxHp
     // la partida normal es la prueba; el modo completo (apagado por ahora, ENABLE_FULL_MODE) no termina en el jefe
     state.full = ENABLE_FULL_MODE && mode === 'full'
     state.trial = demo || state.full ? null : {}
@@ -1384,7 +1409,7 @@ function swordRules(p, now) {
         if (da > Math.PI) da = Math.PI * 2 - da
         if (d > reach(e) || (da > MELEE.arc / 2 && d > e.size * 0.5)) continue
         const excellent = Math.random() < excChance(p)
-        const dmg = Combat.damage(p.element, e.element, p.level, power * (excellent ? EXC.power : 1))
+        const dmg = Combat.damage(p.element, e.element, p.level, power * powerScale(p.level) * (excellent ? EXC.power : 1))
         e.hp = Math.max(0, e.hp - dmg)
         e.lastHitAt = now
         const killed = e.hp === 0
@@ -1406,7 +1431,7 @@ const centerOf = (c) => ({ x: c.x + c.size / 2, y: c.y + c.size / 2 })
 /** Un golpe de un poder (rayo del cielo o espada de luz): puede ser excelente, como la espada. */
 function powerHit(p, e, power, now) {
     const excellent = Math.random() < excChance(p)
-    const dmg = Combat.damage(p.element, e.element, p.level, power * invDmgK(p) * (excellent ? EXC.power : 1))
+    const dmg = Combat.damage(p.element, e.element, p.level, power * powerScale(p.level) * invDmgK(p) * (excellent ? EXC.power : 1))
     e.hp = Math.max(0, e.hp - dmg)
     e.lastHitAt = now
     const killed = e.hp === 0
@@ -2102,7 +2127,7 @@ function contactRules(now) {
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
-            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power) * FOE.touch))
+            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * FOE.touch))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0 && !demoSecondWind(p, now)
@@ -2621,7 +2646,8 @@ class Foe {
         this.elite = tier === 'elite' // aro rojo debajo: el triple de vida y de daño
         this.size = SIZE * (t ? t.size : 1)
         const tough = toughness()
-        this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
+        this.pw = powerScale(state.player?.level) // nace con la escala de tu nivel (vida y mordida)
+        this.maxHp = Math.round(this.pw * Combat.maxHp(level) * FOE.hpFactor * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
         this.hp = this.maxHp
         this.xp = t ? t.xp : special ? SPECIAL.xp : 1
         this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, curveMin(clock() - state.match.at)) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
@@ -2877,7 +2903,8 @@ class Boss extends Foe {
         this.icon = BOSS.icon
         this.size = SIZE * BOSS.sizeK * scale
         this.drawK = BOSS.drawK * scale
-        this.maxHp = Math.round(BOSS.hp * (opt.hpK || 1) * ng.hp)
+        this.pw = powerScale(state.player?.level) // nace con la escala de tu nivel (la de la demo: la del máximo)
+        this.maxHp = Math.round(this.pw * BOSS.hp * (opt.hpK || 1) * ng.hp)
         this.hp = this.maxHp
         this.xp = BOSS.killXp
         this.baseSpeed = SPEED * (opt.speedK || BOSS.speedK) * ng.speed
@@ -3465,10 +3492,54 @@ function updateMatchTimer(now) {
 /** Botón de prueba ⏩: adelanta el reloj hasta 5 s antes de que llegue el jefe. */
 function skipAhead() {
     const m = state.match
-    if (!m || state.over || m.boss) return
+    if (!m || state.over || m.boss || !adminOn()) return // truco: solo en el modo admin
     const now = clock()
     const target = MATCH.bossAt - MATCH.skipTo
     if (now - m.at < target) m.at = now - target
+}
+
+/** Modo admin: 15 toques seguidos (menos de 1,5 s entre uno y otro) en la versión del menú lo prenden o lo apagan. */
+const adminMode = (() => {
+    let n = 0
+    let last = 0
+    const apply = () => document.body.classList.toggle('is-admin', adminOn())
+    const toast = (text) => {
+        const el = document.createElement('div')
+        el.className = 'admin-toast'
+        el.setAttribute('role', 'status')
+        el.textContent = text
+        document.body.appendChild(el)
+        setTimeout(() => el.remove(), 2200)
+    }
+    const flip = () => {
+        const on = !adminOn()
+        adminMem = on
+        try { on ? localStorage.setItem(ADMIN.key, '1') : localStorage.removeItem(ADMIN.key) } catch (e) { /* sin localStorage */ }
+        apply()
+        toast(on ? L('Admin mode on · test tricks in the match', 'Modo admin activado · trucos de prueba en la partida') : L('Admin mode off', 'Modo admin desactivado'))
+    }
+    return {
+        init() {
+            apply()
+            const el = document.querySelector('.game-version--menu')
+            el?.addEventListener('pointerdown', () => {
+                const now = performance.now()
+                n = now - last < ADMIN.gapMs ? n + 1 : 1
+                last = now
+                if (n >= ADMIN.taps) { n = 0; flip() }
+            })
+        },
+    }
+})()
+
+/** Navidad: muestra el cartel y la nieve del menú solo en fecha (ver XMAS). */
+function xmasDecor() {
+    const on = xmasOn()
+    document.querySelectorAll('[data-xmas]').forEach((el) => { el.hidden = !on })
+    const t = document.querySelector('[data-xmas-title]')
+    const sub = document.querySelector('[data-xmas-sub]')
+    if (t) t.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
+    if (sub) sub.textContent = L('Christmas event in RetroArena', 'Evento de Navidad en RetroArena')
 }
 
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
@@ -3948,7 +4019,7 @@ const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon')
 /** Las bolas del rayo de luz pegan lo que sume su pieza. */
 function boosted(c, now, balls, kind = 'bolt') {
     if (c !== state.player) return balls
-    const k = powerOf(c, now, 'ult') * (kind === 'bolt' ? 1 + Math.max(0, gearBonus(c, 'bolt') - GEAR_SLOTS.bolt.per) : 1)
+    const k = powerOf(c, now, 'ult') * powerScale(c.level) * (kind === 'bolt' ? 1 + Math.max(0, gearBonus(c, 'bolt') - GEAR_SLOTS.bolt.per) : 1)
     for (const b of balls) b.power = (b.power || 1) * k
     return balls
 }
@@ -4032,7 +4103,7 @@ function pickGear(i) {
 /** La armadura suma vida máxima: se ajusta al subir de nivel, al reaparecer y al equiparla (sin perder la proporción). */
 function fitGearHp(c) {
     if (!c || c !== state.player || !state.waves) return
-    const max = Math.round(Combat.maxHp(c.level) * (1 + gearBonus(c, 'armor')))
+    const max = Math.round(Combat.maxHp(c.level) * powerScale(c.level) * (1 + gearBonus(c, 'armor')))
     if (max === c.maxHp) return
     const ratio = c.maxHp ? c.hp / c.maxHp : 1
     c.maxHp = max
@@ -4965,12 +5036,13 @@ const ngLockedCard = noticeCard(() => I18n.t('mode.ng.locked'))
 // (o ?level=30 en la dirección) saltan entre las etapas de la armadura para probarlas.
 const levelSteps = () => (state.demo ? [...DEMO.armor, DEMO.maxLevel] : [...PLAY.armor, PLAY.maxLevel])
 function testLevel() {
+    if (!adminOn()) return 1 // ?level=N es un truco: solo en el modo admin
     const n = Number(new URLSearchParams(location.search).get('level'))
     return Number.isFinite(n) && n >= 1 ? Combat.clampLevel(Math.floor(n)) : 1
 }
 function stepLevel(delta) {
     const p = state.player
-    if (!p) return
+    if (!p || !adminOn()) return // truco: solo en el modo admin
     const steps = levelSteps()
     const next = delta > 0 ? steps.find((l) => l > p.level) : [...steps].reverse().find((l) => l < p.level)
     if (!next) return
@@ -6038,6 +6110,9 @@ function init() {
     fullscreen.init()
     touchStick.init()
     document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = `v${GAME_VERSION} alpha` })
+    adminMode.init()
+    xmasDecor()
+    I18n.onChange?.(xmasDecor)
     nickDialog.init()
     registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)

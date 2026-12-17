@@ -1212,8 +1212,11 @@ body.is-touch .map-wrap .dpad-btn.dpad-roll { grid-column: 2; grid-row: 2; font-
     font-size: 10px;
 }
 
+/* trucos de prueba (armadura −/+, saltar al jefe ⏩): solo en el modo admin oculto (15 toques en la versión) */
+.map-bar .level-test { display: none; }
+body.is-admin .map-bar .level-test { display: flex; }
 /* en la demo el caballero juega solo: no hacen falta los botones de prueba de armadura */
-body.is-demo .level-test { display: none; }
+body.is-demo .level-test { display: none !important; }
 
 /* ---------- Sonido ---------- */
 /* botón 🔊/🔇 fijo arriba a la derecha, chiquito, en el menú y en la partida */
@@ -1786,7 +1789,67 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     user-select: none;
     z-index: 2;
 }
-.game-version--menu { position: fixed; right: 10px; bottom: 8px; }
+.game-version--menu { position: fixed; right: 10px; bottom: 8px; pointer-events: auto; padding: 6px; margin: -6px; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
+/* aviso chico al prender o apagar el modo admin */
+.admin-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 34px;
+    transform: translateX(-50%);
+    z-index: 50;
+    padding: 6px 12px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: #ffe9a8;
+    background: rgba(10, 8, 20, .88);
+    border: 2px solid var(--gold, #ffd23f);
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+/* ---------- Navidad (ver XMAS en retro-arena.js) ---------- */
+.xmas-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 4px auto 0;
+    padding: 4px 12px;
+    width: max-content;
+    max-width: 94vw;
+    background: linear-gradient(180deg, rgba(150, 20, 28, .82), rgba(90, 8, 14, .82));
+    border: 2px solid #ffd23f;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 12px rgba(255, 210, 63, .3);
+    font-family: 'Press Start 2P', monospace;
+    text-align: center;
+    pointer-events: none;
+}
+.xmas-banner[hidden] { display: none; }
+.xmas-banner .pix-icon { width: 26px; height: 26px; image-rendering: pixelated; flex-shrink: 0; }
+.xmas-banner span { display: flex; flex-direction: column; gap: 4px; }
+.xmas-banner strong { font-size: 11px; color: #ffe27a; text-shadow: 2px 2px 0 #3a0006; letter-spacing: 1px; }
+.xmas-banner small { font-size: 7px; color: #f2e6d0; }
+@media (max-height: 560px) { .xmas-banner { margin-top: 2px; padding: 2px 8px; } .xmas-banner .pix-icon { width: 18px; height: 18px; } .xmas-banner small { display: none; } }
+/* nieve: copos cuadrados chicos que caen despacio por todo el menú, detrás de las tarjetas y sin tocar nada */
+.xmas-snow {
+    position: fixed;
+    inset: 0;
+    z-index: -1; /* arriba del fondo, abajo del menú */
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle, rgba(255, 255, 255, .85) 1.2px, transparent 1.6px),
+        radial-gradient(circle, rgba(255, 255, 255, .55) 1px, transparent 1.4px),
+        radial-gradient(circle, rgba(255, 255, 255, .35) 0.8px, transparent 1.2px);
+    background-size: 160px 160px, 110px 110px, 70px 70px;
+    background-position: 0 0, 40px 60px, 20px 30px;
+    animation: xmas-snow 14s linear infinite;
+    opacity: .7;
+}
+.xmas-snow[hidden], body.in-game .xmas-snow { display: none; }
+@keyframes xmas-snow { to { background-position: 30px 160px, 60px 170px, 30px 100px; } }
+@media (prefers-reduced-motion: reduce) { .xmas-snow { animation: none; } }
 .game-version--map { position: absolute; left: 8px; bottom: 6px; color: rgba(255, 255, 255, .22); font-size: 7px; }
 
 /* ===== Inventario (master level) ===== */
