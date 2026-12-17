@@ -892,7 +892,8 @@ test('boss: the Titan Paladin is a giant dark clone of your knight with telegrap
   assert.doesNotMatch(src, /Rey Slime|Slime King|drawCrown/, 'no trace of the old boss');
   assert.match(src, /drawK: 4\.6/, 'titan sized');
   assert.match(src, /const titanSheet = /, 'uses your own knight sheet, darkened');
-  assert.match(src, /img\.src = sheetOf\(3\)/);
+  assert.match(src, /const TITAN_SHEET = '\.\/assets\/champions\/knight-1\.png/, 'built on the original classic armor, not the paladin look');
+  assert.match(src, /img\.src = TITAN_SHEET/);
   assert.match(src, /TITAN_HEAD/, 'glowing red eyes');
   for (const k of ['slash', 'charge', 'wave']) assert.match(src, new RegExp(`${k}: \\{ reach: `), `${k} attack`);
   assert.match(src, /rageAt: 0\.5/);
@@ -956,4 +957,31 @@ test('app: instalable (manifest y service worker) y con botón de pantalla compl
   assert.match(CLIENT, /docEl\.requestFullscreen \|\| docEl\.webkitRequestFullscreen/, 'uses the Fullscreen API, with the webkit fallback');
   assert.equal(I18n.t('fullscreen.enter'), '⛶ Pantalla completa');
   I18n.set('en'); assert.equal(I18n.t('fullscreen.exit'), '⛶ Exit full screen'); I18n.set('es');
+});
+
+test('celular: joystick flotante y botones grandes de ultimate y rodada; en la PC todo igual', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /id="touch-stick" class="touch-stick" aria-hidden="true" hidden><div class="stick-knob"><\/div>/);
+  assert.match(src, /if \(e\.pointerType === 'mouse'\) return/, 'the mouse keeps working as before');
+  assert.match(src, /touchStick\.init\(\)/);
+  assert.equal(src.split('state.pressed.clear()').length - 1, 1, 'every pause also lets go of the stick (only clearInput clears keys)');
+  const STICK = eval('(' + src.match(/const STICK = (\{[^\n]+\})/)[1] + ')');
+  const stickPush = eval('(' + src.match(/(function stickPush\(m\) \{[\s\S]*?\n\})/)[1] + ')');
+  assert.equal(stickPush(0.1), 0, 'a small dead zone');
+  assert.ok(stickPush(0.3) > 0.35 && stickPush(0.3) < 1, 'analog: further means faster');
+  assert.equal(stickPush(1), 1);
+  assert.match(css, /body\.is-touch \.map-wrap \.dpad-btn\[data-dir\] \{ display: none; \}/, 'no arrows on the phone');
+  assert.match(css, /body\.is-touch \.map-wrap \{\n    touch-action: none;/);
+  assert.match(html, /En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá/);
+});
+
+test('alas: con la armadura de paladín quedan igual; con la clásica, carmesí con borde de acero', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
+  assert.match(src, /paladin: \{ fill: \[\[12, 12, 28\], \[20, 20, 46\], \[30, 28, 66\], \[42, 38, 90\], \[56, 48, 112\]\], edge: \[\[226, 150, 72\], \[176, 104, 46\]\]/, 'paladin wings unchanged');
+  assert.match(src, /classic: \{ fill: \[\[28, 6, 10\]/);
+  assert.match(src, /const WING_COLORS = WING_PALETTES\[SKIN\] \|\| WING_PALETTES\.paladin/);
 });

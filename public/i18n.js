@@ -74,7 +74,7 @@
         'howto.title': { es: '📜 Cómo jugar', en: '📜 How to play' },
         'howto.list': {
             es: [
-                '<li><b>Moverte:</b> flechas, WASD o el pad en pantalla.</li>',
+                '<li><b>Moverte:</b> flechas o WASD. En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá.</li>',
                 '<li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li>',
                 '<li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li>',
                 '<li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li>',
@@ -90,7 +90,7 @@
                 '<li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay).</li>',
             ].join(''),
             en: [
-                '<li><b>Move:</b> arrows, WASD or the on-screen pad.</li>',
+                '<li><b>Move:</b> arrows or WASD. On a phone, put your finger anywhere on the map and drag.</li>',
                 '<li><b>Attack:</b> your sword swings by itself at the nearest enemy.</li>',
                 '<li><b>Ultimate:</b> <kbd>Space</kbd> or ⚡ when its bar is full.</li>',
                 '<li><b>Roll:</b> <kbd>Shift</kbd> or 🌀. You can\'t be hurt while rolling. With 👖 Pants at Lv 5 it becomes a ⚡ lightning dash: you teleport ahead and hurt every rat in your path.</li>',
@@ -136,8 +136,8 @@
         'dpad.roll': { es: 'Rodada (Shift)', en: 'Roll (Shift)' },
         'xp.aria': { es: 'Experiencia', en: 'Experience' },
         'hint': {
-            es: 'Flechas / WASD para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ ultimate · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
-            en: 'Arrows / WASD to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
+            es: 'Flechas / WASD (en el celular, arrastrá el dedo) para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ ultimate · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
+            en: 'Arrows / WASD (on a phone, drag your finger) to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
         },
         'footer': { es: 'Hecho por andres-cabrera', en: 'Powered by andres-cabrera' },
     }
