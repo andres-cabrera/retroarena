@@ -50,7 +50,8 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
 
 test('the 6 drawn arenas match their terrain: hazard colors only where you cannot walk', () => {
   const ArenaArt = require('../public/arena-art.js');
-  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL'].sort(), 'one arena per element and a neutral one');
+  // una arena por elemento, la neutra y la de sombra (guardada para los jefes)
+  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL', 'SHADOW'].sort(), 'one arena per element, a neutral one and the shadow one');
   for (const [id, map] of Object.entries(Terrain.MAPS)) {
     for (let phase = 0; phase < 4; phase++) {
       const art = ArenaArt.render(map.grid, phase, id);
@@ -135,13 +136,17 @@ test('arena bonus: +20% damage (shots and ultimate) and the ultimate charges 10%
   assert.ok(fast > 13500 && fast < 13700, `charged in ${fast} ms`);
 });
 
-test('element cycle is balanced: each element beats exactly 2 and loses to 2', () => {
+test('element cycle: fire > nature > lightning > water > fire, each beats 1 and loses to 1', () => {
   const beats = Combat.BEATS;
   const elements = Object.keys(beats);
-  assert.equal(elements.length, 5);
+  assert.deepEqual(elements.sort(), ['FIRE', 'LIGHTNING', 'NATURE', 'WATER']);
+  assert.deepEqual(beats.FIRE, ['NATURE']);
+  assert.deepEqual(beats.NATURE, ['LIGHTNING']);
+  assert.deepEqual(beats.LIGHTNING, ['WATER']);
+  assert.deepEqual(beats.WATER, ['FIRE']);
   for (const e of elements) {
-    assert.equal(beats[e].length, 2, `${e} beats 2`);
-    assert.equal(elements.filter((o) => beats[o].includes(e)).length, 2, `${e} loses to 2`);
+    assert.equal(beats[e].length, 1, `${e} beats 1`);
+    assert.equal(elements.filter((o) => beats[o].includes(e)).length, 1, `${e} loses to 1`);
     assert.ok(!beats[e].includes(e));
   }
   // nunca hay dos elementos que se venzan mutuamente
@@ -150,8 +155,9 @@ test('element cycle is balanced: each element beats exactly 2 and loses to 2', (
 
 test('damage follows the elements: more with advantage, less with disadvantage', () => {
   assert.equal(Combat.damage('FIRE', 'NATURE', 1), 18, 'fire beats nature: x1.5');
-  assert.equal(Combat.damage('FIRE', 'WATER', 1), 6, 'water beats fire: x0.5');
-  assert.equal(Combat.damage('FIRE', 'LIGHTNING', 1), 6, 'lightning beats fire: x0.5');
+  assert.equal(Combat.damage('FIRE', 'WATER', 1), 9, 'water beats fire: x0.75');
+  assert.equal(Combat.damage('FIRE', 'LIGHTNING', 1), 12, 'fire and lightning are opposite: neutral');
+  assert.equal(Combat.damage('FIRE', 'SHADOW', 1), 12, 'shadow is out of the cycle: neutral');
   assert.equal(Combat.damage('FIRE', 'FIRE', 1), 12, 'same element: neutral');
   assert.equal(Combat.damage('FIRE', 'NATURE', 3), 20, '+5% per level above 1');
   assert.equal(Combat.damage('FIRE', 'FIRE', 40), 35, 'level 40: x2.95');
@@ -380,13 +386,13 @@ test('teams: foes of one wave never aim at or hit each other', () => {
   assert.equal(b.hp, 50);
 });
 
-test('play mode: waves of elemental foes, your own element, orbs, and a 3 s warning before the arena changes', () => {
+test('play mode: waves of elemental foes, gear element, buff orbs, and a 3 s warning before the arena changes', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
-  assert.match(html, /id="element-button"/, 'touch button to change element');
+  assert.match(html, /id="element-button"/, 'element and buff indicator');
+  assert.doesNotMatch(CLIENT, /function swapElement/, 'no manual element switch anymore');
   assert.match(CLIENT, /class Foe/);
   assert.match(CLIENT, /function spawnWave/);
-  assert.match(CLIENT, /function swapElement/);
   assert.match(CLIENT, /function spawnOrb/);
   assert.match(CLIENT, /const ARENA_WARN_MS = 3000/);
   assert.match(CLIENT, /function warnArena/);
@@ -408,4 +414,29 @@ test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at le
   assert.match(CLIENT, /roll: \{ row: 6/);
   assert.match(CLIENT, /p\.shieldUntil = Math\.max\(p\.shieldUntil \|\| 0, p\.rollUntil\)/, 'shots pass through while rolling');
   assert.match(CLIENT, /c === state\.player && !state\.demo \? c\.face : aimed/, 'your shot goes where you last faced');
+});
+
+test('gear: each level up pauses Play and offers 3 pieces with different elements; your element is the one you wear most', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /id="gear-pick"/);
+  assert.match(html, /id="gear-bar"/);
+  assert.match(CLIENT, /const GEAR_CHOICES = 3/);
+  for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
+  assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
+  assert.match(CLIENT, /if \(state\.choice\) \{\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  // la regla del elemento del equipo, aislada del cliente
+  const fn = CLIENT.slice(CLIENT.indexOf('function gearElementOf'), CLIENT.indexOf('/** 3 piezas'));
+  const gearElementOf = new Function('KNIGHT', `${fn}; return gearElementOf`)({ element: 'HOLY' });
+  assert.equal(gearElementOf({}), 'HOLY', 'no gear: light, neutral');
+  assert.equal(gearElementOf({ a: { element: 'FIRE', at: 1 }, b: { element: 'FIRE', at: 2 }, c: { element: 'WATER', at: 3 } }), 'FIRE', 'most worn');
+  assert.equal(gearElementOf({ a: { element: 'FIRE', at: 1 }, c: { element: 'WATER', at: 3 } }), 'WATER', 'tie: newest piece');
+});
+
+test('buff orbs: +50% damage for 12 s, shots take the orb element and the aura shows only while buffed', () => {
+  assert.match(CLIENT, /const BUFF = \{ ms: 12000, power: 1\.5 \}/);
+  assert.match(CLIENT, /giveBuff\(got\.element, now\)/);
+  assert.match(CLIENT, /boosted\(c, now, \[Combat\.fire\(armed\(c, now\)/);
+  assert.match(CLIENT, /state\.waves && this === state\.player \? 0/, 'no aura in Play without a buff');
+  assert.equal(Combat.ADVANTAGE, 1.5);
+  assert.equal(Combat.DISADVANTAGE, 0.75);
 });

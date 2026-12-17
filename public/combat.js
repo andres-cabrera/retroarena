@@ -7,13 +7,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict'
 
-    // Ciclo de 5 elementos: cada uno vence a 2 y pierde contra 2
+    // Ciclo de 4 elementos: fuego > naturaleza > rayo > agua > fuego. Cada uno le gana a 1, pierde contra 1
+    // y es neutro con el de enfrente (fuego-rayo, agua-naturaleza). Sombra queda afuera por ahora (para jefes).
     const BEATS = {
-        FIRE: ['NATURE', 'SHADOW'],
-        WATER: ['FIRE', 'SHADOW'],
-        NATURE: ['WATER', 'LIGHTNING'],
-        LIGHTNING: ['WATER', 'FIRE'],
-        SHADOW: ['NATURE', 'LIGHTNING'],
+        FIRE: ['NATURE'],
+        NATURE: ['LIGHTNING'],
+        LIGHTNING: ['WATER'],
+        WATER: ['FIRE'],
     }
 
     const CHAMPION_ELEMENT = {
@@ -30,8 +30,8 @@
     const SHOT_EVERY_MS = 2000 // en nivel 1 dispara cada 2 s...
     const SHOT_EVERY_MS_MAX_LEVEL = 800 // ...y en nivel 40 cada 0,8 s
     const BASE_DAMAGE = 12
-    const ADVANTAGE = 1.5 // tu elemento vence al del rival
-    const DISADVANTAGE = 0.5 // el elemento del rival vence al tuyo
+    const ADVANTAGE = 1.5 // tu elemento vence al del rival: +50%
+    const DISADVANTAGE = 0.75 // el elemento del rival vence al tuyo: -25%
     const LEVEL_BONUS = 0.05 // +5% de daño por cada nivel por encima del 1 (nivel 40 = x2,95)
     const PROJECTILE_SPEED = 0.32 // fracción del mapa por segundo
     const ATTACK_RANGE = 0.3 // solo dispara si hay un rival a esta distancia (media pantalla, aprox.)
@@ -74,7 +74,7 @@
         if (!c.dead) c.hp = Math.min(c.maxHp, c.hp + Math.max(0, gain))
     }
 
-    /** Multiplicador por elementos: 1.5 con ventaja, 0.5 con desventaja, 1 si es neutro o igual. */
+    /** Multiplicador por elementos: 1.5 con ventaja, 0.75 con desventaja, 1 si es neutro o igual. */
     function multiplier(attacker, defender) {
         if (BEATS[attacker] && BEATS[attacker].includes(defender)) return ADVANTAGE
         if (BEATS[defender] && BEATS[defender].includes(attacker)) return DISADVANTAGE

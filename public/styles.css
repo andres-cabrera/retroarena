@@ -902,8 +902,11 @@ body.in-game #see-map {
     grid-row: 1;
 }
 
-/* botón de elemento: muestra el tuyo; mientras está bloqueado se va llenando de abajo hacia arriba */
+/* indicador de elemento: muestra el tuyo (o el del orbe) y el bufo se va vaciando de arriba hacia abajo */
 .map-wrap .dpad-btn.dpad-elem {
+    display: grid;
+    place-items: center;
+    cursor: default;
     border-color: rgba(var(--el-rgb, 255, 255, 255), 0.8);
     background:
         linear-gradient(to top, rgba(var(--el-rgb, 255, 255, 255), 0.45) var(--charge, 100%), transparent var(--charge, 100%)),
@@ -911,7 +914,165 @@ body.in-game #see-map {
 }
 
 .map-wrap .dpad-btn.dpad-elem.is-locked {
-    filter: grayscale(0.6);
+    filter: none;
+}
+.map-wrap .dpad-btn.dpad-elem:active {
+    transform: none;
+}
+
+/* ---------- Equipo (Play) ---------- */
+/* tira arriba a la izquierda: tu elemento, las 7 piezas (vacías en gris) y el ciclo de ventajas */
+.gear-bar {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    max-width: calc(100% - 16px);
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 1;
+    background: rgba(13, 3, 6, 0.62);
+    border: 2px solid #000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+}
+.gear-bar[hidden] { display: none; }
+.gear-me {
+    padding-right: 4px;
+    margin-right: 2px;
+    border-right: 1px solid rgba(255, 255, 255, 0.25);
+}
+.gear-slot {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+    background: rgba(var(--el-rgb), 0.35);
+    border: 1px solid rgba(var(--el-rgb), 0.95);
+}
+.gear-slot.is-empty {
+    opacity: 0.3;
+    filter: grayscale(1);
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, 0.4);
+}
+.gear-cycle {
+    margin-left: 4px;
+    font-size: 11px;
+    letter-spacing: -1px;
+    opacity: 0.85;
+}
+
+/* elección al subir de nivel: tapa el mapa (la partida queda en pausa) */
+.gear-pick {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: 10px;
+    background: rgba(8, 2, 4, 0.72);
+}
+.gear-pick[hidden] { display: none; }
+.gear-pick-box {
+    width: min(560px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 12px;
+    text-align: center;
+    background: linear-gradient(180deg, #3b1d24, #22090f);
+    border: 4px solid #c9a45a;
+    box-shadow: 0 0 0 2px #000, 0 0 0 5px #5a3b1c, 0 0 0 7px #000;
+}
+.gear-pick-title {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--gold, #ffd86b);
+}
+.gear-pick-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.gear-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 120px;
+    padding: 10px 6px;
+    font-family: var(--font);
+    color: var(--text, #fff);
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(var(--el-rgb), 0.35), rgba(var(--el-rgb), 0.08));
+    border: 3px solid rgb(var(--el-rgb));
+    box-shadow: 0 4px 0 #000;
+    touch-action: manipulation;
+}
+.gear-card:hover,
+.gear-card:focus-visible {
+    outline: none;
+    filter: brightness(1.2);
+    transform: translateY(-2px);
+}
+.gear-card:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #000;
+}
+.gear-key {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    font-size: 8px;
+    opacity: 0.7;
+}
+.gear-icon {
+    position: relative;
+    font-size: 30px;
+    line-height: 1.1;
+}
+.gear-elem {
+    position: absolute;
+    right: -12px;
+    bottom: -4px;
+    font-size: 16px;
+}
+.gear-name {
+    font-size: 9px;
+    line-height: 1.4;
+}
+.gear-note {
+    font-size: 7px;
+    line-height: 1.5;
+    opacity: 0.8;
+}
+.gear-pick-legend {
+    margin: 10px 0 0;
+    font-size: 8px;
+    line-height: 1.6;
+    opacity: 0.85;
+}
+/* en el celular: las 3 piezas una debajo de la otra, en fila, fáciles de tocar */
+@media (max-width: 520px) {
+    .gear-pick-cards { grid-template-columns: 1fr; }
+    .gear-card {
+        flex-direction: row;
+        justify-content: flex-start;
+        min-height: 56px;
+        padding: 8px 12px 8px 22px;
+        text-align: left;
+        gap: 14px;
+    }
+    .gear-card .gear-name { flex: 1; }
+    .gear-card .gear-note { position: absolute; right: 8px; bottom: 4px; }
+    .gear-card { padding-bottom: 16px; }
+    .gear-icon { font-size: 24px; }
 }
 
 body.is-demo .dpad-elem,

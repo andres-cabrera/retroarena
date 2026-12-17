@@ -9,11 +9,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797475483" />
-    <script src="./terrain.js?v=1797475483" defer></script>
-    <script src="./arena-art.js?v=1797475483" defer></script>
-    <script src="./combat.js?v=1797475483" defer></script>
-    <script src="./retro-arena.js?v=1797475483" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797476100" />
+    <script src="./terrain.js?v=1797476100" defer></script>
+    <script src="./arena-art.js?v=1797476100" defer></script>
+    <script src="./combat.js?v=1797476100" defer></script>
+    <script src="./retro-arena.js?v=1797476100" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -57,13 +57,23 @@
             <div class="map-wrap">
                 <canvas id="map" aria-label="Game map"></canvas>
                 <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
+                <!-- tu equipo (Play): cada pieza con el color de su elemento, y el ciclo de ventajas -->
+                <div id="gear-bar" class="gear-bar" hidden></div>
+                <!-- al subir de nivel (Play): la partida se pausa y elegís una de 3 piezas -->
+                <div id="gear-pick" class="gear-pick" role="dialog" aria-modal="true" aria-labelledby="gear-pick-title" hidden>
+                    <div class="gear-pick-box">
+                        <p id="gear-pick-title" class="gear-pick-title">Level up! Pick one</p>
+                        <div id="gear-pick-cards" class="gear-pick-cards"></div>
+                        <p class="gear-pick-legend">🔥 › 🌿 › ⚡ › 💧 › 🔥 · +50% vs the next one · your element = the one you wear most</p>
+                    </div>
+                </div>
                 <!-- controles chiquitos y semitransparentes sobre el mapa, abajo a la derecha -->
                 <div class="dpad" aria-label="Movement controls">
                     <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
                     <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
                     <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
                     <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
-                    <button id="element-button" class="dpad-btn dpad-elem" type="button" aria-label="Change element (E)">🔄</button>
+                    <span id="element-button" class="dpad-btn dpad-elem" role="img" aria-label="Your element and orb buff">✨</span>
                     <button id="ultimate-button" class="dpad-btn dpad-ult" type="button" aria-label="Ultimate (Space)">⚡</button>
                     <button id="roll-button" class="dpad-btn dpad-roll" type="button" aria-label="Roll (Shift)">🌀</button>
                 </div>
@@ -73,7 +83,7 @@
                 <div id="xp-fill" class="xp-fill"></div>
                 <span id="xp-text" class="xp-text"></span>
             </div>
-            <p class="hint">Arrows / WASD to move · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>E</kbd>, <kbd>1</kbd>-<kbd>5</kbd> or 🔄 change element, or grab an orb · match the arena for +20% damage</p>
+            <p class="hint">Arrows / WASD to move · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · orbs: +50% damage for 12 s · 🔥›🌿›⚡›💧›🔥 +50% · match the arena for +20%</p>
         </section>
 
     </main>
