@@ -298,13 +298,28 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
   const WORLD_MIN = +src.match(/const WORLD_MIN = (\d+)/)[1];
   const WORLD_MAX = +src.match(/const WORLD_MAX = (\d+)/)[1];
-  const worldScale = eval(src.match(/const worldScale = (\(w, h\) => [^\n]+)/)[1]);
+  const CAMERA_ZOOM = +src.match(/const CAMERA_ZOOM = ([\d.]+)/)[1];
+  assert.ok(CAMERA_ZOOM > 0.7 && CAMERA_ZOOM < 1, 'the camera is a little farther than before');
+  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\)\) => \{[\s\S]*?\n\})/)[1]);
   for (const [w, h] of [[360, 600], [360, 800], [390, 700], [800, 1200], [1280, 640], [1500, 760], [1900, 900]]) {
-    const world = worldScale(w, h);
+    // arena con bordes: el mapa siempre llena la pantalla
+    const world = worldScale(w, h, false);
     assert.ok(world > w, `${w}x${h}: map wider than the view (${world})`);
     assert.ok(world * Terrain.MAP_H > h, `${w}x${h}: map taller than the view (${world})`);
-    assert.ok(world >= WORLD_MIN && world <= WORLD_MAX);
+    assert.ok(world >= WORLD_MIN * CAMERA_ZOOM && world <= WORLD_MAX);
+    // mapas que dan la vuelta (todos los modos): el zoom entero, y el mapa sigue siendo más grande que la pantalla
+    const wide = worldScale(w, h, true);
+    const plain = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15));
+    assert.equal(wide, Math.round(plain * CAMERA_ZOOM), `${w}x${h}: same zoom everywhere`);
+    assert.ok(wide * Terrain.WIDE_K > w && wide * Terrain.MAP_H * Terrain.WIDE_K > h);
   }
+  // un solo cálculo de cámara para todos los modos (demos, prueba, VIP, New Game+), también al cambiar de mapa y en el fondo
+  assert.equal(src.match(/state\.world = worldScale\(/g).length >= 2, true);
+  assert.match(src, /state\.mapId = Terrain\.setMap\(mapId\)\n    if \(dom\.canvas\?\.width\) state\.world = worldScale/);
+  assert.match(src, /\(Terrain\.WIDE_K \|\| 3\) \* CAMERA_ZOOM : 1/);
+  // las ratas salen más lejos en la misma proporción, así siguen naciendo fuera de la pantalla
+  assert.match(src, /spawn: \[0\.34 \/ CAMERA_ZOOM, 0\.46 \/ CAMERA_ZOOM\]/);
+  assert.match(src, /const r = 0\.36 \/ CAMERA_ZOOM/);
   // el campeón queda en el centro: la cámara no se recorta contra los bordes
   assert.match(src, /const camX = \(p\.x \+ p\.size \/ 2\) \* world - width \/ 2\n/);
   assert.match(src, /const camY = \(p\.y \+ p\.size \/ 2\) \* world - height \/ 2\n/);
@@ -435,7 +450,9 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
   assert.match(CLIENT, /function wrapWorld\(\)/);
   assert.match(CLIENT, /wrapWorld\(\)\n\s+waveRules\(now, dt\)/, 'the world wraps every frame');
   assert.match(CLIENT, /function drawMinimap\(view\)/, 'a minimap in a corner');
-  assert.match(CLIENT, /const TOUGH = \{ from: 5,/, 'rats get tougher from minute 5');
+  assert.match(CLIENT, /const TOUGH = \{ from: 5,/, 'rats get tougher from halfway through (5 of the 10-minute curve)');
+  assert.match(CLIENT, /const curveMin = \(ms\) => \(ms \/ 60000\) \* \(10 \/ MATCH_MIN\)/, 'the horde curve stretches over the whole match');
+  assert.match(CLIENT, /const tier = ratTier\(w\.n, realMin\)/, 'bats, slimes and mimics keep their real minutes');
   assert.equal(Terrain.MAPS.MEADOW.w, Terrain.WIDE_K, 'the meadow is bigger than the other arenas');
   assert.match(CLIENT, /const SPECIAL = \{ firstMs: 20000,/);
   for (const el of ['WATER', 'FIRE', 'NATURE', 'LIGHTNING', 'SHADOW']) assert.match(CLIENT, new RegExp(`\\n    ${el}: \\{ icon: `), `${el} effect`);
@@ -459,9 +476,9 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
   assert.match(readme, /luizmelo[^\n]*CC0/, 'the rats are credited');
 });
 
-test('match: 10 minutes, then the Slime King; beating it wins and unlocks New Game+, dying ends the match', () => {
+test('match: 15 minutes, then the Slime King; beating it wins and unlocks New Game+, dying ends the match', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.match(CLIENT, /const MATCH = \{ bossAt: 10 \* 60 \* 1000,/);
+  assert.match(CLIENT, /const MATCH_MIN = 15\n[\s\S]*?const MATCH = \{ bossAt: MATCH_MIN \* 60 \* 1000,/);
   assert.match(CLIENT, /get name\(\) \{ return L\('Slime King', 'Rey Slime'\) \}/);
   assert.match(CLIENT, /function bossDefeated/);
   assert.match(CLIENT, /function endMatch/);
@@ -491,10 +508,10 @@ test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at le
   assert.match(CLIENT, /play && state\.enemies\.some\(\(e\) => !e\.dead\) \? c\.face : null/, 'the light bolt goes where you last faced when nobody is in range');
 });
 
-test('late game powers: Heaven\'s Lightning and Radiant Blades, offered from minute 5, maxed in the demo', () => {
+test('late game powers: Heaven\'s Lightning and Radiant Blades, offered from halfway through the match, maxed in the demo', () => {
   assert.match(CLIENT, /sky: \{ icon: '🌩️', get label\(\) \{ return L\("Heaven's Lightning", 'Rayo celestial'\) \}, per: 0, late: true/);
   assert.match(CLIENT, /blades: \{ icon: '🗡️', get label\(\) \{ return L\('Radiant Blades', 'Espadas radiantes'\) \}, per: 0, late: true/);
-  assert.match(CLIENT, /const LATE = \{ fromMs: 5 \* 60 \* 1000/);
+  assert.match(CLIENT, /const LATE = \{ fromMs: \(MATCH_MIN \/ 2\) \* 60 \* 1000/);
   assert.match(CLIENT, /late \|\| !GEAR_SLOTS\[slot\]\.late/, 'late powers stay out of the picks before minute 5');
   assert.match(CLIENT, /function skyRules\(p, now\)/);
   assert.match(CLIENT, /function bladeRules\(p, now\)/);
@@ -558,10 +575,14 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
   // las únicas pistas de audio de terceros son tres temas de PeriTune, con licencia y créditos (ver README)
   assert.match(audio, /menu: \{ src: '\.\/assets\/music\/epic\.mp3'/, 'menu song: Epic by PeriTune');
-  assert.match(audio, /level1: \{ src: '\.\/assets\/music\/gothic-dark\.mp3'/, 'level 1 song: Gothic Dark by PeriTune');
+  assert.match(audio, /level1: \{ loop: '\.\/assets\/music\/prairie3-loop\.ogg', src: '\.\/assets\/music\/prairie3\.mp3'/, 'level 1 song: Prairie3 by PeriTune, the loop version with the mp3 as a fallback');
+  assert.match(audio, /boss: \{ intro: '\.\/assets\/music\/gothic-dark-intro\.ogg', loop: '\.\/assets\/music\/gothic-dark-loop\.ogg', src: '\.\/assets\/music\/gothic-dark\.mp3'/, 'the Slime King plays Gothic Dark: intro, then the loop, with the mp3 as a fallback');
+  assert.match(audio, /b\.loop = true[\s\S]*?b\.start\(t \+ \(intro \? intro\.duration : 0\)\)/, 'the loop starts right when the intro ends');
+  assert.match(audio, /elementSongReady\(n\) \/\/ no se pudo/, 'falls back to the mp3');
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic.mp3', 'gothic-dark.mp3'], 'only the licensed songs');
-  assert.doesNotMatch(audio.replace("'./assets/music/epic.mp3'", '').replace("'./assets/music/gothic-dark.mp3'", '').replace("'./assets/music/crisis.mp3'", ''), /\.mp3|\.ogg|\.wav/, 'no other audio files');
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
+  const songFiles = ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'];
+  for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
   for (const fx of ['swing', 'slash', 'blade', 'thunder', 'squeak', 'bite', 'chitter', 'ratHiss']) assert.match(audio, new RegExp(`\\b${fx}\\([^)]*\\) \\{`), `sound effect: ${fx}`);
   assert.match(CLIENT, /sound\?\.slash\?\.\(\)/, 'the sword sounds when it lands');
   assert.match(CLIENT, /function hordeNoise/, 'the horde squeaks now and then');
@@ -584,7 +605,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
   assert.match(readme, /Epic.*PeriTune/, 'the menu song is credited');
   assert.match(readme, /Crisis.*PeriTune/, 'the darkness song is credited');
-  assert.match(readme, /Gothic Dark.*PeriTune/, 'the level 1 song is credited');
+  assert.match(readme, /Gothic Dark.*PeriTune/, 'the boss song is credited');
+  assert.match(readme, /"Prairie3".*PeriTune.*CC BY 4\.0/, 'the level 1 song is credited with its license');
   assert.match(audio, /const BPM = 132/, 'a driving, epic tempo');
   assert.match(audio, /const PHRASES = \[/, 'a fixed melody of our own');
   assert.match(audio, /const MENU_TRACK = /, 'an original rock theme for the menu');
@@ -638,7 +660,7 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(css, /body:not\(\.in-game\) \{\s*height: 100dvh;\s*overflow: hidden;/, 'the menu page does not scroll');
   assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
-  assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: repeat\(4,/, 'the four modes side by side');
+  assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: repeat\(5,/, 'the five modes side by side');
   assert.match(html, /class="menu-settings">[^]*id="knight-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
   assert.match(html, /class="howto-panel" role="dialog"/, 'How to play opens over the menu');
   assert.match(css, /\.howto-panel \{\s*position: fixed;/);
@@ -698,7 +720,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\) : btn\.dataset\.mode === 'full' \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -710,8 +732,11 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
 
 test('your knight has a golden ring on the ground, in Play and in the demo', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
-  assert.match(js, /function drawHeroRing\(cx, feet, s, time\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
-  assert.match(js, /if \(!this\.dead && this === state\.player\) drawHeroRing\(cx, feet, s, view\.time\)/);
+  assert.match(js, /function drawHeroRing\(cx, feet, s, time, t = 1\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
+  assert.match(js, /const HERO_RING = \{ fromLevel: 20, appearMs: 900 \}/);
+  assert.match(js, /if \(this\.level < from\) this\.ringAt = null/);
+  assert.match(js, /this\.ringAt = this\.ringSeenLow \? view\.time : -Infinity/);
+  assert.match(js, /drawHeroRing\(cx, feet, s, view\.time, clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\)\)/);
 });
 
 test('three rat tiers in every map: normal, big (x2) and elite with the red ring (x3)', () => {
@@ -788,7 +813,8 @@ test('a playable demo: the same demo as the automatic one, but you control the k
   assert.match(js, /btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\)/);
   assert.equal(I18n.t('mode.demo.name'), 'Demo automática');
   assert.equal(I18n.t('mode.demoplay.buy'), 'Para jugar con el paladín al máximo, primero tenés que comprarle el juego a Andrés.');
-  assert.match(js, /if \(taps < SECRET\.taps\) \{[\s\S]*?mode\.demoplay\.buy/, 'each locked tap shows the joke');
+  assert.match(js, /if \(taps < need\) \{[\s\S]*?\$\{keys\}\.buy/, 'each locked tap shows the joke');
+  assert.match(js, /const secretDemo = secretCard\('demoplay', SECRET\.taps, 'mode\.demoplay', '🎮'\)/);
   assert.match(js, /const demo = mode === 'demo' \|\| mode === 'demoplay'/, 'same setup as the demo');
   assert.match(js, /manual: mode === 'demoplay'/);
   assert.match(js, /if \(state\.demo && !state\.demo\.manual\) \{\n\s*demoThink\(now\)/, 'no autopilot when you play');
@@ -815,5 +841,34 @@ test('a class select after New Game: only the paladin for now, sorcerer and necr
   assert.equal(I18n.t('class.sorcerer.name'), '🔮 Hechicero');
   I18n.set('en');
   assert.equal(I18n.t('class.sorcerer.name'), '🔮 Sorcerer');
+  I18n.set('es');
+});
+
+test('trial: the normal match has no level cap, the floor aura comes at 15 and beating the Slime King ends it with thanks; the VIP full game goes on', () => {
+  const fs = require('fs'); const path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(js, /const TRIAL = \{ ringLevel: 15 \}/);
+  assert.match(js, /state\.trial = demo \|\| state\.full \? null : \{\}/);
+  assert.match(js, /const from = state\.trial \? TRIAL\.ringLevel : HERO_RING\.fromLevel/);
+  assert.match(js, /if \(m\.winAt && now >= m\.winAt\) return state\.trial \? endTrial\(now\) : endMatch\(now, true\)/);
+  assert.match(js, /Llegaste al final de la prueba\. Para seguir jugando, comprale el juego a Andrés\./);
+  assert.match(js, /if \(!state\.trial\) \{\n\s*ngWon = /, 'the trial does not unlock New Game+');
+  // los 5 mapas: niveles al terminar cada uno, y el mapa 1 ajustado a ~15
+  assert.match(js, /const MAP_LEVELS = \[15, 26, 37, 48, 60\]/);
+  assert.match(js, /xpToNext: \(level\) => Math\.round\(XP_CURVE\.first \* XP_CURVE\.grow \*\* \(level - 1\)\)/);
+  // modo completo: bloqueado, 15 toques, arranca sin tope y "Reintentar" sigue en el modo completo
+  assert.match(html, /class="mode-card is-locked" data-mode="full" type="button" aria-disabled="true"/);
+  assert.match(js, /const VIP = \{ taps: 15 \}/);
+  assert.match(js, /const secretFull = secretCard\('full', VIP\.taps, 'mode\.full', '👑'\)/);
+  assert.match(js, /state\.full = mode === 'full'/);
+  assert.match(js, /startGame\(state\.full \? 'full' : 'single'/);
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /\.menu-screen \.modes \{\n\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  I18n.set('es');
+  assert.equal(I18n.t('mode.full.name'), 'Modo completo (VIP)');
+  assert.equal(I18n.t('mode.full.desc'), 'Solo para jugadores que compraron el juego');
+  I18n.set('en');
+  assert.equal(I18n.t('mode.full.desc'), 'Only for players who bought the game');
   I18n.set('es');
 });

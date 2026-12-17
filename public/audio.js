@@ -538,13 +538,17 @@
     // Secuenciador: arma las notas un poquito antes de que suenen (cada 100 ms, 0,4 s hacia adelante).
     // Arranca con el tema del menú; la partida pasa al del nivel ('level1') y, cuando llega el jefe, al del jefe.
     // music.intensity(k) (0 a 1) le dice al tema cuánto va de partida, para sumar capas.
-    // Temas en archivo, de PeriTune (licencia libre para juegos no comerciales; ver README): "Epic" en el menú y
-    // "Gothic Dark" en el nivel 1 y "Crisis" en el mapa de la oscuridad (la demo). Si un archivo no carga, suena el
-    // tema propio hecho con Web Audio.
+    // Temas en archivo, de PeriTune (ver README): "Epic" en el menú, "Prairie3" en el nivel 1 (la pradera; CC BY 4.0;
+    // su versión loop .ogg, con el mp3 por si el navegador no abre .ogg),
+    // "Gothic Dark" cuando llega el Rey Slime y "Crisis" en el mapa de la oscuridad (la demo). Si un archivo no carga,
+    // suena el tema propio hecho con Web Audio.
     // vol: un 35% más bajo que al principio (el del nivel, un poco menos, para que se escuchen los efectos).
     const SONGS = {
         menu: { src: './assets/music/epic.mp3', vol: 0.34 }, // Epic viene ~0,5 dB más baja que las otras
-        level1: { src: './assets/music/gothic-dark.mp3', vol: 0.28 },
+        level1: { loop: './assets/music/prairie3-loop.ogg', src: './assets/music/prairie3.mp3', vol: 0.31 }, // la versión loop oficial (sin intro); ~1 dB más baja que Gothic Dark
+        // el Rey Slime del mapa 1: las versiones loop oficiales de PeriTune (la intro una vez y después el loop, sin
+        // cortes, con Web Audio). Si el navegador no abre .ogg (Safari viejo), suena el mp3 de siempre en loop.
+        boss: { intro: './assets/music/gothic-dark-intro.ogg', loop: './assets/music/gothic-dark-loop.ogg', src: './assets/music/gothic-dark.mp3', vol: 0.28 },
         dark: { src: './assets/music/crisis.mp3', vol: 0.34 }, // Crisis viene grabada ~2 dB más baja
     }
     const SONG_FADE_S = 1.2
@@ -560,10 +564,62 @@
         const songOf = (n) => (SONGS[n] && songs[n] && !songs[n].failed ? songs[n] : null)
         const onSong = () => Boolean(songOf(name))
 
+        /** Tema en loop sin cortes (con o sin intro): baja los .ogg, los decodifica y los encadena. Si falla, usa el mp3. */
+        function loopSongReady(n) {
+            const gain = ac.createGain()
+            gain.gain.value = 0
+            gain.connect(musicOut)
+            const song = { gain, failed: false, pauseAt: null, bufs: null, srcs: [] }
+            songs[n] = song
+            const load = (url) => root.fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(url))))
+                .then((data) => new Promise((ok, bad) => { const p = ac.decodeAudioData(data, ok, bad); p?.catch?.(bad) }))
+            Promise.all([SONGS[n].intro ? load(SONGS[n].intro) : null, load(SONGS[n].loop)]).then((bufs) => {
+                song.bufs = bufs
+                if (n === name && timer) startLoopSong(song)
+            }).catch(() => {
+                gain.disconnect()
+                songs[n] = null
+                elementSongReady(n) // no se pudo (.ogg no soportado o sin archivo): el mp3 en loop
+                if (n === name && timer) songIn()
+            })
+            return song
+        }
+
+        /** Arranca la intro y, justo cuando termina, el loop (que se repite solo, sin cortes). */
+        function startLoopSong(song) {
+            if (!song.bufs || song.srcs.length) return
+            const [intro, loop] = song.bufs
+            const t = ac.currentTime + 0.05
+            song.srcs = []
+            if (intro) {
+                const a = ac.createBufferSource()
+                a.buffer = intro
+                a.connect(song.gain)
+                a.start(t)
+                song.srcs.push(a)
+            }
+            const b = ac.createBufferSource()
+            b.buffer = loop
+            b.loop = true
+            b.connect(song.gain)
+            b.start(t + (intro ? intro.duration : 0))
+            song.srcs.push(b)
+        }
+
+        function stopLoopSong(song) {
+            for (const src of song.srcs) { try { src.stop() } catch (e) { /* ya paró */ } }
+            song.srcs = []
+        }
+
         /** Prepara el archivo de un tema (una sola vez) y lo conecta al audio general, así respeta el silencio. */
         function songReady(n) {
             if (!SONGS[n]) return null
             if (songs[n]) return songOf(n)
+            if (SONGS[n].loop && ac && ac.decodeAudioData && root.fetch) return loopSongReady(n)
+            return elementSongReady(n)
+        }
+
+        function elementSongReady(n) {
             songs[n] = { failed: true }
             if (!ac || !root.Audio || !ac.createMediaElementSource) return null
             try {
@@ -590,6 +646,7 @@
             const t = ac.currentTime
             song.gain.gain.cancelScheduledValues(t)
             song.gain.gain.setTargetAtTime(SONGS[name].vol, t, 0.2)
+            if (song.bufs !== undefined) return startLoopSong(song) // intro + loop (si todavía baja, arranca al llegar)
             try { song.el.play()?.catch?.(() => {}) } catch (e) { /* nada */ }
         }
 
@@ -603,6 +660,7 @@
             song.gain.gain.setTargetAtTime(0, t, fade ? SONG_FADE_S / 3 : 0.02)
             song.pauseAt = setTimeout(() => {
                 if (n === name && timer) return
+                if (song.bufs !== undefined) return stopLoopSong(song) // la próxima vez arranca de nuevo con la intro
                 song.el.pause()
                 if (n !== name) song.el.currentTime = 0 // la próxima vez arranca del principio
             }, fade ? SONG_FADE_S * 1000 + 200 : 80)

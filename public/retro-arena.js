@@ -8,7 +8,15 @@ const SIZE = 0.05 // tamaño del campeón relativo al mapa (igual que en el serv
 const WORLD_MIN = 1000 // px: en un celular la arena mide unas 2,5 pantallas de ancho
 const WORLD_MAX = 2600
 /** Tamaño en px del ancho del mundo para una vista de w × h. */
-const worldScale = (w, h) => Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)))
+// Cámara: 1 es el zoom de antes; menos de 1 la aleja (se ve más mapa y todo un poco más chico). Se ajusta solo acá.
+const CAMERA_ZOOM = 0.85
+// el mapa sigue siendo apenas más grande que la pantalla aunque la cámara se aleje
+// El piso (1,02 pantallas) es solo para las arenas con bordes, así el mapa llena la pantalla. Los mapas que dan
+// la vuelta (pradera y oscuridad, que usan todos los modos) no tienen bordes: ahí el zoom se aplica entero.
+const worldScale = (w, h, wrap = Terrain.wraps()) => {
+    const base = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM
+    return Math.round(wrap ? base : Math.max(base, w * 1.02, (h / Terrain.MAP_H) * 1.02))
+}
 // Idioma: español por defecto, inglés con el selector ES / EN (public/i18n.js). L('English', 'Español')
 const L = (en, es) => (globalThis.I18n ? globalThis.I18n.L(en, es) : es)
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
@@ -89,7 +97,12 @@ const GEAR_SLOTS = {
 }
 // Poderes de late game (diseño propio): rayos que caen del cielo sobre los grupos de ratas y espadas de luz
 // que giran alrededor del paladín. Cada nivel suma rayos (y recarga más rápido) o espadas (y más radio).
-const LATE = { fromMs: 5 * 60 * 1000, sayMs: 6000 }
+// Largo de la partida en minutos (al final llega el Rey Slime). La curva de las hordas se diseñó para 10 minutos:
+// curveMin() estira el tiempo real a esa escala, así la dificultad sube parejo en toda la partida.
+const MATCH_MIN = 15
+const curveMin = (ms) => (ms / 60000) * (10 / MATCH_MIN)
+// los poderes del final salen a la mitad de la partida (minuto 7,5 con 15 minutos)
+const LATE = { fromMs: (MATCH_MIN / 2) * 60 * 1000, sayMs: 6000 }
 const SKY = {
     bolts: (lv) => 1 + lv, // 2 rayos en el nivel 1, 6 en el 5
     everyMs: (lv) => 6000 - 600 * (lv - 1), // 6 s en el nivel 1, 3,6 s en el 5
@@ -129,10 +142,10 @@ const rollCooldown = (level) => {
 // Sonido (public/audio.js): música tranquila y efectos generados con Web Audio. Si no está, todo sigue sin sonido.
 const sound = typeof Sound !== 'undefined' ? Sound : null
 const STEP_MS = 300 // un paso cada 0,3 s mientras camina (dos por vuelta de la animación de correr)
-// Partida de Play: 10 minutos de hordas (las pausas para elegir pieza no cuentan). A los 10 llega el mini jefe,
+// Partida de Play: MATCH_MIN minutos de hordas (las pausas para elegir pieza no cuentan). Al final llega el mini jefe,
 // el Rey Slime; al derrotarlo ganás la partida y las alas, y se desbloquea New Game+ (empezás con alas, más difícil).
 // Si te matan, perdés la partida.
-const MATCH = { bossAt: 10 * 60 * 1000, warnMs: 5000, skipTo: 5000, winHoldMs: 2500 }
+const MATCH = { bossAt: MATCH_MIN * 60 * 1000, warnMs: 5000, skipTo: 5000, winHoldMs: 2500 }
 const NG_KEY = 'retroarena.ngplus' // vuelta más alta desbloqueada (0: ninguna)
 /** New Game+ (vuelta n): ratas con más vida, más daño, más rápidos y más seguidos; el jefe, más vida. */
 const ngMods = (n) => ({ hp: 1 + 0.6 * n, dmg: 1 + 0.3 * n, speed: 1 + 0.1 * n, rate: 1 + 0.25 * n })
@@ -147,8 +160,8 @@ const BOSS = {
     icon: '👑',
     element: 'SHADOW', // oscuridad: en el escenario oscuro pega el doble
     sizeK: 2.4, // tamaño respecto a una rata común
-    hp: 3000,
-    level: 22,
+    hp: 1500, // la mitad de antes, por la misma razón
+    level: 13, // un poco abajo de MAP_LEVELS[0], el nivel con el que llegás al final del mapa 1
     power: 1.8, // su contacto pega 1,8 veces lo que una rata de su nivel
     speedK: 0.42, // respecto a la velocidad del caballero
     lungeMs: 5000, // cada cuánto embiste
@@ -347,13 +360,31 @@ const AURA_COLORS = {
     PLAIN: '150, 120, 96', // rata común
 }
 
+/** El anillo dorado del piso aparece recién en el nivel 20, con un destello que se cierra en appearMs. */
+const HERO_RING = { fromLevel: 20, appearMs: 900 }
+
 /**
  * Anillo de tu caballero en el piso: brillo dorado suave y un óvalo que late despacio. Solo se ve
  * (no hace nada); es tenue para no tapar a las ratas que pasan por encima. s: tamaño en pantalla.
+ * t: cuánto apareció (0 recién en el nivel 20, 1 ya completo): crece desde más grande y se aclara.
  */
-function drawHeroRing(cx, feet, s, time) {
+function drawHeroRing(cx, feet, s, time, t = 1) {
     const rgb = AURA_COLORS.HOLY
     const pulse = 0.5 + 0.5 * Math.sin(time / 380)
+    if (t < 1) {
+        // destello al aparecer: un óvalo que se abre y se apaga
+        ctx.save()
+        ctx.strokeStyle = `rgba(${rgb}, ${0.9 * (1 - t)})`
+        ctx.lineWidth = Math.max(2, s * 0.05)
+        ctx.shadowColor = `rgba(${rgb}, 1)`
+        ctx.shadowBlur = s * 0.3
+        ctx.beginPath()
+        ctx.ellipse(cx, feet, s * (0.6 + 1.2 * t), s * (0.18 + 0.36 * t), 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+        s *= 1 + 0.5 * (1 - t)
+    }
+    ctx.globalAlpha = t
     ctx.save()
     ctx.translate(cx, feet)
     ctx.scale(1, 0.3)
@@ -374,6 +405,7 @@ function drawHeroRing(cx, feet, s, time) {
     ctx.ellipse(cx, feet, s * (0.58 + 0.04 * pulse), s * (0.17 + 0.012 * pulse), 0, 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
+    ctx.globalAlpha = 1
 }
 
 /** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece parejo hasta 2,9 en el nivel 40 (el máximo). */
@@ -734,7 +766,14 @@ class Champion {
         if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
 
         // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
-        if (!this.dead && this === state.player) drawHeroRing(cx, feet, s, view.time)
+        // aparece en el nivel 20 (15 en la prueba) con su destello; si la partida ya empieza arriba del 20 (las demos), está desde el principio
+        if (this === state.player) {
+            const from = state.trial ? TRIAL.ringLevel : HERO_RING.fromLevel // en la prueba sale en el 15, de regalo
+            if (this.level < from) this.ringAt = null
+            else if (this.ringAt == null) this.ringAt = this.ringSeenLow ? view.time : -Infinity
+            if (this.level < from) this.ringSeenLow = true
+            if (!this.dead && this.ringAt != null) drawHeroRing(cx, feet, s, view.time, clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1))
+        }
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
         const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level)
@@ -851,7 +890,7 @@ function startGame(mode = 'single', ng = null) {
     const demo = mode === 'demo' || mode === 'demoplay'
     // New Game+: la vuelta que diga el botón; desde el menú, la más alta desbloqueada (bloqueada: no arranca)
     if (mode === 'ngplus' && !ngUnlocked() && !ng) return
-    // música: el tema del mapa (pradera: Gothic Dark; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
+    // música: el tema del mapa (pradera: Prairie3; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
     sound?.music?.play?.(themeOf(demo ? DEMO.map : LEVEL_1.map) === 'SHADOW' ? 'dark' : 'level1')
     sound?.music?.intensity?.(demo ? 1 : 0)
     // Demo: la oscuridad grande (luce más para mostrar). New Game: la pradera grande. Las dos dan la vuelta.
@@ -887,6 +926,9 @@ function startGame(mode = 'single', ng = null) {
     }
     state.waves = { n: 0, spawned: 0, nextAt: now + (demo ? 300 : 800), foodAt: demo ? Infinity : now + FOOD.firstMs }
     state.match = demo ? null : { at: now, boss: false, warned: false }
+    // la partida normal es la prueba (hasta el nivel 20); el modo completo (VIP) no tiene tope
+    state.full = mode === 'full'
+    state.trial = demo || state.full ? null : {}
     if (state.ng) state.player.wingsAt = Math.max(1, now) // New Game+: arrancás con las alas
     state.wingFx = 0
     hideMatchEnd()
@@ -1624,10 +1666,17 @@ const touchDist = (e, p) => (e.size + p.size) / 2 * 0.62
 // ================= DEMO =================
 // El caballero juega solo, para mirar: arranca en el nivel máximo, con todo el equipo al máximo, el set Excellent
 // completo y las alas, contra una horda enorme de ratas que no para. No recibe daño.
-// Play: hasta el nivel 30 en los 10 minutos. Cada rata da 1 de experiencia (las grandes, más) y cada nivel pide un poco más.
+// Play: hasta el nivel 30 en la partida. Cada rata da 1 de experiencia (las grandes, más) y cada nivel pide un poco más.
+// Niveles a los que se llega al terminar cada mapa (unos 15 minutos cada uno). Solo el mapa 1 se juega hoy;
+// los próximos se ajustan a esta tabla. El jefe final está al terminar el mapa 5.
+const MAP_LEVELS = [15, 26, 37, 48, 60]
+// Experiencia: cada nivel pide XP_CURVE.grow veces más que el anterior (las hordas crecen mucho al final), así el
+// mapa 1 termina cerca de MAP_LEVELS[0]. Las ratas suben de nivel a FOE_LEVEL_K de la curva de antes (1 a 27).
+const XP_CURVE = { first: 30, grow: 1.23 }
+const FOE_LEVEL_K = 0.35
 const PLAY = {
     maxLevel: 30,
-    xpToNext: (level) => Math.round(6 + level * 5.5),
+    xpToNext: (level) => Math.round(XP_CURVE.first * XP_CURVE.grow ** (level - 1)),
     armor: [1, 6, 14, 22], // armaduras: original, acero, blanca y oro, dorada
 }
 const maxLevelNow = () => (state.demo || !state.waves ? DEMO.maxLevel : PLAY.maxLevel)
@@ -1758,7 +1807,7 @@ function demoThink(now) {
 // La presión sube por minuto: más seguido, manadas más grandes, más vivos a la vez, más nivel (vida y daño).
 const FOE = {
     speed: SPEED * 0.6,
-    spawn: [0.34, 0.46], // aparecen lejos, fuera de la pantalla
+    spawn: [0.34 / CAMERA_ZOOM, 0.46 / CAMERA_ZOOM], // aparecen lejos, fuera de la pantalla (más lejos si la cámara se aleja)
     hpFactor: 0.22, // vida relativa a un campeón de su nivel
     touch: 0.13, // cada toque saca esta fracción de un golpe normal de su nivel (poco, porque la vida no se cura sola)...
     tickMs: 500, // ...cada medio segundo mientras te toca
@@ -1767,14 +1816,14 @@ const FOE = {
     far: 0.75, // si quedan más lejos que esto, reaparecen del otro lado (para que no se pierdan)
 }
 // Desde el minuto 5 las ratas se ponen más duras: cada minuto suman vida y mordida (y hay más a la vez, ver HORDE)
-const TOUGH = { from: 5, hp: 0.2, dmg: 0.1 }
-const toughness = () => (state.match ? clamp((clock() - state.match.at) / 60000 - TOUGH.from, 0, 10 - TOUGH.from) : 0)
+const TOUGH = { from: 5, hp: 0.1, dmg: 0.05 } // la mitad de antes: el caballero llega al final con menos niveles
+const toughness = () => (state.match ? clamp(curveMin(clock() - state.match.at) - TOUGH.from, 0, 10 - TOUGH.from) : 0)
 /** Curva de las hordas por minuto de partida (m de 0 a 10, con decimales). */
 const HORDE = {
     everyMs: (m) => Math.round(1500 - 110 * m), // una manada cada 1,5 s al principio, cada 0,4 s al final
     pack: (m) => 2 + Math.floor(m * 0.6), // 2 por manada al principio, 8 al final
     maxAlive: (m) => Math.round(12 + 5.5 * m + 4 * Math.max(0, m - 5)), // 12 a la vez al principio, 87 al final
-    level: (m) => 1 + Math.floor(m * 1.6 + m * m * 0.1), // nivel 1 al principio, 4 al minuto 2, 11 al 5, 27 al final
+    level: (m) => 1 + Math.floor((m * 1.6 + m * m * 0.1) * FOE_LEVEL_K), // la curva de antes (1 a 27) achicada a lo que sube el caballero en el mapa 1
     speedK: (m) => 0.58 + 0.038 * m, // van más rápido con el tiempo: 58% de tu velocidad al principio, 96% al final
     ringFrom: 4, // desde el minuto 4, cada tanto te rodea un anillo entero de ratas
     ringEveryMs: 45000,
@@ -1901,7 +1950,7 @@ class Foe {
         this.maxHp = Math.round(Combat.maxHp(level) * FOE.hpFactor * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
         this.hp = this.maxHp
         this.xp = t ? t.xp : special ? SPECIAL.xp : 1
-        this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, (clock() - state.match.at) / 60000) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
+        this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, curveMin(clock() - state.match.at)) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
         this.dmg = ng.dmg * (t ? t.dmg : 1) * (1 + TOUGH.dmg * tough)
         this.dead = false
         this.diedAt = 0
@@ -2120,7 +2169,7 @@ class Foe {
 }
 
 // ================= MINI JEFE (modo Play) =================
-// A los 10 minutos llega el Rey Slime: un slime oscuro gigante con corona. Te persigue, pega fuerte por contacto
+// Al final de la partida llega el Rey Slime: un slime oscuro gigante con corona. Te persigue, pega fuerte por contacto
 // y cada tanto se infla y embiste. Al derrotarlo ganás la partida y las alas (en Play no salen por subir de nivel).
 class Boss extends Foe {
     constructor(spot, now) {
@@ -2168,7 +2217,7 @@ class Boss extends Foe {
 function spawnBoss(now) {
     const m = state.match
     m.boss = true
-    sound?.music?.play?.('boss') // llega el jefe: el tema épico con guitarras y doble bombo
+    sound?.music?.play?.('boss') // llega el jefe: Gothic Dark (si no carga, el tema propio con guitarras)
     let spot = null
     for (let i = 0; i < 40 && !spot; i++) {
         const s = spotNear([0.3, 0.42], state.enemies)
@@ -2206,9 +2255,11 @@ function bossDefeated(now) {
     const p = state.player
     state.match.bossDoneAt = now - state.match.at
     state.match.winAt = now + MATCH.winHoldMs // unos segundos para ver las alas y termina
-    // New Game+: se desbloquea la vuelta siguiente
-    ngWon = Math.max(ngUnlocked(), (state.ng || 0) + 1)
-    try { localStorage.setItem(NG_KEY, String(ngWon)) } catch (e) { /* nada */ }
+    // New Game+: se desbloquea la vuelta siguiente (es parte del juego completo: la prueba no lo abre)
+    if (!state.trial) {
+        ngWon = Math.max(ngUnlocked(), (state.ng || 0) + 1)
+        try { localStorage.setItem(NG_KEY, String(ngWon)) } catch (e) { /* nada */ }
+    }
     if (!p) return
     p.wingsAt = now
     for (let i = 0; i < 3; i++) state.bursts.push({ id: p.id, element: 'HOLY', at: now + i * 150 })
@@ -2273,7 +2324,7 @@ const fmtTime = (ms) => {
     return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 }
 
-/** Reloj de 10 minutos: aviso y llegada del jefe; ganás al derrotarlo y perdés si te matan. */
+/** Reloj de la partida (MATCH_MIN minutos): aviso y llegada del jefe; ganás al derrotarlo y perdés si te matan. */
 function matchRules(now) {
     const m = state.match
     if (!m || state.over) return
@@ -2293,10 +2344,10 @@ function matchRules(now) {
     const p = state.player
     if (p && p.dead && !m.lostAt) m.lostAt = now + 1200 // se ve la caída y termina
     if (m.lostAt && now >= m.lostAt) return endMatch(now, false)
-    if (m.winAt && now >= m.winAt) endMatch(now, true)
+    if (m.winAt && now >= m.winAt) return state.trial ? endTrial(now) : endMatch(now, true)
 }
 
-/** Reloj de la partida: cuenta para arriba hasta los 10:00 (cuando llega el jefe) y abajo, las ratas eliminadas. */
+/** Reloj de la partida: cuenta para arriba hasta el final (cuando llega el jefe) y abajo, las ratas eliminadas. */
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
@@ -2320,6 +2371,31 @@ function skipAhead() {
 
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
 const ngLabel = (n) => (n > 1 ? String(n) : '')
+
+// Prueba: la partida normal es la prueba. No tiene tope de nivel; el aura del piso sale antes (nivel 15, de regalo)
+// y al vencer al Rey Slime del mapa 1 termina con las gracias y el aviso de comprar el juego. El modo completo
+// (VIP) sigue sin cortes y con el aura desde el 20.
+const TRIAL = { ringLevel: 15 }
+
+/** Fin de la prueba (venciste al Rey Slime): se congela como el fin de partida y pide comprar el juego. */
+function endTrial(now) {
+    const m = state.match
+    state.over = true
+    state.picks = 0
+    closeGearPick()
+    const p = state.player
+    dom.endTitle.textContent = L('Thanks so much for playing!', '¡Muchas gracias por jugar!')
+    const lines = [
+        L("You reached the end of the trial. To keep playing, buy the game from Andrés.", 'Llegaste al final de la prueba. Para seguir jugando, comprale el juego a Andrés.'),
+        L(`${BOSS.icon} You beat the ${BOSS.name} at ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} rats defeated`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} ratas eliminadas`),
+    ]
+    dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
+    dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
+    dom.againButton.dataset.ng = '0'
+    dom.matchEnd.hidden = false
+    sound?.levelUp()
+    dom.againButton.focus?.()
+}
 
 /** Fin de la partida (ganada o perdida): se congela y muestra el resultado. */
 function endMatch(now, won) {
@@ -2378,7 +2454,8 @@ function spotNear(range, others = []) {
 
 function spawnPack(now) {
     const w = state.waves
-    const m = (now - state.match.at) / 60000
+    const m = curveMin(now - state.match.at)
+    const realMin = (now - state.match.at) / 60000 // murciélagos, slimes y mímicos salen en minutos reales fijos (1, 2 y 3)
     const alive = state.enemies.filter((e) => e.foe && !e.dead).length
     const room = HORDE.maxAlive(m) - alive
     if (room <= 0) return
@@ -2400,7 +2477,7 @@ function spawnPack(now) {
             sound?.ratHiss?.() // siseo: llegó una rata especial
         }
         else {
-            const tier = ratTier(w.n, m)
+            const tier = ratTier(w.n, realMin)
             state.enemies.push(new Foe(w.n, level, element, spot, tier))
             if (tier === 'elite') sound?.ratHiss?.() // siseo: llegó una rata élite
         }
@@ -2415,13 +2492,13 @@ const levelElement = () => (state.match && state.mapId === LEVEL_1.map ? PLAIN :
 function spawnRing(now) {
     const w = state.waves
     const p = state.player
-    const m = (now - state.match.at) / 60000
+    const m = curveMin(now - state.match.at)
     const alive = state.enemies.filter((e) => e.foe && !e.dead).length
     const n = Math.min(HORDE.ring(m), HORDE.maxAlive(m) + 15 - alive)
     if (n <= 0 || !p) return
     const level = Math.min(Combat.MAX_LEVEL, HORDE.level(m))
     const element = levelElement() || randomOf(ELEMENT_IDS)
-    const r = 0.36
+    const r = 0.36 / CAMERA_ZOOM
     for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2
         const spot = { x: clampX(p.x + Math.cos(a) * r, SIZE), y: clampY(p.y + Math.sin(a) * r, SIZE) }
@@ -2485,7 +2562,7 @@ function waveRules(now, dt) {
     hordeNoise(now, crowd)
     if (state.demo) return demoHorde(now, w, crowd)
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
-    const m = (now - state.match.at) / 60000
+    const m = curveMin(now - state.match.at)
     if (now >= w.nextAt) {
         spawnPack(now)
         const rate = ngMods(state.ng || 0).rate * (state.match.boss ? HORDE.duringBoss : 1)
@@ -2556,7 +2633,8 @@ function demoHorde(now, w, crowd) {
         const element = kind()
         for (let i = 0; i < n; i++) {
             const a = (i / n) * Math.PI * 2
-            const spot = { x: clampX(p.x + Math.cos(a) * 0.36, SIZE), y: clampY(p.y + Math.sin(a) * 0.36, SIZE) }
+            const r = 0.36 / CAMERA_ZOOM
+            const spot = { x: clampX(p.x + Math.cos(a) * r, SIZE), y: clampY(p.y + Math.sin(a) * r, SIZE) }
             if (Terrain.canStand(spot.x, spot.y, SIZE)) add(spot, element)
         }
     }
@@ -2818,6 +2896,7 @@ function drawFood(view) {
 /** Pone una arena sin animación (al empezar una partida). */
 function setArena(mapId) {
     state.mapId = Terrain.setMap(mapId)
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height) // misma cámara en todos los mapas y modos
     state.mapTransition = null
     paintFrame(false)
 }
@@ -2844,6 +2923,7 @@ function changeMap(mapId, now, champs) {
     if (!Terrain.MAPS[mapId] || mapId === state.mapId) return
     const from = state.mapId
     state.mapId = Terrain.setMap(mapId)
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height) // misma cámara en todos los mapas y modos
     state.mapTransition = { from, to: mapId, at: now }
     paintFrame(true)
     for (const c of champs) {
@@ -3471,8 +3551,10 @@ function setupControls() {
 }
 
 // Demo jugable: en el menú se ve bloqueada; con 10 toques seguidos (sin pausas de más de 2,5 s) se abre y arranca.
+// Modo completo (VIP): igual, con 15 toques; arranca la partida normal sin el tope de la prueba.
 const SECRET = { taps: 10, gapMs: 2500, openMs: 700 }
-const secretDemo = (() => {
+const VIP = { taps: 15 }
+const secretCard = (mode, need, keys, openIcon) => (() => {
     let taps = 0
     let lastAt = 0
     let back = null // vuelve a decir "Bloqueada" un rato después del último toque
@@ -3486,27 +3568,29 @@ const secretDemo = (() => {
             btn.classList.add('secret-tap')
             const desc = btn.querySelector('.mode-desc')
             clearTimeout(back)
-            if (taps < SECRET.taps) {
-                // cada toque con la demo bloqueada: el aviso en broma
-                if (desc) desc.textContent = I18n.t('mode.demoplay.buy')
-                back = setTimeout(() => { if (desc) desc.textContent = I18n.t('mode.demoplay.desc') }, SECRET.gapMs)
+            if (taps < need) {
+                // cada toque con el modo bloqueado: el aviso
+                if (desc) desc.textContent = I18n.t(`${keys}.buy`)
+                back = setTimeout(() => { if (desc) desc.textContent = I18n.t(`${keys}.desc`) }, SECRET.gapMs)
                 return
             }
             taps = 0
             btn.classList.add('secret-open')
             const icon = btn.querySelector('.mode-icon')
-            if (icon) icon.textContent = '🎮'
-            if (desc) desc.textContent = I18n.t('mode.demoplay.open')
+            if (icon) icon.textContent = openIcon
+            if (desc) desc.textContent = I18n.t(`${keys}.open`)
             sound?.levelUp?.()
             setTimeout(() => {
                 btn.classList.remove('secret-open', 'secret-tap')
                 if (icon) icon.textContent = '🔒'
-                if (desc) desc.textContent = I18n.t('mode.demoplay.desc')
-                startGame('demoplay')
+                if (desc) desc.textContent = I18n.t(`${keys}.desc`)
+                startGame(mode)
             }, SECRET.openMs)
         },
     }
 })()
+const secretDemo = secretCard('demoplay', SECRET.taps, 'mode.demoplay', '🎮')
+const secretFull = secretCard('full', VIP.taps, 'mode.full', '👑')
 
 // ================= 4. NIVELES =================
 // Por ahora no hay enemigos para subir de nivel: en la arena, los botones − y + de la barra de arriba
@@ -3573,7 +3657,7 @@ const menuBackground = (() => {
         const frames = getArenaFrames(mapId)
         const frame = frames[phase % frames.length]
         const { width, height } = canvas
-        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) : 1
+        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) * CAMERA_ZOOM : 1 // mismo zoom de cámara que el juego
         const sw = frame.width / crop
         const sh = frame.height / crop
         const k = Math.max(width / sw, height / sh)
@@ -3732,40 +3816,100 @@ const classSelect = (() => {
         }
         img.src = sheetOf(4) // la armadura dorada del final, como en el menú
     }
-    /** Silueta oscura con un borde de color: túnica, sombrero y bastón con piedra (hechicero), o capucha,
-     *  túnica rota y guadaña (nigromante). */
+    /** Dibujos propios de las clases bloqueadas: libro abierto y bastón con cristal (hechicero), o grimorio con
+     *  calavera y puñal (nigromante). Se dibujan al doble para que queden nítidos. */
     function drawSilhouette(canvas, kind) {
-        canvas.width = 109
-        canvas.height = 78
+        canvas.width = 218
+        canvas.height = 156
         const g = canvas.getContext('2d')
-        const cx = canvas.width / 2
-        const sorcerer = kind === 'sorcerer'
-        const rim = sorcerer ? 'rgba(150, 110, 255, 0.9)' : 'rgba(120, 230, 140, 0.9)'
-        g.fillStyle = '#120a14'
-        g.strokeStyle = rim
-        g.lineWidth = 2
-        g.beginPath()
-        if (sorcerer) {
-            g.arc(cx, 20, 8, 0, Math.PI * 2) // cabeza
-            g.moveTo(cx - 12, 22); g.lineTo(cx + 2, 2); g.lineTo(cx + 12, 22) // sombrero en punta
-            g.moveTo(cx - 8, 28); g.lineTo(cx - 18, 72); g.lineTo(cx + 18, 72); g.lineTo(cx + 8, 28); g.closePath() // túnica
-        } else {
-            g.moveTo(cx, 6); g.quadraticCurveTo(cx + 13, 14, cx + 10, 30); g.lineTo(cx - 10, 30); g.quadraticCurveTo(cx - 13, 14, cx, 6) // capucha
-            g.moveTo(cx - 10, 28); g.lineTo(cx - 20, 72); g.lineTo(cx - 12, 66); g.lineTo(cx - 5, 72); g.lineTo(cx, 66)
-            g.lineTo(cx + 5, 72); g.lineTo(cx + 12, 66); g.lineTo(cx + 20, 72); g.lineTo(cx + 10, 28); g.closePath() // túnica rota
+        g.scale(2, 2) // dibujo en una grilla de 109 x 78
+        g.lineJoin = 'round'
+        g.lineCap = 'round'
+        const glowDot = (x, y, r, rgb, a = 0.9) => {
+            const gr = g.createRadialGradient(x, y, 0, x, y, r)
+            gr.addColorStop(0, `rgba(${rgb}, ${a})`)
+            gr.addColorStop(1, `rgba(${rgb}, 0)`)
+            g.fillStyle = gr
+            g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
         }
-        g.fill()
-        g.stroke()
-        if (sorcerer) {
-            g.beginPath(); g.moveTo(cx + 24, 14); g.lineTo(cx + 24, 74); g.stroke() // bastón
-            g.fillStyle = rim
-            g.beginPath(); g.arc(cx + 24, 12, 5, 0, Math.PI * 2); g.fill() // la piedra del bastón
+        if (kind === 'sorcerer') {
+            glowDot(76, 16, 24, '150, 110, 255', 0.35)
+            // bastón de madera, inclinado detrás del libro
+            g.strokeStyle = '#3b2412'; g.lineWidth = 6
+            g.beginPath(); g.moveTo(58, 74); g.lineTo(78, 20); g.stroke()
+            g.strokeStyle = '#8a5a2b'; g.lineWidth = 3.5
+            g.beginPath(); g.moveTo(58, 74); g.lineTo(78, 20); g.stroke()
+            g.strokeStyle = '#c9a24a'; g.lineWidth = 2 // anillos dorados
+            for (const t of [0.35, 0.62]) { const x = 58 + 20 * t, y = 74 - 54 * t; g.beginPath(); g.moveTo(x - 3, y - 1); g.lineTo(x + 3, y + 1); g.stroke() }
+            // garras que sostienen el cristal
+            g.strokeStyle = '#c9a24a'; g.lineWidth = 2
+            g.beginPath(); g.moveTo(78, 20); g.quadraticCurveTo(70, 16, 72, 8); g.moveTo(78, 20); g.quadraticCurveTo(86, 16, 84, 8); g.stroke()
+            // cristal violeta que brilla
+            glowDot(78, 12, 12, '190, 150, 255', 0.8)
+            g.fillStyle = '#8f5cff'; g.strokeStyle = '#e6d8ff'; g.lineWidth = 1
+            g.beginPath(); g.moveTo(78, 3); g.lineTo(83, 11); g.lineTo(78, 19); g.lineTo(73, 11); g.closePath(); g.fill(); g.stroke()
+            g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(76, 7, 2, 3)
+            // chispitas
+            g.fillStyle = '#e6d8ff'
+            for (const [x, y] of [[66, 6], [92, 14], [88, 30], [64, 24]]) { g.fillRect(x - 0.5, y - 2, 1, 4); g.fillRect(x - 2, y - 0.5, 4, 1) }
+            // libro abierto con tapas azules
+            g.fillStyle = '#1f2f6b'
+            g.beginPath(); g.moveTo(8, 50); g.quadraticCurveTo(28, 44, 46, 52); g.quadraticCurveTo(64, 44, 84, 50)
+            g.lineTo(84, 72); g.quadraticCurveTo(64, 66, 46, 74); g.quadraticCurveTo(28, 66, 8, 72); g.closePath(); g.fill()
+            g.fillStyle = '#f3e6c4' // hojas
+            g.beginPath(); g.moveTo(11, 49); g.quadraticCurveTo(29, 42, 46, 50); g.lineTo(46, 70); g.quadraticCurveTo(29, 63, 11, 69); g.closePath(); g.fill()
+            g.beginPath(); g.moveTo(81, 49); g.quadraticCurveTo(63, 42, 46, 50); g.lineTo(46, 70); g.quadraticCurveTo(63, 63, 81, 69); g.closePath(); g.fill()
+            g.strokeStyle = '#7a5a3a'; g.lineWidth = 1
+            g.beginPath(); g.moveTo(46, 50); g.lineTo(46, 70); g.stroke()
+            g.strokeStyle = 'rgba(80, 60, 40, .55)' // renglones
+            for (let i = 0; i < 4; i++) {
+                const y = 53 + i * 4
+                g.beginPath(); g.moveTo(15, y + 1); g.quadraticCurveTo(28, y - 3, 42, y + 2); g.stroke()
+            }
+            // runa que brilla en la página derecha
+            glowDot(63, 58, 8, '150, 110, 255', 0.7)
+            g.strokeStyle = '#6a3cff'; g.lineWidth = 1.4
+            g.beginPath(); g.arc(63, 58, 4.5, 0, Math.PI * 2); g.moveTo(63, 53); g.lineTo(63, 63); g.moveTo(58.5, 58); g.lineTo(67.5, 58); g.stroke()
         } else {
-            g.fillStyle = rim
-            g.fillRect(cx - 5, 17, 3, 3); g.fillRect(cx + 2, 17, 3, 3) // ojos que brillan bajo la capucha
-            g.beginPath(); g.moveTo(cx + 24, 8); g.lineTo(cx + 24, 74) // mango de la guadaña
-            g.moveTo(cx + 24, 8); g.quadraticCurveTo(cx + 6, 2, cx - 4, 14) // hoja
-            g.stroke()
+            glowDot(40, 50, 30, '120, 230, 140', 0.25)
+            // grimorio cerrado, tapa de cuero oscuro
+            g.fillStyle = '#d9cfb4'; g.fillRect(16, 33, 46, 39) // cantos de las hojas
+            g.fillStyle = '#2b1a22'
+            g.beginPath(); g.roundRect ? g.roundRect(12, 29, 46, 41, 3) : g.rect(12, 29, 46, 41); g.fill()
+            g.strokeStyle = '#6b5a4a'; g.lineWidth = 1.5
+            g.strokeRect(15, 32, 40, 35)
+            g.fillStyle = '#4a3a2e' // esquineros
+            for (const [x, y] of [[12, 29], [52, 29], [12, 64], [52, 64]]) g.fillRect(x, y, 6, 6)
+            g.fillStyle = '#8c7a5a'; g.fillRect(56, 45, 6, 10) // broche
+            // calavera en la tapa
+            glowDot(35, 47, 14, '120, 230, 140', 0.55)
+            g.fillStyle = '#e8e2cf'
+            g.beginPath(); g.arc(35, 45, 8, 0, Math.PI * 2); g.fill()
+            g.fillRect(30, 50, 10, 6)
+            g.fillStyle = '#1a1014'
+            g.beginPath(); g.arc(32, 45, 2.3, 0, Math.PI * 2); g.arc(38, 45, 2.3, 0, Math.PI * 2); g.fill()
+            g.fillStyle = '#78e68c'; g.fillRect(31.2, 44.2, 1.6, 1.6); g.fillRect(37.2, 44.2, 1.6, 1.6) // ojos verdes
+            g.fillStyle = '#1a1014'
+            g.beginPath(); g.moveTo(35, 48); g.lineTo(33.5, 51); g.lineTo(36.5, 51); g.closePath(); g.fill()
+            for (let i = 0; i < 4; i++) g.fillRect(31 + i * 2.6, 54, 1, 2.5) // dientes
+            // puñal cruzado sobre el libro
+            g.save()
+            g.translate(68, 44)
+            g.rotate(-0.75)
+            g.fillStyle = '#cfd8e0'; g.strokeStyle = '#5b6772'; g.lineWidth = 1 // hoja
+            g.beginPath(); g.moveTo(0, -4); g.lineTo(34, -1.5); g.lineTo(42, 0); g.lineTo(34, 1.5); g.lineTo(0, 4); g.closePath(); g.fill(); g.stroke()
+            g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(3, -1); g.lineTo(33, -0.5); g.stroke() // filo
+            g.fillStyle = '#3a4a2e'; g.fillRect(-3, -9, 4, 18) // guarda
+            g.fillStyle = '#78e68c'; g.fillRect(-2.5, -10, 3, 3); g.fillRect(-2.5, 7, 3, 3)
+            g.fillStyle = '#3b2412'; g.fillRect(-17, -3, 14, 6) // mango
+            g.strokeStyle = '#6b4a2a'; g.lineWidth = 1
+            for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-15 + i * 3.4, -3); g.lineTo(-13 + i * 3.4, 3); g.stroke() }
+            glowDot(-20, 0, 6, '120, 230, 140', 0.9) // pomo con gema verde
+            g.fillStyle = '#5fd27a'; g.beginPath(); g.arc(-20, 0, 3.2, 0, Math.PI * 2); g.fill()
+            g.restore()
+            // humito verde
+            g.strokeStyle = 'rgba(120, 230, 140, .55)'; g.lineWidth = 1.5
+            for (const x of [22, 46]) { g.beginPath(); g.moveTo(x, 28); g.bezierCurveTo(x - 6, 20, x + 6, 14, x, 6); g.stroke() }
         }
     }
     let drawn = false
@@ -3976,7 +4120,7 @@ function init() {
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
     dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open()
-        : btn.dataset.mode === 'demoplay' ? secretDemo.tap(btn) : startGame(btn.dataset.mode))))
+        : btn.dataset.mode === 'demoplay' ? secretDemo.tap(btn) : btn.dataset.mode === 'full' ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
     classSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
@@ -3992,7 +4136,7 @@ function init() {
             location.reload()
         })
     }
-    dom.againButton?.addEventListener('click', () => startGame('single', Number(dom.againButton.dataset.ng) || 0))
+    dom.againButton?.addEventListener('click', () => startGame(state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
