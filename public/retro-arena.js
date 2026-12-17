@@ -73,7 +73,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.21'
+const GAME_VERSION = '0.22'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -4630,8 +4630,11 @@ function resizeCanvas() {
     // en la compu, en ventana, el mapa llega hasta las líneas amarillas de Andres (VIEW.maxAspect): más angosto y centrado.
     const wide = Math.floor(window.innerWidth - 30)
     const touch = Boolean(window.matchMedia?.('(pointer: coarse)').matches)
-    // en pantalla completa (F11 o el botón) queda como estaba: ahí a Andres le gusta el mapa a lo ancho
-    const full = Boolean(document.fullscreenElement) || (window.innerHeight >= screen.height - 1 && window.innerWidth >= screen.width - 1)
+    // en pantalla completa (F11 o el botón) queda como estaba: ahí a Andres le gusta el mapa a lo ancho.
+    // Con el zoom del navegador (67%) innerHeight crece en px y parecía pantalla completa: se mira el tamaño de la ventana
+    // (outer, que no cambia con el zoom) y el modo de pantalla, nunca innerWidth/innerHeight.
+    const full = Boolean(document.fullscreenElement) || Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches)
+        || (window.outerHeight >= screen.height - 1 && window.outerWidth >= screen.width - 1)
     dom.canvas.width = Math.max(240, touch || full ? wide : Math.min(wide, Math.round(dom.canvas.height * VIEW.maxAspect)))
     state.world = worldScale(dom.canvas.width, dom.canvas.height)
 }
