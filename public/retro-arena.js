@@ -2392,6 +2392,7 @@ function addDamageNumber(target, damage, mult) {
         y: head,
         damage,
         mult,
+        hurt: target === state.player, // al caballero: rojo; a los enemigos: amarillo anaranjado
         at: clock(),
     })
     if (state.floaters.length > 60) state.floaters.shift()
@@ -2404,36 +2405,54 @@ function addHealNumber(target, healed, now) {
     if (state.floaters.length > 60) state.floaters.shift()
 }
 
-// Ventaja: dorado y apenas más grande. Desventaja: gris y algo más chico. Neutro: blanco.
+// Colores al estilo de los MMO clásicos: el daño que hacés es amarillo anaranjado (arriba más amarillo, abajo más
+// naranja), el que recibís es rojo. Ventaja: un poco más grande y brillante. Desventaja: más chico y apagado.
 const DAMAGE_STYLE = {
-    advantage: { size: 1.2, color: '#ffd84a' },
-    neutral: { size: 1, color: '#ffffff' },
-    disadvantage: { size: 0.85, color: '#a9a9b8' },
+    advantage: { size: 1.2, top: '#fff27a', bottom: '#ffa01e' },
+    neutral: { size: 1, top: '#ffe04a', bottom: '#ff8a1a' },
+    disadvantage: { size: 0.85, top: '#e8c878', bottom: '#c0782c' },
+    hurt: { size: 1, top: '#ff7a5a', bottom: '#d81e1e' },
 }
 const FLOAT_MS = 1000
+// Fuente de los números de daño: Oswald Bold (propia del repo, SIL OFL). Hasta que cargue no se dibujan números,
+// para que no salgan con otra letra; si tarda más de 3 s, se usa la de reserva.
+const DAMAGE_FONT = '"Oswald", Impact, "Arial Narrow", sans-serif'
+const damageFont = { ready: false }
+try {
+    if (document.fonts && document.fonts.load) {
+        document.fonts.load('700 20px "Oswald"').then(() => { damageFont.ready = true }, () => { damageFont.ready = true })
+        setTimeout(() => { damageFont.ready = true }, 3000)
+    } else damageFont.ready = true
+} catch { damageFont.ready = true }
 
 function drawDamageNumbers({ world, camX, camY, time }) {
     state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
-    if (!state.floaters.length) return
-    const base = Math.max(10, world * 0.017)
+    if (!state.floaters.length || !damageFont.ready) return
+    const base = Math.max(14, world * 0.026) // Oswald es angosta y alta: va más grande que la letra de 8 bits
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
     ctx.lineJoin = 'round'
     for (const f of state.floaters) {
         const t = (time - f.at) / FLOAT_MS
-        const style = f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
+        const style = f.hurt ? DAMAGE_STYLE.hurt : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
         const size = Math.round(base * style.size * pop)
         const x = Math.round(f.x * world - camX)
         const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
         ctx.globalAlpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45
-        ctx.font = `bold ${size}px "Press Start 2P", monospace`
+        ctx.font = `700 ${size}px ${DAMAGE_FONT}`
         const text = String(f.damage)
-        ctx.lineWidth = Math.max(3, size * 0.32)
+        ctx.lineWidth = Math.max(3, size * 0.2)
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
         ctx.strokeText(text, x, y)
-        ctx.fillStyle = f.heal ? '#7dff6a' : style.color
+        if (f.heal) ctx.fillStyle = '#7dff6a'
+        else {
+            const g = ctx.createLinearGradient(0, y - size, 0, y)
+            g.addColorStop(0, style.top)
+            g.addColorStop(1, style.bottom)
+            ctx.fillStyle = g
+        }
         ctx.fillText(text, x, y)
     }
     ctx.restore()

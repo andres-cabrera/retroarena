@@ -500,6 +500,11 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /mercyMs: 500,/, 'a short pause between bites since life does not heal by itself');
   assert.match(CLIENT, /helmet: \{ icon: HELM_ICON,/, 'the helmet is an original pixel-art knight helm, not an emoji');
   assert.doesNotMatch(CLIENT, /⛑/);
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /font-family: 'Oswald';[\s\S]*src: url\('\.\/assets\/fonts\/oswald-700\.woff2'\)/, 'damage numbers use a self-hosted Oswald Bold');
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/fonts/OFL.txt')), 'the Oswald license ships with the font');
+  assert.doesNotMatch(css + CLIENT, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'nothing is loaded from Google');
+  assert.match(CLIENT, /neutral: \{ size: 1, top: '#ffe04a', bottom: '#ff8a1a' \}/, 'normal damage is yellow-orange');
   assert.match(CLIENT, /if \(state\.waves && !p\.dead\) p\.hp = Math\.max\(1, Math\.round\(p\.maxHp \* ratio\)\)/, 'leveling up does not heal in Play');
   assert.match(CLIENT, /boosted\(c, now, \[Combat\.fire\(armed\(c, now\)/);
   assert.match(CLIENT, /state\.waves && this === state\.player\) \? 0/, 'no aura in Play');

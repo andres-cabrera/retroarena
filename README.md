@@ -53,6 +53,8 @@ Las alas son de diseño propio, en pixel art del mismo tamaño de píxel que el 
 
 **Paladín iluminado:** el look por defecto es un diseño propio sobre las mismas hojas del pack, recoloreadas con `scripts/build-paladin.py`: placas que van del acero bruñido al blanco y oro, ribetes dorados y un escudo azul con una cruz dorada que brilla más en cada etapa, con un resplandor dorado alrededor del caballero.
 
+**Números de daño:** usan la fuente [Oswald](https://fonts.google.com/specimen/Oswald) Bold (The Oswald Project Authors), con licencia SIL Open Font License 1.1. Va servida desde el repo (`public/assets/fonts/oswald-700.woff2`, con su licencia en `public/assets/fonts/OFL.txt`), sin pedir nada a los servidores de Google. El daño que hacés sale amarillo anaranjado con borde negro, el que recibís en rojo y la comida en verde.
+
 **Enemigos:** las ratas salen del pack ["Monsters Creatures Fantasy 2" de luizmelo](https://luizmelo.itch.io/), licencia CC0 1.0 (dominio público, uso comercial permitido, sin atribución obligatoria; igual le damos el crédito). `scripts/build-rats.py` arma la rata común (marrón) y una hoja por elemento con el pelaje, la franja del lomo y los ojos del color del elemento. En el repo solo van las hojas procesadas (`public/assets/foes/`). El Rey Slime está dibujado en código.
 
 Las reglas de combate (vida, daño, niveles y elementos) siguen en `public/combat.js` para usarlas con los enemigos que vienen.
