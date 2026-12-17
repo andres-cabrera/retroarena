@@ -1492,3 +1492,65 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     .menu-screen .game-title span::before { content: ' '; }
 }
 .menu-screen .mode-card[hidden] { display: none; }
+
+/* ---------- Selector de niveles (después de Nueva partida) ---------- */
+/* entra en una pantalla como el menú: 4 tarjetas en fila (2x2 en el celular); solo el nivel 1 se juega */
+.level-screen.is-active { justify-content: center; }
+.levels {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 1.6vw, 16px);
+    width: 100%;
+    max-width: 900px;
+}
+.level-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 10px 14px;
+    font-family: var(--font);
+    color: var(--text);
+    text-align: center;
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(60, 20, 26, 0.92), rgba(25, 8, 12, 0.96));
+    border: 3px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.level-card:hover, .level-card:focus-visible {
+    transform: translateY(-4px);
+    border-color: var(--gold);
+    box-shadow: 0 0 30px rgba(255, 196, 77, 0.35), var(--shadow);
+}
+.level-card.is-locked { opacity: 0.5; filter: grayscale(0.85); cursor: not-allowed; }
+.level-card.is-locked:hover, .level-card.is-locked:focus-visible { transform: none; border-color: rgba(255, 255, 255, 0.12); box-shadow: var(--shadow); }
+.level-thumb {
+    width: 100%;
+    aspect-ratio: 265 / 185;
+    height: auto;
+    image-rendering: pixelated;
+    border-radius: 6px;
+    border: 2px solid rgba(0, 0, 0, 0.5);
+    background: #0d0709;
+}
+.level-thumb--empty {
+    display: grid;
+    place-items: center;
+    font-size: clamp(24px, 4vw, 40px);
+    color: rgba(255, 255, 255, 0.35);
+}
+.level-num { font-size: 12px; color: var(--muted, #c9b8a8); text-transform: uppercase; letter-spacing: 0.08em; }
+.level-name { font-size: 16px; color: var(--gold); }
+.level-desc { font-size: 12px; line-height: 1.35; opacity: 0.85; }
+.level-soon { font-size: 12px; color: #e8d9c0; }
+@media (max-width: 640px) {
+    .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .level-desc { display: none; }
+}
+@media (max-height: 520px) {
+    .level-desc { display: none; }
+    .level-thumb { aspect-ratio: 265 / 120; }
+}
+.level-card--final { border-color: rgba(178, 107, 255, 0.45); }

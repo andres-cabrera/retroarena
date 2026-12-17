@@ -234,6 +234,7 @@ const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 const $ = (id) => document.getElementById(id)
 const screens = {
     mode: $('select-mode'),
+    level: $('select-level'), // después de Nueva partida: elegir el nivel
     map: $('see-map'),
 }
 const dom = {
@@ -3512,6 +3513,56 @@ const menuBackground = (() => {
     return { start, refresh }
 })()
 
+// ================= SELECTOR DE NIVELES =================
+// Después de Nueva partida. Por ahora solo se juega el nivel 1 (la pradera); los demás quedan bloqueados
+// como "Próximamente": el 2 y el 3 todavía sin mapa, y el final, la oscuridad. Cada tarjeta lleva una miniatura del centro de su mapa.
+const levelSelect = (() => {
+    let drawn = false
+
+    function drawThumbs() {
+        if (drawn) return
+        drawn = true
+        document.querySelectorAll('[data-level-thumb]').forEach((canvas) => {
+            const mapId = canvas.dataset.levelThumb
+            if (!Terrain.MAPS[mapId]) return
+            const frame = getArenaFrames(mapId)[0]
+            const crop = Terrain.MAPS[mapId].wrap ? (Terrain.WIDE_K || 3) : 1
+            const sw = frame.width / crop
+            const sh = frame.height / crop
+            canvas.width = Math.round(sw)
+            canvas.height = Math.round(sh)
+            const g = canvas.getContext('2d')
+            g.imageSmoothingEnabled = false
+            g.drawImage(frame, (frame.width - sw) / 2, (frame.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
+        })
+    }
+
+    function open() {
+        showScreen('level')
+        screens.level?.querySelector('[data-level-start]')?.focus?.()
+        requestAnimationFrame(drawThumbs) // primero se ve la pantalla; las miniaturas, un instante después
+    }
+
+    function back() {
+        showScreen('mode')
+        document.querySelector('[data-mode="single"]')?.focus?.()
+    }
+
+    function setup() {
+        if (!screens.level) return
+        screens.level.querySelectorAll('[data-level-start]').forEach((btn) => btn.addEventListener('click', () => startGame('single')))
+        screens.level.querySelector('[data-level-back]')?.addEventListener('click', back)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && screens.level.classList.contains('is-active')) {
+                e.preventDefault()
+                back()
+            }
+        })
+    }
+
+    return { open, setup }
+})()
+
 // ================= CABALLERO DEL MENÚ =================
 // En la pantalla de inicio: el caballero en su evolución completa (armadura dorada y alas), quieto y respirando
 const heroKnight = (() => {
@@ -3685,7 +3736,9 @@ function init() {
     heroKnight.start()
     menuBackground.start()
     setupControls()
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => startGame(btn.dataset.mode)))
+    // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? levelSelect.open() : startGame(btn.dataset.mode))))
+    levelSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))

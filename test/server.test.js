@@ -682,3 +682,23 @@ test('in a match the page background is the map being played, never the old fire
   assert.match(js, /const order = \['MEADOW', 'DARK'\]/);
   assert.doesNotMatch(js, /order = \['NEUTRAL', 'FIRE'/);
 });
+
+test('New Game opens a level select: level 1 playable, the rest coming soon, darkness last', () => {
+  const dir = path.join(__dirname, '../public');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(dir, 'retro-arena.js'), 'utf8');
+  const screen = html.match(/<section id="select-level"[\s\S]*?<\/section>/)[0];
+  const cards = screen.match(/<button class="level-card[\s\S]*?<\/button>/g);
+  assert.equal(cards.length, 4);
+  assert.match(cards[0], /data-level-start="1"/);
+  assert.doesNotMatch(cards[0], /disabled/);
+  for (const c of cards.slice(1)) assert.match(c, /is-locked" type="button" disabled[\s\S]*level\.soon/);
+  assert.match(cards[3], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? levelSelect\.open\(\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
+  I18n.set('en');
+  assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
+  assert.equal(I18n.t('level.final.name'), '🌑 Darkness');
+  I18n.set('es');
+  assert.equal(I18n.t('level.final.num'), 'Nivel final');
+});

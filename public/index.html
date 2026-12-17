@@ -9,13 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797538800" />
-    <script src="./i18n.js?v=1797538800" defer></script>
-    <script src="./terrain.js?v=1797538800" defer></script>
-    <script src="./arena-art.js?v=1797538800" defer></script>
-    <script src="./audio.js?v=1797538800" defer></script>
-    <script src="./combat.js?v=1797538800" defer></script>
-    <script src="./retro-arena.js?v=1797538800" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797539400" />
+    <script src="./i18n.js?v=1797539400" defer></script>
+    <script src="./terrain.js?v=1797539400" defer></script>
+    <script src="./arena-art.js?v=1797539400" defer></script>
+    <script src="./audio.js?v=1797539400" defer></script>
+    <script src="./combat.js?v=1797539400" defer></script>
+    <script src="./retro-arena.js?v=1797539400" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -77,6 +77,39 @@
                 </div>
             </details>
             </div>
+        </section>
+
+        <!-- 1. Nivel: después de Nueva partida. Por ahora solo el nivel 1; los demás, próximamente -->
+        <section id="select-level" class="screen menu-screen level-screen" aria-labelledby="title-level">
+            <h2 id="title-level" class="game-title game-title--sm" data-i18n="level.title">Elegí el nivel</h2>
+            <div class="levels">
+                <button class="level-card" type="button" data-level-start="1">
+                    <canvas class="level-thumb" data-level-thumb="MEADOW" aria-hidden="true"></canvas>
+                    <span class="level-num" data-i18n="level.1.num">Nivel 1</span>
+                    <span class="level-name" data-i18n="level.1.name">🌳 Pradera</span>
+                    <span class="level-desc" data-i18n="level.1.desc">Ratas comunes y alguna especial. Sobreviví 10 minutos y vencé al Rey Slime.</span>
+                </button>
+                <button class="level-card is-locked" type="button" disabled aria-disabled="true">
+                    <span class="level-thumb level-thumb--empty" aria-hidden="true">?</span>
+                    <span class="level-num" data-i18n="level.2.num">Nivel 2</span>
+                    <span class="level-name">???</span>
+                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
+                </button>
+                <button class="level-card is-locked" type="button" disabled aria-disabled="true">
+                    <span class="level-thumb level-thumb--empty" aria-hidden="true">?</span>
+                    <span class="level-num" data-i18n="level.3.num">Nivel 3</span>
+                    <span class="level-name">???</span>
+                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
+                </button>
+                <!-- la oscuridad es el nivel final -->
+                <button class="level-card level-card--final is-locked" type="button" disabled aria-disabled="true">
+                    <canvas class="level-thumb" data-level-thumb="DARK" aria-hidden="true"></canvas>
+                    <span class="level-num" data-i18n="level.final.num">Nivel final</span>
+                    <span class="level-name" data-i18n="level.final.name">🌑 Oscuridad</span>
+                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
+                </button>
+            </div>
+            <button class="btn btn-ghost btn-sm level-back" type="button" data-level-back data-i18n="level.back">← Volver</button>
         </section>
 
         <!-- 3. Mapa -->
