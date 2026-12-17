@@ -90,7 +90,7 @@ const xmasOn = (d = new Date()) => {
 // Modo admin oculto (Andres): los trucos de prueba (armadura −/+, saltar al jefe ⏩, ?level=N en la dirección) no
 // los tiene el jugador. Se prenden y se apagan tocando 15 veces seguidas la versión del juego en el menú, y quedan
 // guardados en este navegador. Es un truco para probar, no seguridad: todo corre en el navegador.
-const ADMIN = { taps: 15, gapMs: 1500, key: 'retroarena.admin' }
+const ADMIN = { taps: 15, gapMs: 1500, key: 'titanhorde.admin' }
 let adminMem = false // por si el navegador no deja guardar
 const adminOn = () => {
     try { return localStorage.getItem(ADMIN.key) === '1' } catch (e) { return adminMem }
@@ -208,7 +208,7 @@ const STEP_MS = 300 // un paso cada 0,3 s mientras camina (dos por vuelta de la 
 // el Paladín Titán; al derrotarlo ganás la partida y las alas, y se desbloquea New Game+ (empezás con alas, más difícil).
 // Si te matan, perdés la partida.
 const MATCH = { bossAt: MATCH_MIN * 60 * 1000, warnMs: 5000, skipTo: 5000, winHoldMs: 2500 }
-const NG_KEY = 'retroarena.ngplus' // vuelta más alta desbloqueada (0: ninguna)
+const NG_KEY = 'titanhorde.ngplus' // vuelta más alta desbloqueada (0: ninguna)
 /** New Game+ (vuelta n): ratas con más vida, más daño, más rápidos y más seguidos; el jefe, más vida. */
 const ngMods = (n) => ({ hp: 1 + 0.6 * n, dmg: 1 + 0.3 * n, speed: 1 + 0.1 * n, rate: 1 + 0.25 * n })
 let ngWon = 0 // por si el navegador no deja guardar (vista previa): vale hasta recargar
@@ -299,7 +299,7 @@ const knightGlow = (stage) => {
     return g ? `drop-shadow(0 0 ${g[0]}px rgba(255, 214, 120, ${g[1]}))` : ''
 }
 // nickname: se pide al abrir el juego la primera vez y se guarda solo en este navegador (no va a ningún servidor)
-const NICK_KEY = 'retroarena.nick'
+const NICK_KEY = 'titanhorde.nick'
 const NICK_RE = /^[\p{L}\p{N} _.\-]{3,16}$/u // de 3 a 16 letras o números (con tildes), espacio, _, - y punto
 const cleanNick = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
 const validNick = (v) => NICK_RE.test(v)
@@ -315,7 +315,7 @@ let NICK = (() => {
 // Andres: el progreso (master level, su XP y lo equipado en el Inventario) se guarda en este navegador, para que no se
 // pierda al recargar. Más adelante él lo va a guardar en una base de datos: alcanza con cambiar progressStore.load / save,
 // todo el juego lee y escribe por acá.
-const MASTER_KEY = 'retroarena.master'
+const MASTER_KEY = 'titanhorde.master'
 const progressStore = (() => {
     const mem = new Map() // respaldo si el navegador no deja usar localStorage (modo privado, bloqueado)
     return {
@@ -355,7 +355,7 @@ const saveMaster = () => progressStore.save(MASTER_KEY, { lv: master.lv, xp: Mat
 // del mapa); reemplaza al botón Paladín / Clásica. Espada y escudo dan solo el bono (el dibujo ya lleva los suyos).
 // Wings of Paladin: las alas del paladín (diseño propio), en el master level 400.
 // dmg: daño que hacés de más; red: daño que recibís de menos (fracciones).
-const INV_KEY = 'retroarena.inventory'
+const INV_KEY = 'titanhorde.inventory'
 const INV = {
     cap: { dmg: 0.15, red: 0.15 },
     armor: [
@@ -6320,7 +6320,7 @@ function setupHowtoOne(howto) {
 // "📈 Mostrar FPS" en Opciones (se recuerda entre visitas) o con ?fps=1 en la dirección. Cuenta los
 // cuadros que dibuja el navegador y cada medio segundo muestra los FPS y el cuadro más lento (ms):
 // verde desde 50, amarillo de 30 a 49, rojo debajo de 30. Apagado no corre nada.
-const FPS_KEY = 'retroarena.fps'
+const FPS_KEY = 'titanhorde.fps'
 // Joystick táctil: en el celular apoyás el dedo en cualquier parte del mapa y ahí aparece la base; arrastrando
 // te movés hacia ese lado, en cualquier dirección, y más rápido cuanto más lejos del centro (con un margen chico que
 // no mueve). Si el dedo se aleja más que el borde, la base lo sigue. Al soltar desaparece. Solo con el dedo o el

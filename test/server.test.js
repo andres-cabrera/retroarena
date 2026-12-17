@@ -629,7 +629,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   // música y efectos por separado: dos niveladores en el menú y en las opciones de la partida (⚙️ o Esc)
   assert.match(audio, /musicOut\.connect\(master\)/, 'music has its own volume');
   assert.match(audio, /sfxOut\.connect\(master\)/, 'effects have their own volume');
-  assert.match(audio, /LEVELS_KEY = 'retroarena\.volume'/, 'the volumes are remembered');
+  assert.match(audio, /LEVELS_KEY = 'titanhorde\.volume'/, 'the volumes are remembered');
   assert.equal((html.match(/data-level="music"/g) || []).length, 2, 'a music slider in the menu and in the options');
   assert.equal((html.match(/data-level="sfx"/g) || []).length, 2, 'an effects slider in the menu and in the options');
   assert.match(html, /id="options-button"/, 'Options button during the match');
@@ -742,7 +742,7 @@ test('two languages: English by default, an ES / EN switch in the menu and in Op
   const keys = [...html.matchAll(/data-i18n(?:-html|-aria|-content)?="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(keys.length > 30);
   for (const k of keys) assert.ok(I18N.TEXT[k] && I18N.TEXT[k].es && I18N.TEXT[k].en, k);
-  assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'retroarena\.lang'/, 'the choice is saved');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'titanhorde\.lang'/, 'the choice is saved');
   assert.match(CLIENT, /const L = \(en, es\) => \(globalThis\.I18n \? globalThis\.I18n\.L\(en, es\) : es\)/);
   assert.match(CLIENT, /function setupLanguage\(refresh\)/);
   assert.equal(I18N.L('Victory!', '¡Victoria!'), 'Victory!', 'English by default');
@@ -985,7 +985,7 @@ test('FPS: un contador chico abajo a la izquierda, que se prende en Opciones o c
   assert.match(html, /<div id="fps-meter" class="fps-meter" aria-hidden="true" hidden><\/div>/, 'the meter is on the map and hidden by default');
   assert.equal((html.match(/data-fps-toggle/g) || []).length, 2, 'a Show FPS box in the menu and in the in-game options');
   assert.match(css, /\.fps-meter \{[^}]*left: 8px;[^}]*bottom: 8px;[^}]*pointer-events: none;/, 'bottom left, away from the clock, gear, minimap and controls, and not tappable');
-  assert.match(CLIENT, /const FPS_KEY = 'retroarena\.fps'/, 'remembered between visits');
+  assert.match(CLIENT, /const FPS_KEY = 'titanhorde\.fps'/, 'remembered between visits');
   assert.match(CLIENT, /get\('fps'\) === '1'/, '?fps=1 turns it on');
   assert.match(CLIENT, /if \(on\) raf = requestAnimationFrame\(tick\)/, 'nothing runs while it is off');
   assert.match(CLIENT, /fpsMeter\.init\(\)/, 'set up on start');
@@ -1170,7 +1170,7 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
   assert.match(HTML, /<div class="nick-card is-soon" aria-disabled="true">/);
   assert.match(HTML, /<button[^>]*disabled data-i18n="nick\.soon">/);
   assert.equal((HTML.match(/data-nick-edit/g) || []).length, 2, 'change it from the menu and from Options');
-  assert.match(CLIENT, /const NICK_KEY = 'retroarena\.nick'/);
+  assert.match(CLIENT, /const NICK_KEY = 'titanhorde\.nick'/);
   assert.match(CLIENT, /if \(!NICK\) open\(false\)/, 'asked first when there is none');
   assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
 });
@@ -1229,7 +1229,7 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
 });
 
 test('master level: persistente, hasta 1000, en paralelo con la XP y no en la demo', () => {
-  assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/);
+  assert.match(CLIENT, /const MASTER_KEY = 'titanhorde\.master'/);
   assert.match(CLIENT, /localStorage\.setItem\(key, raw\)/, 'progress is saved in the browser (Andres)');
   assert.match(CLIENT, /localStorage\.getItem\(key\)/, 'and loaded back on reload');
   assert.doesNotMatch(CLIENT, /localStorage\.removeItem\('retroarena\.master'|removeItem\(k\)/, 'saved progress is not wiped');
@@ -1270,7 +1270,7 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(HTML, /id="inv-button"/, 'menu button');
   assert.match(HTML, /id="inv-dialog"/, 'dialog');
-  assert.match(CLIENT, /const INV_KEY = 'retroarena\.inventory'/, 'saved through progressStore');
+  assert.match(CLIENT, /const INV_KEY = 'titanhorde\.inventory'/, 'saved through progressStore');
   assert.match(CLIENT, /cap: \{ dmg: 0\.15, red: 0\.15 \}/, 'bonus cap 15%');
   assert.match(CLIENT, /\{ id: 'paladin-wings', ml: 400, dmg: 0\.05, red: 0\.05, name: 'Wings of Paladin' \}/, 'wings at Master level 400');
   const sets = CLIENT.match(/skin: '(classic|paladin)', stage: \d, ml: \d+/g);
@@ -1305,7 +1305,7 @@ test('escala de poder: el daño y la vida crecen con el nivel y los enemigos nac
 test('modo admin oculto: 15 toques en la versión, trucos escondidos', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
-  assert.match(CLIENT, /const ADMIN = \{ taps: 15, gapMs: 1500, key: 'retroarena\.admin' \}/);
+  assert.match(CLIENT, /const ADMIN = \{ taps: 15, gapMs: 1500, key: 'titanhorde\.admin' \}/);
   assert.match(CLIENT, /function stepLevel\(delta\) \{\n\s+const p = state\.player\n\s+if \(!p \|\| !adminOn\(\)\) return/, 'level buttons');
   assert.match(CLIENT, /m\.boss \|\| !adminOn\(\)\) return/, 'skip');
   assert.match(CLIENT, /if \(!adminOn\(\)\) return 1/, '?level only in admin');
@@ -1362,4 +1362,45 @@ test('en la compu el mapa no pasa de la proporción de 1920x1080 en pantalla com
   assert.match(CLIENT, /touch \|\| full \? wide : Math\.min\(wide, Math\.round\(dom\.canvas\.height \* VIEW\.maxAspect\)\)/);
   // ventana 1890x830 queda en 1544x830 (las líneas de Andres); en pantalla completa no hay tope
   assert.equal(Math.min(1890, Math.round(830 * 1.86)), 1544);
+});
+
+test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el navegador se conserva', () => {
+  const vm = require('vm');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /<title>TITAN HORDE<\/title>/);
+  assert.match(html, /class="game-title">TITAN<span>HORDE<\/span><\/h1>/);
+  assert.match(html, /apple-mobile-web-app-title" content="Titan Horde"/);
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.webmanifest'), 'utf8'));
+  assert.equal(man.name, 'Titan Horde');
+  assert.equal(man.short_name, 'Titan Horde');
+  for (const lang of ['es', 'en']) {
+    assert.ok(I18N.TEXT['meta.description'][lang].startsWith('Titan Horde'), lang);
+    assert.ok(I18N.TEXT['credits.list'][lang].includes('Titan Horde'), lang);
+  }
+  // ningún texto que se ve dice el nombre viejo
+  const pub = ['index.html', 'i18n.js', 'manifest.webmanifest'].map((f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8')).join('\n');
+  assert.doesNotMatch(pub.replace(/'retroarena\.'/g, '').replace(/se llamaba RetroArena/, '').replace(/retro-arena\.js/g, ''), /Retro ?Arena|RETRO/);
+  // la app instalada se actualiza: caché nueva y la vieja se borra
+  const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
+  assert.match(sw, /const CACHE = 'titanhorde-v1'/);
+  assert.match(sw, /k\.startsWith\('retroarena-'\)/);
+  // migración: las claves viejas se copian una vez, sin pisar las nuevas ni borrar las viejas
+  const store = new Map([['retroarena.nick', 'Andres'], ['retroarena.master', '{"lv":120}'], ['retroarena.lang', 'es'], ['titanhorde.fps', '1'], ['retroarena.fps', '0'], ['otra.cosa', 'x']]);
+  const localStorage = {
+    get length() { return store.size },
+    key: (i) => [...store.keys()][i] ?? null,
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const sb = { localStorage };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), sb);
+  assert.equal(store.get('titanhorde.nick'), 'Andres');
+  assert.equal(store.get('titanhorde.master'), '{"lv":120}');
+  assert.equal(store.get('titanhorde.fps'), '1', 'a new value is not overwritten');
+  assert.equal(store.get('retroarena.nick'), 'Andres', 'the old keys stay');
+  assert.equal(store.get('titanhorde.migrated'), '1');
+  assert.equal(sb.I18n.lang, 'es', 'the saved language comes along');
 });

@@ -1,12 +1,28 @@
 /**
- * Idiomas de RetroArena: inglés por defecto (Andres), con un selector ES / EN en el menú y en Options.
- * La elección queda guardada entre visitas (localStorage 'retroarena.lang').
+ * Idiomas de Titan Horde: inglés por defecto (Andres), con un selector ES / EN en el menú y en Options.
+ * La elección queda guardada entre visitas (localStorage 'titanhorde.lang').
  * - En el HTML: data-i18n (texto), data-i18n-html (texto con etiquetas), data-i18n-aria y data-i18n-title.
  * - En el juego: I18n.L('English', 'Español') elige la frase según el idioma activo.
  */
 ;(function (root) {
     'use strict'
-    const KEY = 'retroarena.lang'
+    // El juego se llamaba RetroArena (Andres lo renombró a Titan Horde en la v0.22). Lo guardado en el navegador
+    // usaba claves 'retroarena.*': la primera vez se copian a 'titanhorde.*' (sin pisar nada ni borrar las viejas),
+    // así el nick, el Master level, el Inventario, el idioma y el volumen siguen como estaban. Corre antes que el
+    // resto porque este es el primer script de la página.
+    const OLD_PREFIX = 'retroarena.'
+    const PREFIX = 'titanhorde.'
+    try {
+        const ls = root.localStorage
+        if (ls && !ls.getItem(PREFIX + 'migrated')) {
+            for (let i = 0; i < ls.length; i++) {
+                const k = ls.key(i)
+                if (k && k.startsWith(OLD_PREFIX) && ls.getItem(PREFIX + k.slice(OLD_PREFIX.length)) === null) ls.setItem(PREFIX + k.slice(OLD_PREFIX.length), ls.getItem(k))
+            }
+            ls.setItem(PREFIX + 'migrated', '1')
+        }
+    } catch (e) { /* sin localStorage: nada que pasar */ }
+    const KEY = 'titanhorde.lang'
     const LANGS = ['es', 'en']
     let lang = 'en' // Andres: inglés por defecto; la elección guardada manda
     try {
@@ -15,7 +31,7 @@
     } catch (e) { /* sin localStorage: queda en inglés */ }
 
     const TEXT = {
-        'meta.description': { es: 'Retro Arena: juego de combate en tiempo real contra la horda', en: 'Retro Arena - Real-time elemental battle game' },
+        'meta.description': { es: 'Titan Horde: juego de combate en tiempo real contra la horda', en: 'Titan Horde: real-time battle game against the horde' },
         'sound.aria': { es: 'Sonido sí o no (M)', en: 'Sound on or off (M)' },
         'hero.aria': { es: 'El paladín en su evolución completa', en: 'The paladin, fully evolved' },
         'mode.single.name': { es: 'Nueva partida', en: 'New Game' },
@@ -116,7 +132,7 @@
         'credits.title': { es: '🎖️ Créditos', en: '🎖️ Credits' },
         'credits.list': {
             es: [
-                '<li><b>Un juego de</b> Andrés Cabrera.</li>',
+                '<li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li>',
                 '<li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li>',
                 '<li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
                 '<li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li>',
@@ -126,7 +142,7 @@
                 '<li>¡Gracias a todos por compartir su trabajo!</li>',
             ].join(''),
             en: [
-                '<li><b>A game by</b> Andrés Cabrera.</li>',
+                '<li><b>Titan Horde, a game by</b> Andrés Cabrera.</li>',
                 '<li><b>Paladin and Titan:</b> sprites from the "2D HD Character Knight" pack by Small Scale Interactive (commercial license), modified and recolored for the game.</li>',
                 '<li><b>Creatures:</b> rats, bats, slimes and mimics from the "Monsters Creatures Fantasy 2" pack by <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
                 '<li><b>Music:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" by PeriTune, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (converted to 128 kbps). "Epic", "Epic Battle", "Crisis" and "Gothic Dark" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, from the "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>" pack.</li>',

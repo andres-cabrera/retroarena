@@ -5,7 +5,7 @@
 ;(function (root) {
     'use strict'
 
-    const KEY = 'retroarena.sound' // 'on' | 'off'
+    const KEY = 'titanhorde.sound' // 'on' | 'off'
     const VOL = { master: 0.6, music: 0.14, sfx: 0.75 } // efectos bien arriba: se tienen que oír encima de la música
     const AC = root.AudioContext || root.webkitAudioContext
 
@@ -15,7 +15,7 @@
     let guitarBus = null
     let sfxBus = null
     // volumen que elige la persona, por separado: música y efectos (0 a 1), guardados entre visitas
-    const LEVELS_KEY = 'retroarena.volume'
+    const LEVELS_KEY = 'titanhorde.volume'
     const levels = { music: 0.7, sfx: 1 } // de entrada la música un poco más baja, para que se oigan los golpes
     try {
         const saved = JSON.parse(root.localStorage?.getItem(LEVELS_KEY) || '{}')

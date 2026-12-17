@@ -1,15 +1,15 @@
-// Service worker de Retro Arena: hace que el juego se pueda instalar como app ("Agregar a pantalla
+// Service worker de Titan Horde (antes RetroArena): hace que el juego se pueda instalar como app ("Agregar a pantalla
 // principal" en Chrome) y que abra aunque no haya red. Siempre va primero a la red, así cada deploy
 // se ve enseguida y nunca queda una versión vieja; la copia guardada solo se usa sin conexión.
 // Solo atiende pedidos de su carpeta (/retroarena/): no toca el sitio principal.
-const CACHE = 'retroarena-v1'
+const CACHE = 'titanhorde-v1'
 
 self.addEventListener('install', () => self.skipWaiting())
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('retroarena-') && k !== CACHE).map((k) => caches.delete(k))))
+            .then((keys) => Promise.all(keys.filter((k) => (k.startsWith('titanhorde-') || k.startsWith('retroarena-')) && k !== CACHE).map((k) => caches.delete(k))))
             .then(() => self.clients.claim()),
     )
 })

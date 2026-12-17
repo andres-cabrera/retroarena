@@ -1,4 +1,6 @@
-# Retro Arena
+# Titan Horde
+
+(Antes se llamaba Retro Arena; la dirección andres-cabrera.com/retroarena/ y los nombres de archivo siguen igual por ahora.)
 
 Juego retro en el navegador, en camino a un roguelite estilo survivor: un solo caballero en la arena, con la cámara siempre centrada en él. Su armadura mejora de aspecto a medida que sube de nivel y en las etapas altas le salen alas. Los rivales de la CPU y el multijugador se quitaron; los enemigos, los mapas por elemento como progreso y las mejoras vienen en próximos cambios.
 
