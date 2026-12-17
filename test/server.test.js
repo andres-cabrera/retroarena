@@ -350,4 +350,6 @@ test('demo mode: the knight plays by itself against practice dummies', () => {
   assert.match(CLIENT, /function demoThink/);
   assert.match(CLIENT, /if \(c\.dummy\) continue/, 'dummies never shoot');
   assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
+  assert.match(CLIENT, /function demoBlocked/, 'the demo knight gets around walls and edges');
+  assert.match(CLIENT, /arenaMs: \d+/, 'the demo rotates the arenas');
 });

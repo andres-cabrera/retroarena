@@ -562,7 +562,7 @@ function startGame(mode = 'single') {
     const demo = mode === 'demo'
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? 'Knight' : 'You', level: demo ? 1 : testLevel() })
     state.enemies = []
-    state.demo = demo ? { target: null, wander: null, stuckUntil: 0, maxedAt: null } : null
+    state.demo = demo ? { target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     if (demo) for (let i = 0; i < DEMO.dummies; i++) state.enemies.push(new Dummy(i, dummySpot()))
     state.projectiles = []
     state.kills = 0
@@ -646,6 +646,7 @@ function updateCombat(now, dt) {
         }
     }
     // la arena sigue al campeón de nivel más alto (si hay empate en el nivel más alto, queda la actual)
+    if (state.demo) return // en la demo la arena va rotando sola (ver demoThink)
     const next = Combat.pickMap(all, state.mapId)
     if (next !== state.mapId) changeMap(next, now, all)
 }
@@ -659,6 +660,8 @@ const DEMO = {
     near: [0.12, 0.3], // los muñecos aparecen a esta distancia del caballero, para que se vean en pantalla
     orbit: 0.14, // distancia a la que pelea, dando vueltas alrededor del blanco
     holdMaxMs: 20000, // cuánto se queda en nivel 40 antes de reiniciar
+    arenaMs: 15000, // cada cuánto cambia de arena, para mostrar todos los escenarios
+    arenas: ['NEUTRAL', 'FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW'],
 }
 
 const demoStageText = (level) => {
@@ -732,6 +735,26 @@ function dummySpot() {
     return Terrain.randomSpot(SIZE)
 }
 
+/** El caballero de la demo chocó contra un borde o un pozo: elige otra dirección para rodearlo. */
+function demoBlocked(now) {
+    const ai = state.demo
+    const p = state.player
+    // prueba direcciones empezando de costado respecto de adonde iba, y se queda con la primera que lo deja avanzar
+    const heading = Math.atan2(p.vy, p.vx)
+    const side = Math.random() < 0.5 ? 1 : -1
+    const step = 0.03
+    ai.dodge = heading + Math.PI // si nada sirve, para atrás
+    for (let i = 0; i < 16; i++) {
+        const a = heading + side * (Math.PI / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 8))
+        const nx = clamp(p.x + Math.cos(a) * step, 0, 1 - p.size)
+        const ny = clamp(p.y + Math.sin(a) * step, 0, Terrain.MAP_H - p.size)
+        const next = Terrain.slide(p.x, p.y, nx, ny, p.size)
+        if (Math.hypot(next.x - p.x, next.y - p.y) > step * 0.7) { ai.dodge = a; break }
+    }
+    ai.stuckUntil = now + 450 + Math.random() * 400
+    ai.wander = -ai.wander
+}
+
 /** La "IA" de la demo: va al muñeco más cercano, pelea dando vueltas a su alrededor y usa el ultimate. */
 function demoThink(now) {
     const p = state.player
@@ -743,7 +766,33 @@ function demoThink(now) {
             setPlayerLevel(1, 'The demo starts over')
         }
     }
+    // la arena cambia sola cada DEMO.arenaMs, con la misma animación que en el juego
+    ai.arenaAt ??= now + DEMO.arenaMs
+    if (now >= ai.arenaAt) {
+        ai.arenaAt = now + DEMO.arenaMs
+        const next = DEMO.arenas[(DEMO.arenas.indexOf(state.mapId) + 1) % DEMO.arenas.length]
+        changeMap(next, now, [p, ...state.enemies])
+    }
     const alive = state.enemies.filter((d) => !d.dead)
+    // vigía: si en 1,5 s casi no se movió, cambia de muñeco; si sigue trabado, reaparece en otro lado
+    if (now >= ai.checkAt) {
+        const moved = Math.hypot(p.x - ai.checkX, p.y - ai.checkY)
+        if (ai.checkAt && moved < 0.02) {
+            ai.stalls++
+            ai.target = alive.filter((d) => d !== ai.target)[Math.floor(Math.random() * Math.max(1, alive.length - 1))] || null
+            ai.wander = -ai.wander
+            if (ai.stalls >= 3) {
+                Object.assign(p, Terrain.randomSpot(p.size))
+                p.shieldUntil = now + Combat.SHIELD_MS
+                ai.stalls = 0
+            }
+        } else {
+            ai.stalls = 0
+        }
+        ai.checkAt = now + 1500
+        ai.checkX = p.x
+        ai.checkY = p.y
+    }
     if (!ai.target || ai.target.dead) {
         ai.target = alive.reduce((best, d) => (!best || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? d : best), null)
         ai.wander = Math.random() < 0.5 ? 1 : -1 // sentido en el que da vueltas
@@ -751,12 +800,10 @@ function demoThink(now) {
     let vx = 0
     let vy = 0
     if (now < ai.stuckUntil) {
-        // se trabó contra algo que no se pisa: prueba de costado un ratito
-        ai.dodge ??= Math.random() * Math.PI * 2
+        // se trabó contra algo que no se pisa: prueba de costado un ratito (ver demoBlocked)
         vx = Math.cos(ai.dodge)
         vy = Math.sin(ai.dodge)
     } else if (ai.target) {
-        ai.dodge = null
         const dx = ai.target.x - p.x
         const dy = ai.target.y - p.y
         const dist = Math.hypot(dx, dy) || 1
@@ -794,6 +841,7 @@ function changeMap(mapId, now, champs) {
         c.y = spot.y
     }
     const { icon, label } = ARENAS[mapId]
+    if (state.demo) return showMapMessage(`${icon} ${label} arena`, 3000)
     if (mapId === 'NEUTRAL') return showMapMessage(`${icon} Neutral arena: no bonus for anyone.`, 4000)
     const mine = state.player?.element === mapId ? ' Your champion is boosted!' : ''
     showMapMessage(`${icon} ${label} arena! ${label} champions: +10% damage, faster ultimate.${mine}`, 4000)
@@ -889,7 +937,13 @@ function gameLoop(now) {
         p.vx = (dx / len) * SPEED
         p.vy = (dy / len) * SPEED
     }
-    if (!p.dead && !p.move(dt) && state.demo) state.demo.stuckUntil = now + 700
+    if (!p.dead) {
+        const x0 = p.x
+        const y0 = p.y
+        const free = p.move(dt)
+        // en la demo, si apenas avanzó (se está arrastrando contra un borde), cuenta como trabado
+        if (state.demo && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
+    }
 
     updateCombat(now, dt)
 
