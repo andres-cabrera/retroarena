@@ -538,7 +538,11 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /GESTURES = \['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]/, 'starts on the first interaction, also on touch screens');
   assert.match(audio, /ac\.state === 'running'\) \{\s*GESTURES\.forEach\(\(type\) => root\.removeEventListener/, 'keeps trying until the audio really runs');
   assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
-  assert.doesNotMatch(audio, /new Audio\(|\.mp3|\.ogg|\.wav/, 'no third-party audio files');
+  // la única pista de audio de terceros es el tema del menú, con licencia y créditos (ver README)
+  assert.match(audio, /const MENU_SONG = \{ src: '\.\/assets\/music\/demise\.mp3'/, 'menu song: Demise by PeriTune');
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')), ['demise.mp3'], 'only the licensed menu song');
+  assert.doesNotMatch(audio.replace("'./assets/music/demise.mp3'", ''), /\.mp3|\.ogg|\.wav/, 'no other audio files');
+  assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /Demise.*PeriTune/, 'the menu song is credited');
   assert.match(audio, /const BPM = 132/, 'a driving, epic tempo');
   assert.match(audio, /const PHRASES = \[/, 'a fixed melody of our own');
   assert.match(audio, /const MENU_TRACK = /, 'an original rock theme for the menu');

@@ -495,15 +495,65 @@
     // Secuenciador: arma las notas un poquito antes de que suenen (cada 100 ms, 0,4 s hacia adelante).
     // Arranca con el tema del menú; la partida pasa al del nivel ('level1') y, cuando llega el jefe, al del jefe.
     // music.intensity(k) (0 a 1) le dice al tema cuánto va de partida, para sumar capas.
+    // Tema del menú: "Demise" de PeriTune (archivo de audio con licencia libre para juegos no comerciales; ver README).
+    // Si el archivo no carga, suena el tema propio hecho con Web Audio (MENU_TRACK).
+    const MENU_SONG = { src: './assets/music/demise.mp3', vol: 0.5, fadeS: 1.2 }
+
     const music = (() => {
         let track = TRACKS.menu
         let step = 0
         let next = 0
         let timer = null
         const mood = { intensity: 0 }
+        let song = null // { el, gain, failed, pauseAt }
+        const onSong = () => track === TRACKS.menu && Boolean(song) && !song.failed
+
+        /** Prepara el archivo del menú (una sola vez) y lo conecta al audio general, así respeta el silencio. */
+        function songReady() {
+            if (song) return !song.failed
+            song = { failed: true }
+            if (!ac || !root.Audio || !ac.createMediaElementSource) return false
+            try {
+                const el = new root.Audio()
+                el.src = MENU_SONG.src
+                el.loop = true
+                el.preload = 'auto'
+                const gain = ac.createGain()
+                gain.gain.value = 0
+                ac.createMediaElementSource(el).connect(gain)
+                gain.connect(master)
+                song = { el, gain, failed: false, pauseAt: null }
+                el.addEventListener?.('error', () => { song.failed = true }) // sin archivo: vuelve el tema propio
+            } catch (e) { song = { failed: true } }
+            return !song.failed
+        }
+
+        /** Sube el tema del menú (fundido corto). */
+        function songIn() {
+            if (track !== TRACKS.menu || !songReady()) return
+            clearTimeout(song.pauseAt)
+            const t = ac.currentTime
+            song.gain.gain.cancelScheduledValues(t)
+            song.gain.gain.setTargetAtTime(MENU_SONG.vol, t, 0.2)
+            try { song.el.play()?.catch?.(() => {}) } catch (e) { /* nada */ }
+        }
+
+        /** Baja el tema del menú con un fundido y después lo pausa (fade: false lo corta enseguida, para el silencio). */
+        function songOut(fade = true) {
+            if (!song || song.failed) return
+            clearTimeout(song.pauseAt)
+            const t = ac.currentTime
+            song.gain.gain.cancelScheduledValues(t)
+            song.gain.gain.setTargetAtTime(0, t, fade ? MENU_SONG.fadeS / 3 : 0.02)
+            song.pauseAt = setTimeout(() => {
+                if (onSong() && timer) return
+                song.el.pause()
+                if (track !== TRACKS.menu) song.el.currentTime = 0
+            }, fade ? MENU_SONG.fadeS * 1000 + 200 : 80)
+        }
 
         function schedule() {
-            if (!ac) return
+            if (!ac || onSong()) return // con el archivo del menú sonando, el secuenciador espera
             if (next < ac.currentTime) next = ac.currentTime + 0.05
             const SIXTEENTH = 60 / track.bpm / 4
             while (next < ac.currentTime + 0.4) {
@@ -517,20 +567,25 @@
             start() {
                 if (!ac || timer) return
                 next = ac.currentTime + 0.1
+                songIn()
                 schedule()
                 timer = setInterval(schedule, 100)
             },
             stop() {
                 clearInterval(timer)
                 timer = null
+                songOut(false)
             },
             /** Cambia de tema ('menu', 'level1', 'boss' o 'epic'); el nuevo arranca desde el principio. */
             play(name) {
                 const want = TRACKS[name]
                 if (!want || want === track) return
+                const leaving = onSong()
                 track = want
                 step = 0
-                if (ac) next = Math.max(next, ac.currentTime + 0.05)
+                if (ac) next = Math.max(next, ac.currentTime + (leaving ? 0.6 : 0.05)) // se cruza con el fundido del menú
+                if (leaving) songOut()
+                else if (timer) songIn()
             },
             intensity(k) { mood.intensity = Math.max(0, Math.min(1, k || 0)) },
             get track() { return Object.keys(TRACKS).find((k) => TRACKS[k] === track) },
