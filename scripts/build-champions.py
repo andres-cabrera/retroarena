@@ -37,6 +37,7 @@ ANIMS = [
     ('hit', 'TakeDamage'),
     ('die', 'Die'),
     ('roll', 'Rolling'),  # rodada con Shift
+    ('melee', 'Melee2'),  # espadazo: tajo de espada de arriba abajo
 ]
 # En estas animaciones el personaje se corre dentro del cuadro; el juego ya lo mueve, así que cada cuadro
 # se centra en horizontal y se apoya en la misma línea que el primero (sin que se corte en los bordes)
