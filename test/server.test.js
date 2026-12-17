@@ -644,6 +644,14 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   assert.match(CLIENT, /function setupHowto\(\)/, 'Close, Esc or a tap outside close How to play');
 });
 
+test('the lightning dash is a visible trip, not a blink: the knight travels the path and hurts the rats as he passes', () => {
+  assert.match(CLIENT, /const DASH = \{ dist: 0\.26, travelMs: 280,/);
+  assert.match(CLIENT, /function dashSteer\(p, now\)/);
+  assert.match(CLIENT, /function dashStep\(p, now, x0, y0\)/);
+  assert.match(CLIENT, /dashSteer\(p, now\)[^]*const free = p\.move\(dt\)\s*dashStep\(p, now, x0, y0\)/, 'moves every frame and hits along the way');
+  assert.match(CLIENT, /function drawDashGhosts/, 'afterimages along the path');
+});
+
 test('two languages: Spanish by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.equal(I18N.lang, 'es', 'Spanish by default');

@@ -118,7 +118,8 @@ const GEAR_CHOICES = 3
 const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // Con el pantalón al máximo (Lv 5) la rodada pasa a ser un salto de rayo: el caballero se teletransporta hacia
 // donde mira, deja una estela eléctrica y lastima a todas las ratas que estaban en el camino.
-const DASH = { dist: 0.26, width: 0.045, power: 2.4, fxMs: 420, shieldMs: 260, demoEveryMs: 2600, demoClose: 4 }
+// salto de rayo: recorre dist en travelMs (se ve el viaje, no es instantáneo) y lastima a las ratas por las que pasa
+const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28, demoEveryMs: 2600, demoClose: 4 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -1104,34 +1105,89 @@ function lightningDash(p, angle, now) {
         x1 = nx
         y1 = ny
     }
+    const len = Math.hypot(x1 - x0, y1 - y0)
     const a = { x: x0 + p.size / 2, y: y0 + p.size / 2 }
-    const b = { x: x1 + p.size / 2, y: y1 + p.size / 2 }
-    const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1e-9
-    for (const e of [...state.enemies]) {
-        if (e.dead || !Combat.canBeHit(e, now)) continue
-        const c = centerOf(e)
-        const t = clamp(((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len2, 0, 1)
-        const d = Math.hypot(c.x - (a.x + (b.x - a.x) * t), c.y - (a.y + (b.y - a.y) * t))
-        if (d <= DASH.width + e.size * 0.4) powerHit(p, e, DASH.power, now)
-    }
-    p.x = x1
-    p.y = y1
+    // la estela crece detrás del caballero mientras viaja (ver dashStep) y se apaga cuando llega
+    const fx = { x0: a.x, y0: a.y, x1: a.x, y1: a.y, at: now, live: true, seed: Math.random() * 1000, ghosts: [] }
+    p.dash = { ux, uy, speed: len / (DASH.travelMs / 1000), until: now + DASH.travelMs, hit: new Set(), fx, ghostAt: 0 }
     p.face = angle
     p.shieldUntil = Math.max(p.shieldUntil || 0, now + DASH.shieldMs)
     state.dashes ??= []
-    state.dashes.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, at: now, seed: Math.random() * 1000 })
+    state.dashes.push(fx)
     state.shakeAt = now
     sound?.zap?.()
+}
+
+/** Mientras dura el salto de rayo: el caballero sale disparado en línea recta (no lo controlás). */
+function dashSteer(p, now) {
+    const d = p.dash
+    if (!d) return false
+    if (now >= d.until || p.dead) {
+        d.fx.live = false
+        d.fx.at = now // la estela empieza a apagarse al llegar
+        p.dash = null
+        return false
+    }
+    p.vx = d.ux * d.speed
+    p.vy = d.uy * d.speed
+    return true
+}
+
+/** Después de moverse en el salto: lastima a las ratas del tramo recorrido, alarga la estela y deja imágenes fantasma. */
+function dashStep(p, now, x0, y0) {
+    const d = p.dash
+    if (!d) return
+    const a = { x: x0 + p.size / 2, y: y0 + p.size / 2 }
+    const b = centerOf(p)
+    const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1e-9
+    for (const e of [...state.enemies]) {
+        if (e.dead || d.hit.has(e) || !Combat.canBeHit(e, now)) continue
+        const c = centerOf(e)
+        const t = clamp(((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len2, 0, 1)
+        const dist = Math.hypot(c.x - (a.x + (b.x - a.x) * t), c.y - (a.y + (b.y - a.y) * t))
+        if (dist <= DASH.width + e.size * 0.4) {
+            d.hit.add(e)
+            powerHit(p, e, DASH.power, now)
+        }
+    }
+    d.fx.x1 = b.x
+    d.fx.y1 = b.y
+    if (now >= d.ghostAt) {
+        d.ghostAt = now + DASH.ghostEveryMs
+        d.fx.ghosts.push({ x: b.x, y: b.y, at: now })
+    }
+}
+
+/** Imágenes fantasma del caballero a lo largo del salto: siluetas de luz azul que se apagan enseguida. */
+function drawDashGhosts(d, view) {
+    const { world, camX, camY, time } = view
+    const R = SIZE * world
+    for (const g of d.ghosts) {
+        const k = 1 - clamp((time - g.at) / 260, 0, 1)
+        if (k <= 0) continue
+        const x = g.x * world - camX
+        const y = g.y * world - camY
+        const glow = ctx.createRadialGradient(x, y - R * 0.2, 0, x, y - R * 0.2, R * 0.95)
+        glow.addColorStop?.(0, `rgba(230, 245, 255, ${0.55 * k})`)
+        glow.addColorStop?.(0.5, `rgba(110, 180, 255, ${0.35 * k})`)
+        glow.addColorStop?.(1, 'rgba(70, 130, 255, 0)')
+        ctx.fillStyle = glow
+        ctx.beginPath()
+        ctx.ellipse?.(x, y - R * 0.2, R * 0.5, R * 0.85, 0, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    d.ghosts = d.ghosts.filter((g) => time - g.at < 260)
 }
 
 /** Estela del salto de rayo: un rayo en zigzag entre el punto de salida y el de llegada, con destellos en las puntas. */
 function drawDashes(view) {
     if (!state.dashes?.length) return
     const { world, camX, camY, time } = view
-    state.dashes = state.dashes.filter((d) => time - d.at < DASH.fxMs)
+    state.dashes = state.dashes.filter((d) => d.live || time - d.at < DASH.fxMs)
     for (const d of state.dashes) {
-        const t = clamp((time - d.at) / DASH.fxMs, 0, 1)
+        const t = d.live ? 0 : clamp((time - d.at) / DASH.fxMs, 0, 1)
         const a = 1 - t
+        drawDashGhosts(d, view)
         const x0 = d.x0 * world - camX
         const y0 = d.y0 * world - camY
         const x1 = d.x1 * world - camX
@@ -1476,6 +1532,7 @@ const hexSpeed = (p, now) => (hexed(p, 'WATER', now) ? 0 : hexed(p, 'NATURE', no
 
 /** Efectos que se ven en el caballero (filtro CSS de su sprite) y en la pantalla. */
 function hexFilter(p, now) {
+    if (p.dash && now < p.dash.until) return 'brightness(1.8) saturate(0.4) drop-shadow(0 0 6px rgba(140, 200, 255, 0.95))' // electrizado en el salto
     if (hexed(p, 'WATER', now)) return 'sepia(1) hue-rotate(160deg) saturate(2.5) brightness(1.25)'
     if (hexed(p, 'FIRE', now)) return `sepia(1) hue-rotate(-20deg) saturate(${3 + Math.sin(now / 60)}) brightness(1.1)`
     if (hexed(p, 'LIGHTNING', now)) return Math.floor(now / 90) % 2 ? 'sepia(1) hue-rotate(10deg) saturate(4) brightness(1.4)' : ''
@@ -2285,6 +2342,7 @@ function wrapWorld() {
         const sx = nearCopy(d.x1, p.x, W) - d.x1
         const sy = nearCopy(d.y1, p.y, H) - d.y1
         d.x0 += sx; d.x1 += sx; d.y0 += sy; d.y1 += sy
+        for (const g of d.ghosts || []) { g.x += sx; g.y += sy }
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
@@ -2833,10 +2891,12 @@ function gameLoop(ts) {
             p.vy = Math.sin(p.rollAngle) * ROLL.speed
         }
     }
+    dashSteer(p, now) // salto de rayo en curso: manda él
     if (!p.dead) {
         const x0 = p.x
         const y0 = p.y
         const free = p.move(dt)
+        dashStep(p, now, x0, y0)
         // pasos: uno cada STEP_MS mientras camina (no rodando)
         const walking = (p.vx || p.vy) && Math.hypot(p.x - x0, p.y - y0) > 0 && now >= (p.rollUntil || 0)
         if (walking && now >= (p.stepAt || 0)) {
