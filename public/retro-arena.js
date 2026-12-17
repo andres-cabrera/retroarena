@@ -4379,6 +4379,68 @@ function setupHowto() {
     })
 }
 
+// ================= FPS =================
+// Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
+// "📈 Mostrar FPS" en Opciones (se recuerda entre visitas) o con ?fps=1 en la dirección. Cuenta los
+// cuadros que dibuja el navegador y cada medio segundo muestra los FPS y el cuadro más lento (ms):
+// verde desde 50, amarillo de 30 a 49, rojo debajo de 30. Apagado no corre nada.
+const FPS_KEY = 'retroarena.fps'
+const fpsMeter = (() => {
+    let on = false
+    let raf = null
+    let frames = 0
+    let since = 0
+    let prev = 0
+    let worst = 0
+    const meter = () => document.getElementById('fps-meter')
+    function tick(now) {
+        raf = requestAnimationFrame(tick)
+        if (prev) worst = Math.max(worst, now - prev)
+        prev = now
+        frames++
+        if (!since) since = now
+        const dt = now - since
+        if (dt < 500) return
+        const fps = Math.round((frames * 1000) / dt)
+        const el = meter()
+        if (el) {
+            el.textContent = `${fps} FPS · ${Math.round(worst)} ms`
+            el.classList.toggle('is-mid', fps >= 30 && fps < 50)
+            el.classList.toggle('is-low', fps < 30)
+        }
+        frames = 0
+        since = now
+        worst = 0
+    }
+    function set(value, save = true) {
+        on = Boolean(value)
+        if (save) {
+            try { localStorage.setItem(FPS_KEY, on ? 'on' : 'off') } catch (e) { /* sin localStorage */ }
+        }
+        document.querySelectorAll('[data-fps-toggle]').forEach((box) => (box.checked = on))
+        const el = meter()
+        if (el) {
+            el.hidden = !on
+            if (on) el.textContent = '… FPS'
+        }
+        cancelAnimationFrame(raf)
+        raf = null
+        frames = 0
+        since = 0
+        prev = 0
+        worst = 0
+        if (on) raf = requestAnimationFrame(tick)
+    }
+    function init() {
+        let saved = false
+        try { saved = localStorage.getItem(FPS_KEY) === 'on' } catch (e) { /* sin localStorage */ }
+        const fromUrl = new URLSearchParams(location.search).get('fps') === '1'
+        document.querySelectorAll('[data-fps-toggle]').forEach((box) => box.addEventListener('change', () => set(box.checked)))
+        set(saved || fromUrl, false)
+    }
+    return { init, set, get on() { return on } }
+})()
+
 function init() {
     setupHowto()
     setupSoundButton()
@@ -4406,6 +4468,7 @@ function init() {
     }
     dom.againButton?.addEventListener('click', () => startGame(state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
+    fpsMeter.init()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
         updateNgCard()

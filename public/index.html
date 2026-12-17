@@ -9,13 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797563100" />
-    <script src="./i18n.js?v=1797563100" defer></script>
-    <script src="./terrain.js?v=1797563100" defer></script>
-    <script src="./arena-art.js?v=1797563100" defer></script>
-    <script src="./audio.js?v=1797563100" defer></script>
-    <script src="./combat.js?v=1797563100" defer></script>
-    <script src="./retro-arena.js?v=1797563100" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797563700" />
+    <script src="./i18n.js?v=1797563700" defer></script>
+    <script src="./terrain.js?v=1797563700" defer></script>
+    <script src="./arena-art.js?v=1797563700" defer></script>
+    <script src="./audio.js?v=1797563700" defer></script>
+    <script src="./combat.js?v=1797563700" defer></script>
+    <script src="./retro-arena.js?v=1797563700" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -76,6 +76,7 @@
                     <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
                     <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
                 </div>
+                <label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label>
             </div>
             <!-- instrucciones: se abren en una ventana encima del menú (Cerrar, Esc o tocar afuera la cierran) -->
             <details class="howto">
@@ -178,6 +179,8 @@
             <div class="map-wrap">
                 <canvas id="map" aria-label="Mapa del juego" data-i18n-aria="map.canvas.aria"></canvas>
                 <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
+                <!-- cuadros por segundo (se prende en Opciones o con ?fps=1): abajo a la izquierda, lejos del reloj, el equipo, el minimapa y los controles -->
+                <div id="fps-meter" class="fps-meter" aria-hidden="true" hidden></div>
                 <!-- reloj de la partida y ratas eliminadas (Play): arriba al centro, siempre a la vista -->
                 <div id="match-hud" class="match-hud" hidden>
                     <span id="match-timer" class="match-timer" aria-label="Tiempo de partida" data-i18n-aria="hud.time.aria"></span>
@@ -206,6 +209,7 @@
                             <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
                             <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
                         </div>
+                        <label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label>
                         <div class="options-actions">
                             <button id="options-resume" class="btn" type="button" data-i18n="options.resume">Seguir</button>
                             <button id="options-leave" class="btn btn-ghost" type="button" data-i18n="menu.main">Menú principal</button>

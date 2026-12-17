@@ -68,6 +68,7 @@
         'volume.sfx.aria': { es: 'Volumen de los efectos', en: 'Sound effects volume' },
         'lang.aria': { es: 'Idioma', en: 'Language' },
         'lang.label': { es: '🌐 Idioma', en: '🌐 Language' },
+        'fps.label': { es: '📈 Mostrar FPS', en: '📈 Show FPS' },
         'howto.title': { es: '📜 Cómo jugar', en: '📜 How to play' },
         'howto.list': {
             es: [

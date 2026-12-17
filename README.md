@@ -87,6 +87,8 @@ Las alas son de diseño propio, en pixel art del mismo tamaño de píxel que el 
 
 **Sonidos:** el sonido de subir de nivel es "Level Up 08" de Universfield, bajado de [Pixabay](https://pixabay.com/) con la [licencia de contenido de Pixabay](https://pixabay.com/en/service/license/): se puede usar gratis, también en proyectos comerciales, y modificarlo; no pide crédito (igual se lo damos) y no deja venderlo ni distribuirlo suelto, sin trabajo creativo encima. Va en `public/assets/sfx/level-up.mp3`, recortado (sin el silencio del principio ni la cola), nivelado y pasado a 128 kbps, y suena por el bus de efectos, así que respeta su volumen. Si se suben varios niveles de golpe suena una sola vez.
 
+**FPS:** para medir si el juego anda fluido (por ejemplo en el celular), **📈 Mostrar FPS** en el menú principal o en **⚙️ Opciones** prende un contador chico abajo a la izquierda del mapa. Muestra los cuadros por segundo y el cuadro más lento del último medio segundo, en ms: verde desde 50 FPS, amarillo de 30 a 49 y rojo debajo de 30. Se recuerda entre visitas, y `?fps=1` en la dirección también lo prende. Apagado no corre nada.
+
 **Enemigos:** las ratas salen del pack ["Monsters Creatures Fantasy 2" de luizmelo](https://luizmelo.itch.io/), licencia CC0 1.0 (dominio público, uso comercial permitido, sin atribución obligatoria; igual le damos el crédito). `scripts/build-rats.py` arma la rata común (marrón) y una hoja por elemento con el pelaje, la franja del lomo y los ojos del color del elemento. En el repo solo van las hojas procesadas (`public/assets/foes/`). El Paladín Titán está dibujado en código.
 
 Las reglas de combate (vida, daño, niveles y elementos) siguen en `public/combat.js` para usarlas con los enemigos que vienen.

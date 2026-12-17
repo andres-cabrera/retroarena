@@ -919,3 +919,16 @@ test('subir de nivel suena con "Level Up 08" de Universfield, por el bus de efec
   assert.match(readme, /"Level Up 08" de Universfield.*Pixabay/, 'credited in the README with its license');
   assert.match(i18n, /Universfield \(Pixabay\)/, 'credited in the how-to');
 });
+
+test('FPS: un contador chico abajo a la izquierda, que se prende en Opciones o con ?fps=1', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /<div id="fps-meter" class="fps-meter" aria-hidden="true" hidden><\/div>/, 'the meter is on the map and hidden by default');
+  assert.equal((html.match(/data-fps-toggle/g) || []).length, 2, 'a Show FPS box in the menu and in the in-game options');
+  assert.match(css, /\.fps-meter \{[^}]*left: 8px;[^}]*bottom: 8px;[^}]*pointer-events: none;/, 'bottom left, away from the clock, gear, minimap and controls, and not tappable');
+  assert.match(CLIENT, /const FPS_KEY = 'retroarena\.fps'/, 'remembered between visits');
+  assert.match(CLIENT, /get\('fps'\) === '1'/, '?fps=1 turns it on');
+  assert.match(CLIENT, /if \(on\) raf = requestAnimationFrame\(tick\)/, 'nothing runs while it is off');
+  assert.match(CLIENT, /fpsMeter\.init\(\)/, 'set up on start');
+  assert.equal(I18n.t('fps.label'), '📈 Mostrar FPS');
+});
