@@ -3797,7 +3797,7 @@ function xmasDecor() {
     document.querySelectorAll('[data-xmas]').forEach((el) => { el.hidden = !on })
     const t = document.querySelector('[data-xmas-title]')
     const sub = document.querySelector('[data-xmas-sub]')
-    // Andres: el saludo grande arriba y, chico abajo, que es una prueba por las fiestas
+    // Andres: arriba, chico, que es una prueba por las fiestas; abajo el saludo grande (el orden lo pone el HTML)
     if (t) t.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
     if (sub) sub.textContent = L('Special holiday test', 'Prueba especial por fiestas')
 }
