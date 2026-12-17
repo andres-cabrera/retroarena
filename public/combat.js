@@ -277,6 +277,7 @@
         fire,
         ultimate,
         canUltimate,
+        canBeHit,
         cpuWantsUltimate,
         hits,
         step,
