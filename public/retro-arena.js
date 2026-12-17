@@ -3515,7 +3515,8 @@ const menuBackground = (() => {
 
 // ================= SELECTOR DE NIVELES =================
 // Después de Nueva partida. Por ahora solo se juega el nivel 1 (la pradera); los demás quedan bloqueados
-// como "Próximamente": el 2 y el 3 todavía sin mapa, y el final, la oscuridad. Cada tarjeta lleva una miniatura del centro de su mapa.
+// como "Próximamente", de verde a rojo: 2 Bosque, 3 Ruinas del desierto, 4 Volcán, y la oscuridad como nivel
+// final (donde juega la demo, con todo al máximo). Esos niveles todavía no tienen juego. Cada tarjeta lleva una miniatura del centro de su mapa.
 const levelSelect = (() => {
     let drawn = false
 

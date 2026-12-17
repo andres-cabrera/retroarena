@@ -1498,10 +1498,10 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .level-screen.is-active { justify-content: center; }
 .levels {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: clamp(8px, 1.6vw, 16px);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(6px, 1.2vw, 14px);
     width: 100%;
-    max-width: 900px;
+    max-width: 1080px;
 }
 .level-card {
     display: flex;
@@ -1545,12 +1545,18 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .level-name { font-size: 16px; color: var(--gold); }
 .level-desc { font-size: 12px; line-height: 1.35; opacity: 0.85; }
 .level-soon { font-size: 12px; color: #e8d9c0; }
-@media (max-width: 640px) {
-    .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+    .levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .level-desc { display: none; }
 }
 @media (max-height: 520px) {
     .level-desc { display: none; }
     .level-thumb { aspect-ratio: 265 / 120; }
 }
+/* los niveles que vienen, de verde a rojo: un adelanto de color (todavía sin mapa) */
+.level-thumb--tease { display: grid; place-items: center; font-size: clamp(18px, 3vw, 32px); letter-spacing: 0.1em; }
+.level-card--forest .level-thumb--tease { background: radial-gradient(circle at 50% 40%, #2f6b2a, #0f2a12 75%); }
+.level-card--ruins .level-thumb--tease { background: radial-gradient(circle at 50% 40%, #c9a45a, #5a3b1c 75%); }
+.level-card--volcano .level-thumb--tease { background: radial-gradient(circle at 50% 60%, #ff7a28, #4a0c06 75%); }
 .level-card--final { border-color: rgba(178, 107, 255, 0.45); }
+.level-card.is-locked .level-desc { opacity: 0.9; }

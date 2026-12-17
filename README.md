@@ -22,7 +22,7 @@ npm test         # tests
 
 **Pantalla de juego:** durante la partida la página no se mueve (sin scroll); arriba van el título, el estado y el botón para volver al menú, y los controles de dirección y el ⚡ van chiquitos sobre el mapa, abajo a la derecha.
 
-**Selector de niveles:** **Nueva partida** abre una pantalla para elegir el nivel (cabe en una pantalla, sin scroll, con ← Volver o Esc para regresar). Por ahora solo se juega el **Nivel 1: Pradera**; el 2 y el 3 aparecen bloqueados como 🔒 Próximamente, y el **Nivel final: Oscuridad** también, con la miniatura de su mapa. New Game+ y Demo arrancan directo.
+**Selector de niveles:** **Nueva partida** abre una pantalla para elegir el nivel (cabe en una pantalla, sin scroll, con ← Volver o Esc para regresar). Por ahora solo se juega el **Nivel 1: Pradera**. Los demás aparecen bloqueados como 🔒 Próximamente, de verde a rojo: **2 Bosque** (árboles que tapan la vista y arañas), **3 Ruinas del desierto** (escorpiones y trampas), **4 Volcán** (lava y enemigos de fuego) y el **Nivel final: Oscuridad**, donde juega la demo con todo al máximo. New Game+ y Demo arrancan directo.
 
 **Fondo del menú:** se turnan los dos mapas que se juegan, la pradera de New Game y la oscuridad de la demo, con el mismo círculo del cambio de mapa (con reducir movimiento, un fundido lento). Durante la partida, lo que asoma alrededor del mapa es el mismo mapa que se está jugando.
 
