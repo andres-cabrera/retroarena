@@ -1878,11 +1878,7 @@ function drawBlades(view) {
     const r = BLADES.radius(lv) * world
     const n = BLADES.count(lv)
     const base = (time / 1000) * BLADES.spin
-    ctx.strokeStyle = 'rgba(255, 228, 150, 0.14)'
-    ctx.lineWidth = u
-    ctx.beginPath()
-    ctx.arc(cx, cy, r, 0, Math.PI * 2)
-    ctx.stroke()
+    // sin aro: Andres pidió sacar el círculo amarillo que unía las espadas; solo quedan ellas
     for (let i = 0; i < n; i++) {
         const a = base + (i * Math.PI * 2) / n
         const x = cx + Math.cos(a) * r
