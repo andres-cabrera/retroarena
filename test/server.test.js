@@ -1093,7 +1093,7 @@ test('demo: invasión de titanes con aviso, solo en la Demo automática', () => 
   assert.match(CLIENT, /invasion: \{\s*firstMs: 45000,/, 'first invasion 45 s into the demo');
   assert.match(CLIENT, /state\.invasion = demo && mode !== 'demoplay' \?/, 'only in the auto demo');
   assert.match(CLIENT, /sound\?\.titan\?\.\('warning'\)/, 'the warning plays its own sound');
-  assert.match(CLIENT, /if \(victim\.boss\) \(victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader does not end the match');
+  assert.match(CLIENT, /if \(victim\.boss\) \(victim\.copy \? copyDefeated\(now\) : victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader or the dark copy does not end the match');
   assert.match(audio, /titanWarning: \{ src: \['titan-warning\.mp3'\]/);
 });
 
@@ -1124,4 +1124,13 @@ test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junt
   assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
   assert.match(audio, /gem\(n = 0\) \{/);
   assert.match(CLIENT, /`\$\{L\('Knight', 'Caballero'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
+});
+
+test('play: la copia oscura invade a mitad del mapa con aviso', () => {
+  assert.match(CLIENT, /atMs: MATCH\.bossAt \/ 2/, 'appears at half the map');
+  assert.match(CLIENT, /darkCopyRules\(now, elapsed\)/, 'the match clock runs it');
+  assert.match(CLIENT, /if \(!m \|\| m\.boss \|\| m\.darkAt\) return/, 'once per match, not after the boss');
+  assert.match(CLIENT, /sheet: sheetOf\(stageFor\(p\.level\)\)/, 'copies your armor and stage');
+  assert.match(CLIENT, /Te ha invadido una copia oscura/, 'Spanish warning');
+  assert.match(CLIENT, /const rk = b\.reachK \|\| 1/, 'knight-sized reach');
 });

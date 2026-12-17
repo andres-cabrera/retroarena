@@ -183,6 +183,18 @@ const BOSS = {
     dieMs: 1800, // tarda en caer
     killXp: 0,
 }
+// Copia oscura: a mitad de la partida (Play) te invade una copia de tu caballero, con tu armadura y tu etapa, en
+// versión enemiga: morado oscuro con ojos rojos. Pega como el Titán pero con el alcance de un caballero.
+const DARK = {
+    atMs: MATCH.bossAt / 2, // a mitad del mapa (7:30 de 15)
+    warnMs: 5000, // aviso antes de que aparezca
+    scale: 0.26, // respecto del Titán: un poco más grande que tu caballero
+    reachK: 0.45, // alcance de sus ataques respecto del Titán
+    speedK: 0.7, // respecto a tu velocidad (el Titán va a 0,42)
+    hpK: 0.45, // vida respecto del Titán
+    dmgK: 0.6, // daño de sus golpes respecto del Titán
+    xpK: 1.5, // deja la experiencia de un nivel y medio
+}
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
     const a = [...list]
@@ -1104,7 +1116,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
                 Combat.levelUp(killer, level)
             }
         }
-        if (victim.boss) (victim.invader ? invaderDefeated(now) : bossDefeated(now))
+        if (victim.boss) (victim.copy ? copyDefeated(now) : victim.invader ? invaderDefeated(now) : bossDefeated(now))
         if (victim === state.player) {
             showMapMessage(L(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`, `${killer ? killer.label : 'Alguien'} te venció 💀 Volvés en ${Combat.RESPAWN_MS / 1000} s…`))
         }
@@ -2428,6 +2440,42 @@ const titanSheet = (() => {
         return canvas
     }
 })()
+/** Tu hoja de sprites (armadura y etapa actuales) pasada a morado oscuro, para la copia oscura. Una vez por hoja. */
+const darkSheet = (() => {
+    const cache = new Map()
+    return (src) => {
+        let it = cache.get(src)
+        if (!it) {
+            it = { img: new Image(), canvas: null }
+            it.img.src = src
+            cache.set(src, it)
+        }
+        if (it.canvas) return it.canvas
+        const img = it.img
+        if (!img.complete || !img.naturalWidth || typeof document === 'undefined') return null
+        const c = document.createElement('canvas')
+        c.width = img.naturalWidth
+        c.height = img.naturalHeight
+        const g = c.getContext('2d')
+        g.drawImage(img, 0, 0)
+        try {
+            const data = g.getImageData(0, 0, c.width, c.height)
+            const d = data.data
+            for (let i = 0; i < d.length; i += 4) {
+                if (!d[i + 3]) continue
+                const k = ((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255) ** 1.2
+                d[i] = 22 + k * 120; d[i + 1] = 6 + k * 44; d[i + 2] = 34 + k * 150 // morado oscuro
+            }
+            g.putImageData(data, 0, 0)
+        } catch (e) {
+            g.globalCompositeOperation = 'source-atop'
+            g.fillStyle = 'rgba(40, 8, 60, 0.85)'
+            g.fillRect(0, 0, c.width, c.height)
+        }
+        it.canvas = c
+        return c
+    }
+})()
 // dónde queda la cabeza en cada dirección del cuadro (x, y en píxeles de la hoja), para los ojos rojos.
 // De espaldas (5, 6 y 7) no se le ven.
 const TITAN_HEAD = [[45, 24], [39, 26], [36, 24], [38, 22], [35, 20], null, null, null]
@@ -2441,16 +2489,19 @@ class Boss extends Foe {
         this.id = opt.id || 'boss'
         this.boss = true
         this.invader = Boolean(opt.invader)
-        this.label = this.invader ? L('an invading Titan', 'un titán invasor') : BOSS.name
+        this.copy = Boolean(opt.copy) // la copia oscura de tu caballero
+        this.sheetSrc = opt.sheet || null
+        this.reachK = opt.reachK || 1
+        this.label = this.copy ? L('your dark copy', 'tu copia oscura') : this.invader ? L('an invading Titan', 'un titán invasor') : BOSS.name
         this.icon = BOSS.icon
         this.size = SIZE * BOSS.sizeK * scale
         this.drawK = BOSS.drawK * scale
         this.maxHp = Math.round(BOSS.hp * (opt.hpK || 1) * ng.hp)
         this.hp = this.maxHp
         this.xp = BOSS.killXp
-        this.baseSpeed = SPEED * BOSS.speedK * ng.speed
+        this.baseSpeed = SPEED * (opt.speedK || BOSS.speedK) * ng.speed
         this.speed = this.baseSpeed
-        this.dmg = ng.dmg
+        this.dmg = ng.dmg * (opt.dmgK || 1)
         this.shieldUntil = now + Combat.SHIELD_MS
         this.chargeAt = null
         this.attack = null // ataque que está avisando: { kind, at, angle }
@@ -2506,7 +2557,7 @@ class Boss extends Foe {
         ctx.save()
         ctx.globalAlpha = fade
         // aura oscura detrás (roja cuando se enfurece) y humo que sube
-        const ac = rage ? '150, 20, 40' : '90, 40, 150'
+        const ac = rage ? '150, 20, 40' : this.copy ? '110, 30, 170' : '90, 40, 150'
         const glow = ctx.createRadialGradient(cx, feet - h * 0.35, 0, cx, feet - h * 0.35, h * 0.55)
         glow.addColorStop(0, `rgba(${ac}, ${0.45 + 0.2 * pulse})`)
         glow.addColorStop(1, `rgba(${ac}, 0)`)
@@ -2525,7 +2576,7 @@ class Boss extends Foe {
         ctx.beginPath()
         ctx.ellipse(cx, feet, w * 0.28, h * 0.06, 0, 0, Math.PI * 2)
         ctx.fill()
-        const sheet = titanSheet()
+        const sheet = this.sheetSrc ? darkSheet(this.sheetSrc) : titanSheet()
         const shake = now - this.hitAt < 140 ? (Math.floor(now / 40) % 2 ? u : -u) : 0
         if (sheet) {
             ctx.imageSmoothingEnabled = false
@@ -2565,7 +2616,7 @@ class Boss extends Foe {
         if (a) {
             const k = clamp(1 - (a.at - now) / a.windMs, 0, 1)
             if (a.kind === 'slash') {
-                const r = BOSS.slash.r * world
+                const r = BOSS.slash.r * (this.reachK || 1) * world
                 ctx.fillStyle = `rgba(230, 40, 40, ${0.12 + 0.25 * k})`
                 ctx.strokeStyle = `rgba(255, 80, 60, ${0.5 + 0.5 * k})`
                 ctx.lineWidth = Math.max(2, world * 0.003)
@@ -2605,9 +2656,9 @@ class Boss extends Foe {
         const wv = this.wave
         if (wv && now - wv.at < BOSS.wave.growMs) {
             const t = (now - wv.at) / BOSS.wave.growMs
-            const r = t * BOSS.wave.r * world
+            const r = t * BOSS.wave.r * (this.reachK || 1) * world
             ctx.strokeStyle = `rgba(150, 70, 255, ${0.85 * (1 - t * 0.6)})`
-            ctx.lineWidth = BOSS.wave.band * world
+            ctx.lineWidth = BOSS.wave.band * (this.reachK || 1) * world
             ctx.beginPath()
             ctx.arc(wv.x * world - view.camX, wv.y * world - view.camY, r, 0, Math.PI * 2)
             ctx.stroke()
@@ -2667,15 +2718,17 @@ function titanRules(b, now) {
     const to = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
     const dist = Math.hypot(to.x - from.x, to.y - from.y)
     const toward = Math.atan2(to.y - from.y, to.x - from.x)
+    const rk = b.reachK || 1 // la copia oscura pega con el alcance de un caballero, no de un titán
     if (!b.attack && !(now < (b.lungeUntil || 0))) b.face = toward
     // con la mitad de la vida se enfurece
     if (!b.enraged && b.hp <= b.maxHp * BOSS.rageAt) {
         b.enraged = true
         b.speed = b.baseSpeed * BOSS.rage.speed
-        state.quake = { at: now, ms: 900, px: b.invader ? 5 : 8 }
-        if (!b.invader) state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
+        state.quake = { at: now, ms: 900, px: b.invader || b.copy ? 5 : 8 }
+        if (!b.invader && !b.copy) state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
         sound?.titan?.('cry')
-        if (!b.invader) showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
+        if (b.copy) showMapMessage(L('🌑 Your dark copy is enraged!', '🌑 ¡Tu copia oscura se enfurece!'), 3000)
+        else if (!b.invader) showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
     }
     const pace = b.enraged ? BOSS.rage.pace : 1
     // la embestida pega una vez si te alcanza
@@ -2686,9 +2739,9 @@ function titanRules(b, now) {
     // la onda sigue creciendo: pega una vez cuando el aro te pasa por encima
     const wv = b.wave
     if (wv && !wv.hit && now - wv.at < BOSS.wave.growMs) {
-        const r = ((now - wv.at) / BOSS.wave.growMs) * BOSS.wave.r
+        const r = ((now - wv.at) / BOSS.wave.growMs) * BOSS.wave.r * rk
         const d = Math.hypot(to.x - wv.x, to.y - wv.y)
-        if (Math.abs(d - r) < BOSS.wave.band + p.size * 0.3 && titanHit(b, p, BOSS.wave.hit, now)) wv.hit = true
+        if (Math.abs(d - r) < BOSS.wave.band * rk + p.size * 0.3 && titanHit(b, p, BOSS.wave.hit, now)) wv.hit = true
     }
     const a = b.attack
     if (a) {
@@ -2698,7 +2751,7 @@ function titanRules(b, now) {
             b.swingAt = now
             sound?.titan?.('slash')
             const off = Math.abs(((toward - a.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
-            if (dist < BOSS.slash.r + p.size * 0.3 && off < BOSS.slash.arc / 2) titanHit(b, p, BOSS.slash.hit, now)
+            if (dist < BOSS.slash.r * rk + p.size * 0.3 && off < BOSS.slash.arc / 2) titanHit(b, p, BOSS.slash.hit, now)
         } else if (a.kind === 'charge') {
             b.lungeAngle = a.angle
             b.face = a.angle
@@ -2715,9 +2768,9 @@ function titanRules(b, now) {
     }
     if (now < b.nextAttackAt) return
     let kind = null
-    if (dist < BOSS.slash.reach) kind = 'slash'
-    if (now >= b.nextWaveAt && dist < BOSS.wave.reach && (kind === null || Math.random() < 0.35)) kind = 'wave'
-    if (!kind && dist < BOSS.charge.reach) kind = 'charge'
+    if (dist < BOSS.slash.reach * rk) kind = 'slash'
+    if (now >= b.nextWaveAt && dist < BOSS.wave.reach * rk && (kind === null || Math.random() < 0.35)) kind = 'wave'
+    if (!kind && dist < BOSS.charge.reach * rk) kind = 'charge'
     if (!kind) return
     const cfg = BOSS[kind]
     const windMs = cfg.windMs * (b.enraged ? 0.8 : 1)
@@ -2745,6 +2798,93 @@ function bossDefeated(now) {
     sound?.pickup()
     showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated! You earned your wings!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}! ¡Ganaste tus alas!`), 5000)
     for (const e of state.enemies) if (e.foe && !e.dead) { e.dead = true; e.diedAt = now } // la horda se deshace
+}
+
+/** A mitad de la partida: aviso (pantalla que late en morado y el cartel) y después llega la copia oscura. */
+function darkCopyRules(now, elapsed) {
+    const m = state.match
+    if (!m || m.boss || m.darkAt) return
+    if (!m.darkWarnAt && elapsed >= DARK.atMs - DARK.warnMs) {
+        m.darkWarnAt = now
+        sound?.titan?.('warning')
+        showMapMessage(L('🌑 Something dark is following you…', '🌑 Algo oscuro te sigue los pasos…'), DARK.warnMs)
+    }
+    if (!m.darkWarnAt) return
+    if (elapsed < DARK.atMs) {
+        const k = clamp((now - m.darkWarnAt) / DARK.warnMs, 0, 1)
+        if (!state.quake || now - state.quake.at > state.quake.ms) state.quake = { at: now, ms: 260, px: Math.round(1 + 4 * k) }
+        return
+    }
+    spawnDarkCopy(now)
+}
+
+/** Aparece la copia oscura cerca: tu armadura y tu etapa de ahora, en morado oscuro con ojos rojos. */
+function spawnDarkCopy(now) {
+    const m = state.match
+    const p = state.player
+    m.darkAt = now
+    if (!p) return
+    const size = SIZE * BOSS.sizeK * DARK.scale
+    let spot = null
+    for (let i = 0; i < 40 && !spot; i++) {
+        const s = spotNear([0.22, 0.32], state.enemies)
+        if (Terrain.canStand(s.x, s.y, size)) spot = s
+    }
+    const copy = new Boss(spot || Terrain.randomSpot(size), now, {
+        copy: true, id: 'dark-copy', scale: DARK.scale, hpK: DARK.hpK, reachK: DARK.reachK, speedK: DARK.speedK, dmgK: DARK.dmgK,
+        sheet: sheetOf(stageFor(p.level)),
+    })
+    copy.team = 'foes'
+    copy.level = p.level
+    copy.xp = Math.round(xpToNextNow(p.level) * DARK.xpK)
+    state.enemies.push(copy)
+    m.darkCopy = copy
+    sound?.music?.play?.('boss')
+    state.bossIntro = { name: L('Dark copy', 'Copia oscura'), title: L('You have been invaded by a dark copy', 'Te ha invadido una copia oscura') }
+    state.bossIntroAt = now
+    state.quake = { at: now, ms: 800, px: 6 }
+    state.flash = { at: now, ms: 650, rgb: '70, 10, 110' }
+    sound?.titan?.('cry')
+    showMapMessage(L('🌑 You have been invaded by a dark copy!', '🌑 ¡Te ha invadido una copia oscura!'), 4000)
+}
+
+/** Cayó la copia oscura: vuelve la música del mapa (si no llegó el jefe) y festejo. */
+function copyDefeated(now) {
+    const m = state.match
+    if (m) m.darkDoneAt = now
+    if (m && !m.boss) sound?.music?.play?.(themeOf(LEVEL_1.map) === 'SHADOW' ? 'dark' : 'level1')
+    sound?.fanfare?.()
+    showMapMessage(L('🌑 You defeated your dark copy!', '🌑 ¡Venciste a tu copia oscura!'), 4000)
+}
+
+/** Aviso de la copia oscura: la pantalla late en morado desde los bordes y el cartel titila arriba. */
+function drawDarkWarning(width, height, now) {
+    const m = state.match
+    if (!m || !m.darkWarnAt || m.darkAt) return
+    const k = clamp((now - m.darkWarnAt) / DARK.warnMs, 0, 1)
+    const beat = 0.5 + 0.5 * Math.sin((now - m.darkWarnAt) / (260 - 140 * k))
+    const a = (0.18 + 0.32 * k) * (0.45 + 0.55 * beat)
+    ctx.save()
+    const g = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.28, width / 2, height / 2, Math.hypot(width, height) * 0.6)
+    g.addColorStop(0, 'rgba(90, 10, 140, 0)')
+    g.addColorStop(1, `rgba(90, 10, 140, ${a})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, width, height)
+    const big = Math.round(Math.min(width * 0.055, height * 0.08))
+    const y = height * 0.26
+    ctx.globalAlpha = 0.55 + 0.45 * beat
+    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
+    ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
+    ctx.font = `bold ${big}px Oswald, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineWidth = Math.max(2, big * 0.08)
+    ctx.strokeStyle = '#1a0026'
+    ctx.fillStyle = '#c77dff'
+    const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
+    ctx.strokeText(text, width / 2, y)
+    ctx.fillText(text, width / 2, y)
+    ctx.restore()
 }
 
 /** Destello dorado al ganar las alas: un rayo de luz que sube y plumas que caen. */
@@ -2775,10 +2915,11 @@ function drawWingFx({ world, camX, camY, time }) {
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
 function drawBossBar() {
-    const b = state.enemies.find((e) => e.boss && !e.dead)
+    const b = state.enemies.find((e) => e.boss && !e.copy && !e.dead) || state.enemies.find((e) => e.boss && !e.dead)
     const { width, height } = dom.canvas
     const now = clock()
     drawInvasionWarning(width, height, now)
+    drawDarkWarning(width, height, now)
     // destello de pantalla (entrada del jefe, se enfurece)
     const f = state.flash
     if (f && now - f.at < f.ms) {
@@ -2799,7 +2940,7 @@ function drawBossBar() {
     ctx.save()
     ctx.fillStyle = 'rgba(0,0,0,.75)'
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6)
-    ctx.strokeStyle = b.enraged ? '#e0473a' : '#8a5cd6'
+    ctx.strokeStyle = b.enraged ? '#e0473a' : b.copy ? '#b06cff' : '#8a5cd6'
     ctx.lineWidth = 2
     ctx.strokeRect(x - 3, y - 3, w + 6, h + 6)
     const g = ctx.createLinearGradient(x, 0, x + w, 0)
@@ -2819,6 +2960,9 @@ function drawBossBar() {
     if (inv) {
         const left = DEMO.invasion.count - inv.titans.filter((t) => t.dead).length
         ctx.fillText(`${BOSS.icon} ${L('TITAN INVASION', 'INVASIÓN DE TITANES')} · ${left}/${DEMO.invasion.count}`, width / 2, y - 5)
+    } else if (b.copy) {
+        const who = NICK ? L(`DARK COPY OF ${NICK.toUpperCase()}`, `COPIA OSCURA DE ${NICK.toUpperCase()}`) : L('YOUR DARK COPY', 'TU COPIA OSCURA')
+        ctx.fillText(`🌑 ${who} · ${L('Lv.', 'Lv.')} ${b.level}${rage}`, width / 2, y - 5)
     } else {
         ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
     }
@@ -2862,6 +3006,7 @@ function matchRules(now) {
         showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is coming…`, `${BOSS.icon} Se acerca el ${BOSS.name}…`), MATCH.warnMs)
     }
     if (!m.boss && elapsed >= MATCH.bossAt) spawnBoss(now)
+    darkCopyRules(now, elapsed)
     if (!m.lateSaid && elapsed >= LATE.fromMs + LATE.sayMs) {
         m.lateSaid = true
         showMapMessage(L("🌩️ New powers unlocked: Heaven's Lightning and Radiant Blades. Look for them when you level up!", '🌩️ Nuevos poderes: Rayo celestial y Espadas radiantes. ¡Buscalos al subir de nivel!'), 4000)
