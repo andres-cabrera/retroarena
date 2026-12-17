@@ -748,6 +748,7 @@
         hurt: { src: ['harsh-thud.mp3'], vol: 0.5 },
         ultimate: { src: ['ultimate.mp3'], vol: 0.6 },
         ultSpin: { src: ['ult-spin.mp3'], vol: 0.45 }, // ultimate al máximo: las bolas empiezan a girar (400 Sounds Pack)
+        curse: { src: ['curse.mp3'], vol: 0.5 }, // maldición de la ultimate al máximo: coro épico propio (scripts/build-sfx.py)
         roll: { src: ['roll.mp3'], vol: 0.42 },
         dash: { src: ['dash.mp3'], vol: 0.5 },
         bite: { src: ['bite.mp3'], vol: 0.38 },
@@ -933,6 +934,13 @@
             return play('ultSpin', 900, (t) => sample('ultSpin', t, (t) => {
                 for (let i = 0; i < 4; i++) hiss(sfxBus, { at: t + i * 0.1, dur: 0.14, vol: 0.18 + 0.04 * i, freq: 900 + 400 * i, freqTo: 3000 + 600 * i, q: 1.2 })
                 ring(t + 0.06, [1568, 2349], 0.8, 0.05)
+            }))
+        },
+        /** Maldición (ultimate al máximo): coro épico propio; si el archivo no cargó, un zumbido grave que sube. */
+        curse() {
+            return play('curse', 1500, (t) => sample('curse', t, (t) => {
+                tone(sfxBus, { type: 'sawtooth', freq: 73, slideTo: 78, at: t, dur: 1.6, vol: 0.12, attack: 0.3, filter: 900 })
+                hiss(sfxBus, { at: t + 0.05, dur: 1.0, vol: 0.16, freq: 250, freqTo: 3200, q: 1.6 })
             }))
         },
         /** Rayo del cielo: dos chasquidos secos (la descarga), un golpe grave y un trueno que retumba y se apaga. */

@@ -608,7 +608,7 @@ const ringStill = (() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     return () => Boolean(mq && mq.matches)
 })()
-function drawHeroRing(cx, feet, s, time, t = 1) {
+function drawHeroRing(cx, feet, s, time, t = 1, boost = 0) {
     const rgb = AURA_COLORS.HOLY
     const still = ringStill()
     const sec = still ? 0 : time / 1000
@@ -626,6 +626,7 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
         ctx.restore()
         s *= 1 + 0.5 * (1 - t)
     }
+    s *= 1 + (CURSE.grow - 1) * boost // maldición de la ultimate al máximo: el anillo se agranda y brilla más
     const spin = (sec / RING.turnS) * Math.PI * 2 // giro lento de las puntas (el aro de trazos va al revés)
     const R = s * 0.58 // radio del aro principal (en el piso se ve como un óvalo)
     const lw = Math.max(1.5, s * 0.035)
@@ -636,8 +637,8 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
     ctx.globalCompositeOperation = 'lighter'
     // brillo de fondo que late
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.45)
-    glow.addColorStop(0, `rgba(${rgb}, ${0.2 + 0.08 * pulse})`)
-    glow.addColorStop(0.7, `rgba(${rgb}, ${0.08 + 0.04 * pulse})`)
+    glow.addColorStop(0, `rgba(${rgb}, ${(0.2 + 0.08 * pulse) * (1 + 1.6 * boost)})`)
+    glow.addColorStop(0.7, `rgba(${rgb}, ${(0.08 + 0.04 * pulse) * (1 + 1.6 * boost)})`)
     glow.addColorStop(1, `rgba(${rgb}, 0)`)
     ctx.fillStyle = glow
     ctx.beginPath()
@@ -668,10 +669,10 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
     // aro principal (sin aplastar el trazo, así el grosor queda parejo), con brillo
     ctx.save()
     ctx.globalAlpha = t
-    ctx.strokeStyle = `rgba(${rgb}, ${0.5 + 0.3 * pulse})`
-    ctx.lineWidth = lw * 0.8
+    ctx.strokeStyle = `rgba(${rgb}, ${Math.min(1, 0.5 + 0.3 * pulse + 0.4 * boost)})`
+    ctx.lineWidth = lw * 0.8 * (1 + 0.6 * boost)
     ctx.shadowColor = `rgba(${rgb}, 0.9)`
-    ctx.shadowBlur = s * (0.12 + 0.08 * pulse)
+    ctx.shadowBlur = s * (0.12 + 0.08 * pulse) * (1 + boost)
     ctx.beginPath()
     ctx.ellipse(cx, feet, R * (1 + 0.04 * pulse), R * RING.flat * (1 + 0.04 * pulse), 0, 0, Math.PI * 2)
     ctx.stroke()
@@ -1080,7 +1081,8 @@ class Champion {
             if (this.level < from) this.ringAt = null
             else if (this.ringAt == null) this.ringAt = this.ringSeenLow ? view.time : -Infinity
             if (this.level < from) this.ringSeenLow = true
-            if (!this.dead && this.ringAt != null) drawHeroRing(cx, feet - lift, s, view.time, clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1))
+            const boost = curseGlow(this, view.time) // con la maldición activa el anillo está aunque todavía no sea nivel 20
+            if (!this.dead && (this.ringAt != null || boost > 0)) drawHeroRing(cx, feet - lift, s, view.time, this.ringAt != null ? clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1) : 1, boost)
         }
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
@@ -1514,7 +1516,7 @@ const centerOf = (c) => ({ x: c.x + c.size / 2, y: c.y + c.size / 2 })
 /** Un golpe de un poder (rayo del cielo o espada de luz): puede ser excelente, como la espada. */
 function powerHit(p, e, power, now) {
     const excellent = Math.random() < excChance(p)
-    const dmg = Combat.damage(p.element, e.element, p.level, power * powerScale(p.level) * invDmgK(p) * (excellent ? EXC.power : 1))
+    const dmg = Combat.damage(p.element, e.element, p.level, power * powerScale(p.level) * invDmgK(p) * curseK(p) * (excellent ? EXC.power : 1))
     e.hp = Math.max(0, e.hp - dmg)
     e.lastHitAt = now
     const killed = e.hp === 0
@@ -4272,7 +4274,7 @@ function eatFood(now) {
 const shotElementOf = (c) => c.element
 const armed = (c) => c
 /** Multiplicador de daño del caballero: para la espada, la pieza Espada. */
-const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1) * invDmgK(c) // × el bono del Inventario
+const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1) * invDmgK(c) * curseK(c) // × el bono del Inventario y la maldición
 /** Rayo de luz que atraviesa (Andres): cada enemigo a su paso recibe power del golpe de antes, una vez por bola. */
 const BOLT_PIERCE = { power: 0.5 }
 /** Las bolas del rayo de luz pegan lo que sume su pieza. */
@@ -4552,6 +4554,20 @@ const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
  */
 const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
 const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
+// Maldición (Andres): la ultimate al máximo suena con un coro épico propio (curse.mp3), el anillo del piso se agranda
+// (x1,6, crece y vuelve suave) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
+// la ultimate se recarga en 7,5 s, así que la maldición dura 4 s: activa algo más de la mitad del tiempo.
+const CURSE = { dmg: 0.3, ms: 4000, grow: 1.6, inMs: 350, outMs: 700 }
+const cursed = (c, now = clock()) => c === state.player && now < (c?.curseUntil || 0)
+const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg : 1)
+/** Cuánto se nota la maldición en el anillo: sube en inMs, se queda y baja en los últimos outMs (0 a 1). */
+function curseGlow(c, now) {
+    if (!cursed(c, now)) return 0
+    const since = now - (c.curseUntil - CURSE.ms)
+    const left = c.curseUntil - now
+    const k = Math.min(1, since / CURSE.inMs, left / CURSE.outMs)
+    return 1 - (1 - k) ** 2
+}
 
 /** Lanza la ráfaga del ultimate si está cargado. */
 function castUltimate(c, now) {
@@ -4571,6 +4587,8 @@ function castUltimate(c, now) {
         }
         state.bursts.push({ id: c.id, element: c.element, at: now, spiral: true })
         sound?.ultSpin() // el giro: un sonido propio armado con el 400 Sounds Pack (CC0)
+        c.curseUntil = now + CURSE.ms // maldición: +30% de daño y el anillo grande (las bolas de esta ultimate ya la llevan)
+        sound?.curse()
     }
     state.projectiles.push(...boosted(c, now, balls, 'ult'))
     state.bursts.push({ id: c.id, element: c.element, at: now })

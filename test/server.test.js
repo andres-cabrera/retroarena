@@ -795,7 +795,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
 
 test('your knight has a golden ring on the ground, in Play and in the demo', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
-  assert.match(js, /function drawHeroRing\(cx, feet, s, time, t = 1\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
+  assert.match(js, /function drawHeroRing\(cx, feet, s, time, t = 1, boost = 0\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
   assert.match(js, /const HERO_RING = \{ fromLevel: 20, appearMs: 900 \}/);
   assert.match(js, /const RING = \{ spikes: 14, turnS: 14, rippleS: 1\.8, flat: 0\.3, tilt: 0\.6 \}/, 'floor ring: spikes, slow spin and ripples (Andres)');
   assert.match(js, /const ringStill = /, 'floor ring stays still with reduced motion');
@@ -803,7 +803,7 @@ test('your knight has a golden ring on the ground, in Play and in the demo', () 
   assert.match(js, /drawEnergyAura\(cx, feet - lift, s \* vs, aura/, 'aura rises with the flying knight (Andres)');
   assert.match(js, /if \(this\.level < from\) this\.ringAt = null/);
   assert.match(js, /this\.ringAt = this\.ringSeenLow \? view\.time : -Infinity/);
-  assert.match(js, /drawHeroRing\(cx, feet - lift, s, view\.time, clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\)\)/);
+  assert.match(js, /drawHeroRing\(cx, feet - lift, s, view\.time, this\.ringAt != null \? clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\) : 1, boost\)/);
 });
 
 test('three rat tiers in every map: normal, big (x2) and elite with the red ring (x3)', () => {
@@ -1429,12 +1429,18 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   assert.equal(sb.I18n.lang, 'es', 'the saved language comes along');
 });
 
-test('sonido de maldición propio (coro épico), todavía sin usar en el juego', () => {
+test('maldición propia (coro épico) al tirar la ultimate al máximo: anillo grande y +30% de daño', () => {
   // Andres: el clima de unas voces épicas, hecho de cero; no copia ni usa audio de otro juego
   const py = fs.readFileSync(path.join(__dirname, '../scripts/build-sfx.py'), 'utf8');
   assert.match(py, /def curse\(\):/);
   assert.match(py, /'curse': curse,/);
   assert.ok(fs.statSync(path.join(__dirname, '../public/assets/sfx/curse.mp3')).size > 5000);
-  assert.doesNotMatch(CLIENT, /sfx\/curse/, 'not wired into gameplay yet');
+  // Andres: suena al tirar la ultimate al máximo (siempre en la demo), agranda el anillo del piso y sube el daño
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /curse: \{ src: \['curse\.mp3'\]/);
+  assert.match(CLIENT, /const CURSE = \{ dmg: 0\.3, ms: 4000, grow: 1\.6,/);
+  assert.match(CLIENT, /c\.curseUntil = now \+ CURSE\.ms[^\n]*\n\s*sound\?\.curse\(\)/, 'only in the ultMaxed branch of castUltimate');
+  assert.match(CLIENT, /invDmgK\(c\) \* curseK\(c\)/, 'sword, stab and balls');
+  assert.match(CLIENT, /invDmgK\(p\) \* curseK\(p\)/, 'powers');
+  assert.match(CLIENT, /s \*= 1 \+ \(CURSE\.grow - 1\) \* boost/, 'the floor ring grows');
   assert.doesNotMatch(py, /Diablo|Blizzard/i);
 });
