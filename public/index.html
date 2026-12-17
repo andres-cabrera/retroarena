@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Retro Arena: juego de combate en tiempo real contra la horda" data-i18n-content="meta.description" />
+    <meta name="description" content="Titan Horde: juego de combate en tiempo real contra la horda" data-i18n-content="meta.description" />
     <meta name="theme-color" content="#14060a" />
     <!-- instalable como app (Agregar a pantalla principal): abre en pantalla completa, sin la barra del navegador -->
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -12,18 +12,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Retro Arena" />
-    <title>RETRO ARENA</title>
+    <meta name="apple-mobile-web-app-title" content="Titan Horde" />
+    <title>TITAN HORDE</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1799000800" />
-    <script src="./i18n.js?v=1799000800" defer></script>
-    <script src="./terrain.js?v=1799000800" defer></script>
-    <script src="./arena-art.js?v=1799000800" defer></script>
-    <script src="./audio.js?v=1799000800" defer></script>
-    <script src="./combat.js?v=1799000800" defer></script>
-    <script src="./retro-arena.js?v=1799000800" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1799400900" />
+    <script src="./i18n.js?v=1799400900" defer></script>
+    <script src="./terrain.js?v=1799400900" defer></script>
+    <script src="./arena-art.js?v=1799400900" defer></script>
+    <script src="./audio.js?v=1799400900" defer></script>
+    <script src="./combat.js?v=1799400900" defer></script>
+    <script src="./retro-arena.js?v=1799400900" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -79,11 +79,13 @@
         <section id="select-mode" class="screen is-active menu-screen" aria-labelledby="title-mode">
             <!-- versión del juego, chiquita y tenue abajo a la derecha (ver GAME_VERSION) -->
             <span class="game-version game-version--menu" data-version>v0.17 alpha</span>
-            <h1 id="title-mode" class="game-title">RETRO<span>ARENA</span></h1>
+            <!-- logo dibujado en pixel art propio (Andres: las dos palabras centradas, las T con las puntas más largas y
+                 alas a los costados como las del paladín pero estiradas hacia afuera, la izquierda dorada como TITAN y la derecha roja como HORDE; aletean como las del paladín; scripts/build-logo-wing.py) -->
+            <h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"></span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8" width="48" height="8" aria-hidden="true" focusable="false"><path d="M0 0h10v1h-10zM0 1h10v1h-10zM4 2h2v1h-2zM4 3h2v1h-2zM4 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 7h2v1h-2zM12 0h6v1h-6zM12 1h6v1h-6zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2zM12 6h6v1h-6zM12 7h6v1h-6zM20 0h10v1h-10zM20 1h10v1h-10zM24 2h2v1h-2zM24 3h2v1h-2zM24 4h2v1h-2zM24 5h2v1h-2zM24 6h2v1h-2zM24 7h2v1h-2zM34 0h3v1h-3zM33 1h5v1h-5zM32 2h2v1h-2zM37 2h2v1h-2zM32 3h2v1h-2zM37 3h2v1h-2zM32 4h7v1h-7zM32 5h7v1h-7zM32 6h2v1h-2zM37 6h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM41 0h2v1h-2zM46 0h2v1h-2zM41 1h3v1h-3zM46 1h2v1h-2zM41 2h4v1h-4zM46 2h2v1h-2zM41 3h7v1h-7zM41 4h2v1h-2zM44 4h4v1h-4zM41 5h2v1h-2zM45 5h3v1h-3zM41 6h2v1h-2zM46 6h2v1h-2zM41 7h2v1h-2zM46 7h2v1h-2z"/></svg><svg class="logo-word logo-horde" viewBox="0 0 43 8" width="43" height="8" aria-hidden="true" focusable="false"><path d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM10 0h5v1h-5zM9 1h7v1h-7zM9 2h2v1h-2zM14 2h2v1h-2zM9 3h2v1h-2zM14 3h2v1h-2zM9 4h2v1h-2zM14 4h2v1h-2zM9 5h2v1h-2zM14 5h2v1h-2zM9 6h7v1h-7zM10 7h5v1h-5zM18 0h6v1h-6zM18 1h7v1h-7zM18 2h2v1h-2zM23 2h2v1h-2zM18 3h7v1h-7zM18 4h6v1h-6zM18 5h2v1h-2zM21 5h3v1h-3zM18 6h2v1h-2zM22 6h3v1h-3zM18 7h2v1h-2zM23 7h2v1h-2zM27 0h6v1h-6zM27 1h7v1h-7zM27 2h2v1h-2zM32 2h2v1h-2zM27 3h2v1h-2zM32 3h2v1h-2zM27 4h2v1h-2zM32 4h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM27 6h7v1h-7zM27 7h6v1h-6zM36 0h7v1h-7zM36 1h7v1h-7zM36 2h2v1h-2zM36 3h6v1h-6zM36 4h6v1h-6zM36 5h2v1h-2zM36 6h7v1h-7zM36 7h7v1h-7z"/></svg></span><span class="logo-wing logo-wing--right" aria-hidden="true"></span></h1>
             <!-- Navidad: cartel chico bajo el título y nieve suave en el menú; se ve solo en fecha (ver XMAS) -->
-            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799000800"><span><strong data-xmas-title>¡Feliz Navidad!</strong><small data-xmas-sub>Evento de Navidad en RetroArena</small></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799000800"></p>
+            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799400900"><span><small data-xmas-sub>Prueba especial por fiestas</small><strong data-xmas-title>¡Feliz Navidad!</strong></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799400900"></p>
             <!-- el caballero en su evolución completa: armadura dorada y alas -->
-            <canvas id="hero-knight" class="hero-knight" aria-label="El caballero en su evolución completa" data-i18n-aria="hero.aria"></canvas>
+            <canvas id="hero-knight" class="hero-knight" aria-label="El paladín en su evolución completa" data-i18n-aria="hero.aria"></canvas>
             <div class="modes">
                 <button class="mode-card" data-mode="single" type="button">
                     <span class="mode-icon" aria-hidden="true">⚔️</span>
@@ -97,15 +99,15 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799000800"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799400900"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
-                    <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al caballero jugar solo con sus stats al máximo</span>
+                    <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al paladín jugar solo con su build máxima</span>
                 </button>
                 <!-- modo AFK: tu caballero juega solo una partida normal, torpe, misma XP de partida y master level al 33% (ver AFK) -->
                 <button class="mode-card" data-mode="afk" type="button">
                     <span class="mode-icon" aria-hidden="true">💤</span>
                     <span class="mode-name" data-i18n="mode.afk.name">Modo AFK</span>
-                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu caballero juega solo, torpe · master level al 33%</span>
+                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu personaje juega por vos · gana el 33% de la XP de master</span>
                 </button>
                 <!-- la misma demo, pero el caballero lo manejás vos (apagada por ahora: ENABLE_DEMO_PLAY) -->
                 <button class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true" hidden>
@@ -120,32 +122,56 @@
                     <span class="mode-desc" data-i18n="mode.buy.desc">El juego completo</span>
                 </button>
             </div>
-            <!-- ajustes del menú, todos a la vista (sin scroll): volumen e idioma a la izquierda; armadura y cómo jugar a la derecha -->
+            <!-- ajustes del menú (sin scroll): botones en dos filas con el idioma; volumen, pantalla completa y FPS adentro de ⚙️ Opciones -->
             <div class="menu-settings">
             <!-- tu nickname: tocalo para cambiarlo -->
             <button class="btn btn-ghost btn-sm nick-switch" type="button" data-nick-edit>👤 —</button>
             <!-- inventario: armaduras y alas que se desbloquean con el master level (espadas y escudos apagados: INV_GEAR) -->
             <button id="inv-button" class="btn btn-ghost btn-sm knight-switch" type="button" data-i18n="inv.button">🎒 Inventario</button>
-            <!-- volumen de la música y de los efectos, por separado (se recuerdan entre visitas) -->
-            <div class="menu-volume">
+            <!-- idioma: lo único de los ajustes que queda a la vista en el menú (Andres) -->
+            <div class="lang-switch menu-lang" role="group" aria-label="Idioma" data-i18n-aria="lang.aria">
+                <span data-i18n="lang.label">🌐 Idioma</span>
+                <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
+            </div>
+            <!-- música, efectos, pantalla completa y FPS: en una ventana encima del menú, como Cómo jugar (Andres: así no ocupan lugar) -->
+            <details class="howto options-howto">
+                <summary data-i18n="options.button">⚙️ Opciones</summary>
+                <div class="howto-panel" role="dialog" aria-modal="true" aria-labelledby="menu-options-heading">
+                <div class="howto-box options-box">
+                <p id="menu-options-heading" class="howto-heading" data-i18n="options.button">⚙️ Opciones</p>
                 <div class="volume-sliders" data-volumes>
                 <label class="volume-row"><span data-i18n="volume.music">🎵 Música</span><input type="range" min="0" max="100" step="5" data-level="music" aria-label="Volumen de la música" data-i18n-aria="volume.music.aria" /><output data-level-out="music">100%</output></label>
                 <label class="volume-row"><span data-i18n="volume.sfx">💥 Efectos</span><input type="range" min="0" max="100" step="5" data-level="sfx" aria-label="Volumen de los efectos" data-i18n-aria="volume.sfx.aria" /><output data-level-out="sfx">100%</output></label>
-            </div>
-                <div class="lang-switch" role="group" aria-label="Idioma" data-i18n-aria="lang.aria">
-                    <span data-i18n="lang.label">🌐 Idioma</span>
-                    <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
-                    <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
                 </div>
                 <div class="screen-extras"><button class="btn btn-ghost btn-sm" type="button" data-fullscreen hidden data-i18n="fullscreen.enter">⛶ Pantalla completa</button><label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label></div>
-            </div>
+                <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
+                </div>
+                </div>
+            </details>
             <!-- instrucciones: se abren en una ventana encima del menú (Cerrar, Esc o tocar afuera la cierran) -->
             <details class="howto">
                 <summary data-i18n="howto.title">📜 Cómo jugar</summary>
                 <div class="howto-panel" role="dialog" aria-modal="true" aria-labelledby="howto-heading">
                 <div class="howto-box">
                 <p id="howto-heading" class="howto-heading" data-i18n="howto.title">📜 Cómo jugar</p>
-                <ul data-i18n-html="howto.list"><li><b>Moverte:</b> flechas o WASD. En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá.</li><li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li><li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li><li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li><li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li><li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li><li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li><li><b>Mapa:</b> Praderas, un campo grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li><li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🟢 el veneno te saca vida un rato, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li><li><b>Ratas grandes y élite:</b> las grandes tienen el doble de vida y de daño. Las élite, con un aro rojo debajo, el triple.</li><li><b>Otros bichos:</b> 🦇 desde el minuto 1, murciélagos rápidos y frágiles que vuelan por encima de árboles y rocas; desde el 2, slimes que avanzan a saltos y aguantan más; desde el 3, mímicos: cofres con dientes, lentos, muy duros y que muerden fuerte.</li><li><b>Objetivo:</b> sobreviví 15 minutos. Después llega el Paladín Titán ⚔️: vencelo para ganar. Si morís, la partida termina.</li><li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li><li><b>Nueva partida+:</b> se desbloquea cuando ganás. Hordas más duras.</li><li><b>Inventario 🎒:</b> con el master level (sube con la XP de cada partida, hasta el 1000) desbloqueás armaduras y las Wings of Paladin (master level 400, para volar). Dan un bono chico: lo que más pesa es lo que mejorás en el mapa.</li><li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón del Inventario.</li><li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay). Voz del Titán: Andrés Cabrera.</li></ul>
+                <ul data-i18n-html="howto.list"><li><b>Moverte:</b> flechas o WASD. En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá.</li><li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li><li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li><li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li><li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li><li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li><li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li><li><b>Mapa:</b> Praderas, un campo grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li><li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🟢 el veneno te saca vida un rato, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li><li><b>Ratas grandes y élite:</b> las grandes tienen el doble de vida y de daño. Las élite, con un aro rojo debajo, el triple.</li><li><b>Otros bichos:</b> 🦇 desde el minuto 1, murciélagos rápidos y frágiles que vuelan por encima de árboles y rocas; desde el 2, slimes que avanzan a saltos y aguantan más; desde el 3, mímicos: cofres con dientes, lentos, muy duros y que muerden fuerte.</li><li><b>Objetivo:</b> sobreviví 15 minutos. Después llega el Paladín Titán ⚔️: vencelo para ganar. Si morís, la partida termina.</li><li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li><li><b>Nueva partida+:</b> se desbloquea cuando ganás. Hordas más duras.</li><li><b>Inventario 🎒:</b> con el master level (sube con la XP de cada partida, hasta el 1000) desbloqueás armaduras y las Wings of Paladin (master level 400, para volar). Dan un bono chico: lo que más pesa es lo que mejorás en el mapa.</li><li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. En el menú, ⚙️ Opciones tiene el volumen, la pantalla completa y los FPS, y el idioma está a la vista.</li><li><b>Créditos:</b> los autores de la música, los sonidos y los dibujos están en 🎖️ Créditos, en el menú.</li></ul>
+                <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
+                </div>
+                </div>
+            </details>
+            <!-- créditos: los autores del contenido de terceros (Andres); misma ventana que Cómo jugar -->
+            <details class="howto credits">
+                <summary data-i18n="credits.title">🎖️ Créditos</summary>
+                <div class="howto-panel" role="dialog" aria-modal="true" aria-labelledby="credits-heading">
+                <div class="howto-box credits-box">
+                <!-- los créditos suben solos como al final de una película (Andres); se frenan con el mouse o el dedo encima -->
+                <div class="credits-roll">
+                <div class="credits-track">
+                <p id="credits-heading" class="howto-heading" data-i18n="credits.title">🎖️ Créditos</p>
+                <ul data-i18n-html="credits.list"><li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li><li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li><li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li><li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li><li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li><li><b>Voz de los titanes:</b> Andrés Cabrera.</li><li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li><li>¡Gracias a todos por compartir su trabajo!</li></ul>
+                </div>
+                </div>
                 <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
                 </div>
                 </div>
@@ -221,6 +247,14 @@
             <button class="btn btn-ghost btn-sm level-back" type="button" data-level-back data-i18n="level.back">← Volver</button>
         </section>
 
+        <!-- AFK: la pericia del caballero (las tarjetas las arma retro-arena.js con AFK_RANKS) -->
+        <section id="select-afk" class="screen menu-screen level-screen" aria-labelledby="title-afk">
+            <h2 id="title-afk" class="game-title game-title--sm" data-i18n="afk.title">Pericia del caballero</h2>
+            <p class="afk-sub" data-i18n="afk.sub">Qué tan bien juega solo. El master level sube al 33% con cualquiera.</p>
+            <div class="levels afk-ranks" data-afk-ranks></div>
+            <button class="btn btn-ghost btn-sm level-back" type="button" data-afk-back data-i18n="level.back">← Volver</button>
+        </section>
+
         <!-- 3. Mapa -->
         <section id="see-map" class="screen" aria-labelledby="title-map">
             <!-- En la partida la pantalla queda fija: barra arriba, mapa y una línea de ayuda; sin scroll -->
@@ -286,6 +320,30 @@
                     <div class="gear-pick-box">
                         <p id="match-end-title" class="gear-pick-title">¡Victoria!</p>
                         <div id="match-end-text" class="match-end-text"></div>
+                        <!-- Andres: en la derrota, tocás el cofre 10 veces, sale un corazón y seguís con una vida más (hasta 2 por partida) -->
+                        <div id="revive" class="revive" hidden>
+                            <button id="revive-chest" class="revive-chest" type="button" aria-describedby="revive-hint">
+                                <svg class="chest-art" viewBox="0 0 16 13" shape-rendering="crispEdges" aria-hidden="true">
+                                    <g class="chest-lid">
+                                        <rect x="1" y="1" width="14" height="5" fill="#7a4a22"/>
+                                        <rect x="2" y="0" width="12" height="1" fill="#7a4a22"/>
+                                        <rect x="2" y="1" width="12" height="2" fill="#a8672f"/>
+                                        <rect x="1" y="5" width="14" height="1" fill="#e2b13c"/>
+                                        <rect x="4" y="1" width="1" height="5" fill="#e2b13c"/>
+                                        <rect x="11" y="1" width="1" height="5" fill="#e2b13c"/>
+                                    </g>
+                                    <rect x="1" y="6" width="14" height="6" fill="#6a3e1c"/>
+                                    <rect x="2" y="7" width="12" height="4" fill="#94592a"/>
+                                    <rect x="1" y="12" width="14" height="1" fill="#3a2010"/>
+                                    <rect x="4" y="6" width="1" height="6" fill="#e2b13c"/>
+                                    <rect x="11" y="6" width="1" height="6" fill="#e2b13c"/>
+                                    <rect x="7" y="5" width="2" height="3" fill="#ffe27a"/>
+                                    <rect x="7" y="7" width="2" height="1" fill="#b8860b"/>
+                                </svg>
+                                <span class="revive-heart" aria-hidden="true">❤️</span>
+                            </button>
+                            <p id="revive-hint" class="revive-hint"></p>
+                        </div>
                         <div class="match-end-actions">
                             <button id="again-button" class="btn btn-primary btn-sm" type="button">Reintentar</button>
                             <button id="menu-button" class="btn btn-ghost btn-sm" type="button" data-i18n="menu.main">Menú principal</button>

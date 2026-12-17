@@ -2,7 +2,7 @@
 REM Script para instalar dependencias e iniciar el servidor en Windows
 
 echo.
-echo 🎮 Retro Arena - Instalacion y Inicio
+echo 🎮 Titan Horde - Instalacion y Inicio
 echo ======================================
 echo.
 

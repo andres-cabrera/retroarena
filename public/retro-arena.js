@@ -21,9 +21,14 @@ const ENABLE_DEMO_PLAY = false // demo jugable (se abría con 10 toques)
 // ancha y baja (1920 con las pestañas del navegador) mandaba el ancho y se acercaba. Andres: que se vea como en
 // pantalla completa a 1920 × 1080, que queda igual que antes. Con la vista más ancha se ve más mapa a los costados,
 // y las ratas nacen más lejos en la misma proporción (spawnK), así siguen saliendo fuera de la pantalla.
-const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.86 } // en ventana: hasta las líneas amarillas de Andres (1453x780, 1,86)
-const worldScale = (w, h, wrap = Terrain.wraps()) => {
-    if (wrap) return Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * VIEW.byH, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM)
+const VIEW = { byH: 2.23, refHalfW: 0.52, maxAspect: 1.86, windowK: 0.87 } // en ventana: hasta las líneas amarillas de Andres (1453x780, 1,86)
+// free (la compu): sin WORLD_MIN/WORLD_MAX, el mundo es siempre proporcional a la vista. Andres: con el zoom de Chrome
+// al 25% la vista crecía en px pero el mundo se frenaba en WORLD_MAX y se veía media arena: eso era ventaja.
+const worldScale = (w, h, wrap = Terrain.wraps(), camK = 1, free = false) => {
+    if (wrap) {
+        const z = Math.max(Math.min(w, h) * VIEW.byH * camK, (h / Terrain.MAP_H) * 1.15)
+        return Math.round((free ? z : Math.min(WORLD_MAX, Math.max(WORLD_MIN, z))) * CAMERA_ZOOM)
+    }
     const base = Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)) * CAMERA_ZOOM
     return Math.round(Math.max(base, w * 1.02, (h / Terrain.MAP_H) * 1.02))
 }
@@ -73,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.21'
+const GAME_VERSION = '0.22'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -85,7 +90,7 @@ const xmasOn = (d = new Date()) => {
 // Modo admin oculto (Andres): los trucos de prueba (armadura −/+, saltar al jefe ⏩, ?level=N en la dirección) no
 // los tiene el jugador. Se prenden y se apagan tocando 15 veces seguidas la versión del juego en el menú, y quedan
 // guardados en este navegador. Es un truco para probar, no seguridad: todo corre en el navegador.
-const ADMIN = { taps: 15, gapMs: 1500, key: 'retroarena.admin' }
+const ADMIN = { taps: 15, gapMs: 1500, key: 'titanhorde.admin' }
 let adminMem = false // por si el navegador no deja guardar
 const adminOn = () => {
     try { return localStorage.getItem(ADMIN.key) === '1' } catch (e) { return adminMem }
@@ -156,10 +161,10 @@ const SKY = {
     fxMs: 520,
 }
 const BLADES = {
-    count: (lv) => 1 + lv, // 2 espadas en el nivel 1, 6 en el 5
+    count: () => 3, // Andres: 3 espadas en triángulo (una arriba y una a cada lado), en todos los niveles
     radius: (lv) => 0.08 + 0.007 * lv,
     spin: 3.4, // vueltas por segundo, en radianes
-    power: (lv) => 0.4 + 0.1 * lv,
+    power: (lv) => 0.2 + 0.05 * lv, // Andres: daño por espada a la mitad (antes 0.4 + 0.1·lv)
     hitMs: 400, // cada rata recibe un corte de las espadas cada 0,4 s como mucho
     touch: 0.028,
 }
@@ -183,6 +188,11 @@ const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR
 // el máximo (la Demo automática).
 const POWER = { grow: 1.1, maxLevel: 40 }
 const powerScale = (level) => POWER.grow ** (clamp(Math.floor(level || 1), 1, POWER.maxLevel) - 1)
+/** Vida en la barra: tal cual hasta 9999; desde ahí en miles (12.3k), para que entre en la barra. */
+// cuánto sube el cartel (nombre y barras) sobre los pies, en altos del sprite: un poco menos que el alto entero, más cerca de la cabeza (Andres)
+const TAG_RISE = 0.88
+// vida actual entera con punto de miles (26.814, Andres); solo pasado 999.999 se acorta (1,2M)
+const hpNum = (n) => { const v = Math.max(0, Math.round(n)); return v < 1e6 ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : `${(v / 1e6).toFixed(1).replace('.', ',')}M` }
 const GEAR_CHOICES = 3
 // Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
 // La recarga baja con el nivel: 10 s en el nivel 1 y 4 s en el máximo (nivel 10)
@@ -203,7 +213,7 @@ const STEP_MS = 300 // un paso cada 0,3 s mientras camina (dos por vuelta de la 
 // el Paladín Titán; al derrotarlo ganás la partida y las alas, y se desbloquea New Game+ (empezás con alas, más difícil).
 // Si te matan, perdés la partida.
 const MATCH = { bossAt: MATCH_MIN * 60 * 1000, warnMs: 5000, skipTo: 5000, winHoldMs: 2500 }
-const NG_KEY = 'retroarena.ngplus' // vuelta más alta desbloqueada (0: ninguna)
+const NG_KEY = 'titanhorde.ngplus' // vuelta más alta desbloqueada (0: ninguna)
 /** New Game+ (vuelta n): ratas con más vida, más daño, más rápidos y más seguidos; el jefe, más vida. */
 const ngMods = (n) => ({ hp: 1 + 0.6 * n, dmg: 1 + 0.3 * n, speed: 1 + 0.1 * n, rate: 1 + 0.25 * n })
 let ngWon = 0 // por si el navegador no deja guardar (vista previa): vale hasta recargar
@@ -263,6 +273,24 @@ const AFK = {
     pickMs: [1200, 2600], // tarda en elegir pieza; la mitad de las veces elige al azar
     picks: ['weapon', 'gloves', 'armor', 'shield', 'boots', 'sky', 'blades', 'bolt', 'helmet', 'pants'], // si no, la primera de esta lista
 }
+// Pericia del AFK (Andres): al elegir el modo AFK elegís qué tan bien juega tu caballero, de más torpe a más experto.
+// Novato es el AFK de siempre; los otros se desbloquean con el master level. El Experto juega casi como una persona
+// que sabe (rueda cuando lo rodean, esquiva los golpes del titán, tira el ultimate a tiempo, junta gemas e imanes),
+// pero no perfecto. En todos, el master level sube al 33%: jugar vos siempre rinde más.
+const AFK_RANKS = [
+    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, ai: {} },
+    { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') },
+        ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
+    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the ultimate on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, tira el ultimate a tiempo y junta gemas e imanes.') },
+        ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
+    { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') },
+        ai: { thinkMs: [70, 140], wrong: 0, danger: 3, look: 0.34, ultNear: 3, ultLateMs: 120, roll: 0.9, panic: 0.85, panicHp: 0.7, pickRandom: 0, gemK: 2, hunt: 12, crowd: 12, dangerR: 1.35, brave: 0.8, wander: 0.4, heal: 5 } },
+]
+const AFK_RANK_KEY = 'titanhorde.afkRank'
+const afkRankOf = (id) => AFK_RANKS.find((r) => r.id === id) || AFK_RANKS[0]
+let afkRankChoice = (() => { try { return afkRankOf(localStorage.getItem(AFK_RANK_KEY)).id } catch (e) { return 'novice' } })()
+/** Los números del AFK con la pericia de esta partida encima. */
+const afkCfg = () => ({ ...AFK, panic: 0, panicHp: 0.4, pickRandom: 0.5, gemK: 1, hunt: 0, brave: 0.45, dangerR: 0.75, crowd: 0, wander: 1, heal: 0, ...afkRankOf(state.afk?.rank).ai })
 const afkOn = () => Boolean(state.afk)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
@@ -294,7 +322,7 @@ const knightGlow = (stage) => {
     return g ? `drop-shadow(0 0 ${g[0]}px rgba(255, 214, 120, ${g[1]}))` : ''
 }
 // nickname: se pide al abrir el juego la primera vez y se guarda solo en este navegador (no va a ningún servidor)
-const NICK_KEY = 'retroarena.nick'
+const NICK_KEY = 'titanhorde.nick'
 const NICK_RE = /^[\p{L}\p{N} _.\-]{3,16}$/u // de 3 a 16 letras o números (con tildes), espacio, _, - y punto
 const cleanNick = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
 const validNick = (v) => NICK_RE.test(v)
@@ -310,7 +338,7 @@ let NICK = (() => {
 // Andres: el progreso (master level, su XP y lo equipado en el Inventario) se guarda en este navegador, para que no se
 // pierda al recargar. Más adelante él lo va a guardar en una base de datos: alcanza con cambiar progressStore.load / save,
 // todo el juego lee y escribe por acá.
-const MASTER_KEY = 'retroarena.master'
+const MASTER_KEY = 'titanhorde.master'
 const progressStore = (() => {
     const mem = new Map() // respaldo si el navegador no deja usar localStorage (modo privado, bloqueado)
     return {
@@ -350,7 +378,7 @@ const saveMaster = () => progressStore.save(MASTER_KEY, { lv: master.lv, xp: Mat
 // del mapa); reemplaza al botón Paladín / Clásica. Espada y escudo dan solo el bono (el dibujo ya lleva los suyos).
 // Wings of Paladin: las alas del paladín (diseño propio), en el master level 400.
 // dmg: daño que hacés de más; red: daño que recibís de menos (fracciones).
-const INV_KEY = 'retroarena.inventory'
+const INV_KEY = 'titanhorde.inventory'
 const INV = {
     cap: { dmg: 0.15, red: 0.15 },
     armor: [
@@ -476,6 +504,7 @@ const screens = {
     mode: $('select-mode'),
     cls: $('select-class'), // después de Nueva partida: elegir la clase
     level: $('select-level'), // ...y después el nivel
+    afk: $('select-afk'), // después del modo AFK: la pericia del caballero
     map: $('see-map'),
 }
 const dom = {
@@ -501,6 +530,9 @@ const dom = {
     matchEnd: $('match-end'),
     endTitle: $('match-end-title'),
     endText: $('match-end-text'),
+    revive: $('revive'),
+    reviveChest: $('revive-chest'),
+    reviveHint: $('revive-hint'),
     againButton: $('again-button'),
     menuButton: $('menu-button'),
     canvas: $('map'),
@@ -603,7 +635,7 @@ const ringStill = (() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     return () => Boolean(mq && mq.matches)
 })()
-function drawHeroRing(cx, feet, s, time, t = 1) {
+function drawHeroRing(cx, feet, s, time, t = 1, boost = 0) {
     const rgb = AURA_COLORS.HOLY
     const still = ringStill()
     const sec = still ? 0 : time / 1000
@@ -621,6 +653,7 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
         ctx.restore()
         s *= 1 + 0.5 * (1 - t)
     }
+    s *= 1 + (CURSE.grow - 1) * boost // maldición de la ultimate al máximo: el anillo se agranda y brilla más
     const spin = (sec / RING.turnS) * Math.PI * 2 // giro lento de las puntas (el aro de trazos va al revés)
     const R = s * 0.58 // radio del aro principal (en el piso se ve como un óvalo)
     const lw = Math.max(1.5, s * 0.035)
@@ -631,8 +664,8 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
     ctx.globalCompositeOperation = 'lighter'
     // brillo de fondo que late
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.45)
-    glow.addColorStop(0, `rgba(${rgb}, ${0.2 + 0.08 * pulse})`)
-    glow.addColorStop(0.7, `rgba(${rgb}, ${0.08 + 0.04 * pulse})`)
+    glow.addColorStop(0, `rgba(${rgb}, ${(0.2 + 0.08 * pulse) * (1 + 1.6 * boost)})`)
+    glow.addColorStop(0.7, `rgba(${rgb}, ${(0.08 + 0.04 * pulse) * (1 + 1.6 * boost)})`)
     glow.addColorStop(1, `rgba(${rgb}, 0)`)
     ctx.fillStyle = glow
     ctx.beginPath()
@@ -663,10 +696,10 @@ function drawHeroRing(cx, feet, s, time, t = 1) {
     // aro principal (sin aplastar el trazo, así el grosor queda parejo), con brillo
     ctx.save()
     ctx.globalAlpha = t
-    ctx.strokeStyle = `rgba(${rgb}, ${0.5 + 0.3 * pulse})`
-    ctx.lineWidth = lw * 0.8
+    ctx.strokeStyle = `rgba(${rgb}, ${Math.min(1, 0.5 + 0.3 * pulse + 0.4 * boost)})`
+    ctx.lineWidth = lw * 0.8 * (1 + 0.6 * boost)
     ctx.shadowColor = `rgba(${rgb}, 0.9)`
-    ctx.shadowBlur = s * (0.12 + 0.08 * pulse)
+    ctx.shadowBlur = s * (0.12 + 0.08 * pulse) * (1 + boost)
     ctx.beginPath()
     ctx.ellipse(cx, feet, R * (1 + 0.04 * pulse), R * RING.flat * (1 + 0.04 * pulse), 0, 0, Math.PI * 2)
     ctx.stroke()
@@ -1075,7 +1108,8 @@ class Champion {
             if (this.level < from) this.ringAt = null
             else if (this.ringAt == null) this.ringAt = this.ringSeenLow ? view.time : -Infinity
             if (this.level < from) this.ringSeenLow = true
-            if (!this.dead && this.ringAt != null) drawHeroRing(cx, feet - lift, s, view.time, clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1))
+            const boost = curseGlow(this, view.time) // con la maldición activa el anillo está aunque todavía no sea nivel 20
+            if (!this.dead && (this.ringAt != null || boost > 0)) drawHeroRing(cx, feet - lift, s, view.time, this.ringAt != null ? clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1) : 1, boost)
         }
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
@@ -1115,16 +1149,30 @@ class Champion {
             tag.className = 'map-tag'
             const label = document.createElement('span')
             label.className = 'tag-label'
+            // Andres: que se distingan las tres barras y que la vida se lea en números.
+            // Vida: la más alta, verde, con "actual/máxima" encima. Debajo, en una fila y más finitas,
+            // 🌀 rodada (dorada, a la izquierda) y ⚡ ultimate (violeta, celeste brillante cuando está lista, a la derecha).
             const bar = document.createElement('div')
             bar.className = 'hp-bar'
-            bar.appendChild(document.createElement('div'))
-            const ult = document.createElement('div') // carga del ultimate, debajo de la vida
-            ult.className = 'ult-bar'
-            ult.appendChild(document.createElement('div'))
-            const rollBar = document.createElement('div') // recarga de la rodada, debajo del ultimate
-            rollBar.className = 'roll-bar'
-            rollBar.appendChild(document.createElement('div'))
-            tag.append(label, bar, ult, rollBar)
+            const hpText = document.createElement('span')
+            hpText.className = 'hp-text'
+            bar.append(document.createElement('div'), hpText)
+            const skills = document.createElement('div')
+            skills.className = 'skill-bars'
+            const skill = (cls, icon) => {
+                const el = document.createElement('div')
+                el.className = `skill-bar ${cls}`
+                const ic = document.createElement('span')
+                ic.className = 'skill-icon'
+                ic.textContent = icon
+                const track = document.createElement('div')
+                track.className = 'skill-track'
+                track.appendChild(document.createElement('div'))
+                el.append(ic, track)
+                return el
+            }
+            skills.append(skill('roll-bar', '🌀'), skill('ult-bar', '⚡')) // Andres: rodada a la izquierda, ultimate a la derecha
+            tag.append(label, bar, skills)
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
@@ -1158,10 +1206,11 @@ class Champion {
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
         tag.hidden = this.dead
-        const [label, bar, ult, rollBar] = tag.children
+        const [label, bar, skills] = tag.children
+        const [rollBar, ult] = skills.children
         // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
         const name = this === state.player ? NICK || this.label : this.label
-        const sub = this === state.player ? `${L('Knight', 'Caballero')} Lv. ${this.level}` : `Lv. ${this.level}`
+        const sub = this === state.player ? `${L('Paladin', 'Paladín')} Lv. ${this.level}` : `Lv. ${this.level}`
         if (label.dataset.text !== `${name}|${sub}`) {
             label.dataset.text = `${name}|${sub}`
             label.replaceChildren(
@@ -1175,16 +1224,18 @@ class Champion {
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
         bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
+        const hpNow = hpNum(this.dead ? 0 : Math.ceil(this.hp))
+        if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
-        ult.firstChild.style.width = `${charge * 100}%`
+        ult.lastChild.firstChild.style.width = `${charge * 100}%`
         ult.classList.toggle('is-ready', charge >= 1)
         // barrita amarilla de la rodada: se va llenando mientras se recarga (también en la demo)
         const rollCd = this.rollCd || rollCooldown(this.level)
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
-        rollBar.firstChild.style.width = `${rollCharge * 100}%`
+        rollBar.lastChild.firstChild.style.width = `${rollCharge * 100}%`
         rollBar.classList.toggle('is-ready', rollCharge >= 1)
-        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
+        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`
     }
 
     overlaps(other) {
@@ -1216,12 +1267,12 @@ function startGame(mode = 'single', ng = null) {
     state.ng = demo ? 0 : Math.max(0, ng ?? (mode === 'ngplus' ? ngUnlocked() : 0))
     // Demo: el caballero al máximo contra una horda enorme (ver DEMO). Play: hordas de ratas en la pradera.
     state.practice = {}
-    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Knight', 'Caballero') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
     state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
-    state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0 } : null
+    state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
     clearInput()
     state.projectiles = []
     state.kills = 0
@@ -1380,7 +1431,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
             if (killer === state.player && state.practice) {
                 state.kills++
                 // la experiencia queda en el piso como gema: se junta pasando cerca (ver gemRules)
-                dropGems(victim, state.demo ? DEMO.killXp(killer.level) : victim.xp ?? 1, now)
+                dropGems(victim, state.demo ? DEMO.killXp(killer.level) : (victim.xp ?? 1) * (victim.boss ? 1 : FOE.xpK), now)
             } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, L(`You defeated ${victim.label}!`, `¡Venciste a ${victim.label}!`))
@@ -1444,18 +1495,23 @@ function swordRules(p, now) {
         landHit(e, dmg, killed, p.id, 1, now, excellent)
         cut.add(e)
     }
-    state.stab = { at: now, x: pc.x, y: pc.y, angle, k: swordK(p), rays: stabRays(p, angle) }
-    stabRaysHit(p, pc, state.stab.rays, power, now, cut)
+    // Andres: cada estocada termina su animación aunque salga la siguiente; la nueva arranca encima, sin esperar
+    if (stabMax(p)) {
+        const st = { at: now, x: pc.x, y: pc.y, angle, k: swordK(p), rays: stabRays(p, angle) }
+        state.stabs = (state.stabs || []).filter((s) => now - s.at < STAB.ms).concat(st)
+        stabRaysHit(p, pc, st.rays, power, now, cut)
+    }
 }
 
 /**
- * Estocada de luz (Andres, con su dibujo; diseño propio): con cada espadazo sale una estocada recta hacia adelante.
- * Con la espada al máximo (nivel 5, y siempre en la Demo automática) se suma una corriente de viento eléctrico: muchas
- * ráfagas largas en zigzag nacen detrás del caballero, abiertas en abanico, y viajan hacia él hasta cerrarse en su
- * espalda justo cuando sale la estocada. Estocada y ráfagas cortan una vez a cada enemigo por donde pasan, con
- * STAB.power del daño del tajo; la estocada es más corta que el alcance de las ráfagas.
+ * Estocada de luz (Andres, con su dibujo; diseño propio): con la espada al máximo (nivel 5, y siempre en la Demo
+ * automática) sale una corriente de viento eléctrico: muchas ráfagas largas en zigzag nacen detrás del caballero,
+ * abiertas en abanico, y viajan hacia él hasta cerrarse en su espalda. Cortan una vez a cada enemigo por donde pasan,
+ * con STAB.power del daño del tajo. Andres sacó el trazo recto hacia adelante (no aportaba) y después pidió que, al
+ * cerrarse en la espalda, unas ráfagas sigan hacia adelante juntas, en punta (no otro abanico): STAB.fwd rayos que se
+ * juntan en una sola punta a STAB.fwdLen del alcance y también cortan una vez a cada enemigo en esa línea.
  */
-const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, stab: 1.6, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
+const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, width: 0.007, power: 0.4, rays: 12, tail: 0.62, fwd: 3, fwdLen: 3.2, fwdSide: 2.5 }
 const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
 const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
 function stabRays(p, angle) {
@@ -1470,8 +1526,9 @@ function stabRays(p, angle) {
             const mid = 1 - Math.abs(k - 0.5) * 2 // 1 en el centro, 0 en los bordes
             rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
         }
+        // Andres: después de cerrarse en la espalda, unas siguen hacia adelante, juntas en punta
+        for (let i = 0; i < STAB.fwd; i++) rays.push({ a: angle, len: reach * STAB.fwdLen, fwd: true, side: STAB.fwd > 1 ? (i / (STAB.fwd - 1)) * 2 - 1 : 0 })
     }
-    rays.push({ a: angle, len: reach * STAB.stab, forward: true }) // la estocada hacia adelante
     return rays
 }
 
@@ -1503,7 +1560,7 @@ const centerOf = (c) => ({ x: c.x + c.size / 2, y: c.y + c.size / 2 })
 /** Un golpe de un poder (rayo del cielo o espada de luz): puede ser excelente, como la espada. */
 function powerHit(p, e, power, now) {
     const excellent = Math.random() < excChance(p)
-    const dmg = Combat.damage(p.element, e.element, p.level, power * powerScale(p.level) * invDmgK(p) * (excellent ? EXC.power : 1))
+    const dmg = Combat.damage(p.element, e.element, p.level, power * powerScale(p.level) * invDmgK(p) * curseK(p) * (excellent ? EXC.power : 1))
     e.hp = Math.max(0, e.hp - dmg)
     e.lastHitAt = now
     const killed = e.hp === 0
@@ -1992,13 +2049,15 @@ function drawMelee(view) {
  * caballero, hasta su espalda; ahí hay un destello cuando se cierran.
  */
 function drawStab(view) {
-    const st = state.stab
-    if (!st) return
+    if (!state.stabs?.length) return
+    state.stabs = state.stabs.filter((st) => (view.time - st.at) / STAB.ms < 1)
+    for (const st of state.stabs) drawOneStab(view, st)
+}
+
+/** Una estocada; varias pueden estar en pantalla a la vez (cada una termina la suya). */
+function drawOneStab(view, st) {
     const t = (view.time - st.at) / STAB.ms
-    if (t < 0 || t >= 1) {
-        if (t >= 1) state.stab = null
-        return
-    }
+    if (t < 0) return
     const world = view.world
     const x = st.x * world - view.camX
     const y = st.y * world - view.camY
@@ -2013,51 +2072,35 @@ function drawStab(view) {
         const c = Math.cos(r.a)
         const s = Math.sin(r.a)
         const far = start + r.len * world
-        if (r.forward) {
-            // la estocada: sale cuando llegan las ráfagas
+        const flick = 0.75 + Math.random() * 0.25 // parpadeo
+        let head, tail, fade, side = 0
+        if (r.fwd) {
+            // sigue hacia adelante desde la espalda cuando se cierran las de atrás, y las de los costados se juntan en la punta
             const u = (t - STAB.meet) / (1 - STAB.meet)
             if (u <= 0) continue
-            const head = start + (far - start) * Math.min(1, u * 2.2)
-            const tail = start + (far - start) * Math.max(0, u * 1.4 - 0.4)
-            const fade = 1 - Math.max(0, u - 0.45) / 0.55
-            const hx = x + c * head
-            const hy = y + s * head
-            const tx = x + c * tail
-            const ty = y + s * tail
-            const ww = w * 1.3
-            ctx.fillStyle = `rgba(120, 190, 255, ${0.5 * fade})`
-            ctx.beginPath()
-            ctx.moveTo(hx - s * ww * 1.4, hy + c * ww * 1.4)
-            ctx.lineTo(tx, ty)
-            ctx.lineTo(hx + s * ww * 1.4, hy - c * ww * 1.4)
-            ctx.closePath()
-            ctx.fill()
-            ctx.fillStyle = `rgba(240, 250, 255, ${0.95 * fade})`
-            ctx.beginPath()
-            ctx.moveTo(hx - s * ww * 0.45, hy + c * ww * 0.45)
-            ctx.lineTo(tx, ty)
-            ctx.lineTo(hx + s * ww * 0.45, hy - c * ww * 0.45)
-            ctx.closePath()
-            ctx.fill()
-            ctx.fillStyle = `rgba(215, 238, 255, ${0.85 * fade})`
-            ctx.fillRect(hx - ww * 0.7, hy - ww * 0.7, ww * 1.4, ww * 1.4)
-            continue
+            const back = -start
+            head = back + (far - back) * Math.min(1, u * 1.4)
+            tail = Math.max(back, head - (far - back) * 0.6)
+            fade = (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3) * flick
+            side = r.side * w * STAB.fwdSide
+            if (head - tail < 2) continue
+        } else {
+            // la ráfaga eléctrica: viaja de lejos hacia la espalda
+            gusts = true
+            const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
+            if (u <= 0) continue
+            head = far - (far - start) * Math.min(1, u)
+            tail = Math.min(far, head + (far - start) * STAB.tail)
+            if (tail - head < 2) continue
+            fade = (u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25) * flick
         }
-        // la ráfaga eléctrica: viaja de lejos hacia la espalda
-        gusts = true
-        const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
-        if (u <= 0) continue
-        const head = far - (far - start) * Math.min(1, u)
-        const tail = Math.min(far, head + (far - start) * STAB.tail)
-        if (tail - head < 2) continue
-        const flick = 0.75 + Math.random() * 0.25 // parpadeo
-        const fade = (u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25) * flick
         // puntos del zigzag: rectos en la punta, más quebrados hacia la cola
         const pts = []
         for (let i = 0; i <= ZAP.segs; i++) {
             const f = i / ZAP.segs
             const along = head + (tail - head) * f
-            const off = i === 0 ? 0 : (Math.random() - 0.5) * 2 * w * (0.5 + ZAP.jag * f)
+            const lat = r.fwd ? side * (1 - clamp((along + start) / (far + start), 0, 1)) : 0 // en punta: se juntan adelante
+            const off = lat + (i === 0 ? 0 : (Math.random() - 0.5) * 2 * w * (0.5 + ZAP.jag * f))
             pts.push([x + c * along - s * off, y + s * along + c * off])
         }
         const path = () => {
@@ -2252,12 +2295,13 @@ function gemRules(now, dt) {
     const mag = state.magnets.find((m) => Math.hypot(m.x - cx, m.y - cy) < MAGNET.pick)
     if (mag) {
         state.magnets = state.magnets.filter((m) => m !== mag)
-        for (const g of state.gems) if (!g.fly) { g.fly = true; g.speed = 0 } // todas, desde cualquier lado del mapa
+        for (const g of state.gems) if (!g.fly) { g.fly = true; g.speed = 0; g.mag = true } // todas, desde cualquier lado del mapa
         sound?.magnet?.()
         showMapMessage(L('🧲 Magnet! Every gem is coming to you', '🧲 ¡Imán! Todas las gemas vienen a vos'), 2200)
     }
     let got = 0
     let gotXp = 0
+    let gotMag = 0
     const keep = []
     for (const g of state.gems) {
         const dx = cx - g.x
@@ -2269,7 +2313,7 @@ function gemRules(now, dt) {
             const step = Math.min(d, g.speed * dt)
             g.x += (dx / d) * step
             g.y += (dy / d) * step
-            if (d - step < GEM.pick) { got++; gotXp += g.v; continue }
+            if (d - step < GEM.pick) { got++; gotXp += g.v; if (g.mag) gotMag++; continue }
         }
         keep.push(g)
     }
@@ -2278,7 +2322,9 @@ function gemRules(now, dt) {
     const c = state.gemChain
     c.n = now - c.at < GEM.chainMs ? c.n + got : 0
     c.at = now
-    sound?.gem?.(c.n) // una por cuadro como mucho; el tono sube con la cadena
+    // Andres: la gema normal suena fija y bajita (no molesta jugando); las que trae el imán, en cadena que sube de tono
+    if (gotMag) sound?.gemMagnet?.(c.n)
+    else sound?.gem?.()
     gainXp(gotXp)
 }
 
@@ -2370,7 +2416,7 @@ function contactRules(now) {
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
-            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * FOE.touch))
+            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0 && !demoSecondWind(p, now)
@@ -2569,6 +2615,7 @@ function demoBlocked(now) {
 /** AFK: el caballero torpe. Decide cada tanto apretando las mismas teclas que vos, así valen todas las reglas. */
 function afkThink(now) {
     const a = state.afk
+    const cfg = afkCfg()
     const p = state.player
     if (!p || p.dead || state.over || state.options) return
     if (state.choice) return
@@ -2578,19 +2625,19 @@ function afkThink(now) {
     const near = foes.filter((e) => Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) < 0.18).length
     const boss = foes.find((e) => e.boss)
     // el ultimate: se da cuenta tarde de que lo rodean
-    if (near >= AFK.ultNear || (boss && near >= 1)) {
-        if (!a.ultAt) a.ultAt = now + AFK.ultLateMs
+    if (near >= cfg.ultNear || (boss && near >= 1)) {
+        if (!a.ultAt) a.ultAt = now + cfg.ultLateMs
         else if (now >= a.ultAt) { useUltimate(); a.ultAt = 0 }
     } else a.ultAt = 0
     // a veces esquiva el ataque avisado del jefe (si justo estaba mirando)
     if (boss?.attack && boss.attack.at - now < 300 && !boss.attack.afkSeen) {
         boss.attack.afkSeen = true
-        if (Math.random() < AFK.roll) roll()
+        if (Math.random() < cfg.roll) roll()
     }
     if (now < a.nextAt) return
-    a.nextAt = now + AFK.thinkMs[0] + Math.random() * (AFK.thinkMs[1] - AFK.thinkMs[0])
+    a.nextAt = now + cfg.thinkMs[0] + Math.random() * (cfg.thinkMs[1] - cfg.thinkMs[0])
     let go = null
-    if (Math.random() < AFK.wrong) go = Math.random() * Math.PI * 2 // se distrae
+    if (Math.random() < cfg.wrong) go = Math.random() * Math.PI * 2 // se distrae
     else if (boss) { // con el jefe: se acerca a pegarle y se aleja cuando le queda poca vida, sin mirar mucho los avisos
         const bx = boss.x + boss.size / 2
         const by = boss.y + boss.size / 2
@@ -2601,6 +2648,9 @@ function afkThink(now) {
         const B = Terrain.bounds()
         const W = Math.min(0.28, (B.x1 - B.x0) * 0.3, (B.y1 - B.y0) * 0.3)
         const wa = now / 2600
+        const reachK = MELEE.reach * slashK(p) * 0.9 // donde la espada llega y la rata todavía no muerde
+        const brave = p.hp > p.maxHp * cfg.brave
+        const hungry = 1 + cfg.heal * (1 - p.hp / p.maxHp) * 3 // con poca vida va a buscar comida
         const ox = (B.x0 + B.x1) / 2 + Math.cos(wa) * W
         const oy = (B.y0 + B.y1) / 2 + Math.sin(wa) * W
         let best = -Infinity
@@ -2611,22 +2661,32 @@ function afkThink(now) {
             if (!Terrain.canStand(nx, ny, p.size) || !Terrain.canStand(p.x + Math.cos(ang) * 0.025, p.y + Math.sin(ang) * 0.025, p.size)) continue
             const qx = nx + p.size / 2
             const qy = ny + p.size / 2
-            let sc = -Math.hypot(qx - ox, qy - oy) * 30
+            let sc = -Math.hypot(qx - ox, qy - oy) * 30 * cfg.wander
+            let dn = Infinity
+            let crowd = 0
             for (const e of foes) {
                 const d = Math.hypot(e.x + e.size / 2 - qx, e.y + e.size / 2 - qy)
-                if (d < AFK.look + 0.08) sc -= AFK.danger / Math.max(d, 0.02)
+                if (d < dn) dn = d
+                if (d < 0.15) crowd++
+                if (!cfg.hunt) { if (d < cfg.look + 0.08) sc -= cfg.danger / Math.max(d, 0.02) }
+                else if (d < reachK * cfg.dangerR) sc -= cfg.danger / Math.max(d, 0.02) // pericia: solo le esquiva al mordisco
+            }
+            // pericia: pelea en el borde de la espada (las ratas le llegan de a una) y se aleja de los montones
+            sc -= Math.max(0, crowd - 2) * cfg.crowd
+            if (cfg.hunt) {
+                if (dn < cfg.look && brave) sc += cfg.hunt * Math.max(0, 1 - Math.abs(dn - reachK) / reachK)
             }
             for (const o of state.food || []) {
                 const d = Math.hypot(o.x - qx, o.y - qy)
-                if (d < AFK.look) sc += 30 / Math.max(d, 0.03)
+                if (d < cfg.look) sc += (30 * hungry) / Math.max(d, 0.03)
             }
             for (const g of state.gems || []) {
                 const d = Math.hypot(g.x - qx, g.y - qy)
-                if (d < AFK.look) sc += (g.v || 1) / Math.max(d, 0.04)
+                if (d < cfg.look) sc += ((g.v || 1) * cfg.gemK) / Math.max(d, 0.04)
             }
             for (const m of state.magnets || []) {
                 const d = Math.hypot(m.x - qx, m.y - qy)
-                if (d < AFK.look) sc += 60 / Math.max(d, 0.03)
+                if (d < cfg.look) sc += (60 * cfg.gemK) / Math.max(d, 0.03)
             }
             if (sc > best) { best = sc; go = ang }
         }
@@ -2639,16 +2699,22 @@ function afkThink(now) {
     if (dx < 0) state.pressed.add('left')
     if (dy > 0) state.pressed.add('down')
     if (dy < 0) state.pressed.add('up')
+    // pericia: con poca vida y rodeado, rueda para salir hacia donde decidió ir (el Novato no lo hace)
+    if (cfg.panic && p.hp < p.maxHp * cfg.panicHp && near >= 3 && now >= (p.nextRollAt || 0) && Math.random() < cfg.panic) {
+        p.face = go
+        roll()
+    }
 }
 
 /** AFK: con la partida quieta eligiendo pieza, tarda un poco y elige cualquiera (ts: hora real, no la del juego). */
 function afkPick(ts) {
     const a = state.afk
-    if (!a.pickAt) a.pickAt = ts + AFK.pickMs[0] + Math.random() * (AFK.pickMs[1] - AFK.pickMs[0])
+    const cfg = afkCfg()
+    if (!a.pickAt) a.pickAt = ts + cfg.pickMs[0] + Math.random() * (cfg.pickMs[1] - cfg.pickMs[0])
     if (ts < a.pickAt) return
     a.pickAt = 0
-    const rank = state.choice.map((o) => (AFK.picks.indexOf(o.slot) + 1) || 99)
-    pickGear(Math.random() < 0.5 ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
+    const rank = state.choice.map((o) => (cfg.picks.indexOf(o.slot) + 1) || 99)
+    pickGear(Math.random() < cfg.pickRandom ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
 }
 
 
@@ -2670,7 +2736,7 @@ function updateAfkBadge() {
         small.className = 'demo-badge-sub'
         small.textContent = L('Automatic demo · not a real match', 'Demostración automática · no es una partida real')
         el.replaceChildren(big, small)
-    } else el.textContent = L('AFK · Master level at 33% · Esc for the menu', 'AFK · master level al 33% · Esc para el menú')
+    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · Master level at 33% · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · master level al 33% · Esc para el menú`)
 }
 
 function demoThink(now) {
@@ -2751,8 +2817,11 @@ function demoThink(now) {
 const FOE = {
     speed: SPEED * 0.6,
     spawn: [0.34 / CAMERA_ZOOM, 0.46 / CAMERA_ZOOM], // aparecen lejos, fuera de la pantalla (más lejos si la cámara se aleja)
-    hpFactor: 0.22, // vida relativa a un campeón de su nivel
-    touch: 0.13, // cada toque saca esta fracción de un golpe normal de su nivel (poco, porque la vida no se cura sola)...
+    hpFactor: 0.42, // vida relativa a un campeón de su nivel: las primeras ratas (42) caen de dos espadazos de 22, no de uno
+    demoHpFactor: 0.22, // en la demo, como antes (el caballero al máximo las barre de un golpe)
+    touch: 0.5, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 6 en nivel 1 (Andres; la vida no se cura sola)...
+    bossTouch: 0.13, // ...el contacto con el titán y la copia oscura, como antes
+    xpK: 2, // cada bicho da el doble de experiencia: caen la mitad de rápido (dos golpes), así subís de nivel al mismo ritmo
     tickMs: 500, // ...cada medio segundo mientras te toca
     mercyMs: 500, // y después de una mordida hay 0,5 s en que ninguna otra rata te muerde
     puffMs: 700, // animación al morir
@@ -2891,7 +2960,7 @@ class Foe {
         this.size = SIZE * (t ? t.size : 1)
         const tough = toughness()
         this.pw = powerScale(state.player?.level) // nace con la escala de tu nivel (vida y mordida)
-        this.maxHp = Math.round(this.pw * Combat.maxHp(level) * FOE.hpFactor * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
+        this.maxHp = Math.round(this.pw * Combat.maxHp(level) * (state.demo ? FOE.demoHpFactor : FOE.hpFactor) * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
         this.hp = this.maxHp
         this.xp = t ? t.xp : special ? SPECIAL.xp : 1
         this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, curveMin(clock() - state.match.at)) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
@@ -3800,8 +3869,9 @@ function xmasDecor() {
     document.querySelectorAll('[data-xmas]').forEach((el) => { el.hidden = !on })
     const t = document.querySelector('[data-xmas-title]')
     const sub = document.querySelector('[data-xmas-sub]')
+    // Andres: arriba, chico, que es una prueba por las fiestas; abajo el saludo grande (el orden lo pone el HTML)
     if (t) t.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
-    if (sub) sub.textContent = L('Christmas event in RetroArena', 'Evento de Navidad en RetroArena')
+    if (sub) sub.textContent = L('Special holiday test', 'Prueba especial por fiestas')
 }
 
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
@@ -3826,6 +3896,9 @@ function endTrial(now) {
         masterLine(),
     ]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
+    if (dom.revive) dom.revive.hidden = true
+    dom.againButton.disabled = false
+    dom.againButton.dataset.revive = ''
     dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
     dom.againButton.dataset.ng = '0'
     dom.matchEnd.hidden = false
@@ -3844,15 +3917,104 @@ function endMatch(now, won) {
     dom.endTitle.textContent = won ? (NICK ? L(`Victory, ${NICK}!`, `¡Victoria, ${NICK}!`) : L('Victory!', '¡Victoria!')) : NICK ? L(`Defeated, ${NICK}`, `Derrota, ${NICK}`) : L('Defeated', 'Derrota')
     const lines = won
         ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time}`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: hordas más duras`)]
-        : [L(`The horde got you at ${time}`, `La horda te atrapó a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`)]
+        : [] // Andres: en la derrota, sin "la horda te atrapó" ni las ratas eliminadas; solo el master level
     lines.push(masterLine())
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
     dom.againButton.textContent = won ? `${L('New Game+', 'Nueva partida+')}${ngLabel((state.ng || 0) + 1)} ✨` : L('Try again', 'Reintentar')
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
+    reviveOffer(won) // las dos primeras caídas: cofre y Continuar en vez de Reintentar
     dom.matchEnd.hidden = false
     updateNgCard()
     if (won) sound?.fanfare()
+    if (dom.revive && !dom.revive.hidden) dom.reviveChest.focus?.()
+    else dom.againButton.focus?.()
+}
+
+// Revivir en Nueva partida (Andres): arrancás sin vidas de más. Al caer, el cartel muestra un cofre y el
+// botón Continuar apagado; tocás el cofre 10 veces, sale un corazón y con Continuar seguís donde caíste. Pasa en
+// las dos primeras caídas de la partida; la tercera es derrota de verdad (sin cofre, con Reintentar). Volvés con la vida llena, 3 s sin que te toquen (parpadeando)
+// y una onda que espanta a las ratas de alrededor (caen sin dar experiencia). En AFK el caballero toca el cofre
+// solo (juega por vos); en la demo no hay cofre (tiene su segundo aire).
+const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, afkTapMs: 220 }
+
+function reviveOffer(won) {
+    if (!dom.revive) return
+    const m = state.match
+    const can = !won && m && !state.demo && (m.revives || 0) < REVIVE.max
+    dom.revive.hidden = !can
+    dom.againButton.disabled = false
+    dom.againButton.dataset.revive = can ? '1' : ''
+    if (!can) return
+    // todavía no perdiste: "Caíste" y Continuar apagado hasta sacar el corazón del cofre
+    dom.endTitle.textContent = NICK ? L(`You fell, ${NICK}!`, `¡Caíste, ${NICK}!`) : L('You fell!', '¡Caíste!')
+    dom.againButton.textContent = L('Continue', 'Continuar')
+    dom.againButton.disabled = true
+    m.reviveTaps = 0
+    dom.revive.classList.remove('is-open')
+    dom.reviveChest.disabled = false
+    reviveHint()
+}
+
+function reviveHint() {
+    const m = state.match
+    const need = REVIVE.taps - (m.reviveTaps || 0)
+    dom.reviveHint.textContent = m.reviveTaps
+        ? L(`${need} more ${need === 1 ? 'tap' : 'taps'}…`, `${need} ${need === 1 ? 'toque más' : 'toques más'}…`)
+        : L(`Tap the chest ${REVIVE.taps} times to get a heart`, `Tocá el cofre ${REVIVE.taps} veces para sacar un corazón`)
+}
+
+function reviveTap() {
+    const m = state.match
+    if (!m || !state.over || dom.revive.hidden || dom.reviveChest.disabled) return
+    m.reviveTaps = (m.reviveTaps || 0) + 1
+    // el cofre se sacude con cada toque (se reinicia la animación)
+    dom.reviveChest.classList.remove('is-shaking')
+    void dom.reviveChest.offsetWidth
+    dom.reviveChest.classList.add('is-shaking')
+    if (m.reviveTaps < REVIVE.taps) {
+        sound?.pickup?.()
+        reviveHint()
+        return
+    }
+    // décimo toque: se abre el cofre, sale el corazón y volvés a la partida
+    dom.reviveChest.disabled = true
+    dom.revive.classList.add('is-open')
+    dom.reviveHint.textContent = L('A heart!', '¡Un corazón!')
+    sound?.levelUp?.()
+    state.revive = { at: performance.now() + REVIVE.heartMs, match: m } // el corazón sube y se prende Continuar (lo mira el gameLoop)
+}
+
+/** El corazón ya salió: se prende Continuar (en AFK sigue solo). */
+function reviveReady() {
+    dom.reviveHint.textContent = L('You got a heart! Press Continue', '¡Conseguiste un corazón! Tocá Continuar')
+    dom.againButton.disabled = false
     dom.againButton.focus?.()
+    if (afkOn()) revivePlayer()
+}
+
+function revivePlayer() {
+    const m = state.match
+    const p = state.player
+    if (!m || !p || !state.over || dom.againButton.dataset.revive !== '1' || !dom.revive.classList.contains('is-open')) return
+    m.revives = (m.revives || 0) + 1
+    dom.againButton.dataset.revive = ''
+    m.lostAt = null
+    hideMatchEnd()
+    const now = clock()
+    p.dead = false
+    p.hp = p.maxHp
+    p.shieldUntil = now + REVIVE.shieldMs
+    p.lastHitAt = now
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    for (const e of state.enemies) {
+        if (!e.foe || e.boss || e.dead) continue
+        if (Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) > REVIVE.clear) continue
+        e.hp = 0
+        e.dead = true
+        e.diedAt = now
+    }
+    updateMapStatus()
 }
 
 /** Tarjeta "New Game+" del menú: siempre está; bloqueada (con candado) hasta que ganes la partida normal. */
@@ -3980,7 +4142,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
-    if (state.stab) fit(state.stab)
+    ;(state.stabs || []).forEach(fit)
 }
 
 /** Ruido de la horda: cada 1 a 2,5 s, chillidos y patitas según cuántas ratas hay cerca del caballero. */
@@ -4274,7 +4436,9 @@ function eatFood(now) {
 const shotElementOf = (c) => c.element
 const armed = (c) => c
 /** Multiplicador de daño del caballero: para la espada, la pieza Espada. */
-const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1) * invDmgK(c) // × el bono del Inventario
+const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1) * invDmgK(c) * curseK(c) // × el bono del Inventario y la maldición
+/** Rayo de luz que atraviesa (Andres): cada enemigo a su paso recibe power del golpe de antes, una vez por bola. */
+const BOLT_PIERCE = { power: 0.5 }
 /** Las bolas del rayo de luz pegan lo que sume su pieza. */
 function boosted(c, now, balls, kind = 'bolt') {
     if (c !== state.player) return balls
@@ -4285,6 +4449,9 @@ function boosted(c, now, balls, kind = 'bolt') {
         // (nivel 5, y siempre en la Demo automática) se ven con puntas, anillo y chispas
         const lv = gearLv(c, 'bolt')
         for (const b of balls) {
+            // Andres: el rayo de luz sigue de largo y le pega a todos a su paso, con menos daño por enemigo
+            b.pierce = true
+            b.power *= BOLT_PIERCE.power
             b.radius = Combat.PROJECTILE_RADIUS * (1 + LIGHT_ORB.perLv * lv)
             if (state.demo || lv >= GEAR_MAX) b.fancy = true
         }
@@ -4494,7 +4661,7 @@ function drawFood(view) {
 /** Pone una arena sin animación (al empezar una partida). */
 function setArena(mapId) {
     state.mapId = Terrain.setMap(mapId)
-    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height) // misma cámara en todos los mapas y modos
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1, Boolean(state.camFree)) // misma cámara en todos los mapas y modos
     state.mapTransition = null
     paintFrame(false)
 }
@@ -4521,7 +4688,7 @@ function changeMap(mapId, now, champs) {
     if (!Terrain.MAPS[mapId] || mapId === state.mapId) return
     const from = state.mapId
     state.mapId = Terrain.setMap(mapId)
-    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height) // misma cámara en todos los mapas y modos
+    if (dom.canvas?.width) state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1, Boolean(state.camFree)) // misma cámara en todos los mapas y modos
     state.mapTransition = { from, to: mapId, at: now }
     paintFrame(true)
     for (const c of champs) {
@@ -4549,6 +4716,20 @@ const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
  */
 const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
 const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
+// Maldición (Andres): la ultimate al máximo suena con un coro épico propio (curse.mp3), el anillo del piso se agranda
+// (x1,6, crece y vuelve suave) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
+// la ultimate se recarga en 7,5 s, así que la maldición dura 4 s: activa algo más de la mitad del tiempo.
+const CURSE = { dmg: 0.3, ms: 4000, grow: 1.6, inMs: 350, outMs: 700 }
+const cursed = (c, now = clock()) => c === state.player && now < (c?.curseUntil || 0)
+const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg : 1)
+/** Cuánto se nota la maldición en el anillo: sube en inMs, se queda y baja en los últimos outMs (0 a 1). */
+function curseGlow(c, now) {
+    if (!cursed(c, now)) return 0
+    const since = now - (c.curseUntil - CURSE.ms)
+    const left = c.curseUntil - now
+    const k = Math.min(1, since / CURSE.inMs, left / CURSE.outMs)
+    return 1 - (1 - k) ** 2
+}
 
 /** Lanza la ráfaga del ultimate si está cargado. */
 function castUltimate(c, now) {
@@ -4568,6 +4749,8 @@ function castUltimate(c, now) {
         }
         state.bursts.push({ id: c.id, element: c.element, at: now, spiral: true })
         sound?.ultSpin() // el giro: un sonido propio armado con el 400 Sounds Pack (CC0)
+        c.curseUntil = now + CURSE.ms // maldición: +30% de daño y el anillo grande (las bolas de esta ultimate ya la llevan)
+        sound?.curse()
     }
     state.projectiles.push(...boosted(c, now, balls, 'ult'))
     state.bursts.push({ id: c.id, element: c.element, at: now })
@@ -4630,10 +4813,18 @@ function resizeCanvas() {
     // en la compu, en ventana, el mapa llega hasta las líneas amarillas de Andres (VIEW.maxAspect): más angosto y centrado.
     const wide = Math.floor(window.innerWidth - 30)
     const touch = Boolean(window.matchMedia?.('(pointer: coarse)').matches)
-    // en pantalla completa (F11 o el botón) queda como estaba: ahí a Andres le gusta el mapa a lo ancho
-    const full = Boolean(document.fullscreenElement) || (window.innerHeight >= screen.height - 1 && window.innerWidth >= screen.width - 1)
+    // en pantalla completa (F11 o el botón) queda como estaba: ahí a Andres le gusta el mapa a lo ancho.
+    // Con el zoom del navegador (67%) innerHeight crece en px y parecía pantalla completa: se mira el tamaño de la ventana
+    // (outer, que no cambia con el zoom) y el modo de pantalla, nunca innerWidth/innerHeight.
+    const full = Boolean(document.fullscreenElement) || Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches)
+        || (window.outerHeight >= (window.screen?.height ?? Infinity) - 1 && window.outerWidth >= (window.screen?.width ?? Infinity) - 1)
     dom.canvas.width = Math.max(240, touch || full ? wide : Math.min(wide, Math.round(dom.canvas.height * VIEW.maxAspect)))
-    state.world = worldScale(dom.canvas.width, dom.canvas.height)
+    // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
+    // pantalla completa y celulares quedan igual
+    state.camK = touch || full ? 1 : VIEW.windowK
+    // en la compu se ve lo mismo del mapa con cualquier zoom del navegador (nadie gana viendo más alejando el zoom)
+    state.camFree = !touch
+    state.world = worldScale(dom.canvas.width, dom.canvas.height, undefined, state.camK || 1, Boolean(state.camFree))
 }
 
 // Un aviso (eliminación, subida de nivel) se muestra unos segundos y luego vuelve el estado normal
@@ -4680,6 +4871,15 @@ function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     if (state.choice || state.options || state.over || ts < (state.hitstopUntil || 0)) {
         if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
+        if (state.over && state.revive && ts >= state.revive.at) {
+            const r = state.revive
+            state.revive = null
+            if (r.match === state.match) reviveReady()
+        }
+        if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
+            state.afkTapAt = ts + REVIVE.afkTapMs
+            reviveTap()
+        }
         state.pausedMs += ts - state.lastFrame
         state.lastFrame = ts
         draw()
@@ -5206,7 +5406,7 @@ function drawArena(view) {
 function draw() {
     const { width, height } = dom.canvas
     const p = state.player
-    const world = state.world || worldScale(width, height)
+    const world = state.world || worldScale(width, height, undefined, state.camK || 1, Boolean(state.camFree))
     // tu campeón queda siempre en el centro, también en los bordes: afuera de la arena se ve el vacío
     // temblor chiquito cuando cae un rayo del cielo
     const shook = clock() - (state.shakeAt ?? -1e9)
@@ -5657,6 +5857,54 @@ const levelSelect = (() => {
 
 // Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; el hechicero y el
 // nigromante se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
+// Pantalla de pericia del AFK: una tarjeta por rango; los bloqueados muestran el master level que piden.
+const afkSelect = (() => {
+    function draw() {
+        const box = screens.afk.querySelector('[data-afk-ranks]')
+        box.replaceChildren(...AFK_RANKS.map((r) => {
+            const open = master.lv >= r.ml
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            btn.className = `level-card afk-rank${open ? '' : ' is-locked'}${r.id === afkRankChoice ? ' is-current' : ''}`
+            btn.dataset.afkRank = r.id
+            if (!open) { btn.disabled = true; btn.setAttribute('aria-disabled', 'true') }
+            const add = (cls, text) => btn.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: text }))
+            add('afk-rank-icon', r.icon)
+            add('level-name', r.name)
+            add('level-desc', r.desc)
+            if (!open) add('level-soon', L(`🔒 Master level ${r.ml}`, `🔒 Master level ${r.ml}`))
+            return btn
+        }))
+    }
+    function open() {
+        draw()
+        showScreen('afk')
+        ;(screens.afk.querySelector('.afk-rank.is-current:not([disabled])') || screens.afk.querySelector('.afk-rank:not([disabled])'))?.focus?.()
+    }
+    function back() {
+        showScreen('mode')
+        document.querySelector('[data-mode="afk"]')?.focus?.()
+    }
+    function setup() {
+        if (!screens.afk) return
+        screens.afk.addEventListener('click', (e) => {
+            const btn = e.target.closest?.('[data-afk-rank]')
+            if (!btn || btn.disabled) return
+            afkRankChoice = btn.dataset.afkRank
+            try { localStorage.setItem(AFK_RANK_KEY, afkRankChoice) } catch (err) { /* sin guardar */ }
+            startGame('afk')
+        })
+        screens.afk.querySelector('[data-afk-back]')?.addEventListener('click', back)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && screens.afk.classList.contains('is-active')) {
+                e.preventDefault()
+                back()
+            }
+        })
+    }
+    return { open, setup }
+})()
+
 const classSelect = (() => {
     function drawKnight(canvas) {
         const img = new Image()
@@ -6261,8 +6509,36 @@ function setupLanguage(refresh) {
 
 /** Cómo jugar: se abre en una ventana encima del menú; la cierran el botón Cerrar, Esc o tocar afuera. */
 function setupHowto() {
-    const howto = document.querySelector('.howto')
-    if (!howto) return
+    // también los Créditos, que usan la misma ventana
+    for (const howto of document.querySelectorAll('.howto')) setupHowtoOne(howto)
+    setupCreditsRoll()
+}
+// Créditos estilo película (Andres): al abrirse, el texto arranca debajo del borde y sube despacio hasta salir
+// por arriba, y vuelve a empezar. La velocidad es fija (CREDITS.pxPerSec), así que la duración sale de la altura.
+// Lo frenan el mouse sobre un enlace (Andres: en el resto sigue), el foco del teclado o el dedo apoyado.
+const CREDITS = { pxPerSec: 38 }
+function setupCreditsRoll() {
+    const box = document.querySelector('.howto.credits')
+    const roll = box?.querySelector('.credits-roll')
+    const track = box?.querySelector('.credits-track')
+    if (!box || !roll || !track) return
+    const start = () => {
+        track.classList.remove('is-rolling')
+        if (!box.open) return
+        const from = roll.clientHeight
+        const to = -track.scrollHeight
+        track.style.setProperty('--roll-from', `${from}px`)
+        track.style.setProperty('--roll-to', `${to}px`)
+        track.style.setProperty('--roll-dur', `${Math.max(8, (from - to) / CREDITS.pxPerSec).toFixed(1)}s`)
+        void track.offsetWidth // reinicia la animación desde abajo
+        track.classList.add('is-rolling')
+    }
+    box.addEventListener('toggle', start)
+    const hold = (on) => () => roll.classList.toggle('is-held', on)
+    roll.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') hold(true)() }) // el mouse frena solo sobre un enlace (CSS)
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) roll.addEventListener(ev, hold(false))
+}
+function setupHowtoOne(howto) {
     const close = () => {
         howto.open = false
         howto.querySelector('summary')?.focus()
@@ -6282,7 +6558,7 @@ function setupHowto() {
 // "📈 Mostrar FPS" en Opciones (se recuerda entre visitas) o con ?fps=1 en la dirección. Cuenta los
 // cuadros que dibuja el navegador y cada medio segundo muestra los FPS y el cuadro más lento (ms):
 // verde desde 50, amarillo de 30 a 49, rojo debajo de 30. Apagado no corre nada.
-const FPS_KEY = 'retroarena.fps'
+const FPS_KEY = 'titanhorde.fps'
 // Joystick táctil: en el celular apoyás el dedo en cualquier parte del mapa y ahí aparece la base; arrastrando
 // te movés hacia ese lado, en cualquier dirección, y más rápido cuanto más lejos del centro (con un margen chico que
 // no mueve). Si el dedo se aleja más que el borde, la base lo sigue. Al soltar desaparece. Solo con el dedo o el
@@ -6481,17 +6757,19 @@ function init() {
     menuBackground.start()
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open()
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open() : btn.dataset.mode === 'afk' && screens.afk ? afkSelect.open()
         : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'ngplus' && btn.classList.contains('is-locked') ? ngLockedCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
     classSelect.setup()
+    afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
-    dom.againButton?.addEventListener('click', () => startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
+    dom.reviveChest?.addEventListener('click', reviveTap)
+    dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()

@@ -2,7 +2,7 @@
 
 # Script para instalar dependencias e iniciar el servidor
 
-echo "🎮 Retro Arena - Instalación y Inicio"
+echo "🎮 Titan Horde - Instalación y Inicio"
 echo "======================================"
 echo ""
 

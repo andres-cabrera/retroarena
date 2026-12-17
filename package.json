@@ -1,7 +1,7 @@
 {
   "name": "retro-arena",
   "version": "1.0.0",
-  "description": "Retro arena game in the browser (roguelite in progress)",
+  "description": "Titan Horde, a game in the browser (roguelite in progress)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

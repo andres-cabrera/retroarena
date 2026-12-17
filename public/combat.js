@@ -236,6 +236,22 @@
             // con un mapa que da la vuelta (mapW infinito) solo cuenta el alcance
             const out = Number.isFinite(mapW) && (p.x < 0 || p.x > mapW || p.y < 0 || p.y > mapH)
             if (out || p.traveled > (p.range || PROJECTILE_RANGE)) continue
+            if (p.pierce) {
+                // atraviesa (rayo de luz del caballero): sigue de largo hasta su alcance y le pega una vez a cada uno a su paso
+                p.hitIds = p.hitIds || new Set()
+                for (const c of champions) {
+                    if (c.id === p.owner || sameTeam(p, c) || p.hitIds.has(c.id) || !canBeHit(c, now) || !hits(p, c)) continue
+                    p.hitIds.add(c.id)
+                    const dmg = damage(p.element, c.element, p.level, p.power || 1)
+                    c.hp = Math.max(0, c.hp - dmg)
+                    c.lastHitAt = now
+                    const killed = c.hp === 0
+                    if (killed) c.dead = true
+                    events.push({ projectile: p, target: c, damage: dmg, killed })
+                }
+                keep.push(p)
+                continue
+            }
             const target = champions.find((c) => c.id !== p.owner && !sameTeam(p, c) && canBeHit(c, now) && hits(p, c))
             if (!target) {
                 keep.push(p)

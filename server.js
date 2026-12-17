@@ -27,7 +27,7 @@ if (require.main === module) {
   const { server } = createServer();
   const { port, host } = config.server;
   server.listen(port, host, () => {
-    console.log(`🎮 Retro Arena running`);
+    console.log(`🎮 Titan Horde running`);
     console.log(`   Local:   http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`   Network: ${url}`);
   });

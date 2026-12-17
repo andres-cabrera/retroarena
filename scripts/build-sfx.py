@@ -431,6 +431,87 @@ def titan_cry():
     return reverb(mix(1.6, (0, 0.8 * roar), (0, 0.7 * boom)), 0.8, 0.28, tone=2500)
 
 
+def curse_choir():
+    """(Primera versión de la maldición, ya no se arma: Andres eligió el hechizo analógico de curse().)
+    Maldición: coro fantasmal y épico, propio de punta a punta (síntesis, sin grabaciones).
+    Un acorde menor oscuro cantado por un coro de voces (cada una con su vibrato y su temblor) que abre de "uu" a "aa",
+    sube medio tono al entrar, un zumbido grave debajo, un soplido que sube y un brillo agudo, con mucha sala.
+    Andres pidió el clima de unas voces épicas; no copia ni usa audio de otro juego."""
+    d = 2.2
+    t = tt(d)
+    voices = np.zeros(len(t))
+    # re menor con la quinta y la octava arriba (Re2 abajo de todo)
+    for f0, w in ((73.42, 0.9), (146.83, 1.0), (174.61, 0.8), (220.0, 0.9), (293.66, 0.55), (349.23, 0.35)):
+        for k in range(4):  # cuatro cantantes por nota, cada uno un poco desafinado
+            det = 1 + rng.uniform(-0.006, 0.006)
+            glide = expo(0.944, 1.0, 0.35)  # entran medio tono abajo y suben
+            bend = np.concatenate([glide, np.ones(len(t) - len(glide))])
+            vib = 1 + 0.006 * np.sin(2 * np.pi * rng.uniform(4.6, 5.8) * t + rng.uniform(0, 6.28))
+            f = f0 * det * bend * vib * jitter(d, 0.004, 12)
+            voices += w * osc(f, 'saw', phase=rng.uniform(0, 6.28), harmonics=40) / 4
+    voices += 0.06 * svf(noise(d), 1800, 0.8, 'bp')  # aire de las voces
+    # la boca del coro va de "uu" a "aa" (formantes que se abren)
+    f1 = line(320, 720, d, 0.6)
+    f2 = line(800, 1150, d, 0.6)
+    f3 = line(2300, 2600, d, 0.6)
+    choir = formant(voices, ((f1, 4.0, 1.0), (f2, 5.0, 0.7), (f3, 7.0, 0.35)))
+    choir *= env(d, attack=0.32, hold=0.75, curve=3.2)
+    # zumbido grave
+    drone = (0.7 * np.sin(2 * np.pi * 36.71 * t) + 0.35 * svf(osc(np.full(len(t), 36.71), 'saw'), 160, 0.8)) * env(d, 0.25, hold=0.6, curve=3)
+    # soplido que sube (viento oscuro) y brillo agudo que tiembla
+    whoosh = fnoise(1.1, 250, 1.6, 'bp', f2=3200) * env(1.1, 0.7, curve=5) * 0.9
+    shimmer = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) for f in (1174.7, 1760.0, 2349.3)) / 3
+    shimmer *= (0.5 + 0.5 * np.sin(2 * np.pi * 9 * t)) * env(d, 0.5, hold=0.4, curve=4) * 0.12
+    x = mix(d, (0, 1.0 * choir), (0, 0.55 * drone), (0.05, whoosh), (0.2, shimmer))
+    return reverb(sat(x, 1.3), 1.4, 0.55, tone=3200, pre=0.03)
+
+
+def curse():
+    """Maldición (ultimate al máximo): un hechizo de sintetizador analógico, propio (síntesis, sin grabaciones).
+    Andres mandó de referencia un hechizo de otro pack; de ahí se tomó solo la idea general: un hechizo en etapas que
+    arranca grave, tira chispas agudas, da un golpe y termina en un brillo alto que tiembla y sube. Las notas, los
+    tiempos, los timbres y la mezcla son nuestros.
+    1) carga: zumbido grave que se abre con aire que sube; 2) chispas: bips cuadrados en una escala de re menor que
+    saltan rápido, con un eco corto; 3) golpe grave con un soplido que baja; 4) brillo: acorde agudo desafinado que
+    sube un tono, con trémolo de unos 6 Hz, y se apaga."""
+    d = 3.1
+    # 1) carga
+    c1 = 0.55
+    t1 = tt(c1)
+    hum = osc(expo(55, 82.4, c1), 'saw', harmonics=30) + 0.5 * osc(expo(55.3, 82.9, c1), 'saw', harmonics=30)
+    hum = svf(hum, expo(200, 1600, c1), 1.4) * env(c1, 0.3, curve=2.5)
+    air = fnoise(c1, 600, 1.2, 'bp', f2=4200) * env(c1, 0.45, curve=3) * 0.5
+    charge = hum * 0.8 + air
+    # 2) chispas: 13 bips por segundo, notas de re menor pentatónica, dos octavas arriba
+    scale = [587.3, 698.5, 784.0, 880.0, 1046.5, 1174.7, 1396.9, 1568.0]
+    spark = np.zeros(n_of(1.3))
+    step = 1 / 13
+    for i in range(14):
+        f = scale[int(rng.integers(len(scale)))] * (2 if i > 8 else 1)
+        bl = 0.07
+        b = osc(np.full(n_of(bl), f * (1 + rng.uniform(-0.004, 0.004))), 'square', harmonics=9)
+        b = svf(b, 5200, 0.9) * env(bl, 0.003, curve=5)
+        place(spark, i * step, b * (0.55 + 0.45 * (i / 13)))
+    echo = np.zeros(len(spark) + n_of(0.18))
+    echo[: len(spark)] += spark
+    echo[n_of(0.11): n_of(0.11) + len(spark)] += 0.35 * spark  # eco corto
+    # 3) golpe grave con soplido que baja
+    hit = thud(0.6, 120, 38, 1.0, click=0.3) + fnoise(0.6, 3000, 0.9, 'bp', f2=300) * env(0.6, 0.01, curve=4) * 0.5
+    # 4) brillo: acorde agudo (re, la, re) desafinado que sube un tono, con trémolo
+    s4 = 1.75
+    t4 = tt(s4)
+    glide = expo(1.0, 1.122, s4)
+    trem = 0.62 + 0.38 * np.sin(2 * np.pi * 6.2 * t4)
+    shine = np.zeros(len(t4))
+    for f0, w in ((1174.7, 1.0), (1760.0, 0.7), (2349.3, 0.45)):
+        for det in (0.997, 1.004):
+            shine += w * osc(f0 * det * glide, 'saw', harmonics=6)
+    shine = svf(shine, expo(1800, 7000, s4), 0.8) * trem * env(s4, 0.35, hold=0.6, curve=3.2) * 0.4
+    body = np.sin(2 * np.pi * np.cumsum(expo(98, 110, s4)) / SR) * env(s4, 0.25, curve=5) * 0.45
+    x = mix(d, (0, charge), (0.42, 0.55 * echo), (1.05, 0.9 * hit), (1.15, shine), (1.15, body))
+    return reverb(sat(x, 1.2), 0.9, 0.32, tone=6000, pre=0.02)
+
+
 # ---------- mezclas: lo propio más grabaciones del 400 Sounds Pack (CC0) ----------
 PACK_ROOT = None  # la carpeta del pack, con sus subcarpetas (Weapons, Combat and Gore, Materials...)
 
@@ -601,6 +682,7 @@ SOUNDS = {
     'titan-cry': titan_cry,
     'titan-warning': titan_warning,
     'ult-spin': ult_spin_mix,
+    'curse': curse,  # maldición de la ultimate al máximo
 }
 
 
@@ -614,6 +696,8 @@ PACK = {
     'Weapons/weapon_upgrade.wav': 'weapon-upgrade',  # mejorás una pieza del equipo
     'Weapons/weapon_equip_short.wav': 'weapon-equip',  # juntás una pieza Excellent
     'Weapons/sword_unsheath.wav': 'sword-unsheath',  # arranca la partida
+    'Retro/coin_2.wav': 'gem',  # el imán trae todas las gemas: la cadena que sube de tono (Andres lo eligió del pack)
+    'Retro/menu_blip.wav': 'gem-soft',  # juntás una gema normal: un toque cortito, fijo y bajito
 }
 
 
@@ -627,15 +711,15 @@ def import_pack(folder):
         x = read_any(os.path.join(folder, src))
         start = int(np.argmax(np.abs(x) > np.max(np.abs(x)) * 0.03))  # primer sonido que se oye
         x = x[max(0, start - n_of(0.004)):]
-        x = finish(x)
+        x = finish(x, longest=SHORT.get(name, 2.6))
         dst = write_mp3(name, x)
         print(f'{name:16s} {len(x) / SR:5.2f} s  {os.path.getsize(dst) // 1024:3d} KB  (400 Sounds Pack, CC0)')
 
 
 # los que suenan muy seguido: cola corta, así no se amontonan
-SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3}
+SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3, 'gem': 0.24, 'gem-soft': 0.1}
 # los largos: el aviso de la invasión dura más que el resto
-LONG = {'titan-warning': 6.0}
+LONG = {'titan-warning': 6.0, 'curse': 3.2}
 
 def write_mp3(name, x):
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)

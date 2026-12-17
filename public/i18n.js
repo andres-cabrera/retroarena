@@ -1,23 +1,39 @@
 /**
- * Idiomas de RetroArena: español por defecto, con un selector ES / EN en el menú y en Options.
- * La elección queda guardada entre visitas (localStorage 'retroarena.lang').
+ * Idiomas de Titan Horde: inglés por defecto (Andres), con un selector ES / EN en el menú y en Options.
+ * La elección queda guardada entre visitas (localStorage 'titanhorde.lang').
  * - En el HTML: data-i18n (texto), data-i18n-html (texto con etiquetas), data-i18n-aria y data-i18n-title.
  * - En el juego: I18n.L('English', 'Español') elige la frase según el idioma activo.
  */
 ;(function (root) {
     'use strict'
-    const KEY = 'retroarena.lang'
+    // El juego se llamaba RetroArena (Andres lo renombró a Titan Horde en la v0.22). Lo guardado en el navegador
+    // usaba claves 'retroarena.*': la primera vez se copian a 'titanhorde.*' (sin pisar nada ni borrar las viejas),
+    // así el nick, el Master level, el Inventario, el idioma y el volumen siguen como estaban. Corre antes que el
+    // resto porque este es el primer script de la página.
+    const OLD_PREFIX = 'retroarena.'
+    const PREFIX = 'titanhorde.'
+    try {
+        const ls = root.localStorage
+        if (ls && !ls.getItem(PREFIX + 'migrated')) {
+            for (let i = 0; i < ls.length; i++) {
+                const k = ls.key(i)
+                if (k && k.startsWith(OLD_PREFIX) && ls.getItem(PREFIX + k.slice(OLD_PREFIX.length)) === null) ls.setItem(PREFIX + k.slice(OLD_PREFIX.length), ls.getItem(k))
+            }
+            ls.setItem(PREFIX + 'migrated', '1')
+        }
+    } catch (e) { /* sin localStorage: nada que pasar */ }
+    const KEY = 'titanhorde.lang'
     const LANGS = ['es', 'en']
-    let lang = 'es'
+    let lang = 'en' // Andres: inglés por defecto; la elección guardada manda
     try {
         const saved = root.localStorage && root.localStorage.getItem(KEY)
         if (LANGS.includes(saved)) lang = saved
-    } catch (e) { /* sin localStorage: queda en español */ }
+    } catch (e) { /* sin localStorage: queda en inglés */ }
 
     const TEXT = {
-        'meta.description': { es: 'Retro Arena: juego de combate en tiempo real contra la horda', en: 'Retro Arena - Real-time elemental battle game' },
+        'meta.description': { es: 'Titan Horde: juego de combate en tiempo real contra la horda', en: 'Titan Horde: real-time battle game against the horde' },
         'sound.aria': { es: 'Sonido sí o no (M)', en: 'Sound on or off (M)' },
-        'hero.aria': { es: 'El caballero en su evolución completa', en: 'The knight, fully evolved' },
+        'hero.aria': { es: 'El paladín en su evolución completa', en: 'The paladin, fully evolved' },
         'mode.single.name': { es: 'Nueva partida', en: 'New Game' },
         'mode.single.desc': { es: 'Sobreviví 15 minutos a la horda y vencé al jefe', en: 'Survive the horde 15 minutes and beat the boss' },
         'mode.ng.name': { es: 'Nueva partida+', en: 'New Game+' },
@@ -48,10 +64,12 @@
         'level.final.desc': { es: 'El final: donde juega la demo, con todo al máximo.', en: 'The finale: where the demo plays, with everything maxed out.' },
         'level.soon': { es: '🔒 Próximamente', en: '🔒 Coming soon' },
         'level.back': { es: '← Volver', en: '← Back' },
+        'afk.title': { es: 'Pericia del caballero', en: 'Knight skill' },
+        'afk.sub': { es: 'Qué tan bien juega solo. El master level sube al 33% con cualquiera.', en: 'How well it plays on its own. Master level rises at 33% with any of them.' },
         'mode.demo.name': { es: 'Demo automática', en: 'Auto demo' },
-        'mode.demo.desc': { es: 'Mirá al caballero jugar solo con sus stats al máximo', en: 'Watch the knight play by itself with maxed-out stats' },
+        'mode.demo.desc': { es: 'Mirá al paladín jugar solo con su build máxima', en: 'Watch the paladin play solo with a maxed-out build' },
         'mode.afk.name': { es: 'Modo AFK', en: 'AFK mode' },
-        'mode.afk.desc': { es: 'Tu caballero juega solo, torpe · master level al 33%', en: 'Your knight plays alone, clumsily · Master level at 33%' },
+        'mode.afk.desc': { es: 'Tu personaje juega por vos · gana el 33% de la XP de master', en: 'Your character plays for you · earns 33% of master XP' },
         'mode.demoplay.name': { es: 'Demo jugable', en: 'Playable demo' },
         'mode.demoplay.desc': { es: 'Bloqueada', en: 'Locked' },
         'mode.demoplay.buy': { es: 'Para jugar con el paladín al máximo, primero tenés que comprarle el juego a Andrés.', en: 'To play the fully powered paladin, you have to buy the game from Andrés first.' },
@@ -89,8 +107,8 @@
                 '<li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li>',
                 '<li><b>Nueva partida+:</b> se desbloquea cuando ganás. Hordas más duras.</li>',
                 '<li><b>Inventario 🎒:</b> con el master level (sube con la XP de cada partida, hasta el 1000) desbloqueás armaduras y las Wings of Paladin (master level 400, para volar). Dan un bono chico: lo que más pesa es lo que mejorás en el mapa.</li>',
-                '<li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón del Inventario.</li>',
-                '<li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay). Voz del Titán: Andrés Cabrera.</li>',
+                '<li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. En el menú, ⚙️ Opciones tiene el volumen, la pantalla completa y los FPS, y el idioma está a la vista.</li>',
+                '<li><b>Créditos:</b> los autores de la música, los sonidos y los dibujos están en 🎖️ Créditos, en el menú.</li>',
             ].join(''),
             en: [
                 '<li><b>Move:</b> arrows or WASD. On a phone, put your finger anywhere on the map and drag.</li>',
@@ -108,11 +126,34 @@
                 '<li><b>Late game powers:</b> from halfway through the run (minute 7.5), level ups can offer 🌩️ Heaven\'s Lightning (bolts strike the thickest packs) and 🗡️ Radiant Blades (swords of light circle you).</li>',
                 '<li><b>New Game+:</b> unlocks when you win. Tougher hordes.</li>',
                 '<li><b>Inventory 🎒:</b> Master level (it grows with the XP of every match, up to 1000) unlocks armor sets and the Wings of Paladin (Master level 400, to fly). They give a small bonus: what matters most is what you upgrade on the map.</li>',
-                '<li><b>Options:</b> ⚙️ or <kbd>Esc</kbd> during a match pauses it and lets you set the music and effects volume and the language, also here below the Inventory button.</li>',
-                '<li><b>Credits:</b> music "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0). Level-up sound by Universfield (Pixabay). Titan voice: Andrés Cabrera.</li>',
+                '<li><b>Options:</b> ⚙️ or <kbd>Esc</kbd> during a match pauses it and lets you set the music and effects volume and the language, In the menu, ⚙️ Options has the volume, fullscreen and FPS, and the language is in sight.</li>',
+                '<li><b>Credits:</b> the authors of the music, sounds and art are in 🎖️ Credits, on the menu.</li>',
             ].join(''),
         },
         'howto.close': { es: '✕ Cerrar', en: '✕ Close' },
+        'credits.title': { es: '🎖️ Créditos', en: '🎖️ Credits' },
+        'credits.list': {
+            es: [
+                '<li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li>',
+                '<li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li>',
+                '<li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
+                '<li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li>',
+                '<li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li>',
+                '<li><b>Voz de los titanes:</b> Andrés Cabrera.</li>',
+                '<li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li>',
+                '<li>¡Gracias a todos por compartir su trabajo!</li>',
+            ].join(''),
+            en: [
+                '<li><b>Titan Horde, a game by</b> Andrés Cabrera.</li>',
+                '<li><b>Paladin and Titan:</b> sprites from the "2D HD Character Knight" pack by Small Scale Interactive (commercial license), modified and recolored for the game.</li>',
+                '<li><b>Creatures:</b> rats, bats, slimes and mimics from the "Monsters Creatures Fantasy 2" pack by <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
+                '<li><b>Music:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" by PeriTune, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (converted to 128 kbps). "Epic", "Epic Battle", "Crisis" and "Gothic Dark" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, from the "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>" pack.</li>',
+                '<li><b>Sounds:</b> sword, weapon, hit, material and XP gem sounds from the "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" by ci (CC0). "Level Up 08" by Universfield, on <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (Pixabay Content License).</li>',
+                '<li><b>Titan voice:</b> Andrés Cabrera.</li>',
+                '<li><b>Damage numbers:</b> <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a> font by The Oswald Project Authors (SIL Open Font License 1.1).</li>',
+                '<li>Thanks to everyone for sharing their work!</li>',
+            ].join(''),
+        },
         'map.levelTest.aria': { es: 'Probar niveles de armadura', en: 'Try armor levels' },
         'map.levelDown.aria': { es: 'Armadura anterior', en: 'Previous armor' },
         'map.levelUp.aria': { es: 'Armadura siguiente', en: 'Next armor' },

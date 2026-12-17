@@ -132,6 +132,52 @@ body {
         0 0 24px rgba(232, 67, 58, 0.5);
 }
 
+/* Logo TITAN HORDE: dos dibujos en pixel art (8 píxeles de alto = 1em), cada uno centrado en su línea, con las
+   mismas sombras que tenía el texto (dorado sobre rojo oscuro arriba, rojo abajo) */
+.game-logo .logo-word {
+    display: block;
+    width: auto;
+    height: 1em;
+    margin: 0 auto;
+    overflow: visible;
+    fill: var(--gold);
+    filter: drop-shadow(0.07em 0.07em 0 var(--red-dark)) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(255, 196, 77, 0.45));
+}
+.game-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2em;
+}
+.game-logo .logo-words { display: block; }
+/* alas propias a los costados (la forma de las Wings of Paladin, estiradas hacia afuera): la izquierda dorada como TITAN,
+   la derecha roja como HORDE. Cada archivo es una tira de 36 cuadros que se mueve como las alas del paladín en el juego,
+   un aleteo cada 2 s: giran desde el hombro, las plumas de adentro se abren y cierran y el borde late. Andres: a 12 cuadros
+   por segundo se veían poco fluidas y con el giro suave, demasiado; 18 cuadros por segundo queda en el medio. */
+.game-logo .logo-wing {
+    display: block;
+    height: 2.38em;
+    aspect-ratio: 109 / 60;
+    flex-shrink: 0; /* la tira de cuadros no se puede angostar sin deformarse */
+    background: url("./assets/icons/logo-wing-gold.png?v=1799300000") 0 0 / 3600% 100% no-repeat;
+    image-rendering: pixelated;
+    filter: drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6));
+    animation: logo-wing-flap 2s steps(36) infinite;
+}
+.game-logo .logo-wing--right { background-image: url("./assets/icons/logo-wing-red.png?v=1799300000"); }
+/* 36 cuadros: de 0% a 100% x 36/35, así cada paso cae justo en un cuadro */
+@keyframes logo-wing-flap {
+    from { background-position-x: 0%; }
+    to { background-position-x: 102.8571%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .game-logo .logo-wing { animation: none; }
+}
+.game-logo .logo-horde {
+    margin-top: 0.22em;
+    fill: var(--red);
+    filter: drop-shadow(0.07em 0.07em 0 #2a0505) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(232, 67, 58, 0.5));
+}
 .game-title--sm {
     font-size: clamp(16px, 4vw, 28px);
 }
@@ -332,7 +378,7 @@ button:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.35em;
+    gap: 0.12em; /* Andres: nombre, clase, vida y la fila de abajo bien juntos, como un solo bloque */
 }
 
 .map-tag span {
@@ -346,7 +392,8 @@ button:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.3em;
+    gap: 0.1em;
+    line-height: 1.05;
 }
 .map-tag .tag-sub {
     font-size: 0.72em;
@@ -354,14 +401,15 @@ button:focus-visible {
     opacity: 0.85;
 }
 
-/* Barra de vida debajo del nombre */
+/* Barra de vida debajo del nombre: la más alta, con la vida actual/máxima encima (Andres; agrandadas ~30% a su pedido) */
 .hp-bar {
-    width: 6em;
-    height: 0.7em;
-    min-height: 5px;
+    position: relative;
+    width: 8.6em;
+    height: 1.4em;
+    min-height: 12px;
     padding: 1px;
-    background: rgba(0, 0, 0, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.7);
     border-radius: 3px;
 }
 
@@ -369,65 +417,90 @@ button:focus-visible {
     height: 100%;
     width: 100%;
     border-radius: 2px;
-    background: #4cdc5a;
+    background: linear-gradient(#7af08a, #2fae45);
     transition: width 0.15s ease-out, background-color 0.2s;
 }
 
 .hp-bar[data-level="mid"] > div {
-    background: #ffcf3a;
+    background: linear-gradient(#ffe27a, #e0a91c);
 }
 
 .hp-bar[data-level="low"] > div {
-    background: #ff4b3a;
+    background: linear-gradient(#ff8a7a, #d3261a);
 }
 
-.ult-bar {
-    width: 6em;
-    height: 0.38em;
-    min-height: 3px;
-    margin-top: 2px;
+.map-tag .hp-bar .hp-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8em;
+    line-height: 1;
+    color: #fff;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000;
+    pointer-events: none;
+}
+
+/* Debajo, en una fila y más finitas: 🌀 rodada (dorada, izquierda) y ⚡ ultimate (violeta, derecha), cada una con su ícono */
+.skill-bars {
+    display: flex;
+    gap: 0.45em;
+    width: 8.6em;
+    margin-top: 0;
+}
+
+.skill-bar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
+    min-width: 0;
+}
+
+.map-tag .skill-icon {
+    font-family: system-ui, sans-serif;
+    font-size: 0.85em;
+    line-height: 1;
+    text-shadow: none;
+    filter: drop-shadow(0 0 1px #000);
+}
+
+.skill-track {
+    flex: 1;
+    height: 0.62em;
+    min-height: 6px;
     padding: 1px;
-    background: rgba(0, 0, 0, 0.75);
+    background: rgba(0, 0, 0, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 3px;
 }
 
-.ult-bar > div {
+.skill-track > div {
     height: 100%;
     width: 0;
     border-radius: 2px;
-    background: #6fb8ff;
 }
 
-.ult-bar.is-ready > div {
-    background: #fff26b;
-    box-shadow: 0 0 6px #fff26b;
+.ult-bar .skill-track > div {
+    background: #9a7bff;
+}
+
+.ult-bar.is-ready .skill-track {
+    border-color: #8ff3ff;
+}
+
+.ult-bar.is-ready .skill-track > div {
+    background: #8ff3ff;
+    box-shadow: 0 0 6px #8ff3ff;
     animation: ult-ready 0.6s ease-in-out infinite alternate;
 }
 
-.roll-bar {
-    width: 6em;
-    height: 0.38em;
-    min-height: 3px;
-    margin-top: 2px;
-    padding: 1px;
-    background: rgba(0, 0, 0, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 3px;
-}
-
-.roll-bar[hidden] {
-    display: none;
-}
-
-.roll-bar > div {
-    height: 100%;
-    width: 0;
-    border-radius: 2px;
+.roll-bar .skill-track > div {
     background: var(--gold);
 }
 
-.roll-bar.is-ready > div {
+.roll-bar.is-ready .skill-track > div {
     box-shadow: 0 0 6px var(--gold);
 }
 
@@ -1364,14 +1437,6 @@ body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(
 }
 
 /* ---------- Volumen: música y efectos por separado (menú y opciones de la partida) ---------- */
-.menu-volume {
-    width: min(560px, 92vw);
-    margin-top: 12px;
-    padding: 10px 16px;
-    background: var(--panel);
-    border: 2px solid var(--panel-border);
-    border-radius: var(--radius);
-}
 .volume-sliders { display: grid; gap: 10px; }
 .volume-sliders[hidden] { display: none; }
 .volume-row {
@@ -1512,25 +1577,23 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .menu-screen .mode-name { font-size: clamp(11px, 1.9vh, 15px); line-height: 1.3; }
 .menu-screen .mode-desc { font-size: 9px; line-height: 1.6; }
 
-/* ajustes: volumen e idioma a la izquierda; armadura y cómo jugar a la derecha */
+/* ajustes: dos filas de botones con el idioma al final. Música, efectos, pantalla completa y FPS están adentro de
+   ⚙️ Opciones (Andres: en el menú solo hace falta el idioma), así el menú gana alto */
 .menu-settings {
     width: min(780px, 100%);
     flex-shrink: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-        "volume nick"
-        "volume knight"
-        "volume howto";
+        "nick knight options"
+        "howto credits lang";
     gap: 8px 12px;
     align-items: center;
 }
-.menu-settings .menu-volume {
-    grid-area: volume;
-    width: auto;
-    margin: 0;
-    padding: 8px 14px;
-}
+.menu-settings .howto.options-howto { grid-area: options; }
+.menu-settings .menu-lang { grid-area: lang; margin: 0; justify-content: center; }
+.options-box .volume-sliders { width: min(420px, 80vw); margin: 10px auto 4px; }
+.options-box .screen-extras { margin: 12px 0 4px; }
 .menu-settings .knight-switch { grid-area: knight; margin: 0; }
 .menu-settings .nick-switch { grid-area: nick; margin: 0; }
 .menu-settings .howto {
@@ -1541,8 +1604,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     background: none;
     border: 0;
 }
-.menu-settings .lang-switch { margin-top: 6px; justify-content: flex-start; }
-.menu-settings .volume-sliders { gap: 6px; }
+.menu-settings .howto.credits { grid-area: credits; }
+.howto-box a { color: var(--gold); }
 .menu-settings .knight-switch,
 .menu-settings .nick-switch,
 .menu-settings .howto summary {
@@ -1640,6 +1703,46 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 .howto-heading { margin: 0 0 4px; font-size: 12px; color: var(--gold); text-align: center; }
 .howto-box ul { padding-top: 8px; }
 .howto-close { display: block; margin: 8px auto 0; }
+/* Créditos estilo película: pantalla oscura, el texto entra por abajo y sale por arriba, en bucle.
+   Se frena con el mouse sobre un enlace (Andres: en otro lado sigue subiendo) o con el dedo apoyado. Sin animaciones: lista fija con scroll. */
+.howto-box.credits-box {
+    width: min(720px, 96vw);
+    height: 88dvh;
+    max-height: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 18px;
+    background: #050203;
+}
+.credits-roll {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+}
+.credits-track {
+    text-align: center;
+    will-change: transform;
+}
+.credits-track.is-rolling { animation: credits-roll var(--roll-dur, 40s) linear infinite; }
+.credits-roll:has(a:hover) .credits-track,
+.credits-roll:focus-within .credits-track,
+.credits-roll.is-held .credits-track { animation-play-state: paused; }
+@keyframes credits-roll {
+    from { transform: translateY(var(--roll-from, 600px)); }
+    to { transform: translateY(var(--roll-to, -1200px)); }
+}
+.credits-box .howto-heading { font-size: 16px; margin-bottom: 18px; }
+.credits-box ul { list-style: none; margin: 0; padding: 0; }
+.credits-box li { margin: 0 auto 30px; max-width: 34em; line-height: 1.9; }
+.credits-box li b { display: block; margin-bottom: 4px; color: var(--gold); font-size: 1.15em; letter-spacing: 0.04em; }
+.credits-box li:last-child { margin-top: 40px; color: var(--gold); font-size: 1.1em; }
+@media (prefers-reduced-motion: reduce) {
+    .credits-roll { overflow-y: auto; -webkit-mask-image: none; mask-image: none; }
+    .credits-track.is-rolling { animation: none; }
+}
 
 /* celulares y pantallas angostas: los modos en filas (ícono a la izquierda) y los ajustes uno debajo del otro */
 @media (max-width: 640px) {
@@ -1660,19 +1763,23 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     .menu-settings {
         grid-template-columns: 1fr 1fr;
         grid-template-areas:
-            "volume volume"
-            "knight howto";
+            "nick lang"
+            "knight options"
+            "howto credits";
         gap: 6px;
     }
     .menu-settings .knight-switch,
+    .menu-settings .nick-switch,
     .menu-settings .howto summary { min-width: 0; padding: 8px 6px; font-size: 9px; }
-    .menu-settings .lang-switch { justify-content: center; }
+    .menu-settings .nick-switch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .menu-settings .menu-lang > span { display: none; } /* en el celular alcanza con ES / EN */
 }
 /* pantallas muy bajas (celular acostado): sin descripciones de los modos ni márgenes grandes */
 @media (max-height: 520px) {
     .menu-screen .mode-desc { display: none; }
-    .menu-screen .game-title span { display: inline; }
-    .menu-screen .game-title span::before { content: ' '; }
+    .game-logo .logo-word { display: inline-block; margin: 0 0.2em; vertical-align: middle; }
+    .game-logo .logo-words { display: flex; align-items: center; }
+    .game-logo .logo-wing { height: 1.6em; }
 }
 .menu-screen .mode-card[hidden] { display: none; }
 
@@ -1887,3 +1994,56 @@ body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
 .inv-item.is-locked .btn { cursor: not-allowed; opacity: 0.6; }
 
 @media (max-width: 420px) { .inv-item { grid-template-columns: 92px 1fr; } .inv-item .btn { grid-column: 1 / -1; } .inv-icon { width: 92px; height: 104px; } .inv-icon canvas { width: 88px; height: 98px; } .inv-icon-wings { height: 64px; } .inv-icon-wings canvas { width: 92px; height: 61px; } .inv-preview { flex-direction: column; } }
+
+/* Revivir en la derrota (Andres): cofre que se toca 10 veces; al abrirse sale un corazón */
+.revive { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
+.revive[hidden] { display: none; }
+.revive-chest {
+    position: relative;
+    width: 64px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.revive-chest:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 4px; }
+.revive-chest .chest-art { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
+.revive-chest .chest-lid { transform-origin: 1px 6px; transition: transform 0.2s ease-out; }
+.revive.is-open .chest-lid { transform: rotate(-28deg) translateY(-1px); }
+.revive-chest.is-shaking { animation: chest-shake 0.22s ease-out; }
+.revive-heart {
+    position: absolute;
+    left: 50%;
+    top: 30%;
+    font-size: 26px;
+    line-height: 1;
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.4);
+    pointer-events: none;
+}
+.revive.is-open .revive-heart { animation: heart-pop 0.9s ease-out forwards; }
+.revive-hint { margin: 0; font-size: 10px; line-height: 1.5; color: var(--gold); }
+@keyframes chest-shake {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    25% { transform: translateX(-3px) rotate(-4deg); }
+    50% { transform: translateX(3px) rotate(4deg); }
+    75% { transform: translateX(-2px) rotate(-2deg); }
+}
+@keyframes heart-pop {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
+    35% { opacity: 1; transform: translate(-50%, -34px) scale(1.25); }
+    70% { opacity: 1; transform: translate(-50%, -40px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -52px) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .revive-chest.is-shaking { animation: none; }
+    .revive.is-open .revive-heart { animation: none; opacity: 1; transform: translate(-50%, -36px); }
+}
+
+/* Pericia del AFK */
+.afk-sub { margin: -0.4em auto 0.8em; max-width: 34em; text-align: center; font-size: 12px; opacity: 0.85; }
+.afk-rank-icon { font-size: 34px; line-height: 1.2; }
+.afk-rank.is-current:not(.is-locked) { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 210, 90, 0.35), var(--shadow); }

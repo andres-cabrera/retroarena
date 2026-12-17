@@ -210,6 +210,14 @@ test('ultimate: 12 big balls in every direction, 1.5x damage, then 15 s to recha
   for (let i = 0; i < 40 && list.length; i++) ({ projectiles: list } = Combat.step(list, [me, target], 0.05, 0, Terrain.MAP_H));
   assert.equal(target.hp, 100 - 18, 'neutral ultimate ball: 12 x 1.5');
 
+  // Andres: el rayo de luz del caballero atraviesa: sigue de largo y le pega una vez a cada uno a su paso
+  const t1 = champ('t1', 'FIRE', 0.6, 0.3), t2 = champ('t2', 'FIRE', 0.7, 0.3);
+  const bolt = Combat.fire(me, 0, 2); bolt.pierce = true;
+  let plist = [bolt], phits = [];
+  for (let i = 0; i < 60 && plist.length; i++) { const r = Combat.step(plist, [me, t1, t2], 0.05, 0, Terrain.MAP_H); plist = r.projectiles; phits.push(...r.hits); }
+  assert.deepEqual(phits.map((h) => h.target.id).sort(), ['t1', 't2'], 'both hit, once each');
+  assert.equal(plist.length, 0, 'it ends at its range, not at the first enemy');
+
   // la CPU lo usa solo con un rival cerca
   const cpu = champ('cpu', 'WATER', 0.5, 0.3, { nextUltimateAt: 0 });
   assert.equal(Combat.cpuWantsUltimate(cpu, [cpu, champ('far', 'FIRE', 0.9, 0.3)], 0), false);
@@ -301,7 +309,7 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const CAMERA_ZOOM = +src.match(/const CAMERA_ZOOM = ([\d.]+)/)[1];
   assert.ok(CAMERA_ZOOM > 0.7 && CAMERA_ZOOM < 1, 'the camera is a little farther than before');
   const VIEW = { byH: 2.23 };
-  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\)\) => \{[\s\S]*?\n\})/)[1]);
+  const worldScale = eval(src.match(/const worldScale = (\(w, h, wrap = Terrain\.wraps\(\), camK = 1, free = false\) => \{[\s\S]*?\n\})/)[1]);
   for (const [w, h] of [[360, 600], [360, 800], [390, 700], [800, 1200], [1280, 640], [1500, 760], [1900, 900]]) {
     // arena con bordes: el mapa siempre llena la pantalla
     const world = worldScale(w, h, false);
@@ -318,6 +326,17 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   const full = worldScale(1890, 974, true), windowed = worldScale(1890, 830, true);
   assert.ok(Math.abs(full - 1848) < 10, `fullscreen stays as before (${full})`);
   assert.ok(Math.abs(974 / full - 830 / windowed) < 0.01, 'same map height in view, windowed or fullscreen');
+  // Andres: con el zoom de Chrome al 25% nadie tiene que ver más mapa (sería ventaja): en la compu el mundo es
+  // proporcional a la vista con cualquier zoom, también pasando WORLD_MAX
+  for (const k of [0.87, 1]) {
+    const ref = 830 / worldScale(1544, 830, true, k, true);
+    for (const z of [0.5, 0.67, 1, 1.5, 2, 3, 4]) {
+      const h = Math.round(830 * z), w = Math.round(1544 * z);
+      assert.ok(Math.abs(h / worldScale(w, h, true, k, true) - ref) < 0.002, `same view at browser zoom ${Math.round(100 / z)}% (${k})`);
+    }
+  }
+  assert.ok(worldScale(1544 * 4, 830 * 4, true, 0.87, true) > WORLD_MAX, 'at 25% the world grows past the old cap');
+  assert.match(src, /state\.camFree = !touch/);
   assert.match(src, /spotNear\(spawnRange\(\), \[\]\)/, 'rats are born farther when the view is wider');
   assert.ok(!src.includes('spotNear(FOE.spawn'), 'every spawn uses the view');
   // un solo cálculo de cámara para todos los modos (demos, prueba, VIP, New Game+), también al cambiar de mapa y en el fondo
@@ -539,7 +558,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n(?:.*afkPick\(ts\).*\n)?\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,700}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -593,7 +612,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem-soft.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -610,7 +629,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   // música y efectos por separado: dos niveladores en el menú y en las opciones de la partida (⚙️ o Esc)
   assert.match(audio, /musicOut\.connect\(master\)/, 'music has its own volume');
   assert.match(audio, /sfxOut\.connect\(master\)/, 'effects have their own volume');
-  assert.match(audio, /LEVELS_KEY = 'retroarena\.volume'/, 'the volumes are remembered');
+  assert.match(audio, /LEVELS_KEY = 'titanhorde\.volume'/, 'the volumes are remembered');
   assert.equal((html.match(/data-level="music"/g) || []).length, 2, 'a music slider in the menu and in the options');
   assert.equal((html.match(/data-level="sfx"/g) || []).length, 2, 'an effects slider in the menu and in the options');
   assert.match(html, /id="options-button"/, 'Options button during the match');
@@ -648,11 +667,34 @@ test('controls: Space is the ultimate and there is no parry anymore', () => {
 
 test('the menu has a short How to play section with the controls and the goal', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
+  const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>', html.indexOf('<details class="howto">')));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Espacio', 'Shift', 'la espada pega sola', 'Paladín Titán', 'Nueva partida+', 'el hielo te congela', 'como en Pac-Man', 'minimapa', 'Opciones', 'salto de rayo', 'Lv 5', 'PeriTune']) assert.ok(howto.includes(words), words);
+  for (const words of ['Espacio', 'Shift', 'la espada pega sola', 'Paladín Titán', 'Nueva partida+', 'el hielo te congela', 'como en Pac-Man', 'minimapa', 'Opciones', 'salto de rayo', 'Lv 5', 'Créditos']) assert.ok(howto.includes(words), words);
+  // Andres: sección de Créditos en el menú, con los autores de todo lo que no es propio (misma ventana que Cómo jugar)
+  const credits = html.slice(html.indexOf('<details class="howto credits">'), html.indexOf('</details>', html.indexOf('<details class="howto credits">')));
+  assert.ok(credits.length > 0, 'Credits are on the menu');
+  assert.equal(credits.includes(I18N.TEXT['credits.list'].es), true);
+  for (const words of ['Andrés Cabrera', 'Small Scale Interactive', 'luizmelo', 'PeriTune', 'Prairie3', 'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', '400 Sounds Pack', 'Universfield', 'Pixabay', 'Oswald', 'Open Font License'])
+    for (const lang of ['es', 'en']) assert.ok(I18N.TEXT['credits.list'][lang].includes(words), `${lang}: ${words}`);
+  assert.match(CLIENT, /for \(const howto of document\.querySelectorAll\('\.howto'\)\) setupHowtoOne\(howto\)/, 'Close, Esc and tapping outside close it too');
+  // Andres: los créditos suben como en una película, en bucle; se frenan con el mouse o el dedo; sin animaciones, lista fija
+  assert.ok(credits.includes('class="credits-roll"') && credits.includes('class="credits-track"'));
+  assert.match(CLIENT, /const CREDITS = \{ pxPerSec: 38 \}/);
+  // Andres: el cartel de Navidad dice que es una prueba especial, no un evento
+  assert.match(CLIENT, /L\('Special holiday test', 'Prueba especial por fiestas'\)/);
+  assert.match(CLIENT, /t\.textContent = L\('Merry Christmas!', '¡Feliz Navidad!'\)/);
+  assert.match(CLIENT, /sub\.textContent = L\('Special holiday test', 'Prueba especial por fiestas'\)/);
+  assert.ok(html.includes('<small data-xmas-sub>Prueba especial por fiestas</small><strong data-xmas-title>¡Feliz Navidad!</strong>'));
+  assert.doesNotMatch(html + CLIENT, /Evento de Navidad|Christmas event/);
+  assert.match(CLIENT, /box\.addEventListener\('toggle', start\)/);
+  const cssC = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(cssC, /\.credits-track\.is-rolling \{ animation: credits-roll var\(--roll-dur, 40s\) linear infinite; \}/);
+  assert.match(cssC, /\.credits-roll:has\(a:hover\) \.credits-track,/);
+  assert.doesNotMatch(cssC, /\.credits-roll:hover/);
+  assert.match(CLIENT, /if \(e\.pointerType !== 'mouse'\) hold\(true\)\(\)/);
+  assert.match(cssC, /prefers-reduced-motion: reduce\) \{\n    \.credits-roll \{ overflow-y: auto;/);
   const en = I18N.TEXT['howto.list'].en;
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Titan Paladin', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'PeriTune']) assert.ok(en.includes(words), words);
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Titan Paladin', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Options', 'lightning dash', 'Lv 5', 'Credits']) assert.ok(en.includes(words), words);
   assert.equal(howto.includes(I18N.TEXT['howto.list'].es), true, 'the menu shows the Spanish list until the script runs');
 });
 
@@ -677,7 +719,12 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
   assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: none;\s*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\)/, 'the visible modes side by side');
   assert.match(css, /\.mode-card\[hidden\] \{ display: none; \}/, 'hidden modes take no room');
-  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
+  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="lang-switch menu-lang"[^]*data-lang="en"[^]*<details class="howto options-howto">[^]*data-volumes[^]*data-fullscreen[^]*data-fps-toggle[^]*<\/details>[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu; music, effects, fullscreen and FPS inside Options');
+  const menuBlock = html.slice(html.indexOf('class="menu-settings"'), html.indexOf('<details class="howto options-howto">'));
+  assert.doesNotMatch(menuBlock, /data-volumes|data-fps-toggle|data-fullscreen/, 'only the language stays in sight on the menu (Andres)');
+  assert.match(css, /grid-template-areas:\s*"nick knight options"\s*"howto credits lang";/, 'desktop: two rows of buttons');
+  assert.match(css, /grid-template-areas:\s*"nick lang"\s*"knight options"\s*"howto credits";/, 'phone: two columns');
+  assert.match(css, /\.menu-settings \.howto\.options-howto \{ grid-area: options; \}/);
   assert.match(html, /class="howto-panel" role="dialog"/, 'How to play opens over the menu');
   assert.match(css, /\.howto-panel \{\s*position: fixed;/);
   assert.match(CLIENT, /function setupHowto\(\)/, 'Close, Esc or a tap outside close How to play');
@@ -691,10 +738,10 @@ test('the lightning dash is a visible trip, not a blink: the knight travels the 
   assert.match(CLIENT, /function drawDashGhosts/, 'afterimages along the path');
 });
 
-test('two languages: Spanish by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
+test('two languages: English by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.equal(I18N.lang, 'es', 'Spanish by default');
-  assert.match(html, /<html lang="es">/);
+  assert.equal(I18N.lang, 'en', 'English by default (Andres); a saved choice still wins');
+  assert.match(html, /<html lang="en">/);
   assert.match(html, /<script src="\.\/i18n\.js[^"]*" defer><\/script>\s*<script src="\.\/terrain\.js/, 'the texts load before the game');
   assert.equal((html.match(/data-lang="es"/g) || []).length, 2, 'ES in the menu and in Options');
   assert.equal((html.match(/data-lang="en"/g) || []).length, 2, 'EN in the menu and in Options');
@@ -702,10 +749,10 @@ test('two languages: Spanish by default, an ES / EN switch in the menu and in Op
   const keys = [...html.matchAll(/data-i18n(?:-html|-aria|-content)?="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(keys.length > 30);
   for (const k of keys) assert.ok(I18N.TEXT[k] && I18N.TEXT[k].es && I18N.TEXT[k].en, k);
-  assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'retroarena\.lang'/, 'the choice is saved');
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'titanhorde\.lang'/, 'the choice is saved');
   assert.match(CLIENT, /const L = \(en, es\) => \(globalThis\.I18n \? globalThis\.I18n\.L\(en, es\) : es\)/);
   assert.match(CLIENT, /function setupLanguage\(refresh\)/);
-  assert.equal(I18N.L('Victory!', '¡Victoria!'), '¡Victoria!');
+  assert.equal(I18N.L('Victory!', '¡Victoria!'), 'Victory!', 'English by default');
 });
 
 test('in a match the page background is the map being played, never the old fire arena', () => {
@@ -736,7 +783,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\) : btn\.dataset\.mode === 'afk' && screens\.afk \? afkSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -748,7 +795,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
 
 test('your knight has a golden ring on the ground, in Play and in the demo', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
-  assert.match(js, /function drawHeroRing\(cx, feet, s, time, t = 1\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
+  assert.match(js, /function drawHeroRing\(cx, feet, s, time, t = 1, boost = 0\)[\s\S]*?AURA_COLORS\.HOLY[\s\S]*?ctx\.ellipse\(cx, feet/);
   assert.match(js, /const HERO_RING = \{ fromLevel: 20, appearMs: 900 \}/);
   assert.match(js, /const RING = \{ spikes: 14, turnS: 14, rippleS: 1\.8, flat: 0\.3, tilt: 0\.6 \}/, 'floor ring: spikes, slow spin and ripples (Andres)');
   assert.match(js, /const ringStill = /, 'floor ring stays still with reduced motion');
@@ -756,7 +803,7 @@ test('your knight has a golden ring on the ground, in Play and in the demo', () 
   assert.match(js, /drawEnergyAura\(cx, feet - lift, s \* vs, aura/, 'aura rises with the flying knight (Andres)');
   assert.match(js, /if \(this\.level < from\) this\.ringAt = null/);
   assert.match(js, /this\.ringAt = this\.ringSeenLow \? view\.time : -Infinity/);
-  assert.match(js, /drawHeroRing\(cx, feet - lift, s, view\.time, clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\)\)/);
+  assert.match(js, /drawHeroRing\(cx, feet - lift, s, view\.time, this\.ringAt != null \? clamp\(\(view\.time - this\.ringAt\) \/ HERO_RING\.appearMs, 0, 1\) : 1, boost\)/);
 });
 
 test('three rat tiers in every map: normal, big (x2) and elite with the red ring (x3)', () => {
@@ -936,7 +983,7 @@ test('subir de nivel suena con "Level Up 08" de Universfield, por el bus de efec
   assert.equal((client.match(/sound\?\.levelUp\(/g) || []).length, 1, 'only a real level up plays it');
   assert.match(client, /if \(gained > 0\) sound\?\.levelUp\(\)/, 'played whenever the player gains a level');
   assert.match(readme, /"Level Up 08" de Universfield.*Pixabay/, 'credited in the README with its license');
-  assert.match(i18n, /Universfield \(Pixabay\)/, 'credited in the how-to');
+  assert.match(i18n, /"Level Up 08" de Universfield, en <a href="https:\/\/pixabay\.com\/"/, 'credited in Credits');
 });
 
 test('FPS: un contador chico abajo a la izquierda, que se prende en Opciones o con ?fps=1', () => {
@@ -945,7 +992,7 @@ test('FPS: un contador chico abajo a la izquierda, que se prende en Opciones o c
   assert.match(html, /<div id="fps-meter" class="fps-meter" aria-hidden="true" hidden><\/div>/, 'the meter is on the map and hidden by default');
   assert.equal((html.match(/data-fps-toggle/g) || []).length, 2, 'a Show FPS box in the menu and in the in-game options');
   assert.match(css, /\.fps-meter \{[^}]*left: 8px;[^}]*bottom: 8px;[^}]*pointer-events: none;/, 'bottom left, away from the clock, gear, minimap and controls, and not tappable');
-  assert.match(CLIENT, /const FPS_KEY = 'retroarena\.fps'/, 'remembered between visits');
+  assert.match(CLIENT, /const FPS_KEY = 'titanhorde\.fps'/, 'remembered between visits');
   assert.match(CLIENT, /get\('fps'\) === '1'/, '?fps=1 turns it on');
   assert.match(CLIENT, /if \(on\) raf = requestAnimationFrame\(tick\)/, 'nothing runs while it is off');
   assert.match(CLIENT, /fpsMeter\.init\(\)/, 'set up on start');
@@ -959,7 +1006,7 @@ test('app: instalable (manifest y service worker) y con botón de pantalla compl
   assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest" \/>/, 'the page links the manifest');
   assert.equal(man.display, 'fullscreen', 'opens full screen, without the browser bar');
   assert.deepEqual(man.display_override, ['fullscreen', 'standalone']);
-  assert.equal(man.start_url, './', 'relative, so it stays inside /retroarena/');
+  assert.equal(man.start_url, './', 'relative, so it stays inside /titanhorde/');
   assert.equal(man.scope, './');
   for (const icon of man.icons) assert.ok(fs.existsSync(path.join(__dirname, '../public', icon.src)), icon.src);
   assert.ok(man.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'), 'a maskable icon for Android');
@@ -1093,7 +1140,7 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
   assert.match(html, /<img class="pix-icon" alt="" src="\.\/assets\/icons\/demo\.svg\?v=\d+">/);
   assert.ok(!html.includes('🤖'));
   assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16"/);
-  assert.equal(I18n.t('mode.demo.desc'), 'Mirá al caballero jugar solo con sus stats al máximo');
+  assert.equal(I18n.t('mode.demo.desc'), 'Mirá al paladín jugar solo con su build máxima');
   // la cámara del fondo pasea, pero con "reducir movimiento" queda quieta
   assert.match(CLIENT, /const drift = still \? null : driftAt\(now\)/);
   // cambiar de armadura en el Inventario cambia solo el caballero: no recarga la página
@@ -1130,7 +1177,7 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
   assert.match(HTML, /<div class="nick-card is-soon" aria-disabled="true">/);
   assert.match(HTML, /<button[^>]*disabled data-i18n="nick\.soon">/);
   assert.equal((HTML.match(/data-nick-edit/g) || []).length, 2, 'change it from the menu and from Options');
-  assert.match(CLIENT, /const NICK_KEY = 'retroarena\.nick'/);
+  assert.match(CLIENT, /const NICK_KEY = 'titanhorde\.nick'/);
   assert.match(CLIENT, /if \(!NICK\) open\(false\)/, 'asked first when there is none');
   assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
 });
@@ -1151,15 +1198,15 @@ test('daño recibido: número rojo chiquito sobre el caballero, en el lienzo de 
 
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
-  assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');
+  assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : \(victim\.xp \?\? 1\) \* \(victim\.boss \? 1 : FOE\.xpK\), now\)/, 'xp drops as a gem');
   assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet && now - g\.at >= GEM\.restMs\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems rest on the floor, then fly to you when close');
   assert.match(CLIENT, /magnet: 0\.05,/, 'you walk near to pick them up, in every mode');
   assert.match(CLIENT, /if \(!p\.dead && !state\.over && !state\.magnets\.length && now >= \(state\.magnetAt \|\| 0\)\) \{/, 'the magnet spawns in every mode');
   assert.doesNotMatch(CLIENT, /maybeDropMagnet/);
-  assert.match(CLIENT, /sound\?\.gem\?\.\(c\.n\)/, 'chained pickup sound');
+  assert.match(CLIENT, /sound\?\.gemMagnet\?\.\(c\.n\)/, 'chained pickup sound with the magnet');
   assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
-  assert.match(audio, /gem\(n = 0\) \{/);
-  assert.match(CLIENT, /`\$\{L\('Knight', 'Caballero'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
+  assert.match(audio, /gemMagnet\(n = 0\) \{/);
+  assert.match(CLIENT, /`\$\{L\('Paladin', 'Paladín'\)\} Lv\. \$\{this\.level\}`/, 'name on top, class and level below');
 });
 
 test('play: la copia oscura invade a mitad del mapa con aviso', () => {
@@ -1189,7 +1236,7 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
 });
 
 test('master level: persistente, hasta 1000, en paralelo con la XP y no en la demo', () => {
-  assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/);
+  assert.match(CLIENT, /const MASTER_KEY = 'titanhorde\.master'/);
   assert.match(CLIENT, /localStorage\.setItem\(key, raw\)/, 'progress is saved in the browser (Andres)');
   assert.match(CLIENT, /localStorage\.getItem\(key\)/, 'and loaded back on reload');
   assert.doesNotMatch(CLIENT, /localStorage\.removeItem\('retroarena\.master'|removeItem\(k\)/, 'saved progress is not wiped');
@@ -1222,7 +1269,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.21'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.22'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1230,7 +1277,7 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(HTML, /id="inv-button"/, 'menu button');
   assert.match(HTML, /id="inv-dialog"/, 'dialog');
-  assert.match(CLIENT, /const INV_KEY = 'retroarena\.inventory'/, 'saved through progressStore');
+  assert.match(CLIENT, /const INV_KEY = 'titanhorde\.inventory'/, 'saved through progressStore');
   assert.match(CLIENT, /cap: \{ dmg: 0\.15, red: 0\.15 \}/, 'bonus cap 15%');
   assert.match(CLIENT, /\{ id: 'paladin-wings', ml: 400, dmg: 0\.05, red: 0\.05, name: 'Wings of Paladin' \}/, 'wings at Master level 400');
   const sets = CLIENT.match(/skin: '(classic|paladin)', stage: \d, ml: \d+/g);
@@ -1257,7 +1304,7 @@ test('escala de poder: el daño y la vida crecen con el nivel y los enemigos nac
   assert.match(CLIENT, /this\.pw = powerScale\(state\.player\?\.level\)[^\n]*\n\s+this\.maxHp = Math\.round\(this\.pw \* BOSS\.hp/, 'titans and the dark copy');
   assert.match(CLIENT, /Math\.round\(Combat\.maxHp\(c\.level\) \* powerScale\(c\.level\) \* \(1 \+ gearBonus\(c, 'armor'\)\)\)/, 'player HP');
   assert.match(CLIENT, /power \* powerScale\(p\.level\) \* \(excellent/, 'sword');
-  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* FOE\.touch/, 'bites');
+  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* \(e\.boss \? FOE\.bossTouch : FOE\.touch\)/, 'bites');
   const S = (l) => 1.1 ** (Math.min(40, Math.max(1, l)) - 1);
   assert.ok(Math.round(S(60) * 46) > 1000, 'demo hits in the thousands');
 });
@@ -1265,7 +1312,7 @@ test('escala de poder: el daño y la vida crecen con el nivel y los enemigos nac
 test('modo admin oculto: 15 toques en la versión, trucos escondidos', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
-  assert.match(CLIENT, /const ADMIN = \{ taps: 15, gapMs: 1500, key: 'retroarena\.admin' \}/);
+  assert.match(CLIENT, /const ADMIN = \{ taps: 15, gapMs: 1500, key: 'titanhorde\.admin' \}/);
   assert.match(CLIENT, /function stepLevel\(delta\) \{\n\s+const p = state\.player\n\s+if \(!p \|\| !adminOn\(\)\) return/, 'level buttons');
   assert.match(CLIENT, /m\.boss \|\| !adminOn\(\)\) return/, 'skip');
   assert.match(CLIENT, /if \(!adminOn\(\)\) return 1/, '?level only in admin');
@@ -1289,10 +1336,15 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
   assert.match(CLIENT, /minK: 0\.75, curve: 1\.3, slow: 0\.4 \}/, 'slash is half size without a sword and grows to the same max');
   assert.match(CLIENT, /const power = MELEE\.power \* slow \* powerOf\(p, now, 'sword'\)/, 'slower swings hit harder: same damage per second');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
-  assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
-  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
+  assert.match(CLIENT, /stabRaysHit\(p, pc, st\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62, fwd: 3, fwdLen: 3\.2, fwdSide: 2\.5 \}/);
+  // Andres: al cerrarse en la espalda, unas ráfagas siguen hacia adelante juntas en punta (no otro abanico) y cortan
+  assert.match(CLIENT, /rays\.push\(\{ a: angle, len: reach \* STAB\.fwdLen, fwd: true,/);
   assert.match(CLIENT, /const stabMax = \(p\) => state\.demo \|\| gearLv\(p, 'weapon'\) >= GEAR_MAX/, 'electric gusts only at max sword or in the demo');
   assert.match(CLIENT, /if \(stabMax\(p\)\) \{/);
+  assert.match(CLIENT, /state\.stabs = \(state\.stabs \|\| \[\]\)\.filter\(\(s\) => now - s\.at < STAB\.ms\)\.concat\(st\)/, 'each stab plays to the end and the next one starts on top (Andres)');
+  assert.match(CLIENT, /for \(const st of state\.stabs\) drawOneStab\(view, st\)/);
+  assert.doesNotMatch(CLIENT, /forward: true/, 'no forward stab line (Andres)');
   assert.doesNotMatch(CLIENT, /drawBackFlash/, 'no more arc behind the knight');
   assert.match(CLIENT, /b\.radius = Combat\.PROJECTILE_RADIUS \* \(1 \+ LIGHT_ORB\.perLv \* lv\)/, 'light bolts grow');
   assert.match(CLIENT, /if \(pr\.fancy\) drawLightOrb/);
@@ -1302,7 +1354,171 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
 test('en la compu el mapa no pasa de la proporción de 1920x1080 en pantalla completa', () => {
   assert.match(CLIENT, /maxAspect: 1\.86/);
   assert.match(CLIENT, /touch \|\| full \? wide/);
+  // el zoom del navegador no cuenta como pantalla completa: nada de innerWidth/innerHeight contra screen
+  assert.match(CLIENT, /display-mode: fullscreen/);
+  assert.match(CLIENT, /window\.outerHeight >= \(window\.screen\?\.height \?\? Infinity\) - 1 && window\.outerWidth >= \(window\.screen\?\.width \?\? Infinity\) - 1/);
+  // Andres: en ventana la cámara un poco más lejos, como al 67%; pantalla completa y celulares igual
+  assert.match(CLIENT, /windowK: 0\.87/);
+  assert.match(CLIENT, /state\.camK = touch \|\| full \? 1 : VIEW\.windowK/);
+  assert.match(CLIENT, /Math\.min\(w, h\) \* VIEW\.byH \* camK/);
+  // el personaje es un paladín; 3 espadas en triángulo con la mitad del daño por espada
+  assert.match(CLIENT, /label: demo \? L\('Paladin', 'Paladín'\)/);
+  assert.match(CLIENT, /count: \(\) => 3,/);
+  assert.match(CLIENT, /power: \(lv\) => 0\.2 \+ 0\.05 \* lv,/);
+  assert.doesNotMatch(CLIENT, /window\.innerHeight >= screen\.height/);
   assert.match(CLIENT, /touch \|\| full \? wide : Math\.min\(wide, Math\.round\(dom\.canvas\.height \* VIEW\.maxAspect\)\)/);
   // ventana 1890x830 queda en 1544x830 (las líneas de Andres); en pantalla completa no hay tope
   assert.equal(Math.min(1890, Math.round(830 * 1.86)), 1544);
+});
+
+test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el navegador se conserva', () => {
+  const vm = require('vm');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /<title>TITAN HORDE<\/title>/);
+  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"><\/span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
+  assert.match(html, /<\/svg><\/span><span class="logo-wing logo-wing--right" aria-hidden="true"><\/span><\/h1>/, 'wings on both sides: gold left, red right');
+  const cssL = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(cssL, /animation: logo-wing-flap 2s steps\(36\) infinite;/, 'the wings flap like the paladin wings, at 18 frames per second (Andres: 12 too choppy, smooth too fluid)');
+  assert.match(cssL, /logo-wing--right \{ background-image: url\("\.\/assets\/icons\/logo-wing-red\.png/);
+  assert.match(cssL, /to \{ background-position-x: 102\.8571%; \}/, '36/35: each step lands on a frame');
+  assert.doesNotMatch(cssL, /logo-wing-left|logo-wing-right \{|logo-wing-feathers/, 'no smooth CSS turn');
+  const size = (f) => { const b = fs.readFileSync(path.join(__dirname, '../public/assets/icons', f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const f of ['logo-wing-gold.png', 'logo-wing-red.png']) assert.deepStrictEqual(size(f), [109 * 36, 60], f + ' is a strip of 36 frames of 109x60');
+  assert.match(cssL, /aspect-ratio: 109 \/ 60;/);
+  const wingPy = fs.readFileSync(path.join(__dirname, '../scripts/build-logo-wing.py'), 'utf8');
+  assert.match(wingPy, /flap=math\.sin\(phase\)\*0\.09/, 'same flap as wingSprite in the game');
+  assert.match(wingPy, /STEPS=36\nROTATE=True/, 'the turn is drawn in the frames');
+  assert.match(cssL, /prefers-reduced-motion: reduce\) \{\n    \.game-logo \.logo-wing \{ animation: none; \}/, 'still with reduced motion');
+  assert.doesNotMatch(cssL, /logo-wing--right \{ transform: scaleX\(-1\)/);
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-gold.png')) && fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-red.png')));
+  assert.match(html, /<svg class="logo-word logo-horde" viewBox="0 0 43 8"/);
+  assert.match(html, /M0 0h10v1h-10z/, 'the T top bar is wider than the other letters (10 vs 7)');
+  assert.match(html, /apple-mobile-web-app-title" content="Titan Horde"/);
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.webmanifest'), 'utf8'));
+  assert.equal(man.name, 'Titan Horde');
+  assert.equal(man.short_name, 'Titan Horde');
+  for (const lang of ['es', 'en']) {
+    assert.ok(I18N.TEXT['meta.description'][lang].startsWith('Titan Horde'), lang);
+    assert.ok(I18N.TEXT['credits.list'][lang].includes('Titan Horde'), lang);
+  }
+  // ningún texto que se ve dice el nombre viejo
+  const pub = ['index.html', 'i18n.js', 'manifest.webmanifest'].map((f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8')).join('\n');
+  assert.doesNotMatch(pub.replace(/'retroarena\.'/g, '').replace(/se llamaba RetroArena/, '').replace(/retro-arena\.js/g, ''), /Retro ?Arena|RETRO/);
+  // la app instalada se actualiza: caché nueva y la vieja se borra
+  const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
+  assert.match(sw, /const CACHE = 'titanhorde-v1'/);
+  assert.match(sw, /k\.startsWith\('retroarena-'\)/);
+  // migración: las claves viejas se copian una vez, sin pisar las nuevas ni borrar las viejas
+  const store = new Map([['retroarena.nick', 'Andres'], ['retroarena.master', '{"lv":120}'], ['retroarena.lang', 'es'], ['titanhorde.fps', '1'], ['retroarena.fps', '0'], ['otra.cosa', 'x']]);
+  const localStorage = {
+    get length() { return store.size },
+    key: (i) => [...store.keys()][i] ?? null,
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const sb = { localStorage };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), sb);
+  assert.equal(store.get('titanhorde.nick'), 'Andres');
+  assert.equal(store.get('titanhorde.master'), '{"lv":120}');
+  assert.equal(store.get('titanhorde.fps'), '1', 'a new value is not overwritten');
+  assert.equal(store.get('retroarena.nick'), 'Andres', 'the old keys stay');
+  assert.equal(store.get('titanhorde.migrated'), '1');
+  assert.equal(sb.I18n.lang, 'es', 'the saved language comes along');
+});
+
+test('maldición propia (hechizo analógico) al tirar la ultimate al máximo: anillo grande y +30% de daño', () => {
+  // Andres: el clima de unas voces épicas, hecho de cero; no copia ni usa audio de otro juego
+  const py = fs.readFileSync(path.join(__dirname, '../scripts/build-sfx.py'), 'utf8');
+  assert.match(py, /def curse\(\):/);
+  assert.match(py, /'curse': curse,/);
+  assert.ok(fs.statSync(path.join(__dirname, '../public/assets/sfx/curse.mp3')).size > 5000);
+  // Andres: suena al tirar la ultimate al máximo (siempre en la demo), agranda el anillo del piso y sube el daño
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /curse: \{ src: \['curse\.mp3'\]/);
+  assert.match(CLIENT, /const CURSE = \{ dmg: 0\.3, ms: 4000, grow: 1\.6,/);
+  assert.match(CLIENT, /c\.curseUntil = now \+ CURSE\.ms[^\n]*\n\s*sound\?\.curse\(\)/, 'only in the ultMaxed branch of castUltimate');
+  assert.match(CLIENT, /invDmgK\(c\) \* curseK\(c\)/, 'sword, stab and balls');
+  assert.match(CLIENT, /invDmgK\(p\) \* curseK\(p\)/, 'powers');
+  assert.match(CLIENT, /s \*= 1 \+ \(CURSE\.grow - 1\) \* boost/, 'the floor ring grows');
+  assert.doesNotMatch(py, /Diablo|Blizzard/i);
+});
+
+test('Nueva partida: ratas de dos golpes que muerden 6, barras distintas con la vida en números y cofre para revivir', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const STYLES = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  // balance (Andres): la primera rata (42 de vida) aguanta un espadazo de 22; muerde ~4 en nivel 1; el doble de XP
+  assert.match(CLIENT, /hpFactor: 0\.42,/, 'más vida a las ratas');
+  assert.match(CLIENT, /demoHpFactor: 0\.22,/, 'la demo como antes');
+  assert.match(CLIENT, /\(state\.demo \? FOE\.demoHpFactor : FOE\.hpFactor\)/, 'vida según el modo');
+  assert.match(CLIENT, /touch: 0\.5,/, 'mordida 6');
+  assert.match(CLIENT, /bossTouch: 0\.13,/, 'titán y copia como antes');
+  assert.match(CLIENT, /xpK: 2,/, 'doble de XP por bicho');
+  assert.equal(Math.round(100 * 0.42), 42);
+  assert.ok(Math.round(12 * 1.3 * 1.4) < 42 && Math.round(12 * 1.3 * 1.4 * 1.8) < 42, 'ni el golpe Excellent la mata de uno');
+  assert.equal(Math.max(1, Math.round(12 * 0.5)), 6);
+  // barras: vida alta con números; ultimate y rodada en una fila, con su ícono y otro color
+  assert.match(CLIENT, /hpText\.className = 'hp-text'/, 'texto de la vida');
+  assert.match(CLIENT, /skill\('roll-bar', '🌀'\), skill\('ult-bar', '⚡'\)/, 'íconos: rodada a la izquierda, ultimate a la derecha');
+  assert.match(CLIENT, /const \[rollBar, ult\] = skills\.children/, 'mismo orden al leerlas');
+  assert.match(CLIENT, /const hpNum = /, 'formato de la vida');
+  const hpNum = new Function(`${CLIENT.match(/const hpNum = [^\n]+/)[0]}; return hpNum`)();
+  assert.equal(hpNum(26814), '26.814', 'número entero con punto de miles');
+  assert.equal(hpNum(42), '42');
+  assert.equal(hpNum(999999), '999.999');
+  assert.equal(hpNum(1234567), '1,2M', 'solo se acorta pasado 999.999');
+  assert.match(CLIENT, /const hpNow = hpNum\(this\.dead \? 0 : Math\.ceil\(this\.hp\)\)\n/, 'solo la vida actual, sin el máximo');
+  assert.match(STYLES, /\.map-tag \.hp-bar \.hp-text \{/, 'estilo del número');
+  assert.match(STYLES, /\.hp-bar \{\n\s+position: relative;\n\s+width: 8\.6em;\n\s+height: 1\.4em;/, 'barras más grandes (Andres)');
+  assert.match(STYLES, /\.map-tag \{\n\s+display: flex;\n\s+flex-direction: column;\n\s+align-items: center;\n\s+gap: 0\.12em;/, 'bloque junto');
+  assert.match(CLIENT, /const TAG_RISE = 0\.88/, 'más cerca del caballero');
+  assert.match(STYLES, /\.ult-bar \.skill-track > div \{\n\s+background: #9a7bff;/, 'ultimate violeta');
+  assert.match(STYLES, /\.ult-bar\.is-ready \.skill-track > div \{\n\s+background: #8ff3ff;/, 'lista: celeste, no dorada como la rodada');
+  // derrota: sin horda ni ratas, cofre de 10 toques, hasta 2 veces
+  assert.doesNotMatch(CLIENT, /La horda te atrapó/, 'sin la horda');
+  assert.match(HTML, /id="revive-chest"/, 'cofre en el cartel');
+  assert.match(CLIENT, /const REVIVE = \{ max: 2, taps: 10, shieldMs: 3000/, 'reglas');
+  assert.match(CLIENT, /const can = !won && m && !state\.demo && \(m\.revives \|\| 0\) < REVIVE\.max/, 'solo al caer, no en la demo, las dos primeras veces');
+  assert.match(CLIENT, /dom\.againButton\.textContent = L\('Continue', 'Continuar'\)\n\s+dom\.againButton\.disabled = true/, 'Continuar apagado hasta abrir el cofre');
+  assert.match(CLIENT, /dom\.againButton\.disabled = false\n\s+dom\.againButton\.focus\?\.\(\)\n\s+if \(afkOn\(\)\) revivePlayer\(\)/, 'el corazón prende Continuar');
+  assert.match(CLIENT, /dataset\.revive === '1' \? revivePlayer\(\) : startGame\(/, 'Continuar revive, Reintentar empieza de nuevo');
+  assert.doesNotMatch(CLIENT, /vidas extra/, 'sin vidas extra de entrada');
+  assert.match(CLIENT, /dom\.reviveChest\?\.addEventListener\('click', reviveTap\)/, 'toques');
+  assert.match(CLIENT, /p\.hp = p\.maxHp\n\s+p\.shieldUntil = now \+ REVIVE\.shieldMs/, 'vida llena y escudo');
+  assert.match(CLIENT, /if \(state\.over && afkOn\(\) && dom\.revive/, 'AFK toca el cofre solo');
+});
+
+test('AFK con pericia: Novato por defecto, Aprendiz/Veterano/Experto con master level y siempre al 33%', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const I18N = fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8');
+  assert.match(HTML, /<section id="select-afk"[\s\S]*?data-afk-ranks[\s\S]*?data-afk-back/, 'pantalla de pericia con volver');
+  assert.match(I18N, /'afk\.title': \{ es: 'Pericia del caballero'/);
+  for (const [id, ml] of [['novice', 1], ['apprentice', 100], ['veteran', 200], ['expert', 400]]) {
+    assert.match(CLIENT, new RegExp(`id: '${id}', ml: ${ml},`), `${id} en ML ${ml}`);
+  }
+  assert.match(CLIENT, /id: 'novice', ml: 1,[^\n]*ai: \{\} \}/, 'el Novato es el AFK de siempre');
+  assert.match(CLIENT, /const afkCfg = \(\) => \(\{ \.\.\.AFK, panic: 0, panicHp: 0\.4, pickRandom: 0\.5, gemK: 1, hunt: 0, brave: 0\.45, dangerR: 0\.75, crowd: 0, wander: 1, heal: 0, \.\.\.afkRankOf\(state\.afk\?\.rank\)\.ai \}\)/);
+  assert.doesNotMatch(CLIENT, /\bAFK\.(thinkMs|wrong|danger|look|ultNear|ultLateMs|roll|pickMs|picks)\b/, 'el AFK lee la pericia, no los números fijos');
+  assert.match(CLIENT, /rank: afkRankOf\(afkRankChoice\)\.id/, 'la partida guarda la pericia elegida');
+  assert.match(CLIENT, /const open = master\.lv >= r\.ml/, 'se desbloquea con el master level');
+  assert.match(CLIENT, /🔒 Master level \$\{r\.ml\}/, 'las bloqueadas dicen qué master level piden');
+  assert.match(CLIENT, /btn\.dataset\.mode === 'afk' && screens\.afk \? afkSelect\.open\(\)/, 'elegir AFK abre la pericia');
+  assert.match(CLIENT, /if \(cfg\.panic && p\.hp < p\.maxHp \* cfg\.panicHp && near >= 3/, 'rodada para escapar con poca vida');
+  assert.match(CLIENT, /afk: 0\.33/, 'el master level sigue al 33% con cualquier pericia');
+});
+
+test('gemas: la normal suena fija y bajita (menu_blip) y las del imán en cadena (coin_2), del 400 Sounds Pack (CC0)', () => {
+  const AUDIO = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  const PY = fs.readFileSync(path.join(__dirname, '../scripts/build-sfx.py'), 'utf8');
+  for (const f of ['gem.mp3', 'gem-soft.mp3']) assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/sfx/', f)), f);
+  assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/sfx/coin_2.wav')), 'sin los .wav originales');
+  assert.match(PY, /'Retro\/coin_2\.wav': 'gem'/);
+  assert.match(PY, /'Retro\/menu_blip\.wav': 'gem-soft'/);
+  assert.match(AUDIO, /gem: \{ src: \['gem-soft\.mp3'\], vol: 0\.1 \}/, 'normal: bajita');
+  assert.match(AUDIO, /gemMagnet: \{ src: \['gem\.mp3'\], vol: 0\.3 \}/, 'imán: se nota');
+  assert.match(AUDIO, /play\('gem', 120, \(t\) => \{\n\s*if \(playSample\('gem', t\)\) return/, 'normal: siempre el mismo tono');
+  assert.match(AUDIO, /play\('gemMagnet', 60, \(t\) => \{\n\s*if \(playSample\('gemMagnet', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 12\)/, 'imán: sube de tono');
+  assert.match(CLIENT, /g\.mag = true/, 'las gemas del imán quedan marcadas');
+  assert.match(CLIENT, /if \(gotMag\) sound\?\.gemMagnet\?\.\(c\.n\)\n\s*else sound\?\.gem\?\.\(\)/);
 });
