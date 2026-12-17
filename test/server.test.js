@@ -546,7 +546,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /heal: 0\.3,/);
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
-  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\); maybeDropMagnet\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
+  assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
   assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Solo los muslos de pollo te curan/);
@@ -586,7 +586,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -1067,6 +1067,7 @@ test('efectos en archivo: muertes, espada, golpes y el Titán, con más cuerpo y
   assert.equal(hear(() => S.hurt()), 'harsh-thud.mp3');
   for (const [fn, file] of [[() => S.ultimate(), 'ultimate'], [() => S.roll(), 'roll'], [() => S.zap(), 'dash'], [() => S.bite(), 'bite'], [() => S.upgrade(), 'weapon-upgrade'], [() => S.equip(), 'weapon-equip'], [() => S.unsheath(), 'sword-unsheath']]) assert.equal(hear(fn), file + '.mp3');
   for (const k of ['slash', 'charge', 'wave', 'cry']) assert.equal(hear(() => S.titan(k)), `titan-${k}.mp3`);
+  assert.equal(hear(() => S.titan('voice')), 'titan-voice.mp3', "Andrés's voice for the titan warning");
   assert.match(hear(() => S.death('rat')), /^death-rat-\d\.mp3$/);
   assert.match(hear(() => S.death('rat', { big: true })), /^death-rat-big-\d\.mp3$/);
   for (const k of ['bat', 'slime', 'mimic', 'boss']) assert.equal(hear(() => S.death(k)), `death-${k}.mp3`);
@@ -1101,6 +1102,11 @@ test('demo: invasión de titanes con aviso, solo en la Demo automática', () => 
   assert.match(CLIENT, /sound\?\.titan\?\.\('warning'\)/, 'the warning plays its own sound');
   assert.match(CLIENT, /if \(victim\.boss\) \(victim\.copy \? copyDefeated\(now\) : victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader or the dark copy does not end the match');
   assert.match(audio, /titanWarning: \{ src: \['titan-warning\.mp3'\]/);
+  assert.match(audio, /titanVoice: \{ src: \['titan-voice\.mp3'\]/, 'the titan voice file');
+  assert.match(CLIENT, /now - inv\.warnAt >= cfg\.voiceMs\) \{\s*inv\.voiced = true\s*sound\?\.titan\?\.\('voice'\)/, 'the voice comes in over the drums, once per warning');
+  assert.match(CLIENT, /inv\.warnAt = now\s*inv\.voiced = false/, 'every warning has its voice');
+  assert.match(CLIENT, /now - m\.darkWarnAt >= DEMO\.invasion\.voiceMs\) \{\s*m\.darkVoiced = true\s*sound\?\.titan\?\.\('voice'\)/, 'the dark copy warning has the voice too');
+  assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /Voz del Titán:\*\* la voz .* es de Andrés Cabrera/, 'credited');
 });
 
 test('demo: el caballero recibe daño de verdad pero no muere', () => {
@@ -1122,10 +1128,27 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
   assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
 });
 
+test('el cartel de entrada del mapa va en su propio lienzo, encima de nombres y barras de vida', () => {
+  const INDEX = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const CSS = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(INDEX, /<div id="map-sprites" class="map-sprites" aria-hidden="true"><\/div>\s*<!--[^\n]*-->\s*<canvas id="map-intro" class="map-intro" aria-hidden="true"><\/canvas>/);
+  assert.match(CSS, /\.map-intro \{[^}]*z-index: 15;/);
+  assert.match(CLIENT, /const introCtx = dom\.intro\?\.getContext\?\.\('2d'\) \|\| null/);
+});
+
+test('daño recibido: número rojo chiquito sobre el caballero, en el lienzo de arriba, golpes seguidos sumados', () => {
+  assert.match(CLIENT, /if \(target === state\.player\) return addHurtNumber\(target, damage\)/);
+  assert.match(CLIENT, /const HURT = \{ mergeMs: 260, ms: 750, size: 0\.72, rise: 0\.035, max: 6 \}/);
+  assert.match(CLIENT, /overlayBegin\(\)\n    drawHurtNumbers\(view\)\n    drawMapIntro\(\)/);
+});
+
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
   assert.match(CLIENT, /dropGems\(victim, state\.demo \? DEMO\.killXp\(killer\.level\) : victim\.xp \?\? 1, now\)/, 'xp drops as a gem');
-  assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems fly to you when close');
+  assert.match(CLIENT, /if \(!g\.fly && d < GEM\.magnet && now - g\.at >= GEM\.restMs\) \{ g\.fly = true; g\.speed = -GEM\.hop \}/, 'gems rest on the floor, then fly to you when close');
+  assert.match(CLIENT, /magnet: 0\.05,/, 'you walk near to pick them up, in every mode');
+  assert.match(CLIENT, /if \(!p\.dead && !state\.over && !state\.magnets\.length && now >= \(state\.magnetAt \|\| 0\)\) \{/, 'the magnet spawns in every mode');
+  assert.doesNotMatch(CLIENT, /maybeDropMagnet/);
   assert.match(CLIENT, /sound\?\.gem\?\.\(c\.n\)/, 'chained pickup sound');
   assert.match(CLIENT, /sound\?\.magnet\?\.\(\)/, 'magnet pulls every gem');
   assert.match(audio, /gem\(n = 0\) \{/);
@@ -1192,7 +1215,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.17'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.18'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1254,11 +1277,16 @@ test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
 
 test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destello que corta', () => {
   assert.match(CLIENT, /const swordK = \(c\) => 1 \+ gearLv\(c, 'weapon'\) \* MELEE\.perLv/);
-  assert.match(CLIENT, /fxR: 1\.25, perLv: 0\.1 \}/);
-  assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* swordK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
+  assert.match(CLIENT, /fxR: 1\.25, perLv: 0\.1, minK/);
+  assert.match(CLIENT, /const reach = \(e\) => MELEE\.reach \* slashK\(p\) \+ e\.size \* 0\.35/, 'hit reach follows the drawn slash');
+  assert.match(CLIENT, /minK: 0\.75, curve: 1\.3, slow: 0\.4 \}/, 'slash is half size without a sword and grows to the same max');
+  assert.match(CLIENT, /const power = MELEE\.power \* slow \* powerOf\(p, now, 'sword'\)/, 'slower swings hit harder: same damage per second');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
-  assert.match(CLIENT, /backFlashHit\(p, pc, angle, state\.slash\.side, power, now, cut\)/, 'back flash cuts once per enemy');
-  assert.match(CLIENT, /power: 0\.4 \} \/\/ power: daño respecto del tajo/);
+  assert.match(CLIENT, /stabRaysHit\(p, pc, state\.stab\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, stab: 1\.6, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
+  assert.match(CLIENT, /const stabMax = \(p\) => state\.demo \|\| gearLv\(p, 'weapon'\) >= GEAR_MAX/, 'electric gusts only at max sword or in the demo');
+  assert.match(CLIENT, /if \(stabMax\(p\)\) \{/);
+  assert.doesNotMatch(CLIENT, /drawBackFlash/, 'no more arc behind the knight');
   assert.match(CLIENT, /b\.radius = Combat\.PROJECTILE_RADIUS \* \(1 \+ LIGHT_ORB\.perLv \* lv\)/, 'light bolts grow');
   assert.match(CLIENT, /if \(pr\.fancy\) drawLightOrb/);
   assert.match(CLIENT, /b\.fancy = true \/\/ el mismo aspecto/, 'ultimate balls too');

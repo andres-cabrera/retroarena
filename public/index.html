@@ -17,13 +17,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1798900000" />
-    <script src="./i18n.js?v=1798900000" defer></script>
-    <script src="./terrain.js?v=1798900000" defer></script>
-    <script src="./arena-art.js?v=1798900000" defer></script>
-    <script src="./audio.js?v=1798900000" defer></script>
-    <script src="./combat.js?v=1798900000" defer></script>
-    <script src="./retro-arena.js?v=1798900000" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1799000500" />
+    <script src="./i18n.js?v=1799000500" defer></script>
+    <script src="./terrain.js?v=1799000500" defer></script>
+    <script src="./arena-art.js?v=1799000500" defer></script>
+    <script src="./audio.js?v=1799000500" defer></script>
+    <script src="./combat.js?v=1799000500" defer></script>
+    <script src="./retro-arena.js?v=1799000500" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -81,7 +81,7 @@
             <span class="game-version game-version--menu" data-version>v0.17 alpha</span>
             <h1 id="title-mode" class="game-title">RETRO<span>ARENA</span></h1>
             <!-- Navidad: cartel chico bajo el título y nieve suave en el menú; se ve solo en fecha (ver XMAS) -->
-            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1798900000"><span><strong data-xmas-title>¡Feliz Navidad!</strong><small data-xmas-sub>Evento de Navidad en RetroArena</small></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1798900000"></p>
+            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799000500"><span><strong data-xmas-title>¡Feliz Navidad!</strong><small data-xmas-sub>Evento de Navidad en RetroArena</small></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799000500"></p>
             <!-- el caballero en su evolución completa: armadura dorada y alas -->
             <canvas id="hero-knight" class="hero-knight" aria-label="El caballero en su evolución completa" data-i18n-aria="hero.aria"></canvas>
             <div class="modes">
@@ -97,7 +97,7 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1798900000"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799000500"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al caballero jugar solo con sus stats al máximo</span>
                 </button>
@@ -145,7 +145,7 @@
                 <div class="howto-panel" role="dialog" aria-modal="true" aria-labelledby="howto-heading">
                 <div class="howto-box">
                 <p id="howto-heading" class="howto-heading" data-i18n="howto.title">📜 Cómo jugar</p>
-                <ul data-i18n-html="howto.list"><li><b>Moverte:</b> flechas o WASD. En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá.</li><li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li><li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li><li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li><li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li><li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li><li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li><li><b>Mapa:</b> Praderas, un campo grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li><li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🟢 el veneno te saca vida un rato, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li><li><b>Ratas grandes y élite:</b> las grandes tienen el doble de vida y de daño. Las élite, con un aro rojo debajo, el triple.</li><li><b>Otros bichos:</b> 🦇 desde el minuto 1, murciélagos rápidos y frágiles que vuelan por encima de árboles y rocas; desde el 2, slimes que avanzan a saltos y aguantan más; desde el 3, mímicos: cofres con dientes, lentos, muy duros y que muerden fuerte.</li><li><b>Objetivo:</b> sobreviví 15 minutos. Después llega el Paladín Titán ⚔️: vencelo para ganar. Si morís, la partida termina.</li><li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li><li><b>Nueva partida+:</b> se desbloquea cuando ganás. Hordas más duras.</li><li><b>Inventario 🎒:</b> con el master level (sube con la XP de cada partida, hasta el 1000) desbloqueás armaduras y las Wings of Paladin (master level 400, para volar). Dan un bono chico: lo que más pesa es lo que mejorás en el mapa.</li><li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón del Inventario.</li><li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay).</li></ul>
+                <ul data-i18n-html="howto.list"><li><b>Moverte:</b> flechas o WASD. En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá.</li><li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li><li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li><li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li><li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li><li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li><li><b>Vida 🍗:</b> no se cura sola. Solo los muslos de pollo te curan (+30% de vida): son raros, aparecen en el campo cada tanto o los suelta una rata, un poco más seguido cuando tenés poca vida.</li><li><b>Mapa:</b> Praderas, un campo grande con árboles y sin bordes: si salís por un lado, volvés a entrar por el otro, como en Pac-Man. El minimapa (arriba a la derecha) muestra dónde estás.</li><li><b>Ratas especiales:</b> casi todas son comunes. Cada tanto aparece una del color de un elemento, y su mordida deja un efecto: 💧 el hielo te congela, 🔥 el fuego te quema unos segundos, 🟢 el veneno te saca vida un rato, ⚡ el rayo hace más lenta tu espada, 🌑 la oscuridad te ciega.</li><li><b>Ratas grandes y élite:</b> las grandes tienen el doble de vida y de daño. Las élite, con un aro rojo debajo, el triple.</li><li><b>Otros bichos:</b> 🦇 desde el minuto 1, murciélagos rápidos y frágiles que vuelan por encima de árboles y rocas; desde el 2, slimes que avanzan a saltos y aguantan más; desde el 3, mímicos: cofres con dientes, lentos, muy duros y que muerden fuerte.</li><li><b>Objetivo:</b> sobreviví 15 minutos. Después llega el Paladín Titán ⚔️: vencelo para ganar. Si morís, la partida termina.</li><li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li><li><b>Nueva partida+:</b> se desbloquea cuando ganás. Hordas más duras.</li><li><b>Inventario 🎒:</b> con el master level (sube con la XP de cada partida, hasta el 1000) desbloqueás armaduras y las Wings of Paladin (master level 400, para volar). Dan un bono chico: lo que más pesa es lo que mejorás en el mapa.</li><li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón del Inventario.</li><li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Epic Battle" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay). Voz del Titán: Andrés Cabrera.</li></ul>
                 <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
                 </div>
                 </div>
@@ -240,6 +240,8 @@
             <div class="map-wrap">
                 <canvas id="map" aria-label="Mapa del juego" data-i18n-aria="map.canvas.aria"></canvas>
                 <div id="map-sprites" class="map-sprites" aria-hidden="true"></div>
+                <!-- cartel de entrada del mapa ("Praderas"): encima de los nombres y las barras de vida -->
+                <canvas id="map-intro" class="map-intro" aria-hidden="true"></canvas>
                 <!-- cuadros por segundo (se prende en Opciones o con ?fps=1): abajo a la izquierda, lejos del reloj, el equipo, el minimapa y los controles -->
                 <div id="fps-meter" class="fps-meter" aria-hidden="true" hidden></div>
                 <!-- reloj de la partida y ratas eliminadas (Play): arriba al centro, siempre a la vista -->

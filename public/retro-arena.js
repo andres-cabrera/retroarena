@@ -64,7 +64,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.17'
+const GAME_VERSION = '0.18'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
@@ -157,9 +157,16 @@ const BLADES = {
 const GEAR_MAX = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
 const gearBonus = (c, slot) => gearLv(c, slot) * GEAR_SLOTS[slot].per
-const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // alcance y tamaño del tajo
+const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // escala de la estocada de luz con la espada del equipo
+// tajo en arco: más chico sin espada (un cuarto menos que antes; a la mitad, Nueva partida se volvía el doble de difícil) y crece en cada nivel de la espada hasta el tamaño del máximo,
+// que queda igual (Andres). El alcance del daño es el mismo que se ve.
+// espadazo más lento sin espada (Andres: en los niveles bajos iba muy rápido) y cada nivel de la espada lo acelera
+// hasta la velocidad de siempre en el máximo (y en la demo); cada golpe pega en proporción, así el daño por segundo
+// no cambia
+const swingSlow = (c) => 1 + MELEE.slow * (1 - (state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX)
+const slashK = (c) => MELEE.minK + (1 + GEAR_MAX * MELEE.perLv - MELEE.minK) * Math.pow((state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX, MELEE.curve)
 // Espada (ataque principal en Play): tajo automático al enemigo más cercano que esté a su alcance
-const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
+const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1, minK: 0.75, curve: 1.3, slow: 0.4 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
 // Escala de poder (Andres: que al máximo se note, con daños de miles): encima de lo de siempre, todo tu daño y tu
 // vida crecen un 10% por nivel, hasta el 40 (donde topean las estadísticas). Las ratas, los titanes y la copia oscura
 // nacen con la escala de tu nivel en ese momento (vida y mordida), así la dificultad queda igual que antes en
@@ -489,6 +496,7 @@ const dom = {
     menuButton: $('menu-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
+    intro: $('map-intro'), // lienzo del cartel de entrada del mapa, encima de todo
     xpBar: $('xp-bar'),
     xpFill: $('xp-fill'),
     xpText: $('xp-text'),
@@ -1212,7 +1220,7 @@ function startGame(mode = 'single', ng = null) {
     state.food = []
     state.gems = [] // experiencia en el piso (ver gemRules)
     state.magnets = []
-    state.magnetAt = demo ? clock() + 20000 : 0 // demo: el primer imán a los 20 s
+    state.magnetAt = clock() + MAGNET.firstMs // el primer imán (igual en todos los modos)
     state.gemChain = { n: 0, at: -1e9 }
     state.strikes = [] // rayos del cielo que están cayendo
     state.dashes = [] // estelas del salto de rayo
@@ -1356,7 +1364,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
         victim.diedAt = now
         state.projectiles = state.projectiles.filter((pr) => pr.owner !== victim.id)
         // en Play, una rata que mataste puede soltar comida y, muy rara vez, una pieza Excellent
-        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now); maybeDropMagnet(victim, now) }
+        if (killer && killer === state.player && victim.foe && state.waves && !state.demo) { maybeDropFood(victim, now); maybeDropExcellent(victim, now) }
         if (killer) {
             killer.xp += XP.kill
             const level = levelFromXp(killer.xp)
@@ -1382,7 +1390,7 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
 function swordRules(p, now) {
     if (p.dead || now < (p.nextSwingAt || 0) || hexed(p, 'WATER', now)) return // congelado: no ataca
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    const reach = (e) => MELEE.reach * swordK(p) + e.size * 0.35
+    const reach = (e) => MELEE.reach * slashK(p) + e.size * 0.35
     let best = null
     let bestD = Infinity
     for (const e of state.enemies) {
@@ -1396,11 +1404,12 @@ function swordRules(p, now) {
     if (!best) return
     const angle = Math.atan2(best.y + best.size / 2 - pc.y, best.x + best.size / 2 - pc.x)
     p.face = angle
-    p.nextSwingAt = now + (MELEE.everyMs * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
-    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: swordK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX), side: Math.random() < 0.5 ? 1 : -1 }
+    const slow = swingSlow(p)
+    p.nextSwingAt = now + (MELEE.everyMs * slow * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
+    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: slashK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX) }
     p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
-    const power = MELEE.power * powerOf(p, now, 'sword')
+    const power = MELEE.power * slow * powerOf(p, now, 'sword') // más lento, pero cada golpe pega más: mismo daño por segundo
     const cut = new Set()
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
@@ -1426,28 +1435,51 @@ function swordRules(p, now) {
         landHit(e, dmg, killed, p.id, 1, now, excellent)
         cut.add(e)
     }
-    backFlashHit(p, pc, angle, state.slash.side, power, now, cut)
+    state.stab = { at: now, x: pc.x, y: pc.y, angle, k: swordK(p), rays: stabRays(p, angle) }
+    stabRaysHit(p, pc, state.stab.rays, power, now, cut)
 }
 
 /**
- * El destello hacia la espalda también corta (Andres): le pega una vez a cada enemigo que queda en su recorrido
- * (la franja curva que va de la punta del arco hasta detrás del caballero), con BACK_FLASH.power del daño del tajo.
- * Crece con la espada del equipo igual que el tajo.
+ * Estocada de luz (Andres, con su dibujo; diseño propio): con cada espadazo sale una estocada recta hacia adelante.
+ * Con la espada al máximo (nivel 5, y siempre en la Demo automática) se suma una corriente de viento eléctrico: muchas
+ * ráfagas largas en zigzag nacen detrás del caballero, abiertas en abanico, y viajan hacia él hasta cerrarse en su
+ * espalda justo cuando sale la estocada. Estocada y ráfagas cortan una vez a cada enemigo por donde pasan, con
+ * STAB.power del daño del tajo; la estocada es más corta que el alcance de las ráfagas.
  */
-function backFlashHit(p, pc, angle, side, power, now, cut) {
-    const rw = MELEE.reach * swordK(p) * MELEE.fxR
-    const a0 = angle + side * (MELEE.arc / 2)
+const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, stab: 1.6, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
+const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
+const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
+function stabRays(p, angle) {
+    const reach = MELEE.reach * swordK(p)
+    const rays = []
+    if (stabMax(p)) {
+        const n = STAB.rays
+        const len = reach * STAB.len
+        const back = angle + Math.PI
+        for (let i = 0; i < n; i++) {
+            const k = i / (n - 1)
+            const mid = 1 - Math.abs(k - 0.5) * 2 // 1 en el centro, 0 en los bordes
+            rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
+        }
+    }
+    rays.push({ a: angle, len: reach * STAB.stab, forward: true }) // la estocada hacia adelante
+    return rays
+}
+
+function stabRaysHit(p, pc, rays, power, now, cut) {
+    const start = MELEE.reach * swordK(p) * 0.25 // del cuerpo del caballero hacia afuera
     for (const e of [...state.enemies]) {
         if (e.dead || cut.has(e) || !Combat.canBeHit(e, now)) continue
-        const dx = e.x + e.size / 2 - pc.x
-        const dy = e.y + e.size / 2 - pc.y
-        const d = Math.hypot(dx, dy)
-        if (d < rw * 0.6 - e.size * 0.5 || d > rw * 1.05 + e.size * 0.35) continue
-        let da = (Math.atan2(dy, dx) - a0) * side // cuánto avanzó desde la punta, en el sentido del destello
-        da = ((da % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
-        if (da > BACK_FLASH.turn) continue
+        const ex = e.x + e.size / 2 - pc.x
+        const ey = e.y + e.size / 2 - pc.y
+        const hit = rays.some((r) => {
+            const along = ex * Math.cos(r.a) + ey * Math.sin(r.a)
+            if (along < start - e.size * 0.5 || along > r.len + e.size * 0.35) return false
+            return Math.abs(-ex * Math.sin(r.a) + ey * Math.cos(r.a)) < e.size * 0.45 + STAB.width
+        })
+        if (!hit) continue
         const excellent = Math.random() < excChance(p)
-        const dmg = Combat.damage(p.element, e.element, p.level, power * BACK_FLASH.power * powerScale(p.level) * (excellent ? EXC.power : 1))
+        const dmg = Combat.damage(p.element, e.element, p.level, power * STAB.power * powerScale(p.level) * (excellent ? EXC.power : 1))
         e.hp = Math.max(0, e.hp - dmg)
         e.lastHitAt = now
         const killed = e.hp === 0
@@ -1941,46 +1973,124 @@ function drawMelee(view) {
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
     if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
-    drawBackFlash(x, y, r, sl.angle, sl.side || 1, t)
     ctx.restore()
 }
 
 /**
- * Destello hacia la espalda (idea de Andres; diseño propio): cuando el tajo termina, sale un rayo fino de luz desde
- * la punta de la espada que da la vuelta por fuera y se estira hasta detrás del caballero, y se apaga. Crece con el
- * tajo (y con la espada del equipo); es una línea con degradé, no tapa a los enemigos.
+ * Dibujo de la estocada de luz: la estocada es una estela blanca con brillo celeste que sale rápida hacia adelante y se
+ * apaga. Las ráfagas (solo al máximo) son una corriente eléctrica: cada una es un rayo en zigzag que se redibuja en cada
+ * cuadro (por eso tiembla y parpadea), con halo celeste, núcleo blanco y chispitas, que viaja desde lejos, detrás del
+ * caballero, hasta su espalda; ahí hay un destello cuando se cierran.
  */
-const BACK_FLASH = { from: 0.35, turn: 2.1, steps: 12, power: 0.4 } // power: daño respecto del tajo
-function drawBackFlash(x, y, r, angle, side, t) {
-    if (t < BACK_FLASH.from) return
-    const u = (t - BACK_FLASH.from) / (1 - BACK_FLASH.from) // 0 → 1
-    const grow = Math.min(1, u * 2.2)
-    const fade = 1 - u
-    const a0 = angle + side * (MELEE.arc / 2) // una de las dos puntas del arco (al azar en cada tajo)
-    const da = side * BACK_FLASH.turn * grow // va girando hacia la espalda
-    let px = x + Math.cos(a0) * r * 1.02
-    let py = y + Math.sin(a0) * r * 1.02
-    for (let i = 1; i <= BACK_FLASH.steps; i++) {
-        const k = i / BACK_FLASH.steps
-        const a = a0 + da * k
-        const rr = r * (1.02 - 0.32 * k) // se cierra un poco al llegar atrás
-        const qx = x + Math.cos(a) * rr
-        const qy = y + Math.sin(a) * rr
-        const w = Math.max(1, r * 0.11 * (1 - k * 0.8))
-        ctx.strokeStyle = `rgba(255, ${235 - 40 * k}, ${200 - 110 * k}, ${0.9 * fade * (1 - k * 0.5)})`
-        ctx.lineWidth = w
-        ctx.beginPath()
-        ctx.moveTo(px, py)
-        ctx.lineTo(qx, qy)
-        ctx.stroke()
-        px = qx
-        py = qy
+function drawStab(view) {
+    const st = state.stab
+    if (!st) return
+    const t = (view.time - st.at) / STAB.ms
+    if (t < 0 || t >= 1) {
+        if (t >= 1) state.stab = null
+        return
     }
-    // brillo donde nace, en la punta
-    ctx.fillStyle = `rgba(255, 255, 240, ${0.9 * fade})`
-    ctx.beginPath()
-    ctx.arc(x + Math.cos(a0) * r * 1.02, y + Math.sin(a0) * r * 1.02, Math.max(2, r * 0.07), 0, Math.PI * 2)
-    ctx.fill()
+    const world = view.world
+    const x = st.x * world - view.camX
+    const y = st.y * world - view.camY
+    const start = MELEE.reach * st.k * 0.25 * world
+    const w = Math.max(2, STAB.width * world)
+    let gusts = false
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    for (const r of st.rays) {
+        const c = Math.cos(r.a)
+        const s = Math.sin(r.a)
+        const far = start + r.len * world
+        if (r.forward) {
+            // la estocada: sale cuando llegan las ráfagas
+            const u = (t - STAB.meet) / (1 - STAB.meet)
+            if (u <= 0) continue
+            const head = start + (far - start) * Math.min(1, u * 2.2)
+            const tail = start + (far - start) * Math.max(0, u * 1.4 - 0.4)
+            const fade = 1 - Math.max(0, u - 0.45) / 0.55
+            const hx = x + c * head
+            const hy = y + s * head
+            const tx = x + c * tail
+            const ty = y + s * tail
+            const ww = w * 1.3
+            ctx.fillStyle = `rgba(120, 190, 255, ${0.5 * fade})`
+            ctx.beginPath()
+            ctx.moveTo(hx - s * ww * 1.4, hy + c * ww * 1.4)
+            ctx.lineTo(tx, ty)
+            ctx.lineTo(hx + s * ww * 1.4, hy - c * ww * 1.4)
+            ctx.closePath()
+            ctx.fill()
+            ctx.fillStyle = `rgba(240, 250, 255, ${0.95 * fade})`
+            ctx.beginPath()
+            ctx.moveTo(hx - s * ww * 0.45, hy + c * ww * 0.45)
+            ctx.lineTo(tx, ty)
+            ctx.lineTo(hx + s * ww * 0.45, hy - c * ww * 0.45)
+            ctx.closePath()
+            ctx.fill()
+            ctx.fillStyle = `rgba(215, 238, 255, ${0.85 * fade})`
+            ctx.fillRect(hx - ww * 0.7, hy - ww * 0.7, ww * 1.4, ww * 1.4)
+            continue
+        }
+        // la ráfaga eléctrica: viaja de lejos hacia la espalda
+        gusts = true
+        const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
+        if (u <= 0) continue
+        const head = far - (far - start) * Math.min(1, u)
+        const tail = Math.min(far, head + (far - start) * STAB.tail)
+        if (tail - head < 2) continue
+        const flick = 0.75 + Math.random() * 0.25 // parpadeo
+        const fade = (u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25) * flick
+        // puntos del zigzag: rectos en la punta, más quebrados hacia la cola
+        const pts = []
+        for (let i = 0; i <= ZAP.segs; i++) {
+            const f = i / ZAP.segs
+            const along = head + (tail - head) * f
+            const off = i === 0 ? 0 : (Math.random() - 0.5) * 2 * w * (0.5 + ZAP.jag * f)
+            pts.push([x + c * along - s * off, y + s * along + c * off])
+        }
+        const path = () => {
+            ctx.beginPath()
+            ctx.moveTo(pts[0][0], pts[0][1])
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
+        }
+        path()
+        ctx.strokeStyle = `rgba(90, 170, 255, ${0.35 * fade})` // halo
+        ctx.lineWidth = w * 2.6
+        ctx.stroke()
+        ctx.strokeStyle = `rgba(170, 225, 255, ${0.7 * fade})`
+        ctx.lineWidth = w * 1.2
+        ctx.stroke()
+        ctx.strokeStyle = `rgba(250, 253, 255, ${0.95 * fade})` // núcleo
+        ctx.lineWidth = Math.max(1, w * 0.45)
+        ctx.stroke()
+        // chispitas que saltan de la corriente
+        ctx.fillStyle = `rgba(225, 245, 255, ${0.9 * fade})`
+        for (let k = 0; k < ZAP.sparks; k++) {
+            const q = pts[1 + Math.floor(Math.random() * (pts.length - 1))]
+            const sz = w * (0.5 + Math.random() * 0.6)
+            ctx.fillRect(q[0] + (Math.random() - 0.5) * w * 4 - sz / 2, q[1] + (Math.random() - 0.5) * w * 4 - sz / 2, sz, sz)
+        }
+        // punta brillante
+        const pw = w * 0.9
+        ctx.fillRect(pts[0][0] - pw, pts[0][1] - pw, pw * 2, pw * 2)
+    }
+    // destello en la espalda cuando se cierran las ráfagas
+    const m = gusts ? 1 - Math.abs(t - STAB.meet) / 0.12 : 0
+    if (m > 0) {
+        const bx = x - Math.cos(st.angle) * start
+        const by = y - Math.sin(st.angle) * start
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, w * 6)
+        g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * m})`)
+        g.addColorStop(1, 'rgba(120, 190, 255, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(bx, by, w * 6, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
 }
 
 /**
@@ -2022,7 +2132,8 @@ function drawSlashSpikes(x, y, r, a0, sweep, t) {
 // hacia atrás y salen volando hacia el caballero, como un imán; cada una suena con un tono un poco más agudo que la
 // anterior si las juntás seguidas. De vez en cuando aparece un imán 🧲: al tocarlo, todas las gemas del mapa vienen.
 const GEM = {
-    magnet: 0.11, // radio en el que empiezan a volar hacia vos (dos caballeros: lo que matás con la espada se junta solo)
+    magnet: 0.05, // radio en el que empiezan a volar hacia vos: hay que pasar cerca (antes 0,11 y lo que matabas con la espada se juntaba solo, sin verse en el piso)
+    restMs: 600, // recién caída, la gema queda en el piso al menos esto antes de volar (salvo con el imán o el jefe)
     pick: 0.022, // se juntan al llegar acá
     hop: 0.18, // salto hacia atrás al empezar a volar
     accel: 3.2, // aceleración hacia vos
@@ -2032,10 +2143,9 @@ const GEM = {
     tiers: { small: '#5fd8ff', mid: '#6dff8a', big: '#ff5d8f' }, // celeste, verde y rosa: según el bicho
 }
 const MAGNET = {
-    firstMs: 90000, // en Play, el primero puede salir desde el minuto y medio
-    cooldownMs: 75000, // y después, como mucho uno cada 75 s
-    drop: 1 / 500, // chance de que lo suelte cada bicho que matás
-    demoEveryMs: 40000, // en la demo aparece uno cerca del caballero cada 40 s
+    // igual en todos los modos (Andres: las gemas y el imán son mecánica básica del juego)
+    firstMs: 30000, // el primero aparece a los 30 s
+    everyMs: 45000, // y después uno cerca del caballero cada 45 s (si no hay otro en el piso)
     lifeMs: 40000, // si no lo agarrás, desaparece
     pick: 0.05,
 }
@@ -2119,10 +2229,10 @@ function masterLine() {
 function gemRules(now, dt) {
     const p = state.player
     if (!p || !state.gems) return
-    // imanes: aparecen (demo: cada tanto, cerca; Play: los suelta algún bicho) y se van si no los agarrás
+    // imanes: aparecen cada tanto cerca del caballero, en todos los modos, y se van si no los agarrás
     state.magnets = state.magnets.filter((m) => now - m.at < MAGNET.lifeMs)
-    if (state.demo && !state.demo.manual && !state.magnets.length && now >= (state.magnetAt || 0)) {
-        state.magnetAt = now + MAGNET.demoEveryMs
+    if (!p.dead && !state.over && !state.magnets.length && now >= (state.magnetAt || 0)) {
+        state.magnetAt = now + MAGNET.everyMs
         const a = Math.random() * Math.PI * 2
         const spot = Terrain.nearestSpot(p.x + Math.cos(a) * 0.14, p.y + Math.sin(a) * 0.14, SIZE)
         state.magnets.push({ x: spot.x + SIZE / 2, y: spot.y + SIZE / 2, at: now, seed: Math.random() * 10, magnet: true })
@@ -2144,7 +2254,7 @@ function gemRules(now, dt) {
         const dx = cx - g.x
         const dy = cy - g.y
         const d = Math.hypot(dx, dy) || 1e-6
-        if (!g.fly && d < GEM.magnet) { g.fly = true; g.speed = -GEM.hop } // saltito hacia atrás y sale volando
+        if (!g.fly && d < GEM.magnet && now - g.at >= GEM.restMs) { g.fly = true; g.speed = -GEM.hop } // saltito hacia atrás y sale volando
         if (g.fly) {
             g.speed = Math.min(GEM.maxSpeed, g.speed + GEM.accel * dt)
             const step = Math.min(d, g.speed * dt)
@@ -2411,6 +2521,7 @@ const DEMO = {
         firstMs: 45000, // la primera, a los 45 s de demo
         everyMs: 150000, // después, una cada 2 min 30 s (contando desde que termina la anterior)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
+        voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
         count: 5, // titanes por invasión
         gapMs: 1600, // llegan de a uno
         scale: 0.72, // tamaño respecto del Titán del mapa 1
@@ -3341,6 +3452,10 @@ function darkCopyRules(now, elapsed) {
         showMapMessage(L('🌑 Something dark is following you…', '🌑 Algo oscuro te sigue los pasos…'), DARK.warnMs)
     }
     if (!m.darkWarnAt) return
+    if (!m.darkVoiced && now - m.darkWarnAt >= DEMO.invasion.voiceMs) {
+        m.darkVoiced = true
+        sound?.titan?.('voice') // la misma voz del Titán (Andrés) en el aviso de la copia oscura
+    }
     if (elapsed < DARK.atMs) {
         const k = clamp((now - m.darkWarnAt) / DARK.warnMs, 0, 1)
         if (!state.quake || now - state.quake.at > state.quake.ms) state.quake = { at: now, ms: 260, px: Math.round(1 + 4 * k) }
@@ -3445,8 +3560,21 @@ function drawWingFx({ world, camX, camY, time }) {
     ctx.restore()
 }
 
-/** Cartel de entrada del mapa: "Praderas" en grande y "Mapa 1" abajo, con fundido. */
+/**
+ * Cartel de entrada del mapa: "Praderas" en grande y "Mapa 1" abajo, con fundido. Va en su propio lienzo, encima de
+ * los nombres y las barras de vida (que son del DOM, arriba del mapa), para que tape todo mientras está (Andres).
+ */
+const introCtx = dom.intro?.getContext?.('2d') || null
+let introShown = false
+/** Deja listo el lienzo de arriba (cartel del mapa y daño recibido): mismo tamaño que el mapa y limpio si se usó. */
+function overlayBegin() {
+    if (!introCtx) return
+    const { width: w, height: h } = dom.canvas
+    if (dom.intro.width !== w || dom.intro.height !== h) { dom.intro.width = w; dom.intro.height = h; introShown = true }
+    if (introShown) { introCtx.clearRect(0, 0, w, h); introShown = false }
+}
 function drawMapIntro() {
+    const ic = introCtx || ctx
     const it = state.mapIntro
     if (!it) return
     const cfg = MAP_INTRO[it.map]
@@ -3456,33 +3584,34 @@ function drawMapIntro() {
     const total = MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
     if (t < 0) return
     if (t > total) { state.mapIntro = null; return }
+    introShown = true
     const a = t < MAP_INTRO.inMs ? t / MAP_INTRO.inMs : t > MAP_INTRO.inMs + MAP_INTRO.holdMs ? 1 - (t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs : 1
     const { width, height } = dom.canvas
     const big = Math.round(Math.min(width * 0.075, height * 0.1))
     const y = height * 0.36 - (1 - a) * big * 0.25 // sube un poquito al aparecer
-    ctx.save()
-    ctx.globalAlpha = clamp(a, 0, 1)
-    const band = ctx.createLinearGradient(0, 0, width, 0)
+    ic.save()
+    ic.globalAlpha = clamp(a, 0, 1)
+    const band = ic.createLinearGradient(0, 0, width, 0)
     band.addColorStop(0, 'rgba(0,0,0,0)')
     band.addColorStop(0.5, 'rgba(0,0,0,.5)')
     band.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = band
-    ctx.fillRect(0, y - big * 1.05, width, big * 2.2)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = `${big}px "Press Start 2P", monospace`
-    ctx.lineWidth = Math.max(3, big * 0.14)
-    ctx.strokeStyle = '#1b1206'
-    ctx.fillStyle = '#ffd96a'
-    ctx.strokeText(name, width / 2, y)
-    ctx.fillText(name, width / 2, y)
+    ic.fillStyle = band
+    ic.fillRect(0, y - big * 1.05, width, big * 2.2)
+    ic.textAlign = 'center'
+    ic.textBaseline = 'middle'
+    ic.font = `${big}px "Press Start 2P", monospace`
+    ic.lineWidth = Math.max(3, big * 0.14)
+    ic.strokeStyle = '#1b1206'
+    ic.fillStyle = '#ffd96a'
+    ic.strokeText(name, width / 2, y)
+    ic.fillText(name, width / 2, y)
     const small = Math.max(10, Math.round(big * 0.32))
-    ctx.font = `${small}px "Press Start 2P", monospace`
-    ctx.lineWidth = Math.max(2, small * 0.2)
-    ctx.fillStyle = '#f3ead2'
-    ctx.strokeText(cfg.sub, width / 2, y + big * 0.95)
-    ctx.fillText(cfg.sub, width / 2, y + big * 0.95)
-    ctx.restore()
+    ic.font = `${small}px "Press Start 2P", monospace`
+    ic.lineWidth = Math.max(2, small * 0.2)
+    ic.fillStyle = '#f3ead2'
+    ic.strokeText(cfg.sub, width / 2, y + big * 0.95)
+    ic.fillText(cfg.sub, width / 2, y + big * 0.95)
+    ic.restore()
 }
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
@@ -3842,6 +3971,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
+    if (state.stab) fit(state.stab)
 }
 
 /** Ruido de la horda: cada 1 a 2,5 s, chillidos y patitas según cuántas ratas hay cerca del caballero. */
@@ -3955,8 +4085,13 @@ function invasionRules(now) {
         if (inv.warnAt === null && now >= inv.nextAt - cfg.warnMs) {
             // el aviso: cuerno de guerra, tambores, la tierra que tiembla cada vez más y la pantalla que late en rojo
             inv.warnAt = now
+            inv.voiced = false
             sound?.titan?.('warning')
             showMapMessage(L('⚠️ The ground shakes… a Titan invasion is coming!', '⚠️ La tierra tiembla… ¡se acerca una invasión de titanes!'), cfg.warnMs)
+        }
+        if (inv.warnAt !== null && !inv.voiced && now - inv.warnAt >= cfg.voiceMs) {
+            inv.voiced = true
+            sound?.titan?.('voice') // la voz del Titán (Andrés) entra sobre el cuerno y los tambores
         }
         if (inv.warnAt !== null && now < inv.nextAt) {
             const k = clamp((now - inv.warnAt) / cfg.warnMs, 0, 1)
@@ -4098,15 +4233,6 @@ function maybeDropExcellent(victim, now) {
     if (!left.length || Math.random() >= EXC.drop) return
     state.excAt = now
     state.loot.push({ piece: randomOf(left), x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10 })
-}
-
-/** En Play, muy de vez en cuando un bicho suelta un imán 🧲 (uno por vez, con espera entre uno y otro). */
-function maybeDropMagnet(victim, now) {
-    if (!state.match || state.magnets.length || now - state.match.at < MAGNET.firstMs) return
-    if (state.magnetAt && now - state.magnetAt < MAGNET.cooldownMs) return
-    if (Math.random() >= MAGNET.drop) return
-    state.magnetAt = now
-    state.magnets.push({ x: victim.x + victim.size / 2, y: victim.y + victim.size / 2, at: now, seed: Math.random() * 10, magnet: true })
 }
 
 function addFood(x, y, now) {
@@ -4645,6 +4771,7 @@ function updateUltimateButton(now) {
  */
 function addDamageNumber(target, damage, mult, excellent = false) {
     if ('hitAt' in target) target.hitAt = clock() // se sacude al recibir el golpe
+    if (target === state.player) return addHurtNumber(target, damage)
     const head = target.y + target.size - target.size * (target.scale || 1) * SPRITE_ZOOM * 0.9
     state.floaters.push({
         x: target.x + target.size / 2 + (Math.random() - 0.5) * 0.025, // un poco corrido para que no se encimen
@@ -4656,6 +4783,59 @@ function addDamageNumber(target, damage, mult, excellent = false) {
         at: clock(),
     })
     if (state.floaters.length > 60) state.floaters.shift()
+}
+
+/**
+ * Daño que recibe el caballero (Andres): número rojo chiquito sobre su cuerpo, más chico que el daño que hace. Va en
+ * el lienzo de arriba para que no lo tape el sprite. Los golpes muy seguidos se suman en el mismo número.
+ */
+const HURT = { mergeMs: 260, ms: 750, size: 0.72, rise: 0.035, max: 6 }
+function addHurtNumber(target, damage) {
+    const now = clock()
+    const last = state.floaters.findLast?.((f) => f.hurt) || null
+    if (last && now - last.at < HURT.mergeMs) {
+        last.damage += damage
+        last.at = now - 40 // se renueva sin volver a saltar
+        return
+    }
+    if (state.floaters.filter((f) => f.hurt).length >= HURT.max) state.floaters.splice(state.floaters.findIndex((f) => f.hurt), 1)
+    state.floaters.push({
+        x: target.x + target.size * (0.3 + Math.random() * 0.4),
+        y: target.y + target.size * 0.15, // sobre el pecho, debajo del nombre y la barra de vida
+        damage,
+        mult: 1,
+        hurt: true,
+        at: now,
+    })
+}
+
+function drawHurtNumbers({ world, camX, camY, time }) {
+    if (!damageFont.ready || !state.floaters?.some((f) => f.hurt)) return
+    const c = introCtx || ctx
+    introShown = true
+    const base = Math.max(9, world * 0.0166 * HURT.size)
+    c.save()
+    c.textAlign = 'center'
+    c.textBaseline = 'bottom'
+    c.lineJoin = 'round'
+    for (const f of state.floaters) {
+        if (!f.hurt) continue
+        const t = (time - f.at) / HURT.ms
+        if (t < 0 || t >= 1) continue
+        const pop = t < 0.1 ? 1.2 - (t / 0.1) * 0.2 : 1
+        const size = Math.round(base * pop)
+        const x = Math.round(f.x * world - camX)
+        const y = Math.round((f.y - HURT.rise * t) * world - camY)
+        c.globalAlpha = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5
+        c.font = `700 ${size}px ${DAMAGE_FONT}`
+        const text = `-${Math.round(f.damage).toLocaleString('en-US')}`
+        c.lineWidth = Math.max(2, size * 0.18)
+        c.strokeStyle = 'rgba(0, 0, 0, 0.9)'
+        c.strokeText(text, x, y)
+        c.fillStyle = '#ff3b30'
+        c.fillText(text, x, y)
+    }
+    c.restore()
 }
 
 /** Número verde "+N" sobre el caballero al comer. */
@@ -4695,6 +4875,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
     ctx.textBaseline = 'bottom'
     ctx.lineJoin = 'round'
     for (const f of state.floaters) {
+        if (f.hurt) continue // el daño recibido va aparte, chiquito y arriba del sprite (ver drawHurtNumbers)
         const t = (time - f.at) / FLOAT_MS
         const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
@@ -5041,6 +5222,7 @@ function draw() {
     drawStrikes(view)
     drawDashes(view)
     drawMelee(view)
+    drawStab(view)
     drawBursts(view)
     drawWingFx(view)
     drawBlind(view)
@@ -5048,6 +5230,8 @@ function draw() {
     drawMinimap(view)
     placeTopBadge(view.time)
     drawBossBar()
+    overlayBegin()
+    drawHurtNumbers(view)
     drawMapIntro()
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
