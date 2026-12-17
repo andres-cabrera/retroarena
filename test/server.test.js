@@ -586,7 +586,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -1140,6 +1140,11 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /const lookStage = \(level\) => \(state\.demo \? INV\.armor\[INV\.armor\.length - 1\]\.stage :/, 'demo always wears the best armor (Andres)');
   assert.match(CLIENT, /el\.hidden = !\(afkOn\(\) \|\| demo\)/, 'DEMO banner on top during the demo (Andres)');
   assert.match(CLIENT, /big\.textContent = 'DEMO'/);
+  assert.match(CLIENT, /topBadgeBottom\(height\) \+ big \* 0\.8/, 'the DEMO banner never covers the titan warning (Andres)');
+  assert.match(CLIENT, /topBadgeBottom\(height\) \+ label \+ 10 \* dpr/, 'nor the titans health bar (Andres)');
+  assert.match(CLIENT, /const ULT_SPIRAL = \{ w: 2\.4, out: 0\.8, trailS: 0\.22 \}/, 'maxed ultimate spirals out (Andres)');
+  assert.match(CLIENT, /const ultMaxed = \(c\) => Boolean\(state\.demo \|\| gearLv\(c, 'helmet'\) >= GEAR_MAX\)/);
+  assert.match(CLIENT, /sound\?\.ultSpin\(\)/, 'with its own spin sound');
   assert.match(fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8'), /\.afk-badge--demo \{/);
   assert.match(CLIENT, /Te ha invadido una copia oscura/, 'Spanish warning');
   assert.match(CLIENT, /const rk = b\.reachK \|\| 1/, 'knight-sized reach');

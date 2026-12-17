@@ -3339,7 +3339,9 @@ function drawBossBar() {
     const w = Math.round(Math.min(width * 0.72, 600 * dpr))
     const h = Math.max(10, Math.round(Math.min(width * 0.018, 16 * dpr)))
     const x = Math.round((width - w) / 2)
-    const y = Math.round(84 * dpr) // debajo del reloj de la partida
+    // debajo del reloj de la partida, y también del cartel DEMO/AFK de arriba (Andres: que no tape la vida de los titanes)
+    const label = Math.max(12, Math.round(h * 1.25))
+    const y = Math.round(Math.max(84 * dpr, topBadgeBottom(height) + label + 10 * dpr))
     // en la invasión, una sola barra con la vida que les queda a todos los titanes juntos
     const inv = b.invader ? state.invasion : null
     const ratio = inv
@@ -3360,7 +3362,7 @@ function drawBossBar() {
     ctx.fillRect(x, y, Math.round(w * ratio), Math.max(2, Math.round(h * 0.3)))
     ctx.fillStyle = 'rgba(255,255,255,.7)'
     if (!inv) ctx.fillRect(Math.round(x + w * BOSS.rageAt) - 1, y - 2, 2, h + 4) // la mitad: ahí se enfurece
-    ctx.font = `bold ${Math.max(12, Math.round(h * 1.25))}px Oswald, sans-serif`
+    ctx.font = `bold ${label}px Oswald, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
     ctx.fillStyle = '#fff'
@@ -3792,6 +3794,16 @@ function invaderDefeated(now) {
 }
 
 /** Aviso de invasión: la pantalla late en rojo desde los bordes y un cartel titila arriba, cada vez más rápido. */
+/** Dónde termina (en píxeles del canvas del mapa) el cartel de arriba (DEMO o AFK); 0 si no se ve. */
+function topBadgeBottom(height) {
+    const el = document.getElementById('afk-badge')
+    if (!el || el.hidden) return 0
+    const box = el.getBoundingClientRect()
+    const cv = dom.canvas.getBoundingClientRect()
+    if (!box.height || !cv.height) return 0
+    return Math.min(height * 0.6, (box.bottom - cv.top) * (height / cv.height))
+}
+
 function drawInvasionWarning(width, height, now) {
     const inv = state.invasion
     if (!inv || inv.active || inv.warnAt === null || now >= inv.nextAt) return
@@ -3805,7 +3817,8 @@ function drawInvasionWarning(width, height, now) {
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
     const big = Math.round(Math.min(width * 0.07, height * 0.09))
-    const y = height * 0.26
+    // Andres: el cartel DEMO de arriba no tiene que tapar el aviso: la franja va siempre debajo del cartel
+    const y = Math.max(height * 0.26, topBadgeBottom(height) + big * 0.8 + Math.max(8, big * 0.3))
     ctx.globalAlpha = 0.55 + 0.45 * beat
     ctx.fillStyle = 'rgba(0, 0, 0, .55)'
     ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
@@ -4131,6 +4144,14 @@ function changeMap(mapId, now, champs) {
 /** Rata élite: lleva el aro rojo (antes era la rata del elemento del mapa). */
 const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
 
+/**
+ * Ultimate al máximo (diseño propio): las bolas giran en espiral hacia afuera (sentido horario en pantalla) con
+ * estela curva, y la onda de salida suma un remolino. w: giro en radianes por segundo; out: qué parte de la
+ * velocidad va hacia afuera (el resto del recorrido es el giro), así barren más terreno sin llegar más lejos.
+ */
+const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
+const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
+
 /** Lanza la ráfaga del ultimate si está cargado. */
 function castUltimate(c, now) {
     if (!Combat.canUltimate(c, now)) return false
@@ -4140,6 +4161,13 @@ function castUltimate(c, now) {
         c.nextUltimateAt = now + c.ultCd
     }
     state.nextProjectileId += balls.length
+    // Andres: con la ultimate al máximo (casco en nivel 5, y siempre en la Demo automática) las bolas salen en
+    // espiral: se abren hacia afuera mientras giran en sentido horario alrededor del punto de salida
+    if (c === state.player && ultMaxed(c)) {
+        for (const b of balls) b.spiral = { ox: b.x, oy: b.y, r: 0, a: Math.atan2(b.vy, b.vx), w: ULT_SPIRAL.w, out: ULT_SPIRAL.out }
+        state.bursts.push({ id: c.id, element: c.element, at: now, spiral: true })
+        sound?.ultSpin() // el giro: un sonido propio armado con el 400 Sounds Pack (CC0)
+    }
     state.projectiles.push(...boosted(c, now, balls, 'ult'))
     state.bursts.push({ id: c.id, element: c.element, at: now })
     if (c === state.player) sound?.ultimate()
@@ -4450,8 +4478,56 @@ function drawBursts({ world, camX, camY, time }) {
         ctx.beginPath()
         ctx.arc(x, y, world * (0.02 + 0.12 * t), 0, Math.PI * 2)
         ctx.stroke()
+        if (b.spiral) {
+            // remolino: brazos curvos que se abren girando con las bolas
+            ctx.lineCap = 'round'
+            ctx.lineWidth = Math.max(1.5, world * 0.008 * (1 - t))
+            ctx.strokeStyle = `rgba(255, 246, 214, ${0.8 * (1 - t)})`
+            const arms = 6
+            for (let i = 0; i < arms; i++) {
+                const a0 = (i / arms) * Math.PI * 2 + t * ULT_SPIRAL.w * 0.45
+                ctx.beginPath()
+                for (let j = 0; j <= 8; j++) {
+                    const u = j / 8
+                    const rad = world * (0.015 + 0.13 * t) * u
+                    const ang = a0 - u * 1.4
+                    if (j) ctx.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad)
+                    else ctx.moveTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad)
+                }
+                ctx.stroke()
+            }
+        }
         ctx.restore()
     }
+}
+
+/** Estela curva de una bola en espiral: sigue hacia atrás el mismo giro, del punto actual hasta trailS segundos antes. */
+function drawSpiralTrail(pr, r, rgb, world, camX, camY) {
+    const sp = pr.spiral
+    const n = 10
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'round'
+    let px = pr.x * world - camX
+    let py = pr.y * world - camY
+    for (let i = 1; i <= n; i++) {
+        const back = (ULT_SPIRAL.trailS * i) / n
+        const rr = Math.max(0, sp.r - Combat.PROJECTILE_SPEED * sp.out * back)
+        const aa = sp.a - sp.w * back
+        const qx = (sp.ox + Math.cos(aa) * rr) * world - camX
+        const qy = (sp.oy + Math.sin(aa) * rr) * world - camY
+        const k = 1 - i / (n + 1)
+        ctx.strokeStyle = `rgba(${rgb}, ${0.55 * k})`
+        ctx.lineWidth = r * 1.5 * k + 1
+        ctx.beginPath()
+        ctx.moveTo(px, py)
+        ctx.lineTo(qx, qy)
+        ctx.stroke()
+        px = qx
+        py = qy
+        if (rr <= 0) break
+    }
+    ctx.restore()
 }
 
 // Bolas de energía del color de cada elemento, con estela (las del ultimate son más grandes)
@@ -4464,6 +4540,7 @@ function drawProjectiles({ world, camX, camY }) {
         const y = pr.y * world - camY
         if (x < -40 || y < -40 || x > dom.canvas.width + 40 || y > dom.canvas.height + 40) continue
         const rgb = AURA_COLORS[pr.element] || '255, 255, 255'
+        if (pr.spiral) drawSpiralTrail(pr, r, rgb, world, camX, camY)
         const tx = x - pr.vx * world * 0.08
         const ty = y - pr.vy * world * 0.08
         const trail = ctx.createLinearGradient(tx, ty, x, y)

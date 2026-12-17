@@ -747,6 +747,7 @@
         clash: { src: ['sword-clash-1.mp3', 'sword-clash-2.mp3'], vol: 0.34 },
         hurt: { src: ['harsh-thud.mp3'], vol: 0.5 },
         ultimate: { src: ['ultimate.mp3'], vol: 0.6 },
+        ultSpin: { src: ['ult-spin.mp3'], vol: 0.45 }, // ultimate al máximo: las bolas empiezan a girar (400 Sounds Pack)
         roll: { src: ['roll.mp3'], vol: 0.42 },
         dash: { src: ['dash.mp3'], vol: 0.5 },
         bite: { src: ['bite.mp3'], vol: 0.38 },
@@ -925,6 +926,13 @@
                 hiss(sfxBus, { at: t + 0.05, dur: 0.6, vol: 0.22, freq: 700, freqTo: 6000, q: 0.9 })
                 ring(t + 0.12, [1318, 1975, 2637], 0.7, 0.07)
             }, 0.03))
+        },
+        /** Ultimate al máximo: las bolas empiezan a girar. Fush que suben de tono y un brillo (sin amontonarse). */
+        ultSpin() {
+            return play('ultSpin', 900, (t) => sample('ultSpin', t, (t) => {
+                for (let i = 0; i < 4; i++) hiss(sfxBus, { at: t + i * 0.1, dur: 0.14, vol: 0.18 + 0.04 * i, freq: 900 + 400 * i, freqTo: 3000 + 600 * i, q: 1.2 })
+                ring(t + 0.06, [1568, 2349], 0.8, 0.05)
+            }))
         },
         /** Rayo del cielo: dos chasquidos secos (la descarga), un golpe grave y un trueno que retumba y se apaga. */
         thunder() {

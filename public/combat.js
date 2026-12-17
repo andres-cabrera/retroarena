@@ -217,8 +217,21 @@
         const keep = []
         const events = []
         for (const p of projectiles) {
-            p.x += p.vx * dt
-            p.y += p.vy * dt
+            if (p.spiral) {
+                // bola en espiral (ultimate al máximo): se aleja del punto de salida mientras gira alrededor de él
+                const sp = p.spiral
+                sp.r += PROJECTILE_SPEED * sp.out * dt
+                sp.a += sp.w * dt
+                const x = sp.ox + Math.cos(sp.a) * sp.r
+                const y = sp.oy + Math.sin(sp.a) * sp.r
+                p.vx = (x - p.x) / (dt || 1) // para la estela
+                p.vy = (y - p.y) / (dt || 1)
+                p.x = x
+                p.y = y
+            } else {
+                p.x += p.vx * dt
+                p.y += p.vy * dt
+            }
             p.traveled += PROJECTILE_SPEED * dt
             // con un mapa que da la vuelta (mapW infinito) solo cuenta el alcance
             const out = Number.isFinite(mapW) && (p.x < 0 || p.x > mapW || p.y < 0 || p.y > mapH)

@@ -560,6 +560,24 @@ def titan_warning():
     return mix(d, (0, 0.6 * horn), (0, 0.9 * drums), (0, 0.35 * rumble), (0, 0.3 * quake), (0, armor), (3.9, 0.75 * roar))
 
 
+def ult_spin_mix():
+    """Ultimate al máximo, cuando las bolas empiezan a girar (Andres): cuatro "fush" del swipe del pack que suben de tono
+    uno tras otro (se siente el giro) y un brillo de vidrio estirado que queda sonando. Propio, armado con el pack."""
+    swipe = pk('Combat and Gore/swipe.wav')
+    ping = pk('Materials/glass_ping_big.wav')
+
+    def rate(x, k):  # más rápido = más agudo
+        idx = np.arange(0, len(x) - 1, k)
+        return np.interp(idx, np.arange(len(x)), x)
+
+    parts = []
+    for i, (k, g) in enumerate([(0.92, 0.55), (1.04, 0.65), (1.16, 0.75), (1.3, 0.85)]):
+        parts.append((0.0 + i * 0.1, g * rate(swipe, k)))
+    parts.append((0.06, 0.5 * rate(ping, 0.8)))
+    parts.append((0.3, 0.3 * rate(ping, 1.2)))
+    return reverb(mix(1.6, *parts), 0.7, 0.3, tone=5000)
+
+
 SOUNDS = {
     'death-rat-1': lambda: rat_death_mix(0),
     'death-rat-2': lambda: rat_death_mix(1),
@@ -582,6 +600,7 @@ SOUNDS = {
     'titan-wave': titan_wave_mix,
     'titan-cry': titan_cry,
     'titan-warning': titan_warning,
+    'ult-spin': ult_spin_mix,
 }
 
 
