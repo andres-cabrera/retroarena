@@ -352,4 +352,6 @@ test('demo mode: the knight plays by itself against practice dummies', () => {
   assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
   assert.match(CLIENT, /function demoBlocked/, 'the demo knight gets around walls and edges');
   assert.match(CLIENT, /arenaMs: \d+/, 'the demo rotates the arenas');
+  assert.match(CLIENT, /maxLevel: 10,/, 'the demo tops out at level 10');
+  assert.match(CLIENT, /wingsFrom: 5,/, 'wings show from level 5 in the demo');
 });

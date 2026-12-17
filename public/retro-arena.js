@@ -53,6 +53,14 @@ const stageFor = (level) => ARMOR_STAGES.filter((from) => level >= from).length
 const sheetOf = (stage) => `./assets/champions/knight-${stage}.png`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
+// En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
+const lookStage = (level) => (state.demo ? DEMO.armor.filter((from) => level >= from).length : stageFor(level))
+const lookWings = (level) => {
+    if (!state.demo) return wingSize(level)
+    if (level < DEMO.wingsFrom) return 0
+    const k = Math.min(1, (level - DEMO.wingsFrom) / (DEMO.maxLevel - DEMO.wingsFrom))
+    return 1 + k * (wingSize(Combat.MAX_LEVEL) - 1) // de alas chicas en el 5 a las del nivel 40 en el 10
+}
 const animMs = (name) => SHEET.anims[name].ms * SHEET.frames
 /** Ángulo de pantalla (radianes, y hacia abajo) → fila de dirección del pack. */
 const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
@@ -373,7 +381,7 @@ class Champion {
         this.label = label
         this.level = level
         this.element = KNIGHT.element
-        this.stage = stageFor(level)
+        this.stage = lookStage(level)
         this.sheet = sheetOf(this.stage)
         this.scale = 1 // solo afecta al dibujo, no a la colisión
         this.dir = 2 // mirando hacia abajo (fila S)
@@ -472,7 +480,7 @@ class Champion {
         const feet = py + s * 0.95
 
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
-        if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, wingSize(this.level), view.time / 1000)
+        if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000)
 
         const aura = this.dead ? 0 : auraScale(this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
@@ -507,7 +515,7 @@ class Champion {
         const k = view.cssScale
         const img = this.el.firstChild
         // la armadura cambia de etapa al subir de nivel
-        const stage = stageFor(this.level)
+        const stage = lookStage(this.level)
         if (stage !== this.stage) {
             this.stage = stage
             this.sheet = sheetOf(stage)
@@ -633,7 +641,7 @@ function updateCombat(now, dt) {
             const level = levelFromXp(killer.xp)
             if (killer === state.player && state.demo) {
                 state.kills++
-                if (killer.level < Combat.MAX_LEVEL) setPlayerLevel(killer.level + 1, demoStageText(killer.level + 1))
+                if (killer.level < DEMO.maxLevel && state.kills % DEMO.killsPerLevel === 0) setPlayerLevel(killer.level + 1, demoStageText(killer.level + 1))
             } else if (killer === state.player) {
                 state.kills++
                 setPlayerLevel(level, `You defeated ${victim.label}!`)
@@ -659,14 +667,18 @@ const DEMO = {
     dummyHp: 30,
     near: [0.12, 0.3], // los muñecos aparecen a esta distancia del caballero, para que se vean en pantalla
     orbit: 0.14, // distancia a la que pelea, dando vueltas alrededor del blanco
-    holdMaxMs: 20000, // cuánto se queda en nivel 40 antes de reiniciar
+    maxLevel: 10, // la demo llega hasta acá y después vuelve a empezar
+    killsPerLevel: 2,
+    armor: [1, 3, 5, 8], // nivel en que empieza cada armadura: original, acero, blanca y oro, dorada
+    wingsFrom: 5, // las alas salen chicas en el 5 y llegan a su tamaño máximo en el 10
+    holdMaxMs: 20000, // cuánto se queda en el nivel máximo antes de reiniciar
     arenaMs: 15000, // cada cuánto cambia de arena, para mostrar todos los escenarios
     arenas: ['NEUTRAL', 'FIRE', 'WATER', 'NATURE', 'LIGHTNING', 'SHADOW'],
 }
 
 const demoStageText = (level) => {
-    const msg = { 5: 'Polished steel armor!', 15: 'White and gold armor, wings!', 30: 'Golden armor, full wings!', 40: 'Max level!' }
-    return msg[level] || 'Practice dummy down'
+    const msg = { 3: 'Polished steel armor!', 5: 'White and gold armor, wings!', 8: 'Golden armor!', 10: 'Max level, full wings!' }
+    return msg[level] || 'Level up!'
 }
 
 /** Muñeco de práctica: un poste con una bolsa y una diana, quieto. Solo existe en la demo. */
@@ -759,7 +771,7 @@ function demoBlocked(now) {
 function demoThink(now) {
     const p = state.player
     const ai = state.demo
-    if (p.level >= Combat.MAX_LEVEL) {
+    if (p.level >= DEMO.maxLevel) {
         ai.maxedAt ??= now
         if (now - ai.maxedAt > DEMO.holdMaxMs) {
             ai.maxedAt = null
