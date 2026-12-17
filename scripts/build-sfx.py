@@ -696,6 +696,7 @@ PACK = {
     'Weapons/weapon_upgrade.wav': 'weapon-upgrade',  # mejorás una pieza del equipo
     'Weapons/weapon_equip_short.wav': 'weapon-equip',  # juntás una pieza Excellent
     'Weapons/sword_unsheath.wav': 'sword-unsheath',  # arranca la partida
+    'Retro/coin_2.wav': 'gem',  # juntás una gema de experiencia (Andres lo eligió del pack; recortado corto)
 }
 
 
@@ -709,13 +710,13 @@ def import_pack(folder):
         x = read_any(os.path.join(folder, src))
         start = int(np.argmax(np.abs(x) > np.max(np.abs(x)) * 0.03))  # primer sonido que se oye
         x = x[max(0, start - n_of(0.004)):]
-        x = finish(x)
+        x = finish(x, longest=SHORT.get(name, 2.6))
         dst = write_mp3(name, x)
         print(f'{name:16s} {len(x) / SR:5.2f} s  {os.path.getsize(dst) // 1024:3d} KB  (400 Sounds Pack, CC0)')
 
 
 # los que suenan muy seguido: cola corta, así no se amontonan
-SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3}
+SHORT = {'hit-1': 0.32, 'hit-2': 0.32, 'hit-3': 0.32, 'bite': 0.3, 'gem': 0.24}
 # los largos: el aviso de la invasión dura más que el resto
 LONG = {'titan-warning': 6.0, 'curse': 3.2}
 

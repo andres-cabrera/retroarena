@@ -191,7 +191,8 @@ const powerScale = (level) => POWER.grow ** (clamp(Math.floor(level || 1), 1, PO
 /** Vida en la barra: tal cual hasta 9999; desde ahí en miles (12.3k), para que entre en la barra. */
 // cuánto sube el cartel (nombre y barras) sobre los pies, en altos del sprite: un poco menos que el alto entero, más cerca de la cabeza (Andres)
 const TAG_RISE = 0.88
-const hpNum = (n) => (n < 10000 ? String(Math.max(0, Math.round(n))) : n < 100000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`)
+// vida actual entera con punto de miles (26.814, Andres); solo pasado 999.999 se acorta (1,2M)
+const hpNum = (n) => { const v = Math.max(0, Math.round(n)); return v < 1e6 ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : `${(v / 1e6).toFixed(1).replace('.', ',')}M` }
 const GEAR_CHOICES = 3
 // Rodada (Shift o el botón 🌀): se tira por el piso hacia donde mira y es inmune al daño mientras rueda
 // La recarga baja con el nivel: 10 s en el nivel 1 y 4 s en el máximo (nivel 10)
@@ -272,6 +273,24 @@ const AFK = {
     pickMs: [1200, 2600], // tarda en elegir pieza; la mitad de las veces elige al azar
     picks: ['weapon', 'gloves', 'armor', 'shield', 'boots', 'sky', 'blades', 'bolt', 'helmet', 'pants'], // si no, la primera de esta lista
 }
+// Pericia del AFK (Andres): al elegir el modo AFK elegís qué tan bien juega tu caballero, de más torpe a más experto.
+// Novato es el AFK de siempre; los otros se desbloquean con el master level. El Experto juega casi como una persona
+// que sabe (rueda cuando lo rodean, esquiva los golpes del titán, tira el ultimate a tiempo, junta gemas e imanes),
+// pero no perfecto. En todos, el master level sube al 33%: jugar vos siempre rinde más.
+const AFK_RANKS = [
+    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, ai: {} },
+    { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') },
+        ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
+    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the ultimate on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, tira el ultimate a tiempo y junta gemas e imanes.') },
+        ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
+    { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') },
+        ai: { thinkMs: [70, 140], wrong: 0, danger: 3, look: 0.34, ultNear: 3, ultLateMs: 120, roll: 0.9, panic: 0.85, panicHp: 0.7, pickRandom: 0, gemK: 2, hunt: 12, crowd: 12, dangerR: 1.35, brave: 0.8, wander: 0.4, heal: 5 } },
+]
+const AFK_RANK_KEY = 'titanhorde.afkRank'
+const afkRankOf = (id) => AFK_RANKS.find((r) => r.id === id) || AFK_RANKS[0]
+let afkRankChoice = (() => { try { return afkRankOf(localStorage.getItem(AFK_RANK_KEY)).id } catch (e) { return 'novice' } })()
+/** Los números del AFK con la pericia de esta partida encima. */
+const afkCfg = () => ({ ...AFK, panic: 0, panicHp: 0.4, pickRandom: 0.5, gemK: 1, hunt: 0, brave: 0.45, dangerR: 0.75, crowd: 0, wander: 1, heal: 0, ...afkRankOf(state.afk?.rank).ai })
 const afkOn = () => Boolean(state.afk)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
@@ -485,6 +504,7 @@ const screens = {
     mode: $('select-mode'),
     cls: $('select-class'), // después de Nueva partida: elegir la clase
     level: $('select-level'), // ...y después el nivel
+    afk: $('select-afk'), // después del modo AFK: la pericia del caballero
     map: $('see-map'),
 }
 const dom = {
@@ -1204,7 +1224,7 @@ class Champion {
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
         bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
-        const hpNow = `${hpNum(this.dead ? 0 : Math.ceil(this.hp))}/${hpNum(this.maxHp)}`
+        const hpNow = hpNum(this.dead ? 0 : Math.ceil(this.hp))
         if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
@@ -1252,7 +1272,7 @@ function startGame(mode = 'single', ng = null) {
     state.enemies = []
     state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
-    state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0 } : null
+    state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
     clearInput()
     state.projectiles = []
     state.kills = 0
@@ -2592,6 +2612,7 @@ function demoBlocked(now) {
 /** AFK: el caballero torpe. Decide cada tanto apretando las mismas teclas que vos, así valen todas las reglas. */
 function afkThink(now) {
     const a = state.afk
+    const cfg = afkCfg()
     const p = state.player
     if (!p || p.dead || state.over || state.options) return
     if (state.choice) return
@@ -2601,19 +2622,19 @@ function afkThink(now) {
     const near = foes.filter((e) => Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) < 0.18).length
     const boss = foes.find((e) => e.boss)
     // el ultimate: se da cuenta tarde de que lo rodean
-    if (near >= AFK.ultNear || (boss && near >= 1)) {
-        if (!a.ultAt) a.ultAt = now + AFK.ultLateMs
+    if (near >= cfg.ultNear || (boss && near >= 1)) {
+        if (!a.ultAt) a.ultAt = now + cfg.ultLateMs
         else if (now >= a.ultAt) { useUltimate(); a.ultAt = 0 }
     } else a.ultAt = 0
     // a veces esquiva el ataque avisado del jefe (si justo estaba mirando)
     if (boss?.attack && boss.attack.at - now < 300 && !boss.attack.afkSeen) {
         boss.attack.afkSeen = true
-        if (Math.random() < AFK.roll) roll()
+        if (Math.random() < cfg.roll) roll()
     }
     if (now < a.nextAt) return
-    a.nextAt = now + AFK.thinkMs[0] + Math.random() * (AFK.thinkMs[1] - AFK.thinkMs[0])
+    a.nextAt = now + cfg.thinkMs[0] + Math.random() * (cfg.thinkMs[1] - cfg.thinkMs[0])
     let go = null
-    if (Math.random() < AFK.wrong) go = Math.random() * Math.PI * 2 // se distrae
+    if (Math.random() < cfg.wrong) go = Math.random() * Math.PI * 2 // se distrae
     else if (boss) { // con el jefe: se acerca a pegarle y se aleja cuando le queda poca vida, sin mirar mucho los avisos
         const bx = boss.x + boss.size / 2
         const by = boss.y + boss.size / 2
@@ -2624,6 +2645,9 @@ function afkThink(now) {
         const B = Terrain.bounds()
         const W = Math.min(0.28, (B.x1 - B.x0) * 0.3, (B.y1 - B.y0) * 0.3)
         const wa = now / 2600
+        const reachK = MELEE.reach * slashK(p) * 0.9 // donde la espada llega y la rata todavía no muerde
+        const brave = p.hp > p.maxHp * cfg.brave
+        const hungry = 1 + cfg.heal * (1 - p.hp / p.maxHp) * 3 // con poca vida va a buscar comida
         const ox = (B.x0 + B.x1) / 2 + Math.cos(wa) * W
         const oy = (B.y0 + B.y1) / 2 + Math.sin(wa) * W
         let best = -Infinity
@@ -2634,22 +2658,32 @@ function afkThink(now) {
             if (!Terrain.canStand(nx, ny, p.size) || !Terrain.canStand(p.x + Math.cos(ang) * 0.025, p.y + Math.sin(ang) * 0.025, p.size)) continue
             const qx = nx + p.size / 2
             const qy = ny + p.size / 2
-            let sc = -Math.hypot(qx - ox, qy - oy) * 30
+            let sc = -Math.hypot(qx - ox, qy - oy) * 30 * cfg.wander
+            let dn = Infinity
+            let crowd = 0
             for (const e of foes) {
                 const d = Math.hypot(e.x + e.size / 2 - qx, e.y + e.size / 2 - qy)
-                if (d < AFK.look + 0.08) sc -= AFK.danger / Math.max(d, 0.02)
+                if (d < dn) dn = d
+                if (d < 0.15) crowd++
+                if (!cfg.hunt) { if (d < cfg.look + 0.08) sc -= cfg.danger / Math.max(d, 0.02) }
+                else if (d < reachK * cfg.dangerR) sc -= cfg.danger / Math.max(d, 0.02) // pericia: solo le esquiva al mordisco
+            }
+            // pericia: pelea en el borde de la espada (las ratas le llegan de a una) y se aleja de los montones
+            sc -= Math.max(0, crowd - 2) * cfg.crowd
+            if (cfg.hunt) {
+                if (dn < cfg.look && brave) sc += cfg.hunt * Math.max(0, 1 - Math.abs(dn - reachK) / reachK)
             }
             for (const o of state.food || []) {
                 const d = Math.hypot(o.x - qx, o.y - qy)
-                if (d < AFK.look) sc += 30 / Math.max(d, 0.03)
+                if (d < cfg.look) sc += (30 * hungry) / Math.max(d, 0.03)
             }
             for (const g of state.gems || []) {
                 const d = Math.hypot(g.x - qx, g.y - qy)
-                if (d < AFK.look) sc += (g.v || 1) / Math.max(d, 0.04)
+                if (d < cfg.look) sc += ((g.v || 1) * cfg.gemK) / Math.max(d, 0.04)
             }
             for (const m of state.magnets || []) {
                 const d = Math.hypot(m.x - qx, m.y - qy)
-                if (d < AFK.look) sc += 60 / Math.max(d, 0.03)
+                if (d < cfg.look) sc += (60 * cfg.gemK) / Math.max(d, 0.03)
             }
             if (sc > best) { best = sc; go = ang }
         }
@@ -2662,16 +2696,22 @@ function afkThink(now) {
     if (dx < 0) state.pressed.add('left')
     if (dy > 0) state.pressed.add('down')
     if (dy < 0) state.pressed.add('up')
+    // pericia: con poca vida y rodeado, rueda para salir hacia donde decidió ir (el Novato no lo hace)
+    if (cfg.panic && p.hp < p.maxHp * cfg.panicHp && near >= 3 && now >= (p.nextRollAt || 0) && Math.random() < cfg.panic) {
+        p.face = go
+        roll()
+    }
 }
 
 /** AFK: con la partida quieta eligiendo pieza, tarda un poco y elige cualquiera (ts: hora real, no la del juego). */
 function afkPick(ts) {
     const a = state.afk
-    if (!a.pickAt) a.pickAt = ts + AFK.pickMs[0] + Math.random() * (AFK.pickMs[1] - AFK.pickMs[0])
+    const cfg = afkCfg()
+    if (!a.pickAt) a.pickAt = ts + cfg.pickMs[0] + Math.random() * (cfg.pickMs[1] - cfg.pickMs[0])
     if (ts < a.pickAt) return
     a.pickAt = 0
-    const rank = state.choice.map((o) => (AFK.picks.indexOf(o.slot) + 1) || 99)
-    pickGear(Math.random() < 0.5 ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
+    const rank = state.choice.map((o) => (cfg.picks.indexOf(o.slot) + 1) || 99)
+    pickGear(Math.random() < cfg.pickRandom ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
 }
 
 
@@ -2693,7 +2733,7 @@ function updateAfkBadge() {
         small.className = 'demo-badge-sub'
         small.textContent = L('Automatic demo · not a real match', 'Demostración automática · no es una partida real')
         el.replaceChildren(big, small)
-    } else el.textContent = L('AFK · Master level at 33% · Esc for the menu', 'AFK · master level al 33% · Esc para el menú')
+    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · Master level at 33% · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · master level al 33% · Esc para el menú`)
 }
 
 function demoThink(now) {
@@ -5814,6 +5854,54 @@ const levelSelect = (() => {
 
 // Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; el hechicero y el
 // nigromante se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
+// Pantalla de pericia del AFK: una tarjeta por rango; los bloqueados muestran el master level que piden.
+const afkSelect = (() => {
+    function draw() {
+        const box = screens.afk.querySelector('[data-afk-ranks]')
+        box.replaceChildren(...AFK_RANKS.map((r) => {
+            const open = master.lv >= r.ml
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            btn.className = `level-card afk-rank${open ? '' : ' is-locked'}${r.id === afkRankChoice ? ' is-current' : ''}`
+            btn.dataset.afkRank = r.id
+            if (!open) { btn.disabled = true; btn.setAttribute('aria-disabled', 'true') }
+            const add = (cls, text) => btn.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: text }))
+            add('afk-rank-icon', r.icon)
+            add('level-name', r.name)
+            add('level-desc', r.desc)
+            if (!open) add('level-soon', L(`🔒 Master level ${r.ml}`, `🔒 Master level ${r.ml}`))
+            return btn
+        }))
+    }
+    function open() {
+        draw()
+        showScreen('afk')
+        ;(screens.afk.querySelector('.afk-rank.is-current:not([disabled])') || screens.afk.querySelector('.afk-rank:not([disabled])'))?.focus?.()
+    }
+    function back() {
+        showScreen('mode')
+        document.querySelector('[data-mode="afk"]')?.focus?.()
+    }
+    function setup() {
+        if (!screens.afk) return
+        screens.afk.addEventListener('click', (e) => {
+            const btn = e.target.closest?.('[data-afk-rank]')
+            if (!btn || btn.disabled) return
+            afkRankChoice = btn.dataset.afkRank
+            try { localStorage.setItem(AFK_RANK_KEY, afkRankChoice) } catch (err) { /* sin guardar */ }
+            startGame('afk')
+        })
+        screens.afk.querySelector('[data-afk-back]')?.addEventListener('click', back)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && screens.afk.classList.contains('is-active')) {
+                e.preventDefault()
+                back()
+            }
+        })
+    }
+    return { open, setup }
+})()
+
 const classSelect = (() => {
     function drawKnight(canvas) {
         const img = new Image()
@@ -6666,10 +6754,11 @@ function init() {
     menuBackground.start()
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open()
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open() : btn.dataset.mode === 'afk' && screens.afk ? afkSelect.open()
         : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'ngplus' && btn.classList.contains('is-locked') ? ngLockedCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
     classSelect.setup()
+    afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))

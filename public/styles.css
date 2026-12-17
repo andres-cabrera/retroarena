@@ -2042,3 +2042,8 @@ body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
     .revive-chest.is-shaking { animation: none; }
     .revive.is-open .revive-heart { animation: none; opacity: 1; transform: translate(-50%, -36px); }
 }
+
+/* Pericia del AFK */
+.afk-sub { margin: -0.4em auto 0.8em; max-width: 34em; text-align: center; font-size: 12px; opacity: 0.85; }
+.afk-rank-icon { font-size: 34px; line-height: 1.2; }
+.afk-rank.is-current:not(.is-locked) { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 210, 90, 0.35), var(--shadow); }

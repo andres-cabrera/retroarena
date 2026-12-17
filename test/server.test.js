@@ -612,7 +612,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -783,7 +783,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\) : btn\.dataset\.mode === 'afk' && screens\.afk \? afkSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -1463,6 +1463,12 @@ test('Nueva partida: ratas de dos golpes que muerden 6, barras distintas con la 
   assert.match(CLIENT, /skill\('roll-bar', '🌀'\), skill\('ult-bar', '⚡'\)/, 'íconos: rodada a la izquierda, ultimate a la derecha');
   assert.match(CLIENT, /const \[rollBar, ult\] = skills\.children/, 'mismo orden al leerlas');
   assert.match(CLIENT, /const hpNum = /, 'formato de la vida');
+  const hpNum = new Function(`${CLIENT.match(/const hpNum = [^\n]+/)[0]}; return hpNum`)();
+  assert.equal(hpNum(26814), '26.814', 'número entero con punto de miles');
+  assert.equal(hpNum(42), '42');
+  assert.equal(hpNum(999999), '999.999');
+  assert.equal(hpNum(1234567), '1,2M', 'solo se acorta pasado 999.999');
+  assert.match(CLIENT, /const hpNow = hpNum\(this\.dead \? 0 : Math\.ceil\(this\.hp\)\)\n/, 'solo la vida actual, sin el máximo');
   assert.match(STYLES, /\.map-tag \.hp-bar \.hp-text \{/, 'estilo del número');
   assert.match(STYLES, /\.hp-bar \{\n\s+position: relative;\n\s+width: 8\.6em;\n\s+height: 1\.4em;/, 'barras más grandes (Andres)');
   assert.match(STYLES, /\.map-tag \{\n\s+display: flex;\n\s+flex-direction: column;\n\s+align-items: center;\n\s+gap: 0\.12em;/, 'bloque junto');
@@ -1481,4 +1487,33 @@ test('Nueva partida: ratas de dos golpes que muerden 6, barras distintas con la 
   assert.match(CLIENT, /dom\.reviveChest\?\.addEventListener\('click', reviveTap\)/, 'toques');
   assert.match(CLIENT, /p\.hp = p\.maxHp\n\s+p\.shieldUntil = now \+ REVIVE\.shieldMs/, 'vida llena y escudo');
   assert.match(CLIENT, /if \(state\.over && afkOn\(\) && dom\.revive/, 'AFK toca el cofre solo');
+});
+
+test('AFK con pericia: Novato por defecto, Aprendiz/Veterano/Experto con master level y siempre al 33%', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const I18N = fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8');
+  assert.match(HTML, /<section id="select-afk"[\s\S]*?data-afk-ranks[\s\S]*?data-afk-back/, 'pantalla de pericia con volver');
+  assert.match(I18N, /'afk\.title': \{ es: 'Pericia del caballero'/);
+  for (const [id, ml] of [['novice', 1], ['apprentice', 100], ['veteran', 200], ['expert', 400]]) {
+    assert.match(CLIENT, new RegExp(`id: '${id}', ml: ${ml},`), `${id} en ML ${ml}`);
+  }
+  assert.match(CLIENT, /id: 'novice', ml: 1,[^\n]*ai: \{\} \}/, 'el Novato es el AFK de siempre');
+  assert.match(CLIENT, /const afkCfg = \(\) => \(\{ \.\.\.AFK, panic: 0, panicHp: 0\.4, pickRandom: 0\.5, gemK: 1, hunt: 0, brave: 0\.45, dangerR: 0\.75, crowd: 0, wander: 1, heal: 0, \.\.\.afkRankOf\(state\.afk\?\.rank\)\.ai \}\)/);
+  assert.doesNotMatch(CLIENT, /\bAFK\.(thinkMs|wrong|danger|look|ultNear|ultLateMs|roll|pickMs|picks)\b/, 'el AFK lee la pericia, no los números fijos');
+  assert.match(CLIENT, /rank: afkRankOf\(afkRankChoice\)\.id/, 'la partida guarda la pericia elegida');
+  assert.match(CLIENT, /const open = master\.lv >= r\.ml/, 'se desbloquea con el master level');
+  assert.match(CLIENT, /🔒 Master level \$\{r\.ml\}/, 'las bloqueadas dicen qué master level piden');
+  assert.match(CLIENT, /btn\.dataset\.mode === 'afk' && screens\.afk \? afkSelect\.open\(\)/, 'elegir AFK abre la pericia');
+  assert.match(CLIENT, /if \(cfg\.panic && p\.hp < p\.maxHp \* cfg\.panicHp && near >= 3/, 'rodada para escapar con poca vida');
+  assert.match(CLIENT, /afk: 0\.33/, 'el master level sigue al 33% con cualquier pericia');
+});
+
+test('juntar gemas suena con coin_2 del 400 Sounds Pack (CC0), sin amontonarse', () => {
+  const AUDIO = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  const PY = fs.readFileSync(path.join(__dirname, '../scripts/build-sfx.py'), 'utf8');
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/sfx/gem.mp3')), 'el mp3 está');
+  assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/sfx/coin_2.wav')), 'sin el .wav original');
+  assert.match(PY, /'Retro\/coin_2\.wav': 'gem'/);
+  assert.match(AUDIO, /gem: \{ src: \['gem\.mp3'\], vol: 0\.3 \}/);
+  assert.match(AUDIO, /play\('gem', 60, \(t\) => \{\n\s*if \(playSample\('gem', t, \{ rate: Math\.pow\(2, \(n % 12\) \/ 12\)/, 'sube de tono con la cadena, una cada 60 ms');
 });
