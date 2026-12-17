@@ -2665,15 +2665,15 @@ function endMatch(now, won) {
 function updateNgCard() {
     const card = document.querySelector('[data-mode="ngplus"]')
     if (!card) return
-    const n = ngUnlocked()
-    card.hidden = !ENABLE_FULL_MODE // fuera del menú mientras el juego completo esté apagado
-    card.disabled = !n
+    const n = ENABLE_FULL_MODE ? ngUnlocked() : 0 // con el juego completo apagado, siempre con candado
+    card.hidden = false
+    card.disabled = false // con candado igual se puede tocar: recuerda cómo se desbloquea
     card.classList.toggle('is-locked', !n)
     card.setAttribute('aria-disabled', String(!n))
     const set = (sel, text) => { const el = card.querySelector(sel); if (el) el.textContent = text }
     set('.mode-icon', n ? '✨' : '🔒')
     set('.mode-name', `${L('New Game+', 'Nueva partida+')}${ngLabel(n)}`)
-    set('.mode-desc', n ? L('Start with wings, tougher hordes', 'Empezás con alas, hordas más duras') : L('Beat the game on normal to unlock', 'Ganá la partida normal para desbloquearla'))
+    set('.mode-desc', n ? L('Start with wings, tougher hordes', 'Empezás con alas, hordas más duras') : I18n.t('mode.ng.locked'))
 }
 
 function hideMatchEnd() {
@@ -3838,21 +3838,27 @@ const secretCard = (mode, need, keys, openIcon) => (() => {
 const secretDemo = secretCard('demoplay', SECRET.taps, 'mode.demoplay', '🎮')
 const secretFull = secretCard('full', VIP.taps, 'mode.full', '👑')
 
-/** Comprar juego: por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta. */
-const buyCard = (() => {
+/** Tarjeta que solo avisa algo al tocarla y después vuelve a su texto. */
+const noticeCard = (message) => (() => {
     let back = null
+    let base = null
     return {
         tap(btn) {
             const desc = btn.querySelector('.mode-desc')
             btn.classList.remove('secret-tap')
             void btn.offsetWidth // reinicia la sacudida
             btn.classList.add('secret-tap')
-            if (desc) desc.textContent = I18n.t('mode.buy.soon')
+            if (desc && back === null) base = desc.textContent
+            if (desc) desc.textContent = message()
             clearTimeout(back)
-            back = setTimeout(() => { if (desc) desc.textContent = I18n.t('mode.buy.desc') }, 4000)
+            back = setTimeout(() => { if (desc) desc.textContent = base; back = null }, 4000)
         },
     }
 })()
+// Comprar juego: por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta.
+const buyCard = noticeCard(() => I18n.t('mode.buy.soon'))
+// Nueva partida+: se ve en el menú, con candado, para dar ganas; al tocarla recuerda cómo se desbloquea.
+const ngLockedCard = noticeCard(() => I18n.t('mode.ng.locked'))
 
 // ================= 4. NIVELES =================
 // Por ahora no hay enemigos para subir de nivel: en la arena, los botones − y + de la barra de arriba
@@ -4382,7 +4388,7 @@ function init() {
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
     dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open()
-        : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
+        : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'ngplus' && btn.classList.contains('is-locked') ? ngLockedCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
     classSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))

@@ -476,7 +476,7 @@ test('play mode: a big meadow that wraps around, plain rats and special elementa
   assert.match(readme, /luizmelo[^\n]*CC0/, 'the rats are credited');
 });
 
-test('match: 15 minutes, then the Slime King; beating it wins and unlocks New Game+, dying ends the match', () => {
+test('match: 15 minutes, then the boss; beating it wins and unlocks New Game+, dying ends the match', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(CLIENT, /const MATCH_MIN = 15\n[\s\S]*?const MATCH = \{ bossAt: MATCH_MIN \* 60 \* 1000,/);
   assert.match(CLIENT, /get name\(\) \{ return L\('Titan Paladin', 'Paladín Titán'\) \}/);
@@ -485,8 +485,8 @@ test('match: 15 minutes, then the Slime King; beating it wins and unlocks New Ga
   assert.match(CLIENT, /if \(c === state\.player && state\.match\) continue/, 'no respawn in a match');
   assert.match(CLIENT, /if \(state\.ng\) state\.player\.wingsAt = Math\.max\(1, now\)/, 'New Game+ starts with wings');
   assert.match(html, /data-mode="single"[^]*Nueva partida/);
-  assert.match(html, /class="mode-card is-locked"[^]*Ganá la partida normal para desbloquearla/, 'New Game+ is locked until you win');
-  assert.equal(I18N.TEXT['mode.ng.locked'].en, 'Beat the game on normal to unlock');
+  assert.match(html, /class="mode-card is-locked" data-mode="ngplus"[^]*Se desbloquea al terminar una Nueva partida/, 'New Game+ is locked: it says how to unlock it');
+  assert.equal(I18N.TEXT['mode.ng.locked'].en, 'Unlocks after finishing a New Game');
   assert.match(html, /id="match-timer"/);
   // reloj y ratas eliminadas arriba al centro del mapa, siempre a la vista
   assert.match(html, /class="map-wrap">[^]*id="match-hud"[^]*id="match-timer"[^]*id="kill-count"/, 'the timer sits on the map');
@@ -721,7 +721,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -866,8 +866,11 @@ test('trial: the normal match has no level cap, the floor aura comes at 15 and b
   assert.match(js, /const ENABLE_FULL_MODE = false/);
   assert.match(js, /state\.full = ENABLE_FULL_MODE && mode === 'full'/);
   assert.match(js, /btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\)/);
-  assert.match(js, /card\.hidden = !ENABLE_FULL_MODE/);
-  assert.match(html, /data-mode="ngplus" type="button" disabled aria-disabled="true" hidden>/);
+  // Nueva partida+ se ve con candado (para dar ganas) y al tocarla avisa que es del juego completo
+  assert.match(html, /class="mode-card is-locked" data-mode="ngplus" type="button" aria-disabled="true">/);
+  assert.match(js, /const n = ENABLE_FULL_MODE \? ngUnlocked\(\) : 0/);
+  assert.match(js, /btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\)/);
+  assert.match(js, /const ngLockedCard = noticeCard\(\(\) => I18n\.t\('mode\.ng\.locked'\)\)/);
   // Comprar juego: avisa que el juego está en desarrollo
   assert.match(html, /data-mode="buy"/);
   assert.match(js, /btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\)/);

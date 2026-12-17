@@ -21,7 +21,7 @@
         'mode.single.name': { es: 'Nueva partida', en: 'New Game' },
         'mode.single.desc': { es: 'Sobreviví 15 minutos a la horda y vencé al jefe', en: 'Survive the horde 15 minutes and beat the boss' },
         'mode.ng.name': { es: 'Nueva partida+', en: 'New Game+' },
-        'mode.ng.locked': { es: 'Ganá la partida normal para desbloquearla', en: 'Beat the game on normal to unlock' },
+        'mode.ng.locked': { es: 'Se desbloquea al terminar una Nueva partida', en: 'Unlocks after finishing a New Game' },
         'mode.ng.open': { es: 'Empezás con alas, hordas más duras', en: 'Start with wings, tougher hordes' },
         'class.title': { es: 'Elegí tu clase', en: 'Choose your class' },
         'class.knight.name': { es: '🛡️ Paladín', en: '🛡️ Paladin' },

@@ -9,13 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797561000" />
-    <script src="./i18n.js?v=1797561000" defer></script>
-    <script src="./terrain.js?v=1797561000" defer></script>
-    <script src="./arena-art.js?v=1797561000" defer></script>
-    <script src="./audio.js?v=1797561000" defer></script>
-    <script src="./combat.js?v=1797561000" defer></script>
-    <script src="./retro-arena.js?v=1797561000" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797561900" />
+    <script src="./i18n.js?v=1797561900" defer></script>
+    <script src="./terrain.js?v=1797561900" defer></script>
+    <script src="./arena-art.js?v=1797561900" defer></script>
+    <script src="./audio.js?v=1797561900" defer></script>
+    <script src="./combat.js?v=1797561900" defer></script>
+    <script src="./retro-arena.js?v=1797561900" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -37,11 +37,11 @@
                     <span class="mode-name" data-i18n="mode.single.name">Nueva partida</span>
                     <span class="mode-desc" data-i18n="mode.single.desc">Sobreviví 15 minutos a la horda y vencé al jefe</span>
                 </button>
-                <!-- bloqueada hasta que derrotás al jefe; después empezás con alas y las hordas son más duras -->
-                <button class="mode-card is-locked" data-mode="ngplus" type="button" disabled aria-disabled="true" hidden>
+                <!-- con candado; al tocarla recuerda cómo se desbloquea. Ya abierta: empezás con alas y las hordas son más duras -->
+                <button class="mode-card is-locked" data-mode="ngplus" type="button" aria-disabled="true">
                     <span class="mode-icon" aria-hidden="true">🔒</span>
                     <span class="mode-name">Nueva partida+</span>
-                    <span class="mode-desc">Ganá la partida normal para desbloquearla</span>
+                    <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
                     <span class="mode-icon" aria-hidden="true">🤖</span>
