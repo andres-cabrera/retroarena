@@ -497,3 +497,10 @@ test('controls: Space is the ultimate and there is no parry anymore', () => {
   assert.match(CLIENT, /if \(isSpace\(e\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
   assert.doesNotMatch(CLIENT, /const PARRY = /);
 });
+
+test('the menu has a short How to play section with the controls and the goal', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
+  assert.ok(howto.length > 0, 'How to play is on the menu');
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'double damage', 'Lv 5']) assert.ok(howto.includes(words), words);
+});

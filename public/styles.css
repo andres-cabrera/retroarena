@@ -1203,3 +1203,44 @@ body.is-demo .match-timer { display: none; }
 .mode-card[hidden] { display: none; }
 .mode-card.is-locked { opacity: 0.45; filter: grayscale(1); cursor: not-allowed; }
 .mode-card.is-locked:hover, .mode-card.is-locked:focus-visible { transform: none; }
+
+/* ---------- Instrucciones del menú ---------- */
+.howto {
+    width: min(560px, 92vw);
+    margin-top: 14px;
+    padding: 0 16px;
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-radius: var(--radius);
+}
+.howto summary {
+    padding: 12px 0;
+    font-size: 11px;
+    color: var(--gold);
+    cursor: pointer;
+    text-align: center;
+    list-style: none;
+}
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.howto[open] summary { border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.howto ul {
+    margin: 0;
+    padding: 12px 0 14px;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+    font-size: 9px;
+    line-height: 1.8;
+    text-align: left;
+}
+.howto b { color: var(--gold); font-weight: normal; }
+.howto kbd {
+    padding: 1px 4px;
+    font-family: var(--font);
+    font-size: 8px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+}

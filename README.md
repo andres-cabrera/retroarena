@@ -34,7 +34,7 @@ npm test         # tests
 
 **Marco del mapa:** el borde, el contorno y el brillo toman los colores del elemento de la arena actual (neutra, fuego, agua, naturaleza, rayo, sombra), en estilo pixel art (escalones duros, bisel y remaches en las esquinas), y cambian con una transición y un destello corto cuando cambia la arena.
 
-**Pantalla de inicio:** muestra al caballero en su evolución completa sobre el fondo de las arenas, con **New Game**, **New Game+** (bloqueado con 🔒 hasta ganar una partida en normal) y **Demo**. Abajo, **Armor** cambia entre el paladín iluminado (por defecto) y la armadura clásica; queda guardado (o `?knight=paladin` / `?knight=classic` en la URL).
+**Pantalla de inicio:** muestra al caballero en su evolución completa sobre el fondo de las arenas, con **New Game**, **New Game+** (bloqueado con 🔒 hasta ganar una partida en normal) y **Demo**. Abajo, **Armor** cambia entre el paladín iluminado (por defecto) y la armadura clásica; queda guardado (o `?knight=paladin` / `?knight=classic` en la URL). Abajo hay un **How to play** desplegable con los controles, los elementos y el objetivo de la partida.
 
 ### El caballero y su evolución
 

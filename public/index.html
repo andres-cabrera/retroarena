@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797480100" />
+    <link rel="stylesheet" href="./styles.css?v=1797480400" />
     <script src="./terrain.js?v=1797477000" defer></script>
     <script src="./arena-art.js?v=1797477000" defer></script>
     <script src="./audio.js?v=1797478100" defer></script>
@@ -48,8 +48,23 @@
                     <span class="mode-desc">Watch the knight play by itself</span>
                 </button>
             </div>
-            <!-- armadura oscura o clásica -->
+            <!-- paladín iluminado o armadura clásica -->
             <button id="knight-button" class="btn btn-ghost btn-sm knight-switch" type="button">Armor: Paladin ⇄</button>
+            <!-- instrucciones: cerradas por defecto para no tapar el menú -->
+            <details class="howto">
+                <summary>📜 How to play</summary>
+                <ul>
+                    <li><b>Move:</b> arrows, WASD or the on-screen pad.</li>
+                    <li><b>Attack:</b> your sword swings by itself at the nearest enemy.</li>
+                    <li><b>Ultimate:</b> <kbd>Space</kbd> or ⚡ when its bar is full.</li>
+                    <li><b>Roll:</b> <kbd>Shift</kbd> or 🌀. You can't be hurt while rolling.</li>
+                    <li><b>Gear:</b> each level up, pick 1 of 3 pieces (<kbd>1</kbd>-<kbd>3</kbd>). Each one goes up to Lv 5. The Light bolt shoots by itself.</li>
+                    <li><b>Orbs ✨:</b> +50% damage for a while.</li>
+                    <li><b>Elements:</b> 🔥 💧 🌿 ⚡ 🌑. Rats show theirs by color. Every 30 s the arena changes element, and rats of that element deal double damage (red glow, x2).</li>
+                    <li><b>Goal:</b> survive 10 minutes. Then the Slime King 👑 comes: beat it to win and earn your wings. If you die, the run ends.</li>
+                    <li><b>New Game+:</b> unlocks when you win. You start with wings against tougher hordes.</li>
+                </ul>
+            </details>
         </section>
 
         <!-- 3. Mapa -->
