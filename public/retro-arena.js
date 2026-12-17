@@ -211,7 +211,7 @@ const DARK = {
 // Modo AFK: tu caballero juega solo una Nueva partida normal, pero torpe para no ser mejor que vos: piensa cada
 // medio segundo, a veces va para cualquier lado, mide mal el peligro, tira el ultimate tarde y rueda poco.
 // La XP de la partida sube igual que jugando vos; el master level, al 33%. Si muere, termina como cualquier partida.
-// Al tomar el control (una tecla de juego o tocar el mapa) vuelve a ser una partida tuya: el master level, al 100% desde ahí.
+// No se puede tomar el control (Andres): teclas, clics, toques, joystick y botones no hacen nada; se sale con Esc → menú.
 const AFK = {
     thinkMs: [220, 450], // cada cuánto decide (un jugador real reacciona más rápido)
     wrong: 0.1, // a veces elige una dirección al azar
@@ -223,7 +223,7 @@ const AFK = {
     pickMs: [1200, 2600], // tarda en elegir pieza; la mitad de las veces elige al azar
     picks: ['weapon', 'gloves', 'armor', 'shield', 'boots', 'sky', 'blades', 'bolt', 'helmet', 'pants'], // si no, la primera de esta lista
 }
-const afkOn = () => Boolean(state.afk && !state.afk.manual)
+const afkOn = () => Boolean(state.afk)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
     const a = [...list]
@@ -261,14 +261,15 @@ const validNick = (v) => NICK_RE.test(v)
 let NICK = (() => {
     try { const v = cleanNick(localStorage.getItem(NICK_KEY)); return validNick(v) ? v : '' } catch (e) { return '' }
 })()
-// Master level: nivel de cuenta que no se pierde (sobrevive a morir y a volver al menú), del 1 al 100. Sube en
+// Master level: nivel de cuenta que no se pierde (sobrevive a morir y a volver al menú), del 1 al 1000. Sube en
 // paralelo con la experiencia de la partida (cada gema suma lo mismo a los dos) en Nueva partida, no en la demo.
-// Del 1 al 2 pide 700 de XP y cada nivel pide un 10% de esos 700 más (una partida completa da unos 3 niveles al
-// principio; llegar al 100 lleva unas 180 partidas completas). Todavía no da beneficios: solo se muestra.
-// En el modo AFK suma un 33%. Se guarda solo en este navegador.
+// Cada nivel pide 430 × nivel^0,35 de XP (redondeado a 10): 430 el primero, unos 2.160 en el 100, 3.500 en el 400 y
+// 4.800 cerca del 1000, así la curva se aplana arriba. Una partida completa de 15 minutos da unos 4.000 de XP:
+// el 10 llega en unas 2 partidas, el 100 en unas 40, el 400 en unas 260 y el 1000 en unas 900.
+// Desbloquea lo del Inventario (ver INV). En el modo AFK suma un 33%. Se guarda solo en este navegador.
 const MASTER_KEY = 'retroarena.master'
-const MASTER = { max: 100, first: 700, grow: 0.1, afk: 0.33 }
-const masterNeed = (lv) => Math.round(MASTER.first * (1 + (lv - 1) * MASTER.grow))
+const MASTER = { max: 1000, first: 430, pow: 0.35, afk: 0.33 }
+const masterNeed = (lv) => Math.round((MASTER.first * lv ** MASTER.pow) / 10) * 10
 const master = (() => {
     try {
         const o = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}')
@@ -278,10 +279,91 @@ const master = (() => {
     } catch (e) { return { lv: 1, xp: 0 } }
 })()
 const saveMaster = () => { try { localStorage.setItem(MASTER_KEY, JSON.stringify({ lv: master.lv, xp: Math.round(master.xp) })) } catch (e) { /* nada */ } }
+
+// ================= INVENTARIO =================
+// Cosas que se desbloquean con el master level y se equipan en el Inventario del menú (se guarda en este navegador).
+// Son sobre todo estéticas: el bono es chico a propósito (Andres), así lo que más pesa sigue siendo lo que mejorás
+// al subir de nivel dentro del mapa. Los bonos se suman y tienen un tope (INV.cap). Solo valen en Nueva partida y
+// en el modo AFK, no en la demo.
+// Armaduras: las 8 hojas que ya tiene el juego (la clásica y la del paladín, cada una en sus 4 etapas), cada una
+// con su nombre. La armadura que tenés puesta es el look del caballero toda la partida (ya no cambia con el nivel
+// del mapa); reemplaza al botón Paladín / Clásica. Espada y escudo dan solo el bono (el dibujo ya lleva los suyos).
+// Wings of Paladin: las alas del paladín (diseño propio), en el master level 400.
+// dmg: daño que hacés de más; red: daño que recibís de menos (fracciones).
+const INV_KEY = 'retroarena.inventory'
+const INV = {
+    cap: { dmg: 0.15, red: 0.15 },
+    armor: [
+        { id: 'recruit', skin: 'classic', stage: 1, ml: 1, dmg: 0, red: 0.01, get name() { return L("Recruit's Mail", 'Cota del Recluta') } },
+        { id: 'watch', skin: 'classic', stage: 2, ml: 20, dmg: 0.01, red: 0.01, get name() { return L("Watchman's Steel", 'Acero del Vigía') } },
+        { id: 'sentinel', skin: 'classic', stage: 3, ml: 50, dmg: 0.01, red: 0.02, get name() { return L('Sentinel Plate', 'Placas del Centinela') } },
+        { id: 'oldgold', skin: 'classic', stage: 4, ml: 100, dmg: 0.02, red: 0.02, get name() { return L('Old Gold Cuirass', 'Coraza de Oro Viejo') } },
+        { id: 'dawn', skin: 'paladin', stage: 1, ml: 175, dmg: 0.02, red: 0.03, get name() { return L('Dawn Vestment', 'Vestidura del Alba') } },
+        { id: 'aurora', skin: 'paladin', stage: 2, ml: 275, dmg: 0.03, red: 0.04, get name() { return L('Aurora Plate', 'Placas de la Aurora') } },
+        { id: 'oath', skin: 'paladin', stage: 3, ml: 450, dmg: 0.04, red: 0.05, get name() { return L('Oathbound Armor', 'Armadura del Juramento') } },
+        { id: 'sun', skin: 'paladin', stage: 4, ml: 800, dmg: 0.05, red: 0.06, get name() { return L('Eternal Sun Glory', 'Gloria del Sol Eterno') } },
+    ],
+    sword: [
+        { id: 'squire', ml: 10, dmg: 0.01, red: 0, get name() { return L("Squire's Edge", 'Filo del Escudero') } },
+        { id: 'dawnblade', ml: 120, dmg: 0.02, red: 0, get name() { return L('Dawn Blade', 'Hoja del Alba') } },
+        { id: 'sunfang', ml: 600, dmg: 0.03, red: 0, get name() { return L('Sunfang', 'Colmillo Solar') } },
+    ],
+    shield: [
+        { id: 'oak', ml: 5, dmg: 0, red: 0.01, get name() { return L('Oak Buckler', 'Broquel de Roble') } },
+        { id: 'aegis', ml: 150, dmg: 0, red: 0.02, get name() { return L('Aurora Aegis', 'Égida de la Aurora') } },
+        { id: 'bastion', ml: 650, dmg: 0, red: 0.03, get name() { return L('Sacred Bastion', 'Bastión Sagrado') } },
+    ],
+    wings: [
+        { id: 'paladin-wings', ml: 400, dmg: 0.05, red: 0.05, name: 'Wings of Paladin' },
+    ],
+}
+const INV_SLOTS = ['armor', 'sword', 'shield', 'wings']
+const invItem = (slot, id) => INV[slot].find((it) => it.id === id) || null
+const invOpen = (it) => master.lv >= it.ml
+/** Lo equipado: una armadura siempre (la primera es gratis); espada, escudo y alas pueden ir vacíos. */
+const inventory = (() => {
+    let o = {}
+    try { o = JSON.parse(localStorage.getItem(INV_KEY) || '{}') || {} } catch (e) { o = {} }
+    const eq = {}
+    for (const slot of INV_SLOTS) {
+        const it = invItem(slot, o[slot])
+        eq[slot] = it && invOpen(it) ? it.id : null
+    }
+    if (!eq.armor) eq.armor = INV.armor[0].id
+    return eq
+})()
+const saveInventory = () => { try { localStorage.setItem(INV_KEY, JSON.stringify(inventory)) } catch (e) { /* nada */ } }
+const equippedArmor = () => invItem('armor', inventory.armor) || INV.armor[0]
+const wingsOn = () => Boolean(inventory.wings)
+/** Bonos del inventario sumados, con tope. */
+function invBonus() {
+    let dmg = 0
+    let red = 0
+    for (const slot of INV_SLOTS) {
+        const it = invItem(slot, inventory[slot])
+        if (it) { dmg += it.dmg; red += it.red }
+    }
+    return { dmg: Math.min(INV.cap.dmg, dmg), red: Math.min(INV.cap.red, red) }
+}
+/** Texto del bono de un ítem: "+2% daño · -3% daño recibido". */
+const invBonusText = (b) => [b.dmg ? L(`+${pctOf(b.dmg)}% damage`, `+${pctOf(b.dmg)}% de daño`) : '', b.red ? L(`-${pctOf(b.red)}% damage taken`, `-${pctOf(b.red)}% de daño recibido`) : ''].filter(Boolean).join(' · ')
+/** Los bonos solo cuentan en Nueva partida y AFK, para el caballero del jugador. */
+const invActive = (c) => Boolean(c && c === state.player && state.waves && !state.demo)
+const invDmgK = (c) => (invActive(c) ? 1 + invBonus().dmg : 1)
+const invRed = (c) => (invActive(c) ? invBonus().red : 0)
+// Vuelo de las Wings of Paladin (sin sprites nuevos): el caballero flota a 0,12 de su tamaño sobre su sombra y
+// sube y baja despacio; rodando o al morir baja al piso. También caminás un 8% más rápido.
+const FLIGHT = { lift: 0.12, bob: 0.035, hz: 0.45, speed: 0.08 }
+const flying = (c) => Boolean(invActive(c) && wingsOn() && !c.dead)
+function flightLift(c, d, now) {
+    if (!flying(c) || now < (c.rollUntil || 0)) return 0
+    return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
+}
+const flightSpeedK = (c) => (flying(c) ? 1 + FLIGHT.speed : 1)
 const knightSkin = () => {
     const q = new URLSearchParams(location.search).get('knight')
     if (q && KNIGHT_SKINS[q]) return q
-    try { return KNIGHT_SKINS[localStorage.getItem(KNIGHT_KEY)] ? localStorage.getItem(KNIGHT_KEY) : 'paladin' } catch (e) { return 'paladin' }
+    return equippedArmor().skin // el look sale de la armadura del Inventario
 }
 const SHEET = {
     frameW: 84,
@@ -310,10 +392,10 @@ const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk2`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
-const lookStage = (level) => (state.practice ? (state.waves && !state.demo ? PLAY.armor : DEMO.armor).filter((from) => level >= from).length : stageFor(level))
+const lookStage = (level) => (state.practice ? (state.waves && !state.demo ? equippedArmor().stage : DEMO.armor.filter((from) => level >= from).length) : stageFor(level))
 const lookWings = (level) => {
     if (!state.practice) return wingSize(level)
-    if (!state.demo) return state.player?.wingsAt ? lookWingsMax() : 0 // Play: las da el mini jefe, no el nivel
+    if (!state.demo) return wingsOn() ? lookWingsMax() : 0 // Play: solo con las Wings of Paladin del Inventario
     if (level < DEMO.wingsFrom) return 0
     const k = Math.min(1, (level - DEMO.wingsFrom) / (DEMO.maxLevel - DEMO.wingsFrom))
     return 1 + k * (wingSize(Combat.MAX_LEVEL) - 1) // de alas chicas en el 5 a las del nivel 40 en el máximo
@@ -563,7 +645,7 @@ const WING_PALETTES = {
     paladin: { fill: [[12, 12, 28], [20, 20, 46], [30, 28, 66], [42, 38, 90], [56, 48, 112]], edge: [[226, 150, 72], [176, 104, 46]], outline: [8, 6, 16], gap: [10, 8, 22], boneDark: [14, 10, 22], bone: [[170, 102, 46], [132, 76, 34]] },
     classic: { fill: [[28, 6, 10], [46, 10, 16], [68, 14, 22], [92, 20, 30], [118, 28, 38]], edge: [[214, 220, 230], [150, 158, 172]], outline: [12, 5, 7], gap: [20, 6, 10], boneDark: [18, 10, 12], bone: [[186, 192, 204], [128, 134, 148]] },
 }
-let WING_COLORS = WING_PALETTES[SKIN] || WING_PALETTES.paladin
+let WING_COLORS = WING_PALETTES.paladin // las alas son las del paladín (Wings of Paladin), con cualquier armadura
 let WING_FILL = WING_COLORS.fill
 const wingCache = new Map()
 
@@ -847,9 +929,11 @@ class Champion {
         const py = this.y * view.world - view.camY
         const cx = px + s / 2
         const feet = py + s * 0.95
+        // con las Wings of Paladin vuela: flota un poco sobre su sombra, subiendo y bajando despacio
+        const lift = this === state.player ? flightLift(this, s * vs, view.time) : 0
 
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
-        if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
+        if (!this.dead) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
 
         // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
         // aparece en el nivel 20 (15 en la prueba) con su destello; si la partida ya empieza arriba del 20 (las demos), está desde el principio
@@ -879,9 +963,11 @@ class Champion {
             }
         }
 
-        ctx.fillStyle = 'rgba(0,0,0,.35)'
+        // la sombra queda en el piso; si vuela, se achica y se aclara un poco
+        const fly = lift / (s * vs * FLIGHT.lift || 1)
+        ctx.fillStyle = `rgba(0,0,0,${0.35 - 0.1 * fly})`
         ctx.beginPath()
-        ctx.ellipse(cx, feet, s * 0.35, s * 0.08, 0, 0, Math.PI * 2)
+        ctx.ellipse(cx, feet, s * 0.35 * (1 - 0.15 * fly), s * 0.08 * (1 - 0.15 * fly), 0, 0, Math.PI * 2)
         ctx.fill()
 
         // caballero animado (hoja de sprites) y nombre, en el DOM encima del canvas
@@ -931,7 +1017,7 @@ class Champion {
         img.style.height = `${h * k}px`
         img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
         img.style.backgroundPosition = `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`
-        img.style.transform = `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - h * SHEET.feet) * k}px)`
+        img.style.transform = `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - lift - h * SHEET.feet) * k}px)`
         // parpadea mientras tiene el escudo de reaparición
         const rolling = view.time < (this.rollUntil || 0)
         const shielded = !rolling && (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
@@ -964,7 +1050,7 @@ class Champion {
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
         rollBar.firstChild.style.width = `${rollCharge * 100}%`
         rollBar.classList.toggle('is-ready', rollCharge >= 1)
-        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
+        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) - 4) * k}px - 100%))`
     }
 
     overlaps(other) {
@@ -1001,7 +1087,7 @@ function startGame(mode = 'single', ng = null) {
     state.enemies = []
     state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
     state.player.team = 'hero'
-    state.afk = afk ? { manual: false, nextAt: 0, pickAt: 0, ultAt: 0 } : null
+    state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0 } : null
     clearInput()
     state.projectiles = []
     state.kills = 0
@@ -1029,7 +1115,6 @@ function startGame(mode = 'single', ng = null) {
     if (demo) { // todo desbloqueado: cada pieza al máximo, el set Excellent completo y las alas
         for (const slot of Object.keys(GEAR_SLOTS)) state.player.gear[slot] = GEAR_MAX
         for (const piece of Object.keys(EXC_SET)) state.player.exc[piece] = true
-        state.player.wingsAt = Math.max(1, now)
         fitGearHp(state.player)
         state.player.hp = state.player.maxHp
     }
@@ -1038,7 +1123,6 @@ function startGame(mode = 'single', ng = null) {
     // la partida normal es la prueba; el modo completo (apagado por ahora, ENABLE_FULL_MODE) no termina en el jefe
     state.full = ENABLE_FULL_MODE && mode === 'full'
     state.trial = demo || state.full ? null : {}
-    if (state.ng) state.player.wingsAt = Math.max(1, now) // New Game+: arrancás con las alas
     state.wingFx = 0
     hideMatchEnd()
     updateMatchTimer(now)
@@ -1056,7 +1140,7 @@ function startGame(mode = 'single', ng = null) {
     updateAfkBadge()
     state.mapIntro = { at: now + MAP_INTRO.delayMs, map: state.mapId }
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
-    else if (afk) showMapMessage(L('AFK mode: your knight plays alone (Master level at 33%). Press a game key or tap the map to take control', 'Modo AFK: tu caballero juega solo (master level al 33%). Tocá una tecla de juego o el mapa para tomar el control'), 5000)
+    else if (afk) showMapMessage(L('AFK mode: your knight plays alone the whole match (Master level at 33%). Esc for the menu', 'Modo AFK: tu caballero juega solo toda la partida (master level al 33%). Esc para el menú'), 5000)
     else {
         const at = `${MATCH.bossAt / 60000}:00`
         showMapMessage(state.ng
@@ -1229,7 +1313,7 @@ const centerOf = (c) => ({ x: c.x + c.size / 2, y: c.y + c.size / 2 })
 /** Un golpe de un poder (rayo del cielo o espada de luz): puede ser excelente, como la espada. */
 function powerHit(p, e, power, now) {
     const excellent = Math.random() < excChance(p)
-    const dmg = Combat.damage(p.element, e.element, p.level, power * (excellent ? EXC.power : 1))
+    const dmg = Combat.damage(p.element, e.element, p.level, power * invDmgK(p) * (excellent ? EXC.power : 1))
     e.hp = Math.max(0, e.hp - dmg)
     e.lastHitAt = now
     const killed = e.hp === 0
@@ -1759,7 +1843,13 @@ function gainMaster(amount) {
     saveMaster()
     if (!up) return
     if (state.match) state.match.masterUp = (state.match.masterUp || 0) + up
-    showMapMessage(L(`⭐ Master level ${master.lv}!`, `⭐ ¡Master level ${master.lv}!`), 2500)
+    // ¿desbloqueaste algo del Inventario con esta subida?
+    const fresh = INV_SLOTS.flatMap((slot) => INV[slot]).filter((it) => it.ml > master.lv - up && it.ml <= master.lv)
+    if (fresh.length) {
+        const names = fresh.map((it) => it.name).join(', ')
+        showMapMessage(L(`⭐ Master level ${master.lv}! 🔓 New in the Inventory: ${names}`, `⭐ ¡Master level ${master.lv}! 🔓 Nuevo en el Inventario: ${names}`), 5000)
+        sound?.pickup?.()
+    } else showMapMessage(L(`⭐ Master level ${master.lv}!`, `⭐ ¡Master level ${master.lv}!`), 2500)
     nickDialog.refresh()
 }
 
@@ -1902,7 +1992,7 @@ function contactRules(now) {
         if (!Combat.canBeHit(p, now)) continue // rodando o recién reaparecido: no te toca
         p.mercyUntil = now + FOE.mercyMs
         // el daño extra de las grandes y las élites ya viene en e.dmg (RAT_TIER)
-        const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))
+        const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p))
         // en la demo el caballero está al máximo y las ratas son de nivel bajo: cada mordida saca una parte fija
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
@@ -2077,7 +2167,7 @@ const DEMO = {
 const demoStageText = (level) => {
     const msg = state.demo
         ? { 3: L('Polished steel armor!', '¡Armadura de acero pulido!'), 5: L('White and gold armor, wings!', '¡Armadura blanca y dorada, alas!'), 8: L('Golden armor!', '¡Armadura dorada!'), [DEMO.maxLevel]: L('Max level, everything maxed!', '¡Nivel máximo, todo al máximo!') }
-        : { 6: L('Polished steel armor!', '¡Armadura de acero pulido!'), 14: L('White and gold armor!', '¡Armadura blanca y dorada!'), 22: L('Golden armor!', '¡Armadura dorada!'), 30: L('Max level!', '¡Nivel máximo!') }
+        : { 30: L('Max level!', '¡Nivel máximo!') }
     return msg[level] || L('Level up!', '¡Subiste de nivel!')
 }
 
@@ -2187,21 +2277,13 @@ function afkPick(ts) {
     pickGear(Math.random() < 0.5 ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
 }
 
-/** Tomás el control en el modo AFK: desde ahí la partida es tuya, con el master level al 100%. */
-function afkTakeOver() {
-    if (!afkOn()) return
-    state.afk.manual = true
-    clearInput()
-    updateAfkBadge()
-    showMapMessage(L('You took control: Master level at 100% from now on', 'Tomaste el control: master level al 100% desde ahora'), 3000)
-}
 
 /** Cartel AFK arriba del mapa, mientras el caballero juega solo. */
 function updateAfkBadge() {
     const el = typeof document !== 'undefined' ? document.getElementById('afk-badge') : null
     if (!el) return
     el.hidden = !afkOn()
-    el.textContent = L('AFK · Master level at 33% · press a game key or tap the map to play · Esc for the menu', 'AFK · master level al 33% · tocá una tecla de juego o el mapa para jugar vos · Esc para el menú')
+    el.textContent = L('AFK · Master level at 33% · Esc for the menu', 'AFK · master level al 33% · Esc para el menú')
 }
 
 function demoThink(now) {
@@ -2869,13 +2951,13 @@ function spawnBoss(now) {
     state.quake = { at: now, ms: 1100, px: 9 }
     state.flash = { at: now, ms: 650, rgb: '60, 10, 90' }
     sound?.titan?.('cry')
-    showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to earn your wings`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar tus alas`), 5000)
+    showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to win`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar`), 5000)
 }
 
 /** Golpe de un ataque del titán: saca una parte de tu vida máxima (la rodada lo esquiva). */
 function titanHit(b, p, frac, now) {
     if (!Combat.canBeHit(p, now)) return false
-    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (state.demo ? DEMO.hurt.titan : 1)
+    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? DEMO.hurt.titan : 1)
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
     p.hp = Math.max(0, p.hp - dmg)
     p.lastHitAt = now
@@ -2961,23 +3043,22 @@ function titanRules(b, now) {
     if (kind === 'wave') b.nextWaveAt = now + BOSS.wave.cdMs * pace
 }
 
-/** Jefe derrotado: el caballero gana las alas, con un destello dorado. */
+/** Jefe derrotado: ganás la partida, con un destello dorado (las alas ya no salen de acá: Inventario, master level 400). */
 function bossDefeated(now) {
     const p = state.player
     state.match.bossDoneAt = now - state.match.at
-    state.match.winAt = now + MATCH.winHoldMs // unos segundos para ver las alas y termina
+    state.match.winAt = now + MATCH.winHoldMs // unos segundos para festejar y termina
     // New Game+: se desbloquea la vuelta siguiente (es parte del juego completo: la prueba no lo abre)
     if (!state.trial) {
         ngWon = Math.max(ngUnlocked(), (state.ng || 0) + 1)
         try { localStorage.setItem(NG_KEY, String(ngWon)) } catch (e) { /* nada */ }
     }
     if (!p) return
-    p.wingsAt = now
     for (let i = 0; i < 3; i++) state.bursts.push({ id: p.id, element: 'HOLY', at: now + i * 150 })
     state.wingFx = now
     sound?.fanfare()
     sound?.pickup()
-    showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated! You earned your wings!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}! ¡Ganaste tus alas!`), 5000)
+    showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}!`), 5000)
     for (const e of state.enemies) if (e.foe && !e.dead) { e.dead = true; e.diedAt = now } // la horda se deshace
 }
 
@@ -3013,7 +3094,7 @@ function spawnDarkCopy(now) {
     }
     const copy = new Boss(spot || Terrain.randomSpot(size), now, {
         copy: true, id: 'dark-copy', scale: DARK.scale, hpK: DARK.hpK, reachK: DARK.reachK, speedK: DARK.speedK, dmgK: DARK.dmgK,
-        sheet: sheetOf(stageFor(p.level)),
+        sheet: p.sheet || sheetOf(lookStage(p.level)), // tu look de ahora (la armadura del Inventario)
     })
     copy.team = 'foes'
     copy.level = p.level
@@ -3301,7 +3382,7 @@ function endMatch(now, won) {
     const time = fmtTime((won ? m.bossDoneAt : now - m.at) || 0)
     dom.endTitle.textContent = won ? (NICK ? L(`Victory, ${NICK}!`, `¡Victoria, ${NICK}!`) : L('Victory!', '¡Victoria!')) : NICK ? L(`Defeated, ${NICK}`, `Derrota, ${NICK}`) : L('Defeated', 'Derrota')
     const lines = won
-        ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time} and earned your wings`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time} y ganaste tus alas`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: start with wings, tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: empezás con alas, hordas más duras`)]
+        ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time}`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: hordas más duras`)]
         : [L(`The horde got you at ${time}`, `La horda te atrapó a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`)]
     lines.push(masterLine())
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
@@ -3325,7 +3406,7 @@ function updateNgCard() {
     const set = (sel, text) => { const el = card.querySelector(sel); if (el) el.textContent = text }
     set('.mode-icon', n ? '✨' : '🔒')
     set('.mode-name', `${L('New Game+', 'Nueva partida+')}${ngLabel(n)}`)
-    set('.mode-desc', n ? L('Start with wings, tougher hordes', 'Empezás con alas, hordas más duras') : I18n.t('mode.ng.locked'))
+    set('.mode-desc', n ? L('Tougher hordes', 'Hordas más duras') : I18n.t('mode.ng.locked'))
 }
 
 function hideMatchEnd() {
@@ -3685,7 +3766,7 @@ function eatFood(now) {
 const shotElementOf = (c) => c.element
 const armed = (c) => c
 /** Multiplicador de daño del caballero: para la espada, la pieza Espada. */
-const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1)
+const powerOf = (c, now, kind) => (kind === 'sword' ? 1 + gearBonus(c, 'weapon') : 1) * invDmgK(c) // × el bono del Inventario
 /** Las bolas del rayo de luz pegan lo que sume su pieza. */
 function boosted(c, now, balls, kind = 'bolt') {
     if (c !== state.player) return balls
@@ -3739,7 +3820,7 @@ function openGearPick() {
             + `<span class="gear-icon">${slot.icon}</span>`
             + `<span class="gear-name">${slot.label} ${lv > 1 ? `Lv ${lv}` : ''}</span>`
             + `<span class="gear-note">${slot.text(lv * slot.per, lv)}${lv > 1 ? L(' (upgrade)', ' (mejora)') : L(' (new)', ' (nueva)')}</span>`
-        btn.addEventListener('click', () => pickGear(i))
+        btn.addEventListener('click', () => { if (!afkOn()) pickGear(i) }) // en AFK elige el caballero
         dom.gearCards.appendChild(btn)
     })
     const title = dom.gearPick.querySelector('.gear-pick-title')
@@ -4087,7 +4168,7 @@ function gameLoop(ts) {
         }
         const len = Math.hypot(dx, dy) || 1
         if (dx || dy) p.face = Math.atan2(dy, dx) // recuerda hacia dónde miraste por última vez
-        const speed = SPEED * (1 + gearBonus(p, 'boots')) * hexSpeed(p, now) * push
+        const speed = SPEED * (1 + gearBonus(p, 'boots')) * flightSpeedK(p) * hexSpeed(p, now) * push
         p.vx = (dx / len) * speed
         p.vy = (dy / len) * speed
         // rodando: sale disparado hacia donde miraba y no lo controla hasta terminar
@@ -4496,8 +4577,11 @@ function setupControls() {
             if (KEY_DIRS[e.key] || isSpace(e)) e.preventDefault()
             return
         }
-        // AFK: cualquier tecla de juego te devuelve el control
-        if (afkOn() && inArena() && (KEY_DIRS[e.key] || isSpace(e) || e.key === 'Shift' || /^[1-3]$/.test(e.key))) afkTakeOver()
+        // AFK: el caballero juega solo toda la partida; las teclas de juego no hacen nada (Esc sí abre el menú)
+        if (afkOn() && inArena() && (KEY_DIRS[e.key] || isSpace(e) || e.key === 'Shift' || /^[1-3]$/.test(e.key))) {
+            e.preventDefault()
+            return
+        }
         if (isSpace(e) && inArena() && !state.choice) {
             e.preventDefault()
             if (!e.repeat) useUltimate()
@@ -4535,14 +4619,14 @@ function setupControls() {
 
     dom.ultimateButton.addEventListener('pointerdown', (e) => {
         e.preventDefault() // no toma el foco, así Espacio sigue siendo el ultimate
-        afkTakeOver()
+        if (afkOn()) return // en AFK lo maneja el caballero
         useUltimate()
     })
     dom.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault())
     if (dom.rollButton) {
         dom.rollButton.addEventListener('pointerdown', (e) => {
             e.preventDefault()
-            afkTakeOver()
+            if (afkOn()) return
             roll()
         })
         dom.rollButton.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -4882,7 +4966,7 @@ const classSelect = (() => {
             const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo
             g.drawImage(img, 0, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
         }
-        img.src = sheetOf(4) // la armadura dorada del final, como en el menú
+        img.src = sheetOf(equippedArmor().stage) // la armadura que tenés puesta en el Inventario
     }
     /** Dibujos propios de las clases bloqueadas: libro abierto y bastón con cristal (hechicero), o grimorio con
      *  calavera y puñal (nigromante). Se dibujan al doble para que queden nítidos. */
@@ -5019,16 +5103,12 @@ const classSelect = (() => {
 })()
 
 // ================= CABALLERO DEL MENÚ =================
-// En la pantalla de inicio: el caballero en su evolución completa (armadura dorada y alas), quieto y respirando
-/** Cambia la armadura del caballero en el momento: hojas, resplandor y color de las alas. Queda guardada. */
+// En la pantalla de inicio: el caballero con lo que tenés puesto en el Inventario (armadura y, si las tenés, alas)
+/** Cambia la hoja del caballero (clásica o paladín) en el momento. La elige la armadura del Inventario. */
 function setKnightSkin(skin) {
     if (!KNIGHT_SKINS[skin] || skin === SKIN) return
     SKIN = skin
     Object.assign(SHEET, KNIGHT_SKINS[skin])
-    WING_COLORS = WING_PALETTES[skin] || WING_PALETTES.paladin
-    WING_FILL = WING_COLORS.fill
-    wingCache.clear()
-    try { localStorage.setItem(KNIGHT_KEY, skin) } catch (e) { /* nada */ }
     // si la armadura venía en la dirección (?knight=), se saca para que al recargar valga la elegida
     try {
         const url = new URL(location.href)
@@ -5045,7 +5125,7 @@ const heroKnight = (() => {
     const canvas = dom.hero
     const c = canvas?.getContext('2d')
     let img = new Image()
-    img.src = sheetOf(ARMOR_STAGES.length)
+    img.src = sheetOf(equippedArmor().stage)
     let raf = null
     let still = false
     const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo (S)
@@ -5059,15 +5139,23 @@ const heroKnight = (() => {
         const h = d * SHEET.hK // alto del cuadro del sprite
         const cx = W / 2
         const feet = H * 0.96
-        // igual que el caballero en su nivel máximo en combate: alas completas y aura de luz animada
-        drawWings(c, cx, feet - d * 1.35 * 0.43, d, lookWingsMax(), now / 1000)
+        // aura de luz animada; con las Wings of Paladin puestas, las alas y el caballero flotando sobre su sombra
+        const wings = wingsOn()
+        const lift = wings ? d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz)) : 0
         drawEnergyAura(cx, feet, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c)
+        if (wings) {
+            c.fillStyle = 'rgba(0,0,0,.28)'
+            c.beginPath()
+            c.ellipse(cx, feet, d * 0.3, d * 0.07, 0, 0, Math.PI * 2)
+            c.fill()
+            drawWings(c, cx, feet - lift - d * 1.35 * 0.43, d, lookWingsMax(), now / 1000)
+        }
         if (img.complete && img.naturalWidth) {
             const n = Math.floor(now / SHEET.anims.idle.ms) % SHEET.frames
             const w = h * (SHEET.frameW / SHEET.frameH)
             c.imageSmoothingEnabled = false
-            c.filter = knightGlow(ARMOR_STAGES.length) || 'none'
-            c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - h * SHEET.feet, w, h)
+            c.filter = knightGlow(equippedArmor().stage) || 'none'
+            c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - lift - h * SHEET.feet, w, h)
             c.filter = 'none'
         }
     }
@@ -5094,7 +5182,7 @@ const heroKnight = (() => {
                 img = next
                 if (still && c) paint(0)
             }
-            next.src = sheetOf(ARMOR_STAGES.length)
+            next.src = sheetOf(equippedArmor().stage)
         },
     }
 })()
@@ -5253,6 +5341,133 @@ const nickDialog = (() => {
     return { init, open, refresh }
 })()
 
+/**
+ * Inventario (botón 🎒 del menú): por cada lugar (armadura, espada, escudo, alas) la lista de lo que hay, con su bono,
+ * el master level que pide y cuánto te falta. Lo desbloqueado se pone o se saca con un toque; queda guardado.
+ */
+const invDialog = (() => {
+    let wrap
+    const SLOT_TITLE = {
+        armor: () => L('🧥 Armor sets', '🧥 Armaduras'),
+        sword: () => L('⚔️ Swords', '⚔️ Espadas'),
+        shield: () => L('🛡️ Shields', '🛡️ Escudos'),
+        wings: () => L('🪽 Wings', '🪽 Alas'),
+    }
+    const ICON = { sword: '🗡️', shield: '🛡️', wings: '🪽' }
+    const sheetCache = new Map()
+    /** Miniatura de una armadura: el caballero quieto, mirando hacia abajo, con esa hoja. */
+    function drawArmor(canvas, it) {
+        const src = `./assets/champions/${KNIGHT_SKINS[it.skin].file}-${it.stage}.png?v=fk2`
+        let img = sheetCache.get(src)
+        if (!img) { img = new Image(); img.src = src; sheetCache.set(src, img) }
+        const paint = () => {
+            const g = canvas.getContext('2d')
+            g.clearRect(0, 0, canvas.width, canvas.height)
+            g.imageSmoothingEnabled = false
+            const row = SHEET.anims.idle.row * 8 + 2
+            g.drawImage(img, 0, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, 0, 0, canvas.width, canvas.height)
+        }
+        if (img.complete && img.naturalWidth) paint()
+        else img.addEventListener('load', paint, { once: true })
+    }
+    function equip(slot, id) {
+        const it = invItem(slot, id)
+        if (!it || !invOpen(it)) return
+        if (slot === 'armor') {
+            inventory.armor = id
+            setKnightSkin(it.skin)
+            heroKnight.reload()
+            classSelect.redrawKnight()
+        } else {
+            inventory[slot] = inventory[slot] === id ? null : id // tocar lo que tenés puesto lo saca
+        }
+        saveInventory()
+        render()
+    }
+    function render() {
+        if (!wrap) return
+        const lv = master.lv
+        wrap.querySelector('[data-inv-master]').textContent = lv >= MASTER.max
+            ? L(`⭐ Master level ${lv} · max`, `⭐ Master level ${lv} · máximo`)
+            : L(`⭐ Master level ${lv} · ${Math.floor(master.xp)}/${masterNeed(lv)} XP to the next`, `⭐ Master level ${lv} · ${Math.floor(master.xp)}/${masterNeed(lv)} XP para el siguiente`)
+        const b = invBonus()
+        const total = invBonusText(b) || L('no bonus', 'sin bono')
+        const fly = wingsOn() ? L(' · flies, +8% speed', ' · vuela, +8% de velocidad') : ''
+        wrap.querySelector('[data-inv-total]').textContent = `${equippedArmor().name}\n${L('Equipped', 'Puesto')}: ${total}${fly}\n${L(`Cap: ${pctOf(INV.cap.dmg)}% each`, `Tope: ${pctOf(INV.cap.dmg)}% cada uno`)}`
+        drawArmor(wrap.querySelector('[data-inv-knight]'), equippedArmor())
+        const slots = wrap.querySelector('[data-inv-slots]')
+        slots.replaceChildren(...INV_SLOTS.map((slot) => {
+            const box = document.createElement('section')
+            box.className = 'inv-slot'
+            const title = document.createElement('p')
+            title.className = 'inv-slot-title'
+            title.textContent = SLOT_TITLE[slot]()
+            const list = document.createElement('ul')
+            list.className = 'inv-list'
+            for (const it of INV[slot]) {
+                const open = invOpen(it)
+                const on = inventory[slot] === it.id
+                const li = document.createElement('li')
+                li.className = `inv-item${on ? ' is-equipped' : ''}${open ? '' : ' is-locked'}`
+                const icon = document.createElement('span')
+                icon.className = 'inv-icon'
+                if (slot === 'armor') {
+                    const cv = document.createElement('canvas')
+                    cv.width = SHEET.frameW
+                    cv.height = SHEET.frameH
+                    drawArmor(cv, it)
+                    icon.append(cv)
+                } else icon.textContent = ICON[slot]
+                const text = document.createElement('span')
+                const extra = slot === 'wings' ? L(' · flies, +8% speed', ' · vuela, +8% de velocidad') : ''
+                text.append(
+                    Object.assign(document.createElement('span'), { className: 'inv-name', textContent: it.name }),
+                    Object.assign(document.createElement('span'), { className: 'inv-bonus', textContent: (invBonusText(it) || '—') + extra }),
+                    Object.assign(document.createElement('span'), {
+                        className: 'inv-req',
+                        textContent: open ? `Master level ${it.ml} ✓` : L(`Master level ${it.ml} · ${it.ml - lv} to go`, `Master level ${it.ml} · te faltan ${it.ml - lv}`),
+                    }),
+                )
+                const btn = document.createElement('button')
+                btn.type = 'button'
+                btn.className = `btn btn-sm ${on ? 'btn-primary' : 'btn-ghost'}`
+                if (!open) {
+                    btn.textContent = `🔒 ML ${it.ml}`
+                    btn.disabled = true
+                } else if (on) {
+                    btn.textContent = slot === 'armor' ? L('✓ On', '✓ Puesta') : L('Take off', 'Quitar')
+                    btn.disabled = slot === 'armor'
+                } else btn.textContent = L('Equip', 'Equipar')
+                btn.addEventListener('click', () => equip(slot, it.id))
+                li.append(icon, text, btn)
+                list.append(li)
+            }
+            box.append(title, list)
+            return box
+        }))
+    }
+    function open() {
+        if (!wrap) return
+        render()
+        wrap.hidden = false
+        wrap.querySelector('[data-inv-close]')?.focus?.()
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('inv-dialog')
+        $('inv-button')?.addEventListener('click', open)
+        if (!wrap) return
+        wrap.querySelector('[data-inv-close]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    /** Cambió el idioma: si está abierto, se vuelve a armar. */
+    function refresh() { if (wrap && !wrap.hidden) render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
 function setupLanguage(refresh) {
     const i18n = globalThis.I18n
     if (!i18n) {
@@ -5340,8 +5555,7 @@ const touchStick = (() => {
         knob = el.querySelector('.stick-knob')
         if (window.matchMedia?.('(pointer: coarse)').matches) document.body.classList.add('is-touch')
         wrap.addEventListener('pointerdown', (e) => {
-            // AFK: tocar o hacer clic en el mapa te devuelve el control
-            if (afkOn() && inArena() && !state.options && !state.choice && !e.target.closest?.('button, a, input, label, select, [role="dialog"]')) afkTakeOver()
+            if (afkOn()) return // AFK: tocar el mapa no mueve al caballero
             if (e.pointerType === 'mouse') return
             document.body.classList.add('is-touch')
             if (id !== null || !inArena() || state.choice || state.options || state.over) return
@@ -5499,17 +5713,9 @@ function init() {
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
     dom.skipButton?.addEventListener('click', skipAhead)
-    // cambiar el look del caballero (paladín / clásica): queda guardado y cambia solo el caballero, sin recargar
-    // la página (el menú, la música y el fondo siguen como estaban)
-    const knightBtn = $('knight-button')
-    if (knightBtn) {
-        knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
-        knightBtn.addEventListener('click', () => {
-            setKnightSkin(SKIN === 'paladin' ? 'classic' : 'paladin')
-            knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
-        })
-    }
-    dom.againButton?.addEventListener('click', () => startGame(state.afk && !state.afk.manual ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
+    // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza a Paladín / Clásica)
+    invDialog.init()
+    dom.againButton?.addEventListener('click', () => startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()
@@ -5520,7 +5726,7 @@ function init() {
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
         updateNgCard()
-        if (knightBtn) knightBtn.textContent = `${L('Armor', 'Armadura')}: ${KNIGHT_SKINS[SKIN].label} ⇄`
+        invDialog.refresh()
         nickDialog.refresh()
         if (state.player) updateGearBar()
         state.message = null

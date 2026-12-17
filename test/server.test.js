@@ -381,8 +381,8 @@ test('the illuminated paladin is the default look, with a golden glow by armor s
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(CLIENT, /paladin: \{ file: 'paladin', get label\(\) \{ return L\('Paladin', 'Paladín'\) \}, glow: \[null(, \[\d+, [\d.]+\]){4}\] \}/);
   assert.match(CLIENT, /classic: \{ file: 'knight', get label\(\) \{ return L\('Classic', 'Clásica'\) \}, glow: null \}/);
-  assert.match(CLIENT, /: 'paladin' \} catch \(e\) \{ return 'paladin' \}/, 'paladin by default, also for an old saved choice');
-  assert.match(html, /id="knight-button"[^>]*>Armadura: Paladín ⇄</);
+  assert.match(CLIENT, /return equippedArmor\(\)\.skin \/\/ el look sale de la armadura del Inventario/, 'the Inventory armor picks the look');
+  assert.match(html, /id="inv-button"[^>]*>🎒 Inventario</);
   assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin.py')));
 });
 
@@ -483,7 +483,7 @@ test('match: 15 minutes, then the boss; beating it wins and unlocks New Game+, d
   assert.match(CLIENT, /function bossDefeated/);
   assert.match(CLIENT, /function endMatch/);
   assert.match(CLIENT, /if \(c === state\.player && state\.match\) continue/, 'no respawn in a match');
-  assert.match(CLIENT, /if \(state\.ng\) state\.player\.wingsAt = Math\.max\(1, now\)/, 'New Game+ starts with wings');
+  assert.ok(!/wingsAt/.test(CLIENT), 'the boss and New Game+ no longer give wings (Inventory, Master level 400)');
   assert.match(html, /data-mode="single"[^]*Nueva partida/);
   assert.match(html, /class="mode-card is-locked" data-mode="ngplus"[^]*Se desbloquea al terminar una Nueva partida/, 'New Game+ is locked: it says how to unlock it');
   assert.equal(I18N.TEXT['mode.ng.locked'].en, 'Unlocks after finishing a New Game');
@@ -668,7 +668,7 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
   assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: none;\s*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\)/, 'the visible modes side by side');
   assert.match(css, /\.mode-card\[hidden\] \{ display: none; \}/, 'hidden modes take no room');
-  assert.match(html, /class="menu-settings">[^]*id="knight-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
+  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
   assert.match(html, /class="howto-panel" role="dialog"/, 'How to play opens over the menu');
   assert.match(css, /\.howto-panel \{\s*position: fixed;/);
   assert.match(CLIENT, /function setupHowto\(\)/, 'Close, Esc or a tap outside close How to play');
@@ -985,7 +985,7 @@ test('alas: con la armadura de paladín quedan igual; con la clásica, carmesí 
   const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
   assert.match(src, /paladin: \{ fill: \[\[12, 12, 28\], \[20, 20, 46\], \[30, 28, 66\], \[42, 38, 90\], \[56, 48, 112\]\], edge: \[\[226, 150, 72\], \[176, 104, 46\]\]/, 'paladin wings unchanged');
   assert.match(src, /classic: \{ fill: \[\[28, 6, 10\]/);
-  assert.match(src, /let WING_COLORS = WING_PALETTES\[SKIN\] \|\| WING_PALETTES\.paladin/);
+  assert.match(src, /let WING_COLORS = WING_PALETTES\.paladin \/\/ las alas son las del paladín/, 'Wings of Paladin: always the paladin wings');
 });
 
 test('sonido al morir: cada bicho el suyo, sintetizado, con límite de voces para las hordas', () => {
@@ -1082,10 +1082,10 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
   assert.equal(I18n.t('mode.demo.desc'), 'Mirá al caballero jugar solo con sus stats al máximo');
   // la cámara del fondo pasea, pero con "reducir movimiento" queda quieta
   assert.match(CLIENT, /const drift = still \? null : driftAt\(now\)/);
-  // el botón de armadura cambia solo el caballero: no recarga la página
-  const btn = CLIENT.slice(CLIENT.indexOf("const knightBtn = $('knight-button')"), CLIENT.indexOf('dom.againButton?.addEventListener'));
-  assert.match(btn, /setKnightSkin\(/);
-  assert.ok(!btn.includes('location.reload'));
+  // cambiar de armadura en el Inventario cambia solo el caballero: no recarga la página
+  const eq = CLIENT.slice(CLIENT.indexOf('    function equip(slot, id) {'), CLIENT.indexOf('    function render() {'));
+  assert.match(eq, /setKnightSkin\(it\.skin\)/);
+  assert.ok(!eq.includes('location.reload'));
 });
 
 test('demo: invasión de titanes con aviso, solo en la Demo automática', () => {
@@ -1130,27 +1130,30 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /atMs: MATCH\.bossAt \/ 2/, 'appears at half the map');
   assert.match(CLIENT, /darkCopyRules\(now, elapsed\)/, 'the match clock runs it');
   assert.match(CLIENT, /if \(!m \|\| m\.boss \|\| m\.darkAt\) return/, 'once per match, not after the boss');
-  assert.match(CLIENT, /sheet: sheetOf\(stageFor\(p\.level\)\)/, 'copies your armor and stage');
+  assert.match(CLIENT, /sheet: p\.sheet \|\| sheetOf\(lookStage\(p\.level\)\)/, 'copies your current look');
   assert.match(CLIENT, /Te ha invadido una copia oscura/, 'Spanish warning');
   assert.match(CLIENT, /const rk = b\.reachK \|\| 1/, 'knight-sized reach');
 });
 
-test('master level: persistente, hasta 100, en paralelo con la XP y no en la demo', () => {
+test('master level: persistente, hasta 1000, en paralelo con la XP y no en la demo', () => {
   assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/, 'saved in localStorage');
-  assert.match(CLIENT, /const MASTER = \{ max: 100, first: 700, grow: 0\.1, afk: 0\.33 \}/, 'curve and AFK share');
+  assert.match(CLIENT, /const MASTER = \{ max: 1000, first: 430, pow: 0\.35, afk: 0\.33 \}/, 'curve and AFK share');
   assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');
   assert.match(CLIENT, /if \(state\.demo \|\| !state\.waves \|\| master\.lv >= MASTER\.max/, 'not in the demo');
   assert.match(CLIENT, /masterLine\(\)/, 'shown at the end of the match');
 });
 
-test('modo AFK: juega torpe, XP de partida completa y 33% de master, se toma el control', () => {
+test('modo AFK: juega torpe toda la partida, XP de partida completa y 33% de master, no se toma el control', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(HTML, /data-mode="afk"/, 'menu card');
   assert.match(HTML, /id="afk-badge"/, 'visible AFK label');
   assert.match(CLIENT, /const afk = mode === 'afk'/, 'a normal match');
   assert.doesNotMatch(CLIENT, /amount \*= AFK\.xp/, 'match XP stays at 100%');
   assert.match(CLIENT, /master\.xp \+= amount \* \(afkOn\(\) \? MASTER\.afk : 1\)/, '33% master XP');
-  assert.match(CLIENT, /afkTakeOver\(\)/, 'you can take control');
+  assert.ok(!/afkTakeOver|afk\.manual/.test(CLIENT), 'no way to take control');
+  assert.match(CLIENT, /if \(afkOn\(\) && inArena\(\) && \(KEY_DIRS\[e\.key\] \|\| isSpace\(e\) \|\| e\.key === 'Shift' \|\| \/\^\[1-3\]\$\/\.test\(e\.key\)\)\) \{\s*e\.preventDefault\(\)\s*return/, 'game keys do nothing in AFK');
+  assert.match(CLIENT, /if \(afkOn\(\)\) return \/\/ AFK: tocar el mapa no mueve al caballero/, 'touch does nothing');
+  assert.match(CLIENT, /if \(afkOn\(\)\) return \/\/ en AFK lo maneja el caballero/, 'ultimate button does nothing');
 });
 
 test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
@@ -1164,4 +1167,21 @@ test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(CLIENT, /const GAME_VERSION = '0\.17'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
+});
+
+test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.match(HTML, /id="inv-button"/, 'menu button');
+  assert.match(HTML, /id="inv-dialog"/, 'dialog');
+  assert.match(CLIENT, /const INV_KEY = 'retroarena\.inventory'/, 'saved in localStorage');
+  assert.match(CLIENT, /cap: \{ dmg: 0\.15, red: 0\.15 \}/, 'bonus cap 15%');
+  assert.match(CLIENT, /\{ id: 'paladin-wings', ml: 400, dmg: 0\.05, red: 0\.05, name: 'Wings of Paladin' \}/, 'wings at Master level 400');
+  const sets = CLIENT.match(/skin: '(classic|paladin)', stage: \d, ml: \d+/g);
+  assert.equal(sets.length, 8, '8 sets from the existing sheets');
+  assert.match(CLIENT, /const powerOf = \(c, now, kind\) => \(kind === 'sword' \? 1 \+ gearBonus\(c, 'weapon'\) : 1\) \* invDmgK\(c\)/, 'damage bonus');
+  assert.match(CLIENT, /\* \(1 - gearBonus\(p, 'shield'\)\) \* \(1 - invRed\(p\)\)/, 'damage taken bonus');
+  assert.match(CLIENT, /const invActive = \(c\) => Boolean\(c && c === state\.player && state\.waves && !state\.demo\)/, 'only in Nueva partida and AFK');
+  assert.match(CLIENT, /const FLIGHT = \{ lift: 0\.12, bob: 0\.035, hz: 0\.45, speed: 0\.08 \}/, 'wings: simple flight and +8% speed');
+  assert.match(CLIENT, /flightSpeedK\(p\)/);
+  assert.match(CLIENT, /🔓 Nuevo en el Inventario/, 'unlock notice');
 });

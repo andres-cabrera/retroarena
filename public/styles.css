@@ -1768,3 +1768,27 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 }
 .game-version--menu { position: fixed; right: 10px; bottom: 8px; }
 .game-version--map { position: absolute; left: 8px; bottom: 6px; color: rgba(255, 255, 255, .22); font-size: 7px; }
+
+/* ===== Inventario (master level) ===== */
+.inv-box { width: min(760px, 96vw); text-align: left; }
+.inv-box .nick-title, .inv-master, .inv-box .nick-note { text-align: center; }
+.inv-box > .btn { display: block; margin: 12px auto 0; }
+.inv-master { margin: 0 0 10px; font-size: 9px; color: var(--muted); }
+.inv-preview { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 10px; }
+.inv-preview canvas { width: 84px; height: 78px; image-rendering: pixelated; }
+.inv-total { margin: 0; font-size: 9px; line-height: 1.7; color: var(--gold); }
+.inv-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .inv-slots { grid-template-columns: 1fr; } }
+.inv-slot { padding: 10px; background: var(--panel); border: 2px solid var(--panel-border); border-radius: var(--radius); }
+.inv-slot-title { margin: 0 0 8px; font-size: 10px; color: var(--gold); }
+.inv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.inv-item { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 6px; border: 1px solid transparent; border-radius: 4px; }
+.inv-item.is-equipped { border-color: var(--gold); background: rgba(255, 217, 106, 0.08); }
+.inv-item.is-locked { opacity: 0.55; }
+.inv-icon { width: 34px; height: 32px; display: grid; place-items: center; font-size: 18px; }
+.inv-icon canvas { width: 34px; height: 32px; image-rendering: pixelated; }
+.inv-item.is-locked .inv-icon { filter: grayscale(1) brightness(0.6); }
+.inv-name { display: block; font-size: 9px; line-height: 1.5; }
+.inv-bonus, .inv-req { display: block; font-size: 8px; line-height: 1.6; color: var(--muted); }
+.inv-item .btn { font-size: 8px; padding: 6px 8px; white-space: nowrap; }
+.inv-item.is-locked .btn { cursor: not-allowed; }
