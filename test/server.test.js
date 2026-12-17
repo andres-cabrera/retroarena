@@ -573,7 +573,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /GESTURES = \['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]/, 'starts on the first interaction, also on touch screens');
   assert.match(audio, /ac\.state === 'running'\) \{\s*GESTURES\.forEach\(\(type\) => root\.removeEventListener/, 'keeps trying until the audio really runs');
   assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
-  // las únicas pistas de audio de terceros son tres temas de PeriTune, con licencia y créditos (ver README)
+  // el audio de terceros: temas de PeriTune y el sonido de subir de nivel de Universfield, con licencia y créditos (ver README)
   assert.match(audio, /menu: \{ src: '\.\/assets\/music\/epic\.mp3'/, 'menu song: Epic by PeriTune');
   assert.match(audio, /level1: \{ loop: '\.\/assets\/music\/prairie3-loop\.ogg', src: '\.\/assets\/music\/prairie3\.mp3'/, 'level 1 song: Prairie3 by PeriTune, the loop version with the mp3 as a fallback');
   assert.match(audio, /boss: \{ intro: '\.\/assets\/music\/gothic-dark-intro\.ogg', loop: '\.\/assets\/music\/gothic-dark-loop\.ogg', src: '\.\/assets\/music\/gothic-dark\.mp3'/, 'the Slime King plays Gothic Dark: intro, then the loop, with the mp3 as a fallback');
@@ -581,7 +581,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /elementSongReady\(n\) \/\/ no se pudo/, 'falls back to the mp3');
   assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
-  const songFiles = ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'];
+  const songFiles = ['crisis.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', 'level-up.mp3'];
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), ['level-up.mp3'], 'only the licensed sound effect');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
   for (const fx of ['swing', 'slash', 'blade', 'thunder', 'squeak', 'bite', 'chitter', 'ratHiss']) assert.match(audio, new RegExp(`\\b${fx}\\([^)]*\\) \\{`), `sound effect: ${fx}`);
   assert.match(CLIENT, /sound\?\.slash\?\.\(\)/, 'the sword sounds when it lands');
@@ -900,4 +901,21 @@ test('boss: the Titan Paladin is a giant dark clone of your knight with telegrap
     const txt = require('fs').readFileSync(require('path').join(__dirname, '../public', f), 'utf8');
     assert.doesNotMatch(txt, /Rey Slime|Slime King/, `${f} names the new boss`);
   }
+});
+
+test('subir de nivel suena con "Level Up 08" de Universfield, por el bus de efectos y con crédito', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
+  const client = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+  const i18n = fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8');
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/sfx/level-up.mp3')), 'the processed level-up sound is in the repo');
+  assert.match(audio, /levelUp: \{ src: '\.\/assets\/sfx\/level-up\.mp3'/, 'the level-up sound file');
+  assert.match(audio, /g\.connect\(sfxBus\)/, 'it goes through the effects bus, so the effects volume and mute apply');
+  assert.match(audio, /if \(!playSample\('levelUp', t\)\) sfx\.fanfare\(true\)/, 'falls back to the synthesized fanfare');
+  assert.equal((client.match(/sound\?\.levelUp\(/g) || []).length, 1, 'only a real level up plays it');
+  assert.match(client, /if \(gained > 0\) sound\?\.levelUp\(\)/, 'played whenever the player gains a level');
+  assert.match(readme, /"Level Up 08" de Universfield.*Pixabay/, 'credited in the README with its license');
+  assert.match(i18n, /Universfield \(Pixabay\)/, 'credited in the how-to');
 });

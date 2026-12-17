@@ -95,6 +95,7 @@
             noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
             const data = noise.getChannelData(0)
             for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+            loadSamples()
         }
         if (ac.state !== 'running' && !muted) wake()
         return true
@@ -720,6 +721,41 @@
         return true
     }
 
+    // ---------- efectos en archivo ----------
+    // Subir de nivel: "Level Up 08" de Universfield (Pixabay, licencia de contenido de Pixabay; crédito en el README).
+    // Recortado (sin el silencio del principio) y nivelado. Va por el bus de efectos, así que respeta su volumen y el silencio.
+    // Mientras no bajó (o si el navegador no lo puede abrir) suena la fanfarria sintetizada de siempre.
+    const SAMPLES = { levelUp: { src: './assets/sfx/level-up.mp3', vol: 0.5 } }
+    const samples = {}
+
+    /** Baja y decodifica los efectos en archivo una sola vez. */
+    function loadSamples() {
+        if (!ac || !ac.decodeAudioData || !root.fetch) return
+        for (const [n, def] of Object.entries(SAMPLES)) {
+            if (samples[n]) continue
+            samples[n] = { buf: null }
+            root.fetch(def.src)
+                .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(def.src))))
+                .then((data) => new Promise((ok, bad) => { const p = ac.decodeAudioData(data, ok, bad); p?.catch?.(bad) }))
+                .then((buf) => { samples[n].buf = buf })
+                .catch(() => { /* sin archivo: queda el sintetizado */ })
+        }
+    }
+
+    /** Hace sonar un efecto en archivo; false si todavía no está listo. */
+    function playSample(n, at) {
+        const buf = samples[n]?.buf
+        if (!buf) return false
+        const src = ac.createBufferSource()
+        src.buffer = buf
+        const g = ac.createGain()
+        g.gain.value = SAMPLES[n].vol
+        src.connect(g)
+        g.connect(sfxBus)
+        src.start(at)
+        return true
+    }
+
     // tono de cada elemento para el disparo: así se nota cuál tenés
     const SHOT_PITCH = { FIRE: 880, WATER: 660, NATURE: 740, LIGHTNING: 990, HOLY: 784 }
 
@@ -880,11 +916,19 @@
                 })
             })
         },
-        /** Subida de nivel: fanfarria de cuatro notas. */
+        /** Subida de nivel: el sonido "Level Up" en archivo (si no está, la fanfarria). Si subís varios
+         *  niveles seguidos suena una sola vez, no encimado. */
         levelUp() {
-            return play('levelUp', 400, (t) => {
-                ;[0, 4, 7, 12, 16].forEach((n, i) => tone(sfxBus, { type: 'square', freq: midi(72 + n), at: t + i * 0.08, dur: 0.22, vol: 0.13, filter: 2600 }))
+            return play('levelUp', 1500, (t) => {
+                if (!playSample('levelUp', t)) sfx.fanfare(true)
             })
+        },
+        /** Fanfarria de cinco notas (alas, fin de la prueba, partida ganada, secretos). */
+        fanfare(force = false) {
+            const notes = (t) => [0, 4, 7, 12, 16].forEach((n, i) => tone(sfxBus, { type: 'square', freq: midi(72 + n), at: t + i * 0.08, dur: 0.22, vol: 0.13, filter: 2600 }))
+            if (force) return notes(ac.currentTime)
+            if (ac && last.levelUp !== undefined && ac.currentTime - last.levelUp < 1.5) return false // ya suena el de subir de nivel
+            return play('fanfare', 400, notes)
         },
     }
 

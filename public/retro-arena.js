@@ -2468,7 +2468,7 @@ function bossDefeated(now) {
     p.wingsAt = now
     for (let i = 0; i < 3; i++) state.bursts.push({ id: p.id, element: 'HOLY', at: now + i * 150 })
     state.wingFx = now
-    sound?.levelUp()
+    sound?.fanfare()
     sound?.pickup()
     showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated! You earned your wings!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}! ¡Ganaste tus alas!`), 5000)
     for (const e of state.enemies) if (e.foe && !e.dead) { e.dead = true; e.diedAt = now } // la horda se deshace
@@ -2636,7 +2636,7 @@ function endTrial(now) {
     dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
     dom.againButton.dataset.ng = '0'
     dom.matchEnd.hidden = false
-    sound?.levelUp()
+    sound?.fanfare()
     dom.againButton.focus?.()
 }
 
@@ -2657,7 +2657,7 @@ function endMatch(now, won) {
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
     dom.matchEnd.hidden = false
     updateNgCard()
-    if (won) sound?.levelUp()
+    if (won) sound?.fanfare()
     dom.againButton.focus?.()
 }
 
@@ -3825,7 +3825,7 @@ const secretCard = (mode, need, keys, openIcon) => (() => {
             const icon = btn.querySelector('.mode-icon')
             if (icon) icon.textContent = openIcon
             if (desc) desc.textContent = I18n.t(`${keys}.open`)
-            sound?.levelUp?.()
+            sound?.fanfare?.()
             setTimeout(() => {
                 btn.classList.remove('secret-open', 'secret-tap')
                 if (icon) icon.textContent = '🔒'
