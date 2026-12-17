@@ -1461,9 +1461,11 @@ function swordRules(p, now) {
  * Estocada de luz (Andres, con su dibujo; diseño propio): con la espada al máximo (nivel 5, y siempre en la Demo
  * automática) sale una corriente de viento eléctrico: muchas ráfagas largas en zigzag nacen detrás del caballero,
  * abiertas en abanico, y viajan hacia él hasta cerrarse en su espalda. Cortan una vez a cada enemigo por donde pasan,
- * con STAB.power del daño del tajo. Andres sacó el trazo recto hacia adelante (no aportaba): queda solo el viento.
+ * con STAB.power del daño del tajo. Andres sacó el trazo recto hacia adelante (no aportaba) y después pidió que, al
+ * cerrarse en la espalda, unas ráfagas sigan hacia adelante juntas, en punta (no otro abanico): STAB.fwd rayos que se
+ * juntan en una sola punta a STAB.fwdLen del alcance y también cortan una vez a cada enemigo en esa línea.
  */
-const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, width: 0.007, power: 0.4, rays: 12, tail: 0.62 }
+const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, width: 0.007, power: 0.4, rays: 12, tail: 0.62, fwd: 3, fwdLen: 3.2, fwdSide: 2.5 }
 const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
 const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
 function stabRays(p, angle) {
@@ -1478,6 +1480,8 @@ function stabRays(p, angle) {
             const mid = 1 - Math.abs(k - 0.5) * 2 // 1 en el centro, 0 en los bordes
             rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
         }
+        // Andres: después de cerrarse en la espalda, unas siguen hacia adelante, juntas en punta
+        for (let i = 0; i < STAB.fwd; i++) rays.push({ a: angle, len: reach * STAB.fwdLen, fwd: true, side: STAB.fwd > 1 ? (i / (STAB.fwd - 1)) * 2 - 1 : 0 })
     }
     return rays
 }
@@ -2022,21 +2026,35 @@ function drawOneStab(view, st) {
         const c = Math.cos(r.a)
         const s = Math.sin(r.a)
         const far = start + r.len * world
-        // la ráfaga eléctrica: viaja de lejos hacia la espalda
-        gusts = true
-        const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
-        if (u <= 0) continue
-        const head = far - (far - start) * Math.min(1, u)
-        const tail = Math.min(far, head + (far - start) * STAB.tail)
-        if (tail - head < 2) continue
         const flick = 0.75 + Math.random() * 0.25 // parpadeo
-        const fade = (u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25) * flick
+        let head, tail, fade, side = 0
+        if (r.fwd) {
+            // sigue hacia adelante desde la espalda cuando se cierran las de atrás, y las de los costados se juntan en la punta
+            const u = (t - STAB.meet) / (1 - STAB.meet)
+            if (u <= 0) continue
+            const back = -start
+            head = back + (far - back) * Math.min(1, u * 1.4)
+            tail = Math.max(back, head - (far - back) * 0.6)
+            fade = (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3) * flick
+            side = r.side * w * STAB.fwdSide
+            if (head - tail < 2) continue
+        } else {
+            // la ráfaga eléctrica: viaja de lejos hacia la espalda
+            gusts = true
+            const u = clamp((t - r.lag) / (STAB.meet - r.lag), 0, 1.25)
+            if (u <= 0) continue
+            head = far - (far - start) * Math.min(1, u)
+            tail = Math.min(far, head + (far - start) * STAB.tail)
+            if (tail - head < 2) continue
+            fade = (u <= 1 ? Math.min(1, u * 3) : 1 - (u - 1) / 0.25) * flick
+        }
         // puntos del zigzag: rectos en la punta, más quebrados hacia la cola
         const pts = []
         for (let i = 0; i <= ZAP.segs; i++) {
             const f = i / ZAP.segs
             const along = head + (tail - head) * f
-            const off = i === 0 ? 0 : (Math.random() - 0.5) * 2 * w * (0.5 + ZAP.jag * f)
+            const lat = r.fwd ? side * (1 - clamp((along + start) / (far + start), 0, 1)) : 0 // en punta: se juntan adelante
+            const off = lat + (i === 0 ? 0 : (Math.random() - 0.5) * 2 * w * (0.5 + ZAP.jag * f))
             pts.push([x + c * along - s * off, y + s * along + c * off])
         }
         const path = () => {

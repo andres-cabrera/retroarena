@@ -1301,7 +1301,9 @@ test('espadazo y bolas de luz: crecen con el equipo, remate al máximo y destell
   assert.match(CLIENT, /const power = MELEE\.power \* slow \* powerOf\(p, now, 'sword'\)/, 'slower swings hit harder: same damage per second');
   assert.match(CLIENT, /if \(sl\.max\) drawSlashSpikes/);
   assert.match(CLIENT, /stabRaysHit\(p, pc, st\.rays, power, now, cut\)/, 'light stab rays cut once per enemy');
-  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62 \}/);
+  assert.match(CLIENT, /const STAB = \{ ms: 460, meet: 0\.55, spread: 0\.8, len: 4\.2, width: 0\.007, power: 0\.4, rays: 12, tail: 0\.62, fwd: 3, fwdLen: 3\.2, fwdSide: 2\.5 \}/);
+  // Andres: al cerrarse en la espalda, unas ráfagas siguen hacia adelante juntas en punta (no otro abanico) y cortan
+  assert.match(CLIENT, /rays\.push\(\{ a: angle, len: reach \* STAB\.fwdLen, fwd: true,/);
   assert.match(CLIENT, /const stabMax = \(p\) => state\.demo \|\| gearLv\(p, 'weapon'\) >= GEAR_MAX/, 'electric gusts only at max sword or in the demo');
   assert.match(CLIENT, /if \(stabMax\(p\)\) \{/);
   assert.match(CLIENT, /state\.stabs = \(state\.stabs \|\| \[\]\)\.filter\(\(s\) => now - s\.at < STAB\.ms\)\.concat\(st\)/, 'each stab plays to the end and the next one starts on top (Andres)');
