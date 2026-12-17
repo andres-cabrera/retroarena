@@ -68,6 +68,9 @@
         'volume.sfx.aria': { es: 'Volumen de los efectos', en: 'Sound effects volume' },
         'lang.aria': { es: 'Idioma', en: 'Language' },
         'lang.label': { es: '🌐 Idioma', en: '🌐 Language' },
+        'fps.label': { es: '📈 Mostrar FPS', en: '📈 Show FPS' },
+        'fullscreen.enter': { es: '⛶ Pantalla completa', en: '⛶ Full screen' },
+        'fullscreen.exit': { es: '⛶ Salir de pantalla completa', en: '⛶ Exit full screen' },
         'howto.title': { es: '📜 Cómo jugar', en: '📜 How to play' },
         'howto.list': {
             es: [
@@ -84,7 +87,7 @@
                 '<li><b>Poderes del final:</b> desde la mitad de la partida (minuto 7 y medio), al subir de nivel te pueden ofrecer 🌩️ Rayo celestial (rayos que caen sobre los grupos más grandes) y 🗡️ Espadas radiantes (espadas de luz que giran a tu alrededor).</li>',
                 '<li><b>Nueva partida+:</b> se desbloquea cuando ganás. Empezás con alas contra hordas más duras.</li>',
                 '<li><b>Opciones:</b> ⚙️ o <kbd>Esc</kbd> durante la partida la pausa y te deja ajustar el volumen de la música, el de los efectos y el idioma. También están acá, debajo del botón de la armadura.</li>',
-                '<li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Gothic Dark" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0).</li>',
+                '<li><b>Créditos:</b> música "Epic", "Prairie3" (CC BY 4.0), "Gothic Dark" y "Crisis" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Ratas de luizmelo (CC0). Sonido de subir de nivel de Universfield (Pixabay).</li>',
             ].join(''),
             en: [
                 '<li><b>Move:</b> arrows, WASD or the on-screen pad.</li>',
@@ -102,7 +105,7 @@
                 '<li><b>Late game powers:</b> from halfway through the run (minute 7.5), level ups can offer 🌩️ Heaven\'s Lightning (bolts strike the thickest packs) and 🗡️ Radiant Blades (swords of light circle you).</li>',
                 '<li><b>New Game+:</b> unlocks when you win. You start with wings against tougher hordes.</li>',
                 '<li><b>Options:</b> ⚙️ or <kbd>Esc</kbd> during a match pauses it and lets you set the music and effects volume and the language, also here below the armor button.</li>',
-                '<li><b>Credits:</b> music "Epic", "Prairie3" (CC BY 4.0), "Gothic Dark" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0).</li>',
+                '<li><b>Credits:</b> music "Epic", "Prairie3" (CC BY 4.0), "Gothic Dark" and "Crisis" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>. Rats by luizmelo (CC0). Level-up sound by Universfield (Pixabay).</li>',
             ].join(''),
         },
         'howto.close': { es: '✕ Cerrar', en: '✕ Close' },

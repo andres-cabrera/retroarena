@@ -2468,7 +2468,7 @@ function bossDefeated(now) {
     p.wingsAt = now
     for (let i = 0; i < 3; i++) state.bursts.push({ id: p.id, element: 'HOLY', at: now + i * 150 })
     state.wingFx = now
-    sound?.levelUp()
+    sound?.fanfare()
     sound?.pickup()
     showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated! You earned your wings!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}! ¡Ganaste tus alas!`), 5000)
     for (const e of state.enemies) if (e.foe && !e.dead) { e.dead = true; e.diedAt = now } // la horda se deshace
@@ -2636,7 +2636,7 @@ function endTrial(now) {
     dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
     dom.againButton.dataset.ng = '0'
     dom.matchEnd.hidden = false
-    sound?.levelUp()
+    sound?.fanfare()
     dom.againButton.focus?.()
 }
 
@@ -2657,7 +2657,7 @@ function endMatch(now, won) {
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
     dom.matchEnd.hidden = false
     updateNgCard()
-    if (won) sound?.levelUp()
+    if (won) sound?.fanfare()
     dom.againButton.focus?.()
 }
 
@@ -3825,7 +3825,7 @@ const secretCard = (mode, need, keys, openIcon) => (() => {
             const icon = btn.querySelector('.mode-icon')
             if (icon) icon.textContent = openIcon
             if (desc) desc.textContent = I18n.t(`${keys}.open`)
-            sound?.levelUp?.()
+            sound?.fanfare?.()
             setTimeout(() => {
                 btn.classList.remove('secret-open', 'secret-tap')
                 if (icon) icon.textContent = '🔒'
@@ -4379,6 +4379,117 @@ function setupHowto() {
     })
 }
 
+// ================= FPS =================
+// Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
+// "📈 Mostrar FPS" en Opciones (se recuerda entre visitas) o con ?fps=1 en la dirección. Cuenta los
+// cuadros que dibuja el navegador y cada medio segundo muestra los FPS y el cuadro más lento (ms):
+// verde desde 50, amarillo de 30 a 49, rojo debajo de 30. Apagado no corre nada.
+const FPS_KEY = 'retroarena.fps'
+const fpsMeter = (() => {
+    let on = false
+    let raf = null
+    let frames = 0
+    let since = 0
+    let prev = 0
+    let worst = 0
+    const meter = () => document.getElementById('fps-meter')
+    function tick(now) {
+        raf = requestAnimationFrame(tick)
+        if (prev) worst = Math.max(worst, now - prev)
+        prev = now
+        frames++
+        if (!since) since = now
+        const dt = now - since
+        if (dt < 500) return
+        const fps = Math.round((frames * 1000) / dt)
+        const el = meter()
+        if (el) {
+            el.textContent = `${fps} FPS · ${Math.round(worst)} ms`
+            el.classList.toggle('is-mid', fps >= 30 && fps < 50)
+            el.classList.toggle('is-low', fps < 30)
+        }
+        frames = 0
+        since = now
+        worst = 0
+    }
+    function set(value, save = true) {
+        on = Boolean(value)
+        if (save) {
+            try { localStorage.setItem(FPS_KEY, on ? 'on' : 'off') } catch (e) { /* sin localStorage */ }
+        }
+        document.querySelectorAll('[data-fps-toggle]').forEach((box) => (box.checked = on))
+        const el = meter()
+        if (el) {
+            el.hidden = !on
+            if (on) el.textContent = '… FPS'
+        }
+        cancelAnimationFrame(raf)
+        raf = null
+        frames = 0
+        since = 0
+        prev = 0
+        worst = 0
+        if (on) raf = requestAnimationFrame(tick)
+    }
+    function init() {
+        let saved = false
+        try { saved = localStorage.getItem(FPS_KEY) === 'on' } catch (e) { /* sin localStorage */ }
+        const fromUrl = new URLSearchParams(location.search).get('fps') === '1'
+        document.querySelectorAll('[data-fps-toggle]').forEach((box) => box.addEventListener('change', () => set(box.checked)))
+        set(saved || fromUrl, false)
+    }
+    return { init, set, get on() { return on } }
+})()
+
+// ================= PANTALLA COMPLETA Y APP =================
+// Botón "⛶ Pantalla completa" (menú y Opciones) con la Fullscreen API. Donde el navegador no la tiene
+// (iPhone) o el juego ya abre como app instalada sin barra, el botón no aparece.
+const fullscreen = (() => {
+    const docEl = document.documentElement
+    const supported = () => Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen) && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true) !== false
+    const current = () => document.fullscreenElement || document.webkitFullscreenElement || null
+    const installed = () => {
+        try { return Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !current()) } catch (e) { return false }
+    }
+    function paint() {
+        const on = Boolean(current())
+        const show = supported() && (on || !installed())
+        document.querySelectorAll('[data-fullscreen]').forEach((btn) => {
+            btn.hidden = !show
+            btn.dataset.i18n = on ? 'fullscreen.exit' : 'fullscreen.enter'
+            btn.textContent = I18n.t(btn.dataset.i18n)
+            btn.setAttribute('aria-pressed', String(on))
+        })
+    }
+    function toggle() {
+        try {
+            if (current()) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen
+                exit?.call(document)?.catch?.(() => {})
+            } else {
+                const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen
+                req?.call(docEl, { navigationUI: 'hide' })?.catch?.(() => {})
+            }
+        } catch (e) { /* el navegador no dejó: queda como estaba */ }
+    }
+    function init() {
+        document.querySelectorAll('[data-fullscreen]').forEach((btn) => btn.addEventListener('click', toggle))
+        document.addEventListener('fullscreenchange', paint)
+        document.addEventListener('webkitfullscreenchange', paint)
+        I18n.onChange?.(paint)
+        paint()
+    }
+    return { init, toggle, get on() { return Boolean(current()) } }
+})()
+
+/** Service worker: hace instalable el juego. No se registra dentro de un marco (vista previa) ni sin https. */
+function registerApp() {
+    try {
+        if (!('serviceWorker' in navigator) || window.top !== window || !window.isSecureContext) return
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* sin service worker: el juego anda igual */ })
+    } catch (e) { /* nada */ }
+}
+
 function init() {
     setupHowto()
     setupSoundButton()
@@ -4406,6 +4517,9 @@ function init() {
     }
     dom.againButton?.addEventListener('click', () => startGame(state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
+    fpsMeter.init()
+    fullscreen.init()
+    registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
         updateNgCard()
