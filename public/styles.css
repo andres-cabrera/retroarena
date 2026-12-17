@@ -151,23 +151,44 @@ body {
 }
 .game-logo .logo-words { display: block; }
 /* alas propias a los costados (la forma de las Wings of Paladin, estiradas hacia afuera): la izquierda dorada como TITAN,
-   la derecha roja como HORDE. Cada archivo es una tira de 24 cuadros que se mueve como las alas del paladín en el juego
-   (12 cuadros por segundo, 2 s por aleteo: giran desde el hombro, las plumas de adentro se abren y cierran, el borde late). */
+   la derecha roja como HORDE. Se mueven como las alas del paladín en el juego, un aleteo cada 2 s: el giro desde el hombro
+   (sin(fase) x 0,09 rad, unos 5°) es suave en cada cuadro de la pantalla (Andres: así es igual de fluido que el paladín),
+   y la tira de 48 cuadros pone las plumas de adentro que se abren y cierran y el borde que late. */
 .game-logo .logo-wing {
     display: block;
-    height: 2.38em;
-    aspect-ratio: 109 / 60;
+    height: 2.14em;
+    aspect-ratio: 107 / 54;
     flex-shrink: 0; /* la tira de cuadros no se puede angostar sin deformarse */
-    background: url("./assets/icons/logo-wing-gold.png?v=1799100000") 0 0 / 2400% 100% no-repeat;
+    background: url("./assets/icons/logo-wing-gold.png?v=1799200000") 0 0 / 4800% 100% no-repeat;
     image-rendering: pixelated;
     filter: drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6));
-    animation: logo-wing-flap 2s steps(24) infinite;
+    transform-origin: 96.7% 52.8%; /* el hombro, pegado a las letras */
+    animation: logo-wing-feathers 2s steps(48) infinite, logo-wing-left 2s linear infinite;
 }
-.game-logo .logo-wing--right { background-image: url("./assets/icons/logo-wing-red.png?v=1799100000"); }
-/* 24 cuadros: de 0% a 100% x 24/23, así cada paso cae justo en un cuadro */
-@keyframes logo-wing-flap {
+.game-logo .logo-wing--right {
+    background-image: url("./assets/icons/logo-wing-red.png?v=1799200000");
+    transform-origin: 3.3% 52.8%;
+    animation-name: logo-wing-feathers, logo-wing-right;
+}
+/* 48 cuadros: de 0% a 100% x 48/47, así cada paso cae justo en un cuadro */
+@keyframes logo-wing-feathers {
     from { background-position-x: 0%; }
-    to { background-position-x: 104.3478%; }
+    to { background-position-x: 102.1277%; }
+}
+/* el giro sigue una onda seno: sale rápido del medio y frena en cada punta (la punta sube primero, como en el juego) */
+@keyframes logo-wing-left {
+    0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+    25% { transform: rotate(5.16deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+    50% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+    75% { transform: rotate(-5.16deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+    100% { transform: rotate(0deg); }
+}
+@keyframes logo-wing-right {
+    0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+    25% { transform: rotate(-5.16deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+    50% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
+    75% { transform: rotate(5.16deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+    100% { transform: rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
     .game-logo .logo-wing { animation: none; }

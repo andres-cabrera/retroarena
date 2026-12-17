@@ -1,8 +1,9 @@
 # Ala propia para el logo TITAN HORDE: plumas en punta como las Wings of Paladin del juego (azul noche a violeta,
 # Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing-gold.png gold (y para la derecha: ... logo-wing-red.png red right)
-# Sale una tira de 24 cuadros en fila (el aleteo): se mueve igual que las Wings of Paladin del juego (wingSprite en
-# retro-arena.js): 24 pasos a 12 cuadros por segundo (2 s), el ala gira desde el hombro sin(fase)*0.09, las plumas
-# cercanas al hombro se abren y cierran más que la punta, y el borde late entre dos tonos.
+# Sale una tira de 48 cuadros en fila (el aleteo de 2 s): se mueve igual que las Wings of Paladin del juego (wingSprite en
+# retro-arena.js): las plumas cercanas al hombro se abren y cierran más que la punta y el borde late entre dos tonos.
+# El giro de toda el ala desde el hombro (sin(fase)*0.09) no va en los cuadros: lo hace el CSS, suave en cada cuadro
+# de la pantalla (Andres: con el giro en los cuadros se veía menos fluido que las alas del paladín).
 # borde de bronce), pero estirada hacia el costado en vez de en diagonal. Sale el ala izquierda (apunta a la izquierda);
 # la derecha es la misma espejada con CSS.
 import math, sys
@@ -19,13 +20,15 @@ def curve(p0,p1,p2,out):
     for i in range(11):
         t=i/10;u=1-t
         out.append((u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0],u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]))
-STEPS=24
+STEPS=48
+ROTATE=False  # True: el giro va dibujado en los cuadros (como en el juego); False: lo hace el CSS
 def dim(c,k=0.78): return tuple(int(v*k) for v in c)
 def frame(step):
   phase=step/STEPS*math.pi*2
   flap=math.sin(phase)*0.09
   bright=math.sin(phase*2)>0
-  cs,sn=math.cos(-flap),math.sin(-flap)
+  rot=flap if ROTATE else 0
+  cs,sn=math.cos(-rot),math.sin(-rot)
   T=lambda p:(p[0]*cs-p[1]*sn,p[0]*sn+p[1]*cs)
   feathers=[]
   wx,wy=L*0.6,-L*0.3   # muñeca: lejos hacia el costado y apenas más arriba que el hombro
@@ -91,5 +94,5 @@ def render(feathers,bone,bright):
     return img
 sheet=Image.new('RGBA',(w*STEPS,h),(0,0,0,0))
 for i,fr in enumerate(frames): sheet.paste(render(*fr),(i*w,0))
-print('frame',w,h,'frames',STEPS,'shoulder_y',-oy)
+print('frame',w,h,'frames',STEPS,'shoulder_x',-ox,'of',w,'(antes de espejar)','shoulder_y',-oy)
 sheet.save(sys.argv[2] if len(sys.argv)>2 else 'public/assets/icons/logo-wing.png', optimize=True)
