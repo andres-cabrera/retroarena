@@ -2,8 +2,8 @@
 """Arma las dos armaduras extra del Inventario recoloreando hojas del paladín (sin recursos de afuera).
 
 Uso: python3 scripts/build-paladin-extra.py public/assets/champions
-- paladin-0.png (Vestidura del Alba, la más básica): paladin-1 apagada, acero gris opaco, ribetes de bronce gastado y
-  escudo de madera marrón.
+- paladin-0.png (Vestidura del Alba, la más básica): paladin-1 con acero claro, ribetes de bronce y escudo de madera;
+  sencilla pero no opaca (Andres).
 - paladin-5.png (Armadura del Sol Carmesí, la mejor): paladin-4 encendida, oro más cálido y escudo carmesí.
 """
 import colorsys
@@ -39,14 +39,15 @@ def save(name, a, h, s, v):
 # la más básica
 a, h, s, v, m = load('paladin-1')
 h2, s2, v2 = h.copy(), s.copy(), v.copy()
-s2[m['plate']] = 0.04  # acero gris, sin brillo
-v2[m['plate']] = v[m['plate']] * 0.72
-h2[m['gold']] = 0.07  # bronce gastado
-s2[m['gold']] = s[m['gold']] * 0.55
-v2[m['gold']] = v[m['gold']] * 0.62
-h2[m['blue']] = 0.07  # escudo de madera
-s2[m['blue']] = 0.5
-v2[m['blue']] = v[m['blue']] * 0.7
+s2[m['plate']] = 0.06  # acero claro con un tinte frío, por debajo de la Aurora pero no opaco (Andres)
+h2[m['plate']] = 0.6
+v2[m['plate']] = np.clip((v[m['plate']] - 0.55) * 1.25 + 0.55, 0, 1) * 0.95  # más contraste: sombras y reflejos
+h2[m['gold']] = 0.075  # bronce pulido, menos gastado
+s2[m['gold']] = s[m['gold']] * 0.8
+v2[m['gold']] = v[m['gold']] * 0.88
+h2[m['blue']] = 0.075  # escudo de madera con vida
+s2[m['blue']] = 0.58
+v2[m['blue']] = np.clip(v[m['blue']] * 0.95, 0, 1)
 save('paladin-0', a, h2, s2, v2)
 
 # la mejor

@@ -1139,8 +1139,9 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
 
 test('master level: persistente, hasta 1000, en paralelo con la XP y no en la demo', () => {
   assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/);
-  assert.match(CLIENT, /const mem = new Map\(\) \/\/ solo en memoria/, 'progress lives only in memory for now (Andres)');
-  assert.match(CLIENT, /localStorage\.removeItem\(k\)/, 'old saved progress is cleared');
+  assert.match(CLIENT, /localStorage\.setItem\(key, raw\)/, 'progress is saved in the browser (Andres)');
+  assert.match(CLIENT, /localStorage\.getItem\(key\)/, 'and loaded back on reload');
+  assert.doesNotMatch(CLIENT, /localStorage\.removeItem\('retroarena\.master'|removeItem\(k\)/, 'saved progress is not wiped');
   assert.match(CLIENT, /const saveMaster = \(\) => progressStore\.save\(MASTER_KEY/, 'one place to plug a database in later');
   assert.match(CLIENT, /const MASTER = \{ max: 1000, base: 200, k: 4, pow: 0\.75, afk: 0\.33 \}/, 'curve and AFK share');
   assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');

@@ -266,18 +266,26 @@ let NICK = (() => {
 // Cada nivel pide 200 + 4 × nivel^0,75 de XP (redondeado a 10): 200 el primero, unos 330 en el 100, 560 en el 400 y
 // 910 cerca del 1000 (Andres: que cueste menos llegar al 1000). Una partida completa de 15 minutos da unos 4.000 de XP:
 // el 50 llega en unas 3 partidas, el 100 en unas 7, el 400 en unas 40 y el 1000 en unas 150.
-// Desbloquea lo del Inventario (ver INV). En el modo AFK suma un 33%. Se guarda solo en este navegador.
-// Andres: por ahora el progreso (master level, su XP y el Inventario) NO se guarda: vive mientras la página está
-// abierta y al recargar vuelve a master level 1 con la Vestidura del Alba. Más adelante él lo va a guardar en una
-// base de datos: alcanza con cambiar progressStore.load / save, todo el juego lee y escribe por acá.
+// Desbloquea lo del Inventario (ver INV). En el modo AFK suma un 33%.
+// Andres: el progreso (master level, su XP y lo equipado en el Inventario) se guarda en este navegador, para que no se
+// pierda al recargar. Más adelante él lo va a guardar en una base de datos: alcanza con cambiar progressStore.load / save,
+// todo el juego lee y escribe por acá.
 const MASTER_KEY = 'retroarena.master'
 const progressStore = (() => {
-    const mem = new Map() // solo en memoria
-    // lo que quedó guardado en el navegador de versiones de prueba anteriores se borra, para que no reaparezca
-    try { for (const k of ['retroarena.master', 'retroarena.inventory']) localStorage.removeItem(k) } catch (e) { /* nada */ }
+    const mem = new Map() // respaldo si el navegador no deja usar localStorage (modo privado, bloqueado)
     return {
-        load: (key) => (mem.has(key) ? JSON.parse(mem.get(key)) : null),
-        save: (key, value) => { mem.set(key, JSON.stringify(value)) },
+        load: (key) => {
+            try {
+                const raw = localStorage.getItem(key)
+                if (raw !== null) return JSON.parse(raw)
+            } catch (e) { /* sigue con el respaldo */ }
+            return mem.has(key) ? JSON.parse(mem.get(key)) : null
+        },
+        save: (key, value) => {
+            const raw = JSON.stringify(value)
+            mem.set(key, raw)
+            try { localStorage.setItem(key, raw) } catch (e) { /* queda en memoria */ }
+        },
     }
 })()
 const MASTER = { max: 1000, base: 200, k: 4, pow: 0.75, afk: 0.33 }
