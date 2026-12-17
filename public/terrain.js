@@ -176,25 +176,29 @@
     })
 
     // Pradera (nivel 1 de New Game): campo verde tranquilo con árboles, WIDE_K veces más ancho y más alto que las otras.
-    // Arranca del tamaño de siempre (el cuadro del centro) y se va abriendo hacia afuera (ver setBounds).
-    // '.' acá son los árboles (no se pasa a través); alrededor de todo, un bosque cerrado.
+    // No tiene bordes: da la vuelta como en Pac-Man (al salir por la derecha entrás por la izquierda, y lo mismo
+    // arriba y abajo). '.' acá son los árboles (no se pasa a través); los que caen en un borde siguen del otro lado.
     const WIDE_K = 3
-    const MEADOW_GRID = buildGrid(({ rect }) => {
+    // salt: cambia el desorden, así cada mapa grande tiene su propio dibujo (0 la pradera, 1 la oscuridad)
+    const wideGrid = (salt) => buildGrid(({ rect }) => {
+        const cols = COLS * WIDE_K
+        const rows = ROWS * WIDE_K
+        // cada celda de árbol se pone "dando la vuelta": lo que sale por un borde entra por el otro
+        const cell = (c, r) => {
+            const cc = ((c % cols) + cols) % cols
+            const rr = ((r % rows) + rows) % rows
+            rect(cc, rr, cc, rr)
+        }
+        const block = (c0, r0, c1, r1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cell(c, r) }
         // un árbol: copa redonda de 5x5 celdas (sin las esquinas) o, si es chico, de 3x3
         const tree = (c, r, big) => {
             if (big) {
-                rect(c - 1, r - 2, c + 1, r + 2)
-                rect(c - 2, r - 1, c + 2, r + 1)
-            } else rect(c - 1, r - 1, c + 1, r + 1)
+                block(c - 1, r - 2, c + 1, r + 2)
+                block(c - 2, r - 1, c + 2, r + 1)
+            } else block(c - 1, r - 1, c + 1, r + 1)
         }
-        const cols = COLS * WIDE_K
-        const rows = ROWS * WIDE_K
-        rect(0, 0, cols - 1, 2) // bosque cerrado alrededor de todo
-        rect(0, rows - 3, cols - 1, rows - 1)
-        rect(0, 0, 2, rows - 1)
-        rect(cols - 3, 0, cols - 1, rows - 1)
         const rnd = (i, j, k = 0) => {
-            let h = (i * 374761393 + j * 668265263 + k * 1442695041) | 0
+            let h = (i * 374761393 + j * 668265263 + (k + salt * 31) * 1442695041) | 0
             h = Math.imul(h ^ (h >>> 13), 1274126177)
             return ((h ^ (h >>> 16)) >>> 0) / 4294967295
         }
@@ -215,6 +219,9 @@
             for (let t = 0; t < 6; t++) tree(c + Math.round((rnd(i, t, 7) - 0.5) * 12), r + Math.round((rnd(i, t, 8) - 0.5) * 9), true)
         }
     }, COLS * WIDE_K, ROWS * WIDE_K)
+    const MEADOW_GRID = wideGrid(0)
+    // Oscuridad grande (la demo): el mismo tipo de mapa que la pradera, pero con pozos de vacío en lugar de árboles
+    const DARK_GRID = wideGrid(1)
 
     const MAPS = {
         NEUTRAL: { grid: NEUTRAL_GRID, bridges: [] },
@@ -223,13 +230,15 @@
         NATURE: { grid: NATURE_GRID, bridges: [] },
         LIGHTNING: { grid: LIGHTNING_GRID, bridges: [] },
         SHADOW: { grid: SHADOW_GRID, bridges: [] },
-        MEADOW: { grid: MEADOW_GRID, bridges: [], theme: 'MEADOW', w: WIDE_K, h: MAP_H * WIDE_K },
+        MEADOW: { grid: MEADOW_GRID, bridges: [], theme: 'MEADOW', w: WIDE_K, h: MAP_H * WIDE_K, wrap: true },
+        DARK: { grid: DARK_GRID, bridges: [], theme: 'SHADOW', w: WIDE_K, h: MAP_H * WIDE_K, wrap: true },
     }
     for (const m of Object.values(MAPS)) {
         m.w ??= 1 // ancho y alto en unidades del mapa (el de siempre mide 1 × MAP_H)
         m.h ??= MAP_H
         m.theme ??= null
         m.bounds = null // zona habilitada {x0, y0, x1, y1}; null = todo el mapa
+        m.wrap ??= false // true: el mapa da la vuelta por los bordes (como Pac-Man)
     }
     let active = 'NEUTRAL' // toda partida arranca en la arena neutra
     /** Cambia la arena activa (la que usan las colisiones). */
@@ -247,9 +256,16 @@
     }
     const bounds = (mapId = active) => MAPS[mapId].bounds || { x0: 0, y0: 0, x1: MAPS[mapId].w, y1: MAPS[mapId].h }
 
+    /** ¿La arena da la vuelta por los bordes? */
+    const wraps = (mapId = active) => Boolean(MAPS[mapId].wrap)
+
     /** ¿Se puede pisar el punto (x, y)? */
     function isWalkable(x, y, mapId = active) {
         const m = MAPS[mapId]
+        if (m.wrap) { // da la vuelta: cualquier punto cae dentro del mapa
+            x = ((x % m.w) + m.w) % m.w
+            y = ((y % m.h) + m.h) % m.h
+        }
         if (!(x >= 0 && x < m.w && y >= 0 && y < m.h)) return false
         const b = m.bounds
         if (b && !(x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1)) return false
@@ -294,8 +310,9 @@
         for (let ring = 1; ring < 120; ring++) {
             for (let i = 0; i < ring * 8; i++) {
                 const a = (i / (ring * 8)) * Math.PI * 2
-                const nx = Math.min(Math.max(x + Math.cos(a) * ring * step, 0), MAPS[mapId].w - size)
-                const ny = Math.min(Math.max(y + Math.sin(a) * ring * step, 0), MAPS[mapId].h - size)
+                const free = MAPS[mapId].wrap // si da la vuelta, no hay bordes que limiten
+                const nx = free ? x + Math.cos(a) * ring * step : Math.min(Math.max(x + Math.cos(a) * ring * step, 0), MAPS[mapId].w - size)
+                const ny = free ? y + Math.sin(a) * ring * step : Math.min(Math.max(y + Math.sin(a) * ring * step, 0), MAPS[mapId].h - size)
                 if (canStand(nx, ny, size, mapId)) return { x: nx, y: ny }
             }
         }
@@ -304,6 +321,6 @@
 
     return {
         IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, MAPS, WIDE_K,
-        setMap, currentMap, width, height, setBounds, bounds, isWalkable, canStand, slide, randomSpot, nearestSpot,
+        setMap, currentMap, width, height, setBounds, bounds, wraps, isWalkable, canStand, slide, randomSpot, nearestSpot,
     }
 })

@@ -220,7 +220,9 @@
             p.x += p.vx * dt
             p.y += p.vy * dt
             p.traveled += PROJECTILE_SPEED * dt
-            if (p.x < 0 || p.x > mapW || p.y < 0 || p.y > mapH || p.traveled > (p.range || PROJECTILE_RANGE)) continue
+            // con un mapa que da la vuelta (mapW infinito) solo cuenta el alcance
+            const out = Number.isFinite(mapW) && (p.x < 0 || p.x > mapW || p.y < 0 || p.y > mapH)
+            if (out || p.traveled > (p.range || PROJECTILE_RANGE)) continue
             const target = champions.find((c) => c.id !== p.owner && !sameTeam(p, c) && canBeHit(c, now) && hits(p, c))
             if (!target) {
                 keep.push(p)

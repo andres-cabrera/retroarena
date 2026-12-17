@@ -1,5 +1,5 @@
-// audio.js - Música y efectos de sonido, todo generado con Web Audio (sin archivos de audio de terceros).
-// Dos temas propios: uno rockero para el menú y uno épico para la partida. Los efectos son pitidos y ruidos cortos.
+// audio.js - Música y efectos de sonido. Los efectos y los temas propios se generan con Web Audio; los temas
+// del menú, del nivel 1 y de la oscuridad son pistas de PeriTune en public/assets/music (ver README).
 // El navegador no deja sonar nada hasta que la persona toca o aprieta algo: arranca con la primera interacción.
 // El botón 🔊/🔇 (o la tecla M) silencia todo y se recuerda entre visitas (localStorage).
 ;(function (root) {
@@ -150,6 +150,11 @@
         g.connect(bus)
         src.start(at, Math.random() * 0.5)
         src.stop(at + dur + 0.02)
+    }
+
+    /** Vibración metálica: varias parciales sinusoidales que se apagan rápido (acero, campanas, cristal). */
+    function ring(at, freqs, dur, vol) {
+        freqs.forEach((f, i) => tone(sfxBus, { type: 'sine', freq: f, at, dur: dur * (1 - i * 0.18), vol: vol / (1 + i * 0.5), attack: 0.002 }))
     }
 
     // ---------- música ----------
@@ -490,70 +495,83 @@
         },
     }
 
-    const TRACKS = { menu: MENU_TRACK, level1: LEVEL1_TRACK, boss: BOSS_TRACK, epic: MATCH_TRACK }
+    const TRACKS = { menu: MENU_TRACK, level1: LEVEL1_TRACK, dark: LEVEL1_TRACK, boss: BOSS_TRACK, epic: MATCH_TRACK }
 
     // Secuenciador: arma las notas un poquito antes de que suenen (cada 100 ms, 0,4 s hacia adelante).
     // Arranca con el tema del menú; la partida pasa al del nivel ('level1') y, cuando llega el jefe, al del jefe.
     // music.intensity(k) (0 a 1) le dice al tema cuánto va de partida, para sumar capas.
-    // Tema del menú: "Demise" de PeriTune (archivo de audio con licencia libre para juegos no comerciales; ver README).
-    // Si el archivo no carga, suena el tema propio hecho con Web Audio (MENU_TRACK).
-    const MENU_SONG = { src: './assets/music/demise.mp3', vol: 0.32, fadeS: 1.2 } // vol: un 35% más bajo que al principio
+    // Temas en archivo, de PeriTune (licencia libre para juegos no comerciales; ver README): "Epic" en el menú y
+    // "Gothic Dark" en el nivel 1 y "Crisis" en el mapa de la oscuridad (la demo). Si un archivo no carga, suena el
+    // tema propio hecho con Web Audio.
+    // vol: un 35% más bajo que al principio (el del nivel, un poco menos, para que se escuchen los efectos).
+    const SONGS = {
+        menu: { src: './assets/music/epic.mp3', vol: 0.34 }, // Epic viene ~0,5 dB más baja que las otras
+        level1: { src: './assets/music/gothic-dark.mp3', vol: 0.28 },
+        dark: { src: './assets/music/crisis.mp3', vol: 0.34 }, // Crisis viene grabada ~2 dB más baja
+    }
+    const SONG_FADE_S = 1.2
 
     const music = (() => {
+        let name = 'menu'
         let track = TRACKS.menu
         let step = 0
         let next = 0
         let timer = null
         const mood = { intensity: 0 }
-        let song = null // { el, gain, failed, pauseAt }
-        const onSong = () => track === TRACKS.menu && Boolean(song) && !song.failed
+        const songs = {} // nombre -> { el, gain, failed, pauseAt }
+        const songOf = (n) => (SONGS[n] && songs[n] && !songs[n].failed ? songs[n] : null)
+        const onSong = () => Boolean(songOf(name))
 
-        /** Prepara el archivo del menú (una sola vez) y lo conecta al audio general, así respeta el silencio. */
-        function songReady() {
-            if (song) return !song.failed
-            song = { failed: true }
-            if (!ac || !root.Audio || !ac.createMediaElementSource) return false
+        /** Prepara el archivo de un tema (una sola vez) y lo conecta al audio general, así respeta el silencio. */
+        function songReady(n) {
+            if (!SONGS[n]) return null
+            if (songs[n]) return songOf(n)
+            songs[n] = { failed: true }
+            if (!ac || !root.Audio || !ac.createMediaElementSource) return null
             try {
                 const el = new root.Audio()
-                el.src = MENU_SONG.src
+                el.src = SONGS[n].src
                 el.loop = true
                 el.preload = 'auto'
                 const gain = ac.createGain()
                 gain.gain.value = 0
                 ac.createMediaElementSource(el).connect(gain)
                 gain.connect(master)
-                song = { el, gain, failed: false, pauseAt: null }
+                const song = { el, gain, failed: false, pauseAt: null }
+                songs[n] = song
                 el.addEventListener?.('error', () => { song.failed = true }) // sin archivo: vuelve el tema propio
-            } catch (e) { song = { failed: true } }
-            return !song.failed
+            } catch (e) { songs[n] = { failed: true } }
+            return songOf(n)
         }
 
-        /** Sube el tema del menú (fundido corto). */
+        /** Sube el tema en archivo que toca (fundido corto). */
         function songIn() {
-            if (track !== TRACKS.menu || !songReady()) return
+            const song = songReady(name)
+            if (!song) return
             clearTimeout(song.pauseAt)
             const t = ac.currentTime
             song.gain.gain.cancelScheduledValues(t)
-            song.gain.gain.setTargetAtTime(MENU_SONG.vol, t, 0.2)
+            song.gain.gain.setTargetAtTime(SONGS[name].vol, t, 0.2)
             try { song.el.play()?.catch?.(() => {}) } catch (e) { /* nada */ }
         }
 
-        /** Baja el tema del menú con un fundido y después lo pausa (fade: false lo corta enseguida, para el silencio). */
-        function songOut(fade = true) {
-            if (!song || song.failed) return
+        /** Baja un tema en archivo con un fundido y después lo pausa (fade: false lo corta enseguida, para el silencio). */
+        function songOut(n, fade = true) {
+            const song = songOf(n)
+            if (!song) return
             clearTimeout(song.pauseAt)
             const t = ac.currentTime
             song.gain.gain.cancelScheduledValues(t)
-            song.gain.gain.setTargetAtTime(0, t, fade ? MENU_SONG.fadeS / 3 : 0.02)
+            song.gain.gain.setTargetAtTime(0, t, fade ? SONG_FADE_S / 3 : 0.02)
             song.pauseAt = setTimeout(() => {
-                if (onSong() && timer) return
+                if (n === name && timer) return
                 song.el.pause()
-                if (track !== TRACKS.menu) song.el.currentTime = 0
-            }, fade ? MENU_SONG.fadeS * 1000 + 200 : 80)
+                if (n !== name) song.el.currentTime = 0 // la próxima vez arranca del principio
+            }, fade ? SONG_FADE_S * 1000 + 200 : 80)
         }
 
         function schedule() {
-            if (!ac || onSong()) return // con el archivo del menú sonando, el secuenciador espera
+            if (!ac || onSong()) return // con un tema en archivo sonando, el secuenciador espera
             if (next < ac.currentTime) next = ac.currentTime + 0.05
             const SIXTEENTH = 60 / track.bpm / 4
             while (next < ac.currentTime + 0.4) {
@@ -574,21 +592,23 @@
             stop() {
                 clearInterval(timer)
                 timer = null
-                songOut(false)
+                songOut(name, false)
             },
-            /** Cambia de tema ('menu', 'level1', 'boss' o 'epic'); el nuevo arranca desde el principio. */
-            play(name) {
-                const want = TRACKS[name]
-                if (!want || want === track) return
+            /** Cambia de tema ('menu', 'level1', 'dark', 'boss' o 'epic'); el nuevo arranca desde el principio. */
+            play(to) {
+                const want = TRACKS[to]
+                if (!want || to === name) return
+                const was = name
                 const leaving = onSong()
+                name = to
                 track = want
                 step = 0
-                if (ac) next = Math.max(next, ac.currentTime + (leaving ? 0.6 : 0.05)) // se cruza con el fundido del menú
-                if (leaving) songOut()
-                else if (timer) songIn()
+                if (ac) next = Math.max(next, ac.currentTime + (leaving ? 0.6 : 0.05)) // se cruza con el fundido del anterior
+                if (leaving) songOut(was)
+                if (timer) songIn()
             },
             intensity(k) { mood.intensity = Math.max(0, Math.min(1, k || 0)) },
-            get track() { return Object.keys(TRACKS).find((k) => TRACKS[k] === track) },
+            get track() { return name },
             get playing() { return Boolean(timer) },
         }
     })()
@@ -615,38 +635,69 @@
                 hiss(sfxBus, { at: t, dur: 0.06, vol: 0.22, type: 'lowpass', freq: sfx._foot ? 520 : 440, q: 0.7 })
             })
         },
-        /** Disparo de una bola: pitido corto que cae. */
+        /** Disparo de una bola: un "fush" de aire con un tono del elemento que cae (así se nota cuál tenés). */
         shot(element) {
             return play('shot', 60, (t) => {
                 const f = SHOT_PITCH[element] || 784
-                tone(sfxBus, { type: 'square', freq: f, slideTo: f * 0.45, at: t, dur: 0.11, vol: 0.18, filter: 3000 })
+                hiss(sfxBus, { at: t, dur: 0.14, vol: 0.2, freq: 900, freqTo: 2600, q: 1.4 })
+                tone(sfxBus, { type: 'triangle', freq: f, slideTo: f * 0.5, at: t, dur: 0.12, vol: 0.13, filter: 2800 })
             })
         },
-        /** Ultimate: barrido grave hacia arriba con brillo. */
+        /** Ultimate: golpe grave que retumba, un barrido que sube y un brillo metálico arriba. */
         ultimate() {
             return play('ultimate', 300, (t) => {
-                tone(sfxBus, { type: 'sawtooth', freq: 110, slideTo: 440, at: t, dur: 0.45, vol: 0.2, filter: 1600 })
-                hiss(sfxBus, { at: t, dur: 0.5, vol: 0.25, freq: 600, freqTo: 4000, q: 0.8 })
+                tone(sfxBus, { type: 'sine', freq: 120, slideTo: 38, at: t, dur: 0.6, vol: 0.42, attack: 0.005 })
+                hiss(sfxBus, { at: t, dur: 0.16, vol: 0.4, type: 'lowpass', freq: 1800, freqTo: 200 })
+                tone(sfxBus, { type: 'sawtooth', freq: 110, slideTo: 660, at: t + 0.04, dur: 0.5, vol: 0.13, filter: 2200 })
+                hiss(sfxBus, { at: t + 0.05, dur: 0.6, vol: 0.22, freq: 700, freqTo: 6000, q: 0.9 })
+                ring(t + 0.12, [1318, 1975, 2637], 0.7, 0.07)
             })
         },
-        /** Rayo del cielo: chasquido brillante y un trueno grave que se apaga. */
+        /** Rayo del cielo: dos chasquidos secos (la descarga), un golpe grave y un trueno que retumba y se apaga. */
         thunder() {
             return play('thunder', 250, (t) => {
-                hiss(sfxBus, { at: t, dur: 0.07, vol: 0.45, type: 'highpass', freq: 2600 })
-                tone(sfxBus, { type: 'sawtooth', freq: 95, slideTo: 38, at: t + 0.02, dur: 0.55, vol: 0.2, filter: 500 })
-                hiss(sfxBus, { at: t + 0.04, dur: 0.8, vol: 0.38, type: 'lowpass', freq: 900, freqTo: 110 })
+                hiss(sfxBus, { at: t, dur: 0.05, vol: 0.55, type: 'highpass', freq: 3000 })
+                hiss(sfxBus, { at: t + 0.045, dur: 0.04, vol: 0.4, type: 'highpass', freq: 2200 })
+                tone(sfxBus, { type: 'sine', freq: 80, slideTo: 30, at: t + 0.03, dur: 0.5, vol: 0.4, attack: 0.004 })
+                hiss(sfxBus, { at: t + 0.03, dur: 0.12, vol: 0.45, type: 'lowpass', freq: 2400, freqTo: 400 })
+                hiss(sfxBus, { at: t + 0.08, dur: 1.1, vol: 0.32, type: 'lowpass', freq: 700, freqTo: 70 })
             })
         },
-        /** Rodada: soplido que sube y baja. */
+        /** Rodada: roce de tela y armadura (soplido grave que sube) y el golpe del pie al caer. */
         roll() {
             return play('roll', 200, (t) => {
-                hiss(sfxBus, { at: t, dur: 0.32, vol: 0.32, freq: 400, freqTo: 1800, q: 1.2 })
+                hiss(sfxBus, { at: t, dur: 0.28, vol: 0.3, freq: 300, freqTo: 1400, q: 0.9 })
+                hiss(sfxBus, { at: t + 0.04, dur: 0.18, vol: 0.08, type: 'highpass', freq: 5000 }) // tintineo de la cota
+                tone(sfxBus, { type: 'sine', freq: 140, slideTo: 60, at: t + 0.26, dur: 0.12, vol: 0.28, attack: 0.004 })
+                hiss(sfxBus, { at: t + 0.26, dur: 0.07, vol: 0.22, type: 'lowpass', freq: 700 })
             })
         },
-        /** Parry: el movimiento del escudo (un silbido corto). */
+        /**
+         * Espadazo: el "fuuush" del filo cortando el aire (ruido que barre de grave a agudo y vuelve) y el
+         * "shiing" del acero (parciales metálicos que no son armónicos, como una hoja que vibra).
+         */
         swing() {
-            return play('swing', 100, (t) => {
-                hiss(sfxBus, { at: t, dur: 0.12, vol: 0.18, freq: 2400, freqTo: 900, q: 1.5 })
+            return play('swing', 90, (t) => {
+                const k = 0.9 + Math.random() * 0.2 // cada espadazo suena un poco distinto
+                hiss(sfxBus, { at: t, dur: 0.09, vol: 0.34, freq: 500 * k, freqTo: 3800 * k, q: 2.2 })
+                hiss(sfxBus, { at: t + 0.07, dur: 0.13, vol: 0.22, freq: 3800 * k, freqTo: 700 * k, q: 1.6 })
+                ring(t + 0.01, [2350 * k, 3720 * k, 5180 * k], 0.32, 0.05)
+            })
+        },
+        /** El espadazo pega: golpe sordo y carnoso (un "tud" grave con un crujido corto). */
+        slash() {
+            return play('slash', 70, (t) => {
+                tone(sfxBus, { type: 'sine', freq: 190, slideTo: 55, at: t, dur: 0.13, vol: 0.4, attack: 0.003 })
+                hiss(sfxBus, { at: t, dur: 0.08, vol: 0.38, type: 'lowpass', freq: 2200, freqTo: 350 })
+                hiss(sfxBus, { at: t + 0.01, dur: 0.05, vol: 0.18, freq: 1300, q: 3 })
+            })
+        },
+        /** Espadas de luz que cortan: un "tsing" cristalino corto (bajito, porque suenan seguido). */
+        blade() {
+            return play('blade', 120, (t) => {
+                const k = 0.95 + Math.random() * 0.1
+                ring(t, [2960 * k, 4440 * k], 0.22, 0.05)
+                hiss(sfxBus, { at: t, dur: 0.05, vol: 0.12, type: 'highpass', freq: 4000 })
             })
         },
         /** Parry que salió bien: choque metálico brillante. */
@@ -658,24 +709,29 @@
                 hiss(sfxBus, { at: t, dur: 0.08, vol: 0.35, type: 'highpass', freq: 3000 })
             })
         },
-        /** Golpe recibido: ruido seco y una nota grave. */
+        /** Golpe recibido: impacto seco contra la armadura (golpe grave, ruido y un "clank" corto). */
         hurt() {
             return play('hurt', 140, (t) => {
-                hiss(sfxBus, { at: t, dur: 0.12, vol: 0.4, type: 'lowpass', freq: 900, freqTo: 200 })
-                tone(sfxBus, { type: 'square', freq: 150, slideTo: 80, at: t, dur: 0.14, vol: 0.16, filter: 900 })
+                tone(sfxBus, { type: 'sine', freq: 130, slideTo: 50, at: t, dur: 0.16, vol: 0.4, attack: 0.003 })
+                hiss(sfxBus, { at: t, dur: 0.12, vol: 0.4, type: 'lowpass', freq: 1200, freqTo: 200 })
+                ring(t, [890, 1370], 0.14, 0.05)
             })
         },
-        /** Enemigo eliminado: dos notas cortas hacia abajo. */
+        /** Rata eliminada: un chillido cortito que cae y un golpecito. */
         pop() {
             return play('pop', 80, (t) => {
-                tone(sfxBus, { type: 'square', freq: 523, at: t, dur: 0.07, vol: 0.12, filter: 2500 })
-                tone(sfxBus, { type: 'square', freq: 392, at: t + 0.06, dur: 0.09, vol: 0.12, filter: 2500 })
+                const k = 0.9 + Math.random() * 0.25
+                tone(sfxBus, { type: 'triangle', freq: 1500 * k, slideTo: 700 * k, at: t, dur: 0.08, vol: 0.09, filter: 4000 })
+                hiss(sfxBus, { at: t + 0.02, dur: 0.06, vol: 0.16, type: 'lowpass', freq: 1500, freqTo: 300 })
             })
         },
         /** Orbe juntado o pieza elegida: arpegio corto hacia arriba. */
         pickup() {
             return play('pickup', 150, (t) => {
-                ;[0, 4, 7, 12].forEach((n, i) => tone(sfxBus, { type: 'triangle', freq: midi(76 + n), at: t + i * 0.05, dur: 0.16, vol: 0.28 }))
+                ;[0, 4, 7, 12].forEach((n, i) => {
+                    tone(sfxBus, { type: 'sine', freq: midi(76 + n), at: t + i * 0.05, dur: 0.22, vol: 0.24, attack: 0.004 })
+                    tone(sfxBus, { type: 'sine', freq: midi(76 + n) * 2.76, at: t + i * 0.05, dur: 0.1, vol: 0.04, attack: 0.002 }) // brillo de campanita
+                })
             })
         },
         /** Subida de nivel: fanfarria de cuatro notas. */

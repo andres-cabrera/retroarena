@@ -51,7 +51,7 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
 test('the 6 drawn arenas match their terrain: hazard colors only where you cannot walk', () => {
   const ArenaArt = require('../public/arena-art.js');
   // una arena por elemento, la neutra y la de sombra (guardada para los jefes)
-  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL', 'SHADOW', 'MEADOW'].sort(), 'one arena per element, a neutral one, the shadow one and the level 1 meadow');
+  assert.deepEqual(Object.keys(Terrain.MAPS).sort(), [...Object.keys(Combat.BEATS), 'NEUTRAL', 'SHADOW', 'MEADOW', 'DARK'].sort(), 'one arena per element, a neutral one, the shadow one, the level 1 meadow and the big darkness');
   for (const [id, map] of Object.entries(Terrain.MAPS)) {
     const theme = map.theme || id;
     const rows = map.grid.length;
@@ -408,7 +408,7 @@ test('teams: foes of one wave never aim at or hit each other', () => {
   assert.equal(b.hp, 50);
 });
 
-test('play mode: a meadow that grows, plain rats and special elemental rats with effects, food', () => {
+test('play mode: a big meadow that wraps around, plain rats and special elemental rats with effects, food', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.doesNotMatch(html, /id="element-button"/, 'no buff indicator anymore');
@@ -419,8 +419,20 @@ test('play mode: a meadow that grows, plain rats and special elemental rats with
   assert.doesNotMatch(CLIENT, /PLAY_ARENA_MS/, 'the level 1 map does not change element');
   assert.doesNotMatch(CLIENT, /arenaMs:/, 'no arena rotation anymore');
   assert.match(CLIENT, /const LEVEL_1 = \{ map: 'MEADOW' \}/);
-  assert.match(CLIENT, /const GROW = \{ steps: 8, ms: 1800 \}/, 'the map grows every minute for 8 minutes');
-  assert.match(CLIENT, /function growRules/);
+  assert.doesNotMatch(CLIENT, /function growRules|const GROW = /, 'the map no longer grows');
+  assert.equal(Terrain.MAPS.MEADOW.wrap, true, 'the meadow wraps around like Pac-Man');
+  assert.equal(Terrain.MAPS.DARK.wrap, true, 'the big darkness (the demo) wraps around too');
+  assert.equal(Terrain.MAPS.DARK.theme, 'SHADOW', 'and is drawn as the darkness');
+  assert.notDeepEqual(Terrain.MAPS.DARK.grid, Terrain.MAPS.MEADOW.grid, 'with its own layout');
+  assert.equal(Terrain.MAPS.SHADOW.wrap, false, 'the small arenas keep their edges');
+  Terrain.setMap('MEADOW');
+  for (const [x, y] of [[0.5, 0.5], [1.2, 0.9]]) {
+    assert.equal(Terrain.isWalkable(x, y), Terrain.isWalkable(x + Terrain.width(), y - Terrain.height()), 'a point and its copy across the edge are the same ground');
+  }
+  assert.match(CLIENT, /function wrapWorld\(\)/);
+  assert.match(CLIENT, /wrapWorld\(\)\n\s+waveRules\(now, dt\)/, 'the world wraps every frame');
+  assert.match(CLIENT, /function drawMinimap\(view\)/, 'a minimap in a corner');
+  assert.match(CLIENT, /const TOUGH = \{ from: 5,/, 'rats get tougher from minute 5');
   assert.equal(Terrain.MAPS.MEADOW.w, Terrain.WIDE_K, 'the meadow is bigger than the other arenas');
   assert.match(CLIENT, /const SPECIAL = \{ firstMs: 20000,/);
   for (const el of ['WATER', 'FIRE', 'NATURE', 'LIGHTNING', 'SHADOW']) assert.match(CLIENT, new RegExp(`\\n    ${el}: \\{ icon: `), `${el} effect`);
@@ -485,7 +497,7 @@ test('late game powers: Heaven\'s Lightning and Radiant Blades, offered from min
   assert.match(CLIENT, /drawStrikes\(view\)/);
   assert.match(CLIENT, /drawBlades\(view\)/);
   assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /thunder\(\) \{/);
-  assert.match(CLIENT, /map: 'SHADOW', \/\/ la demo se juega en la arena de la oscuridad/);
+  assert.match(CLIENT, /map: 'DARK', \/\/ la demo se juega en la oscuridad grande/);
   assert.match(CLIENT, /setArena\(demo \? DEMO\.map : LEVEL_1\.map\)/);
 });
 
@@ -538,19 +550,26 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /GESTURES = \['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'\]/, 'starts on the first interaction, also on touch screens');
   assert.match(audio, /ac\.state === 'running'\) \{\s*GESTURES\.forEach\(\(type\) => root\.removeEventListener/, 'keeps trying until the audio really runs');
   assert.match(audio, /audioSession\.type = 'playback'/, 'plays even with the iPhone silent switch on');
-  // la única pista de audio de terceros es el tema del menú, con licencia y créditos (ver README)
-  assert.match(audio, /const MENU_SONG = \{ src: '\.\/assets\/music\/demise\.mp3'/, 'menu song: Demise by PeriTune');
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')), ['demise.mp3'], 'only the licensed menu song');
-  assert.doesNotMatch(audio.replace("'./assets/music/demise.mp3'", ''), /\.mp3|\.ogg|\.wav/, 'no other audio files');
-  assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /Demise.*PeriTune/, 'the menu song is credited');
+  // las únicas pistas de audio de terceros son tres temas de PeriTune, con licencia y créditos (ver README)
+  assert.match(audio, /menu: \{ src: '\.\/assets\/music\/epic\.mp3'/, 'menu song: Epic by PeriTune');
+  assert.match(audio, /level1: \{ src: '\.\/assets\/music\/gothic-dark\.mp3'/, 'level 1 song: Gothic Dark by PeriTune');
+  assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic.mp3', 'gothic-dark.mp3'], 'only the licensed songs');
+  assert.doesNotMatch(audio.replace("'./assets/music/epic.mp3'", '').replace("'./assets/music/gothic-dark.mp3'", '').replace("'./assets/music/crisis.mp3'", ''), /\.mp3|\.ogg|\.wav/, 'no other audio files');
+  for (const fx of ['swing', 'slash', 'blade', 'thunder']) assert.match(audio, new RegExp(`\\b${fx}\\(\\) \\{`), `sound effect: ${fx}`);
+  assert.match(CLIENT, /sound\?\.slash\?\.\(\)/, 'the sword sounds when it lands');
+  const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+  assert.match(readme, /Epic.*PeriTune/, 'the menu song is credited');
+  assert.match(readme, /Crisis.*PeriTune/, 'the darkness song is credited');
+  assert.match(readme, /Gothic Dark.*PeriTune/, 'the level 1 song is credited');
   assert.match(audio, /const BPM = 132/, 'a driving, epic tempo');
   assert.match(audio, /const PHRASES = \[/, 'a fixed melody of our own');
   assert.match(audio, /const MENU_TRACK = /, 'an original rock theme for the menu');
   assert.match(audio, /const BPM = 152/, 'the menu theme is faster');
   assert.match(audio, /createWaveShaper/, 'distorted guitar');
-  assert.match(audio, /const TRACKS = \{ menu: MENU_TRACK, level1: LEVEL1_TRACK, boss: BOSS_TRACK, epic: MATCH_TRACK \}/);
+  assert.match(audio, /const TRACKS = \{ menu: MENU_TRACK, level1: LEVEL1_TRACK, dark: LEVEL1_TRACK, boss: BOSS_TRACK, epic: MATCH_TRACK \}/);
   assert.match(audio, /const BPM = 144/, 'an original level 1 theme');
-  assert.match(CLIENT, /sound\?\.music\?\.play\?\.\('level1'\)/, 'the match switches to the level 1 theme');
+  assert.match(CLIENT, /sound\?\.music\?\.play\?\.\(themeOf\(demo \? DEMO\.map : LEVEL_1\.map\) === 'SHADOW' \? 'dark' : 'level1'\)/, 'the match switches to the map theme');
   assert.match(CLIENT, /sound\?\.music\?\.play\?\.\('boss'\)/, 'the boss has its own theme');
   assert.match(CLIENT, /sound\?\.music\?\.intensity\?\.\(elapsed \/ MATCH\.bossAt\)/, 'the level theme builds up with the minutes');
   for (const fx of ['step', 'shot', 'ultimate', 'roll', 'hurt', 'parry']) assert.match(audio, new RegExp(`\\n        ${fx}\\(`), fx);
@@ -570,7 +589,7 @@ test('the menu has a short How to play section with the controls and the goal', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
   assert.ok(howto.length > 0, 'How to play is on the menu');
-  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'grows every minute', 'Lv 5']) assert.ok(howto.includes(words), words);
+  for (const words of ['Space', 'Shift', 'sword swings by itself', 'Slime King', 'New Game+', 'ice freezes you', 'like Pac-Man', 'minimap', 'Lv 5']) assert.ok(howto.includes(words), words);
 });
 
 test('excellent damage: a small base chance, raised by the Excellent set that drops very rarely and is picked up by walking near', () => {
