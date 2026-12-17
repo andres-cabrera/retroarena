@@ -1143,13 +1143,12 @@ test('master level: persistente, hasta 100, en paralelo con la XP y no en la dem
   assert.match(CLIENT, /masterLine\(\)/, 'shown at the end of the match');
 });
 
-test('modo AFK: juega torpe, mitad de XP y 33% de master, se toma el control', () => {
+test('modo AFK: juega torpe, XP de partida completa y 33% de master, se toma el control', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(HTML, /data-mode="afk"/, 'menu card');
   assert.match(HTML, /id="afk-badge"/, 'visible AFK label');
   assert.match(CLIENT, /const afk = mode === 'afk'/, 'a normal match');
-  assert.match(CLIENT, /if \(afkOn\(\)\) amount \*= AFK\.xp/, 'half match XP');
-  assert.match(CLIENT, /xp: 0\.5, \/\/ XP de la partida/);
+  assert.doesNotMatch(CLIENT, /amount \*= AFK\.xp/, 'match XP stays at 100%');
   assert.match(CLIENT, /master\.xp \+= amount \* \(afkOn\(\) \? MASTER\.afk : 1\)/, '33% master XP');
   assert.match(CLIENT, /afkTakeOver\(\)/, 'you can take control');
 });

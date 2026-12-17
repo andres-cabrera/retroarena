@@ -197,8 +197,8 @@ const DARK = {
 }
 // Modo AFK: tu caballero juega solo una Nueva partida normal, pero torpe para no ser mejor que vos: piensa cada
 // medio segundo, a veces va para cualquier lado, mide mal el peligro, tira el ultimate tarde y rueda poco.
-// Da la mitad de la XP de la partida y el 33% de la del master level. Si muere, termina como cualquier partida.
-// Al tomar el control (una tecla de juego o tocar el mapa) vuelve a ser una partida tuya, con la XP completa desde ahí.
+// La XP de la partida sube igual que jugando vos; el master level, al 33%. Si muere, termina como cualquier partida.
+// Al tomar el control (una tecla de juego o tocar el mapa) vuelve a ser una partida tuya: el master level, al 100% desde ahí.
 const AFK = {
     thinkMs: [220, 450], // cada cuánto decide (un jugador real reacciona más rápido)
     wrong: 0.1, // a veces elige una dirección al azar
@@ -209,7 +209,6 @@ const AFK = {
     roll: 0.3, // esquiva un ataque avisado del jefe solo a veces
     pickMs: [1200, 2600], // tarda en elegir pieza; la mitad de las veces elige al azar
     picks: ['weapon', 'gloves', 'armor', 'shield', 'boots', 'sky', 'blades', 'bolt', 'helmet', 'pants'], // si no, la primera de esta lista
-    xp: 0.5, // XP de la partida
 }
 const afkOn = () => Boolean(state.afk && !state.afk.manual)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
@@ -1043,7 +1042,7 @@ function startGame(mode = 'single', ng = null) {
     enterMap()
     updateAfkBadge()
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
-    else if (afk) showMapMessage(L('AFK mode: your knight plays alone (half XP). Press a game key or tap the map to take control', 'Modo AFK: tu caballero juega solo (mitad de XP). Tocá una tecla de juego o el mapa para tomar el control'), 5000)
+    else if (afk) showMapMessage(L('AFK mode: your knight plays alone (Master level at 33%). Press a game key or tap the map to take control', 'Modo AFK: tu caballero juega solo (master level al 33%). Tocá una tecla de juego o el mapa para tomar el control'), 5000)
     else {
         const at = `${MATCH.bossAt / 60000}:00`
         showMapMessage(state.ng
@@ -1724,7 +1723,6 @@ function gainXp(amount) {
     const p = state.player
     if (!p || !state.practice) return
     gainMaster(amount) // el master level suma en paralelo, con la gema entera
-    if (afkOn()) amount *= AFK.xp // AFK: la mitad
     let xp = (state.xp || 0) + amount
     let lv = p.level
     const max = maxLevelNow()
@@ -2175,13 +2173,13 @@ function afkPick(ts) {
     pickGear(Math.random() < 0.5 ? Math.floor(Math.random() * state.choice.length) : rank.indexOf(Math.min(...rank)))
 }
 
-/** Tomás el control en el modo AFK: desde ahí la partida es tuya, con la XP completa. */
+/** Tomás el control en el modo AFK: desde ahí la partida es tuya, con el master level al 100%. */
 function afkTakeOver() {
     if (!afkOn()) return
     state.afk.manual = true
     clearInput()
     updateAfkBadge()
-    showMapMessage(L('You took control: full XP from now on', 'Tomaste el control: XP completa desde ahora'), 3000)
+    showMapMessage(L('You took control: Master level at 100% from now on', 'Tomaste el control: master level al 100% desde ahora'), 3000)
 }
 
 /** Cartel AFK arriba del mapa, mientras el caballero juega solo. */
@@ -2189,7 +2187,7 @@ function updateAfkBadge() {
     const el = typeof document !== 'undefined' ? document.getElementById('afk-badge') : null
     if (!el) return
     el.hidden = !afkOn()
-    el.textContent = L('AFK · half XP · press a game key or tap the map to play · Esc for the menu', 'AFK · mitad de XP · tocá una tecla de juego o el mapa para jugar vos · Esc para el menú')
+    el.textContent = L('AFK · Master level at 33% · press a game key or tap the map to play · Esc for the menu', 'AFK · master level al 33% · tocá una tecla de juego o el mapa para jugar vos · Esc para el menú')
 }
 
 function demoThink(now) {
