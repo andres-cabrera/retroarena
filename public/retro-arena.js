@@ -263,13 +263,13 @@ let NICK = (() => {
 })()
 // Master level: nivel de cuenta que no se pierde (sobrevive a morir y a volver al menú), del 1 al 1000. Sube en
 // paralelo con la experiencia de la partida (cada gema suma lo mismo a los dos) en Nueva partida, no en la demo.
-// Cada nivel pide 430 × nivel^0,35 de XP (redondeado a 10): 430 el primero, unos 2.160 en el 100, 3.500 en el 400 y
-// 4.800 cerca del 1000, así la curva se aplana arriba. Una partida completa de 15 minutos da unos 4.000 de XP:
-// el 10 llega en unas 2 partidas, el 100 en unas 40, el 400 en unas 260 y el 1000 en unas 900.
+// Cada nivel pide 200 + 4 × nivel^0,75 de XP (redondeado a 10): 200 el primero, unos 330 en el 100, 560 en el 400 y
+// 910 cerca del 1000 (Andres: que cueste menos llegar al 1000). Una partida completa de 15 minutos da unos 4.000 de XP:
+// el 50 llega en unas 3 partidas, el 100 en unas 7, el 400 en unas 40 y el 1000 en unas 150.
 // Desbloquea lo del Inventario (ver INV). En el modo AFK suma un 33%. Se guarda solo en este navegador.
 const MASTER_KEY = 'retroarena.master'
-const MASTER = { max: 1000, first: 430, pow: 0.35, afk: 0.33 }
-const masterNeed = (lv) => Math.round((MASTER.first * lv ** MASTER.pow) / 10) * 10
+const MASTER = { max: 1000, base: 200, k: 4, pow: 0.75, afk: 0.33 }
+const masterNeed = (lv) => Math.round((MASTER.base + MASTER.k * lv ** MASTER.pow) / 10) * 10
 const master = (() => {
     try {
         const o = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}')

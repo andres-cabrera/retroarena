@@ -1137,7 +1137,7 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
 
 test('master level: persistente, hasta 1000, en paralelo con la XP y no en la demo', () => {
   assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/, 'saved in localStorage');
-  assert.match(CLIENT, /const MASTER = \{ max: 1000, first: 430, pow: 0\.35, afk: 0\.33 \}/, 'curve and AFK share');
+  assert.match(CLIENT, /const MASTER = \{ max: 1000, base: 200, k: 4, pow: 0\.75, afk: 0\.33 \}/, 'curve and AFK share');
   assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');
   assert.match(CLIENT, /if \(state\.demo \|\| !state\.waves \|\| master\.lv >= MASTER\.max/, 'not in the demo');
   assert.match(CLIENT, /masterLine\(\)/, 'shown at the end of the match');
