@@ -441,7 +441,7 @@ button:focus-visible {
     pointer-events: none;
 }
 
-/* Debajo, en una fila y más finitas: ⚡ ultimate (violeta) y 🌀 rodada (dorada), cada una con su ícono */
+/* Debajo, en una fila y más finitas: 🌀 rodada (dorada, izquierda) y ⚡ ultimate (violeta, derecha), cada una con su ícono */
 .skill-bars {
     display: flex;
     gap: 0.35em;

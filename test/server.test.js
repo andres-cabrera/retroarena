@@ -1460,7 +1460,8 @@ test('Nueva partida: ratas de dos golpes que muerden 4, barras distintas con la 
   assert.equal(Math.max(1, Math.round(12 * 0.33)), 4);
   // barras: vida alta con números; ultimate y rodada en una fila, con su ícono y otro color
   assert.match(CLIENT, /hpText\.className = 'hp-text'/, 'texto de la vida');
-  assert.match(CLIENT, /skill\('ult-bar', '⚡'\), skill\('roll-bar', '🌀'\)/, 'íconos');
+  assert.match(CLIENT, /skill\('roll-bar', '🌀'\), skill\('ult-bar', '⚡'\)/, 'íconos: rodada a la izquierda, ultimate a la derecha');
+  assert.match(CLIENT, /const \[rollBar, ult\] = skills\.children/, 'mismo orden al leerlas');
   assert.match(CLIENT, /const hpNum = /, 'formato de la vida');
   assert.match(STYLES, /\.map-tag \.hp-bar \.hp-text \{/, 'estilo del número');
   assert.match(STYLES, /\.ult-bar \.skill-track > div \{\n\s+background: #9a7bff;/, 'ultimate violeta');

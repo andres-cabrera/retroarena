@@ -1129,7 +1129,7 @@ class Champion {
             label.className = 'tag-label'
             // Andres: que se distingan las tres barras y que la vida se lea en números.
             // Vida: la más alta, verde, con "actual/máxima" encima. Debajo, en una fila y más finitas,
-            // ⚡ ultimate (violeta, celeste brillante cuando está lista) y 🌀 rodada (dorada).
+            // 🌀 rodada (dorada, a la izquierda) y ⚡ ultimate (violeta, celeste brillante cuando está lista, a la derecha).
             const bar = document.createElement('div')
             bar.className = 'hp-bar'
             const hpText = document.createElement('span')
@@ -1149,7 +1149,7 @@ class Champion {
                 el.append(ic, track)
                 return el
             }
-            skills.append(skill('ult-bar', '⚡'), skill('roll-bar', '🌀'))
+            skills.append(skill('roll-bar', '🌀'), skill('ult-bar', '⚡')) // Andres: rodada a la izquierda, ultimate a la derecha
             tag.append(label, bar, skills)
             this.el.append(img, tag)
         }
@@ -1185,7 +1185,7 @@ class Champion {
         const tag = this.el.lastChild
         tag.hidden = this.dead
         const [label, bar, skills] = tag.children
-        const [ult, rollBar] = skills.children
+        const [rollBar, ult] = skills.children
         // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
         const name = this === state.player ? NICK || this.label : this.label
         const sub = this === state.player ? `${L('Paladin', 'Paladín')} Lv. ${this.level}` : `Lv. ${this.level}`
