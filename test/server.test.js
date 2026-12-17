@@ -1134,3 +1134,11 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /Te ha invadido una copia oscura/, 'Spanish warning');
   assert.match(CLIENT, /const rk = b\.reachK \|\| 1/, 'knight-sized reach');
 });
+
+test('master level: persistente, hasta 100, en paralelo con la XP y no en la demo', () => {
+  assert.match(CLIENT, /const MASTER_KEY = 'retroarena\.master'/, 'saved in localStorage');
+  assert.match(CLIENT, /const MASTER = \{ max: 100, first: 700, grow: 0\.1, afk: 0\.33 \}/, 'curve and AFK share');
+  assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');
+  assert.match(CLIENT, /if \(state\.demo \|\| !state\.waves \|\| master\.lv >= MASTER\.max/, 'not in the demo');
+  assert.match(CLIENT, /masterLine\(\)/, 'shown at the end of the match');
+});

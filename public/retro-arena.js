@@ -232,6 +232,23 @@ const validNick = (v) => NICK_RE.test(v)
 let NICK = (() => {
     try { const v = cleanNick(localStorage.getItem(NICK_KEY)); return validNick(v) ? v : '' } catch (e) { return '' }
 })()
+// Master level: nivel de cuenta que no se pierde (sobrevive a morir y a volver al menú), del 1 al 100. Sube en
+// paralelo con la experiencia de la partida (cada gema suma lo mismo a los dos) en Nueva partida, no en la demo.
+// Del 1 al 2 pide 700 de XP y cada nivel pide un 10% de esos 700 más (una partida completa da unos 3 niveles al
+// principio; llegar al 100 lleva unas 180 partidas completas). Todavía no da beneficios: solo se muestra.
+// En el modo AFK suma un 33%. Se guarda solo en este navegador.
+const MASTER_KEY = 'retroarena.master'
+const MASTER = { max: 100, first: 700, grow: 0.1, afk: 0.33 }
+const masterNeed = (lv) => Math.round(MASTER.first * (1 + (lv - 1) * MASTER.grow))
+const master = (() => {
+    try {
+        const o = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}')
+        const lv = Math.min(MASTER.max, Math.max(1, Math.floor(Number(o.lv) || 1)))
+        const xp = lv >= MASTER.max ? 0 : Math.min(masterNeed(lv) - 1, Math.max(0, Number(o.xp) || 0))
+        return { lv, xp }
+    } catch (e) { return { lv: 1, xp: 0 } }
+})()
+const saveMaster = () => { try { localStorage.setItem(MASTER_KEY, JSON.stringify({ lv: master.lv, xp: Math.round(master.xp) })) } catch (e) { /* nada */ } }
 const knightSkin = () => {
     const q = new URLSearchParams(location.search).get('knight')
     if (q && KNIGHT_SKINS[q]) return q
@@ -1684,12 +1701,39 @@ function addGem(x, y, v, tier, now) {
 function gainXp(amount) {
     const p = state.player
     if (!p || !state.practice) return
+    gainMaster(amount) // el master level suma en paralelo, con la gema entera
     let xp = (state.xp || 0) + amount
     let lv = p.level
     const max = maxLevelNow()
     while (lv < max && xp >= xpToNextNow(lv)) { xp -= xpToNextNow(lv); lv++ }
     if (lv !== p.level) setPlayerLevel(lv, demoStageText(lv))
     state.xp = lv >= max ? 0 : xp
+}
+
+/** Suma al master level (solo en Nueva partida; en AFK, el 33%). Se guarda enseguida para no perderlo. */
+function gainMaster(amount) {
+    if (state.demo || !state.waves || master.lv >= MASTER.max || !(amount > 0)) return
+    master.xp += amount * (state.afk ? MASTER.afk : 1)
+    let up = 0
+    while (master.lv < MASTER.max && master.xp >= masterNeed(master.lv)) {
+        master.xp -= masterNeed(master.lv)
+        master.lv++
+        up++
+    }
+    if (master.lv >= MASTER.max) master.xp = 0
+    saveMaster()
+    if (!up) return
+    if (state.match) state.match.masterUp = (state.match.masterUp || 0) + up
+    showMapMessage(L(`⭐ Master level ${master.lv}!`, `⭐ ¡Master level ${master.lv}!`), 2500)
+    nickDialog.refresh()
+}
+
+/** Línea del master level para el fin de la partida: nivel, cuánto subió y cuánto falta. */
+function masterLine() {
+    const up = state.match?.masterUp || 0
+    const gained = up ? ` (+${up})` : ''
+    if (master.lv >= MASTER.max) return L(`⭐ Master level ${master.lv}${gained} · max`, `⭐ Master level ${master.lv}${gained} · máximo`)
+    return L(`⭐ Master level ${master.lv}${gained} · ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP to the next`, `⭐ Master level ${master.lv}${gained} · ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP para el siguiente`)
 }
 
 /** Gemas que vuelan hacia el caballero, imanes que aparecen y se juntan. */
@@ -3060,6 +3104,7 @@ function endTrial(now) {
     const lines = [
         L("You reached the end of the trial. The full game is in development and not for sale yet.", 'Llegaste al final de la prueba. El juego completo está en desarrollo y todavía no está a la venta.'),
         L(`${BOSS.icon} You beat the ${BOSS.name} at ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} rats defeated`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} ratas eliminadas`),
+        masterLine(),
     ]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
     dom.againButton.textContent = L('Play the trial again', 'Jugar la prueba de nuevo')
@@ -3081,6 +3126,7 @@ function endMatch(now, won) {
     const lines = won
         ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time} and earned your wings`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time} y ganaste tus alas`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: start with wings, tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: empezás con alas, hordas más duras`)]
         : [L(`The horde got you at ${time}`, `La horda te atrapó a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`)]
+    lines.push(masterLine())
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
     dom.againButton.textContent = won ? `${L('New Game+', 'Nueva partida+')}${ngLabel((state.ng || 0) + 1)} ✨` : L('Try again', 'Reintentar')
     dom.againButton.dataset.ng = String(won ? (state.ng || 0) + 1 : state.ng || 0)
@@ -4961,11 +5007,12 @@ function setupSoundButton() {
 const nickDialog = (() => {
     let wrap, form, input, error, cancel
     let canCancel = false
-    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} ✎`
+    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} · ⭐ Master ${master.lv} ✎`
     function refresh() {
         document.querySelectorAll('[data-nick-edit]').forEach((btn) => {
             btn.textContent = label()
-            btn.title = L('Change your nickname', 'Cambiar tu nickname')
+            const next = master.lv >= MASTER.max ? L('max level', 'nivel máximo') : `${Math.floor(master.xp)}/${masterNeed(master.lv)} XP`
+            btn.title = `${L('Change your nickname', 'Cambiar tu nickname')} · Master level ${master.lv} (${next})`
         })
     }
     function open(editing) {
