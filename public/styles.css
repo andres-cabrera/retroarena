@@ -385,10 +385,10 @@ input:focus-visible + .champion-matchup {
 }
 
 /* ---------- Mapa ---------- */
-/* El canvas dibuja el mapa, sombras y auras; los GIF van encima en el DOM para que sigan animados */
+/* El canvas dibuja el mapa, sombras y auras; los caballeros (hojas de sprites) van encima en el DOM */
 .map-wrap {
     position: relative;
-    /* sale del ancho de la columna para usar todo el ancho de la ventana */
+    /* llena todo el ancho y alto libres de la ventana; el tamaño lo pone resizeCanvas() */
     /* la pantalla es flex centrada: si es más ancho que la columna, desborda parejo a ambos lados */
     width: max-content;
     max-width: calc(100vw - 24px);

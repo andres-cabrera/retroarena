@@ -3,7 +3,12 @@
 // ================= CONFIG =================
 const SPEED = 0.125 // fracción del mapa por segundo
 const SIZE = 0.05 // tamaño del campeón relativo al mapa (igual que en el servidor)
-const ZOOM = 1.6 // la arena mide 1.6 pantallas de alto; la cámara sigue a tu campeón
+// Cámara al estilo survivor: tu campeón siempre en el centro de la pantalla y el mundo se mueve alrededor.
+// El canvas ocupa todo el espacio libre (vertical u horizontal) y el mundo siempre es más grande que la vista.
+const WORLD_MIN = 1000 // px: en un celular la arena mide unas 2,5 pantallas de ancho
+const WORLD_MAX = 2600
+/** Tamaño en px del ancho del mundo para una vista de w × h. */
+const worldScale = (w, h) => Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)))
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
 const SEND_MS = 50 // envío de posición en multijugador
 
@@ -271,7 +276,7 @@ class Champion {
         this.y += (this.ty - this.y) * k
     }
 
-    // Sombra y aura van en el canvas (debajo); el GIF va en el DOM para que siga animado
+    // Sombra y aura van en el canvas (debajo); el caballero (hoja de sprites) va en el DOM, encima
     /** Qué animación toca ahora y en qué cuadro va. */
     pose(now) {
         // hacia dónde mira: hacia donde se mueve (sirve también para los jugadores remotos)
@@ -844,9 +849,7 @@ function leaveMultiplayer() {
 
 // ================= 3. MAPA =================
 function resizeCanvas() {
-    // la escala del mundo sale del alto disponible, así los campeones mantienen su tamaño;
-    // el ancho usa toda la ventana para ver más arena a los costados
-    // alto disponible: lo que queda debajo de la barra de arriba y encima de la ayuda, sin scroll
+    // el canvas llena todo el alto y ancho libres, sin franjas: debajo de la barra de arriba y encima de la ayuda
     const wrap = dom.canvas.parentElement
     let free = window.innerHeight * 0.74
     if (wrap && wrap.getBoundingClientRect) {
@@ -854,10 +857,9 @@ function resizeCanvas() {
         for (let el = wrap.nextElementSibling; el; el = el.nextElementSibling) if (!el.hidden) below += el.offsetHeight + 6
         free = window.innerHeight - wrap.getBoundingClientRect().top - below - 12 - 6 // 6: bordes del mapa
     }
-    const base = Math.max(160, Math.floor(Math.min(window.innerWidth - 24, free / Terrain.MAP_H, 980)))
-    state.worldBase = base
-    dom.canvas.height = Math.round(base * Terrain.MAP_H)
-    dom.canvas.width = Math.max(240, Math.floor(Math.min(window.innerWidth - 22, base * ZOOM, 1600)))
+    dom.canvas.width = Math.max(240, Math.floor(window.innerWidth - 30))
+    dom.canvas.height = Math.max(200, Math.floor(free))
+    state.world = worldScale(dom.canvas.width, dom.canvas.height)
 }
 
 // Un aviso (eliminación, subida de nivel) se muestra unos segundos y luego vuelve el estado normal
@@ -1076,6 +1078,30 @@ function drawArenaFrame(mapId, view) {
     ctx.drawImage(frame, -view.camX, -view.camY, view.world, view.world * Terrain.MAP_H)
 }
 
+// Afuera de la arena: piso oscuro con un leve tinte del elemento, para que no queden franjas negras
+function drawOutside(view) {
+    const { width, height } = dom.canvas
+    ctx.fillStyle = '#0d0a12'
+    ctx.fillRect(0, 0, width, height)
+    ctx.fillStyle = `rgba(${ArenaArt.ACCENT[state.mapId]}, 0.07)`
+    const step = 24
+    const ox = ((-view.camX % step) + step) % step
+    const oy = ((-view.camY % step) + step) % step
+    for (let y = oy - step; y < height; y += step)
+        for (let x = ox - step + ((Math.round((y - oy) / step) & 1) * step) / 2; x < width; x += step) ctx.fillRect(x, y, 6, 6)
+}
+
+// Borde de la arena: una línea del color del elemento marca hasta dónde se puede caminar
+function drawArenaEdge(view) {
+    ctx.save()
+    ctx.strokeStyle = `rgba(${ArenaArt.ACCENT[state.mapId]}, 0.55)`
+    ctx.lineWidth = 3
+    ctx.shadowColor = `rgba(${ArenaArt.ACCENT[state.mapId]}, 0.6)`
+    ctx.shadowBlur = 12
+    ctx.strokeRect(-view.camX - 1.5, -view.camY - 1.5, view.world + 3, view.world * Terrain.MAP_H + 3)
+    ctx.restore()
+}
+
 // Arena actual; durante un cambio, la nueva se abre en un círculo que crece desde el centro de la pantalla
 function drawArena(view) {
     const { width, height } = dom.canvas
@@ -1118,18 +1144,19 @@ function drawArena(view) {
 function draw() {
     const { width, height } = dom.canvas
     const p = state.player
-    const world = (state.worldBase || width) * ZOOM
-    // la cámara sigue a tu campeón sin salirse del mapa
-    const camX = clamp((p.x + p.size / 2) * world - width / 2, 0, Math.max(0, world - width))
-    const camY = clamp((p.y + p.size / 2) * world - height / 2, 0, Math.max(0, world * Terrain.MAP_H - height))
+    const world = state.world || worldScale(width, height)
+    // tu campeón queda siempre en el centro, también en los bordes: afuera de la arena se ve el vacío
+    const camX = (p.x + p.size / 2) * world - width / 2
+    const camY = (p.y + p.size / 2) * world - height / 2
     const view = {
         world, camX, camY,
         time: performance.now(),
         frame: ++state.frame,
         cssScale: dom.canvas.clientWidth / width || 1,
     }
-    ctx.clearRect(0, 0, width, height)
+    drawOutside(view)
     drawArena(view)
+    drawArenaEdge(view)
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     p.draw('#ffd34d', view)

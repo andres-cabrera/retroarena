@@ -536,3 +536,19 @@ test('champion direction rows follow the pack order E, SE, S, SW, W, NW, N, NE',
   // ángulos en pantalla (y hacia abajo): E, SE, S, SW, W, NW, N, NE
   assert.deepEqual([0, q, 2 * q, 3 * q, Math.PI, -3 * q, -2 * q, -q].map(dirRow), [0, 1, 2, 3, 4, 5, 6, 7]);
 });
+
+test('camera: the world is always bigger than the view, in portrait and landscape', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const WORLD_MIN = +src.match(/const WORLD_MIN = (\d+)/)[1];
+  const WORLD_MAX = +src.match(/const WORLD_MAX = (\d+)/)[1];
+  const worldScale = eval(src.match(/const worldScale = (\(w, h\) => [^\n]+)/)[1]);
+  for (const [w, h] of [[360, 600], [360, 800], [390, 700], [800, 1200], [1280, 640], [1500, 760], [1900, 900]]) {
+    const world = worldScale(w, h);
+    assert.ok(world > w, `${w}x${h}: map wider than the view (${world})`);
+    assert.ok(world * Terrain.MAP_H > h, `${w}x${h}: map taller than the view (${world})`);
+    assert.ok(world >= WORLD_MIN && world <= WORLD_MAX);
+  }
+  // el campeón queda en el centro: la cámara no se recorta contra los bordes
+  assert.match(src, /const camX = \(p\.x \+ p\.size \/ 2\) \* world - width \/ 2\n/);
+  assert.match(src, /const camY = \(p\.y \+ p\.size \/ 2\) \* world - height \/ 2\n/);
+});
