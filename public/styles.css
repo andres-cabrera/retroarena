@@ -184,200 +184,9 @@ body {
     border-color: rgba(255, 255, 255, 0.25);
 }
 
-button:focus-visible,
-.champion-card:focus-visible,
-input:focus-visible + .champion-matchup {
-    font-size: 0.55rem;
-    line-height: 1.6;
-    white-space: nowrap;
-}
-
-.champion-matchup.is-strong {
-    color: #7dff8a;
-}
-
-.champion-matchup.is-weak {
-    color: #ff8a80;
-}
-
-.champion-card {
+button:focus-visible {
     outline: 3px solid var(--blue);
     outline-offset: 3px;
-}
-
-/* ---------- Selección de campeón ---------- */
-.cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 14px;
-    width: 100%;
-    max-width: 940px;
-}
-
-.cards input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-}
-
-.champion-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 12px;
-    cursor: pointer;
-    background: linear-gradient(180deg, rgba(60, 20, 26, 0.9), rgba(25, 8, 12, 0.95));
-    border: 3px solid rgba(255, 255, 255, 0.12);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    overflow: hidden;
-}
-
-.champion-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
-    transform: translateX(-100%);
-    transition: transform 0.6s ease;
-}
-
-.champion-card:hover {
-    transform: translateY(-6px);
-    border-color: rgba(255, 196, 77, 0.6);
-}
-
-.champion-card:hover::after {
-    transform: translateX(100%);
-}
-
-.champion-card img,
-.fighter img {
-    transform-origin: 50% 100%; /* la escala por campeón crece desde los pies */
-}
-
-.champion-card img {
-    width: 120px;
-    height: 120px;
-    object-fit: contain;
-    image-rendering: pixelated;
-    filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6));
-}
-
-.champion-name {
-    font-size: 13px;
-    color: var(--gold);
-}
-
-/* color de acento por elemento */
-[data-element="FIRE"] { --el: #ff7a3d; }
-[data-element="WATER"] { --el: #3fb6ff; }
-[data-element="NATURE"] { --el: #4fe0a8; }
-[data-element="LIGHTNING"] { --el: #ffd84d; }
-[data-element="SHADOW"] { --el: #c06bff; }
-
-.champion-card {
-    border-top: 4px solid var(--el, transparent);
-}
-
-.champion-element {
-    font-size: 9px;
-    padding: 4px 8px;
-    border-radius: 999px;
-    color: var(--el);
-    background: color-mix(in srgb, var(--el) 15%, transparent);
-    border: 1px solid color-mix(in srgb, var(--el) 50%, transparent);
-}
-
-.cards input:checked + .champion-card {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--el) 40%, transparent), 0 0 30px color-mix(in srgb, var(--el) 45%, transparent), var(--shadow);
-}
-
-/* ---------- Reglas de elementos ---------- */
-.rules {
-    list-style: none;
-    margin: 0;
-    padding: 16px 20px;
-    display: grid;
-    /* 3 columnas alineadas en todas las filas: elemento | beats | víctimas */
-    grid-template-columns: max-content max-content max-content;
-    justify-content: center;
-    align-items: center;
-    gap: 10px 14px;
-    width: 100%;
-    max-width: 620px;
-    font-size: 10px;
-}
-
-.rules li {
-    display: contents;
-}
-
-.rule-verb {
-    color: var(--muted);
-    font-size: 9px;
-}
-
-.rule-targets {
-    display: flex;
-    gap: 8px;
-}
-
-.rule-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 9.5em;
-    padding: 5px 10px;
-    border-radius: 999px;
-    color: var(--el);
-    background: color-mix(in srgb, var(--el) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--el) 45%, transparent);
-    white-space: nowrap;
-}
-
-.rules li > .rule-chip:first-child {
-    font-size: 11px;
-}
-
-.rules--compact {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    max-width: 640px;
-    padding: 0;
-    font-size: 14px;
-}
-
-.rules--compact li {
-    display: flex;
-    gap: 2px;
-    align-items: center;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.rule-arrow {
-    color: var(--muted);
-    font-size: 12px;
-}
-
-.champion-attacks {
-    font-size: 16px;
-    letter-spacing: 2px;
-}
-
-.cards input:checked + .champion-card {
-    border-color: var(--gold);
-    transform: translateY(-6px) scale(1.03);
-    box-shadow: 0 0 0 3px rgba(255, 196, 77, 0.25), 0 0 30px rgba(255, 196, 77, 0.45), var(--shadow);
-    background: linear-gradient(180deg, rgba(110, 40, 20, 0.95), rgba(40, 10, 12, 0.95));
 }
 
 .shake {
@@ -789,38 +598,7 @@ input:focus-visible + .champion-matchup {
     line-height: 1.7;
 }
 
-/* ---------- Nombre y errores ---------- */
-.name-field {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    font-size: 10px;
-    color: var(--muted);
-}
-
-.name-field[hidden] {
-    display: none;
-}
-
-.name-field input {
-    width: 240px;
-    padding: 12px 14px;
-    font-family: var(--font);
-    font-size: 16px;
-    color: var(--text);
-    text-align: center;
-    background: rgba(0, 0, 0, 0.45);
-    border: 2px solid rgba(255, 255, 255, 0.25);
-    border-radius: 10px;
-}
-
-.name-field input:focus-visible {
-    outline: 3px solid var(--blue);
-    outline-offset: 2px;
-    border-color: var(--gold);
-}
-
+/* ---------- Errores ---------- */
 .error {
     min-height: 1.6em;
     margin: 0;
@@ -839,53 +617,6 @@ input:focus-visible + .champion-matchup {
 .btn-sm {
     padding: 10px 14px;
     font-size: 10px;
-}
-
-/* ---------- Multijugador ---------- */
-.lan-info {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 12px 16px;
-}
-
-.lan-info[hidden],
-.scoreboard[hidden] {
-    display: none;
-}
-
-.lan-info code {
-    font-family: var(--font);
-    font-size: 11px;
-    color: var(--gold);
-    word-break: break-all;
-}
-
-.scoreboard {
-    list-style: none;
-    margin: 0;
-    width: 100%;
-    max-width: 480px;
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 10px;
-}
-
-.scoreboard li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 8px;
-    border-radius: 6px;
-}
-
-.scoreboard li.is-me {
-    background: rgba(255, 196, 77, 0.12);
-    color: var(--gold);
 }
 
 /* ---------- Footer ---------- */
@@ -1035,44 +766,6 @@ body.in-game #see-map {
     box-shadow: 0 1px 0 rgba(13, 3, 6, 0.8);
 }
 
-/* Marcador del multijugador: chiquito, arriba a la izquierda del mapa */
-.map-wrap .scoreboard {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 3;
-    width: auto;
-    max-width: 45%;
-    max-height: 40%;
-    overflow: hidden;
-    padding: 6px 8px;
-    gap: 2px;
-    font-size: 8px;
-    background: rgba(14, 4, 8, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 8px;
-    pointer-events: none;
-}
-
-.map-wrap .scoreboard li {
-    padding: 2px 4px;
-}
-
-#see-map .lan-info {
-    padding: 0;
-    gap: 6px;
-    font-size: 8px;
-}
-
-#see-map .lan-info code {
-    font-size: 8px;
-}
-
-#see-map .lan-info .btn-sm {
-    padding: 5px 8px;
-    font-size: 8px;
-}
-
 /* En pantallas táctiles, un poco más grandes para el dedo */
 @media (pointer: coarse) {
     .map-wrap .dpad {
@@ -1084,17 +777,6 @@ body.in-game #see-map {
 
 @media (max-width: 480px) {
     .app { padding: 16px 10px; }
-    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .champion-element { font-size: 7px; padding: 3px 5px; }
-    .rules { gap: 8px 6px; padding: 12px 8px; font-size: 8px; }
-    .rule-chip { min-width: 0; padding: 4px 6px; gap: 4px; }
-    .rules li > .rule-chip:first-child { font-size: 8px; }
-    .rule-targets { gap: 4px; }
-    .rule-verb { font-size: 7px; }
-    .champion-card { padding: 12px 4px; }
-    .champion-card img { width: 72px; height: 72px; }
-    .champion-name { font-size: 10px; }
-    .champion-attacks { font-size: 11px; letter-spacing: 0; }
     .attack-button { width: 58px; height: 58px; font-size: 26px; }
     .panel { padding: 16px; }
 }
@@ -1107,4 +789,28 @@ body.in-game #see-map {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+/* ---------- Caballero del menú: evolución completa (armadura dorada y alas) ---------- */
+.hero-knight {
+    display: block;
+    width: min(320px, 78vw);
+    height: min(300px, 36vh);
+    margin: -4px auto 4px;
+    image-rendering: pixelated;
+}
+
+/* ---------- Prueba de armaduras (mientras no hay enemigos para subir de nivel) ---------- */
+.map-bar .level-test {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    font-size: 8px;
+    color: var(--muted);
+}
+
+.map-bar .level-test .btn-sm {
+    padding: 5px 9px;
+    font-size: 10px;
 }

@@ -10,7 +10,6 @@ const WORLD_MAX = 2600
 /** Tamaño en px del ancho del mundo para una vista de w × h. */
 const worldScale = (w, h) => Math.round(Math.min(WORLD_MAX, Math.max(WORLD_MIN, Math.min(w, h) * 2.2, w * 1.15, (h / Terrain.MAP_H) * 1.15)))
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
-const SEND_MS = 50 // envío de posición en multijugador
 
 // Ciclo de 5 elementos (en public/combat.js, igual que en el servidor): cada uno vence a 2 y pierde contra 2
 const ELEMENTS = {
@@ -27,17 +26,12 @@ const ARENAS = {
     ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon, label }]) => [k, { icon, label }])),
 }
 
-const CHAMPIONS = {
-    Sorceress: { element: 'FIRE' },
-    Shaman: { element: 'WATER' },
-    Behemoth: { element: 'NATURE' },
-    Knight: { element: 'LIGHTNING' },
-    Reaper: { element: 'SHADOW' },
-}
+// Un solo personaje: el caballero. No tiene elemento (sus bolas son de luz) y no recibe bonificación de arena.
+const KNIGHT = { name: 'Knight', element: 'HOLY' }
 
 // Sprites: el caballero del pack "2D HD Character Knight" (Small Scale Interactive, licencia comercial),
-// recoloreado por elemento con scripts/build-champions.py. Una hoja por elemento: una fila por animación
-// y dirección, 8 cuadros por fila. Direcciones del pack: SE, S, SW, W, NW, N, NE, E.
+// procesado con scripts/build-champions.py. Una hoja por etapa de armadura: una fila por animación
+// y dirección, 8 cuadros por fila. Direcciones del pack: E, SE, S, SW, W, NW, N, NE.
 const SHEET = {
     frameW: 84,
     frameH: 78,
@@ -52,8 +46,13 @@ const SHEET = {
         die: { row: 5, ms: 110 },
     },
 }
-const sheetOf = (element) => `./assets/champions/${element.toLowerCase()}.png`
-const cardOf = (element) => `./assets/champions/${element.toLowerCase()}-card.png`
+// La armadura mejora con el nivel: 1 la original, 2 acero pulido, 3 blanca y dorada (con alas), 4 dorada (alas grandes)
+const ARMOR_STAGES = [1, 5, 15, 30] // nivel desde el que se ve cada etapa
+const WINGS_FROM = 15
+const stageFor = (level) => ARMOR_STAGES.filter((from) => level >= from).length
+const sheetOf = (stage) => `./assets/champions/knight-${stage}.png`
+/** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
+const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 const animMs = (name) => SHEET.anims[name].ms * SHEET.frames
 /** Ángulo de pantalla (radianes, y hacia abajo) → fila de dirección del pack. */
 const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
@@ -62,25 +61,17 @@ const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 const $ = (id) => document.getElementById(id)
 const screens = {
     mode: $('select-mode'),
-    select: $('select-champion'),
     map: $('see-map'),
 }
 const dom = {
     modeButtons: document.querySelectorAll('[data-mode]'),
-    selectSubtitle: $('select-subtitle'),
-    nameField: $('name-field'),
-    nameInput: $('player-name'),
     cards: $('cards-container'),
-    championButton: $('champion-button'),
-    backButton: $('back-button'),
-    selectError: $('select-error'),
+    levelDown: $('level-down'),
+    levelUp: $('level-up'),
+    hero: $('hero-knight'),
     mapTitle: $('title-map'),
     mapStatus: $('map-status'),
     ultimateButton: $('ultimate-button'),
-    lanInfo: $('lan-info'),
-    lanUrl: $('lan-url'),
-    copyLink: $('copy-link'),
-    scoreboard: $('scoreboard'),
     leaveButton: $('leave-button'),
     canvas: $('map'),
     sprites: $('map-sprites'),
@@ -89,25 +80,16 @@ const ctx = dom.canvas.getContext('2d')
 
 // ================= ESTADO =================
 const state = {
-    mode: null, // 'single' | 'multi'
-    championName: null,
     player: null,
-    enemies: [], // CPU: enemigos; multi: otros jugadores
+    enemies: [], // por ahora la arena es solo tuya; acá van a ir los enemigos del modo roguelite
     pressed: new Set(),
     rafId: null,
     lastFrame: 0,
     projectiles: [], // bolas en vuelo
-    projectilesAt: 0, // multi: cuándo llegaron del servidor (para extrapolar)
     nextProjectileId: 1,
     bursts: [], // ondas del ultimate
     floaters: [], // números de daño que saltan al pegar
     kills: 0,
-    // multijugador
-    ws: null,
-    myId: null,
-    lastSent: 0,
-    sentX: null,
-    sentY: null,
     camera: { x: 0, y: 0 },
     frame: 0,
     mapId: 'NEUTRAL', // arena activa: arranca neutra; después, la del campeón que quedó solo arriba en nivel
@@ -156,6 +138,7 @@ const AURA_COLORS = {
     NATURE: '95, 224, 107',
     LIGHTNING: '255, 225, 74',
     SHADOW: '178, 107, 255',
+    HOLY: '255, 214, 120',
 }
 
 /** Fuerza del aura: 0 en nivel 1, 1 en nivel 2 y crece parejo hasta 2,9 en el nivel 40 (el máximo). */
@@ -219,6 +202,67 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
     ctx.restore()
 }
 
+/**
+ * Alas propias del caballero, oscuras y puntiagudas: plumas como hojas afiladas con un filo que brilla.
+ * Se dibujan con formas al vuelo, detrás del sprite. c: contexto; (cx, sy): hombros; d: tamaño del personaje;
+ * size: wingSize(nivel); t: segundos (para el aleteo).
+ */
+function drawWings(c, cx, sy, d, size, t) {
+    if (!size) return
+    const L = d * 0.62 * size // largo del ala
+    const flap = Math.sin(t * 2.1) * 0.07
+    const glow = 0.55 + 0.25 * Math.sin(t * 3.3)
+    for (const side of [-1, 1]) {
+        c.save()
+        c.translate(cx + side * d * 0.06, sy)
+        c.scale(side, 1)
+        c.rotate(-flap)
+        // hueso del ala: del hombro sube hacia afuera hasta la muñeca, que termina en una púa
+        const wx = Math.cos(-0.72) * L * 0.48
+        const wy = Math.sin(-0.72) * L * 0.48
+        const feathers = 7
+        for (let i = feathers - 1; i >= 0; i--) {
+            const k = i / (feathers - 1) // 0 cerca del hombro, 1 en la muñeca
+            const rx = wx * (0.15 + 0.85 * k)
+            const ry = wy * (0.15 + 0.85 * k)
+            const ang = 0.55 - k * 1.55 + flap * (1 - k) // las de la muñeca apuntan arriba y afuera
+            const len = L * (0.42 + 0.58 * k) * (i % 2 ? 0.9 : 1)
+            const half = len * 0.11
+            const tx = rx + Math.cos(ang) * len
+            const ty = ry + Math.sin(ang) * len
+            const nx = -Math.sin(ang)
+            const ny = Math.cos(ang)
+            const grad = c.createLinearGradient(rx, ry, tx, ty)
+            grad.addColorStop(0, 'rgba(14, 8, 18, 0.96)')
+            grad.addColorStop(0.7, 'rgba(38, 20, 44, 0.94)')
+            grad.addColorStop(1, 'rgba(70, 28, 52, 0.9)')
+            c.beginPath()
+            c.moveTo(rx + nx * half, ry + ny * half)
+            c.quadraticCurveTo(rx + Math.cos(ang) * len * 0.55 + nx * half * 1.4, ry + Math.sin(ang) * len * 0.55 + ny * half * 1.4, tx, ty)
+            c.quadraticCurveTo(rx + Math.cos(ang) * len * 0.5 - nx * half * 0.6, ry + Math.sin(ang) * len * 0.5 - ny * half * 0.6, rx - nx * half, ry - ny * half)
+            c.closePath()
+            c.fillStyle = grad
+            c.fill()
+            c.strokeStyle = `rgba(214, 48, 72, ${glow * 0.8})`
+            c.lineWidth = Math.max(1, d * 0.012)
+            c.stroke()
+        }
+        // hueso y púa de la muñeca
+        c.beginPath()
+        c.moveTo(0, 0)
+        c.lineTo(wx, wy)
+        c.lineTo(wx + Math.cos(-1.25) * L * 0.34, wy + Math.sin(-1.25) * L * 0.34)
+        c.strokeStyle = 'rgba(20, 10, 24, 0.95)'
+        c.lineWidth = Math.max(2, d * 0.04)
+        c.lineCap = 'round'
+        c.stroke()
+        c.strokeStyle = `rgba(255, 92, 92, ${glow * 0.6})`
+        c.lineWidth = Math.max(1, d * 0.01)
+        c.stroke()
+        c.restore()
+    }
+}
+
 // Experiencia: eliminar a un rival da 2 puntos; un nivel cada 2 puntos (igual que el servidor)
 const XP = { kill: 2 }
 const levelFromXp = (xp) => Combat.clampLevel(1 + Math.floor(xp / XP.kill))
@@ -230,8 +274,9 @@ class Champion {
         this.name = name
         this.label = label
         this.level = level
-        this.element = CHAMPIONS[name].element
-        this.sheet = sheetOf(this.element)
+        this.element = KNIGHT.element
+        this.stage = stageFor(level)
+        this.sheet = sheetOf(this.stage)
         this.scale = 1 // solo afecta al dibujo, no a la colisión
         this.dir = 2 // mirando hacia abajo (fila S)
         this.movingUntil = 0
@@ -242,8 +287,8 @@ class Champion {
         this.lastX = null
         this.lastY = null
         this.size = SIZE
-        this.x = this.tx = x
-        this.y = this.ty = y
+        this.x = x
+        this.y = y
         this.vx = 0
         this.vy = 0
         this.xp = 0
@@ -269,17 +314,10 @@ class Champion {
         return moved || (this.vx === 0 && this.vy === 0)
     }
 
-    // suaviza el movimiento de jugadores remotos
-    interpolate(dt) {
-        const k = 1 - Math.exp(-dt * 15)
-        this.x += (this.tx - this.x) * k
-        this.y += (this.ty - this.y) * k
-    }
-
     // Sombra y aura van en el canvas (debajo); el caballero (hoja de sprites) va en el DOM, encima
     /** Qué animación toca ahora y en qué cuadro va. */
     pose(now) {
-        // hacia dónde mira: hacia donde se mueve (sirve también para los jugadores remotos)
+        // hacia dónde mira: hacia donde se mueve
         if (this.lastX !== null) {
             const dx = this.x - this.lastX
             const dy = this.y - this.lastY
@@ -335,6 +373,9 @@ class Champion {
         const cx = px + s / 2
         const feet = py + s * 0.95
 
+        // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
+        if (!this.dead) drawWings(ctx, cx, feet - s * vs * 1.35 * 0.43, s * vs, wingSize(this.level), view.time / 1000)
+
         const aura = this.dead ? 0 : auraScale(this.level)
         if (aura) drawEnergyAura(cx, feet, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
@@ -367,6 +408,13 @@ class Champion {
         const d = s * vs // tamaño de referencia del personaje
         const k = view.cssScale
         const img = this.el.firstChild
+        // la armadura cambia de etapa al subir de nivel
+        const stage = stageFor(this.level)
+        if (stage !== this.stage) {
+            this.stage = stage
+            this.sheet = sheetOf(stage)
+            img.style.backgroundImage = `url(${this.sheet})`
+        }
         // el cuadro de la hoja se escala para que el caballero mida lo mismo que los campeones de antes,
         // con los pies apoyados en el suelo y centrado
         const h = d * 1.35
@@ -409,75 +457,12 @@ class Champion {
     }
 }
 
-// ================= 1. MODO Y CAMPEÓN =================
-function chooseMode(mode) {
-    state.mode = mode
-    const multi = mode === 'multi'
-    dom.nameField.hidden = !multi
-    dom.selectSubtitle.textContent = multi ? 'Multiplayer · choose your champion' : '1 Player · choose your champion'
-    dom.selectError.textContent = ''
-    showScreen('select')
-    if (multi) dom.nameInput.focus()
-}
-
-function renderChampionCards() {
-    dom.cards.innerHTML = Object.entries(CHAMPIONS)
-        .map(([name, { element }]) => `
-            <input type="radio" name="champion" id="champ-${name}" value="${name}" />
-            <label class="champion-card" for="champ-${name}" data-element="${element}">
-                <img src="${cardOf(element)}" alt="${name}" width="120" height="111" />
-                <span class="champion-name">${name}</span>
-                <span class="champion-element">${ELEMENTS[element].icon} ${ELEMENTS[element].label}</span>
-                <span class="champion-matchup is-strong" title="Deals ×1.5 damage to these">Strong vs ${strongAgainst(element).map(icons).join(' ')}</span>
-                <span class="champion-matchup is-weak" title="Takes ×1.5 damage from these">Weak vs ${weakAgainst(element).map(icons).join(' ')}</span>
-            </label>`)
-        .join('')
-}
-
-// Contra quién es fuerte (le hace ×1,5) y contra quién es débil (recibe ×1,5) cada elemento
-const strongAgainst = (element) => ELEMENTS[element].beats
-const weakAgainst = (element) => Object.keys(ELEMENTS).filter((k) => ELEMENTS[k].beats.includes(element))
-const icons = (key) => `<span title="${ELEMENTS[key].label}">${ELEMENTS[key].icon}</span>`
-
-// Tabla de reglas: qué vence a qué
-function renderRules() {
-    const entries = Object.values(ELEMENTS)
-    // una fila por elemento: [elemento] beats [víctima 1] [víctima 2]
-    const chip = (key) => `<span class="rule-chip" data-element="${key}">${ELEMENTS[key].icon} ${ELEMENTS[key].label}</span>`
-    const full = Object.keys(ELEMENTS)
-        .map((key) => `
-            <li>${chip(key)}<span class="rule-verb">×1.5 vs</span>
-            <span class="rule-targets">${ELEMENTS[key].beats.map(chip).join('')}</span></li>`)
-        .join('')
-    const compact = entries
-        .map(({ icon, label, beats }) => `<li title="${label} beats ${beats.map((b) => ELEMENTS[b].label).join(' and ')}">
-            ${icon}<span class="rule-arrow">›</span>${beats.map((b) => ELEMENTS[b].icon).join('')}</li>`)
-        .join('')
-    document.querySelectorAll('.rules').forEach((el) => {
-        el.innerHTML = el.classList.contains('rules--compact') ? compact : full
-    })
-}
-
-function onSelectChampion() {
-    const checked = dom.cards.querySelector('input[name="champion"]:checked')
-    if (!checked) {
-        dom.cards.classList.remove('shake')
-        void dom.cards.offsetWidth // reinicia la animación
-        dom.cards.classList.add('shake')
-        return
-    }
-    state.championName = checked.value
-    try { localStorage.setItem('retroarena:name', dom.nameInput.value) } catch { /* sin storage */ }
-
-    if (state.mode === 'single') startSinglePlayer()
-    else connectMultiplayer()
-}
-
-// ================= 2A. UN JUGADOR (CPU) =================
-function startSinglePlayer() {
+// ================= 2. PARTIDA =================
+// Por ahora tu caballero está solo en la arena: el juego va a pasar a estilo roguelite (enemigos, mapas y mejoras)
+function startGame() {
     setArena('NEUTRAL')
-    state.player = new Champion(state.championName, { id: 'you', label: 'You' })
-    state.enemies = spawnCpuEnemies()
+    state.player = new Champion(KNIGHT.name, { id: 'you', label: 'You', level: testLevel() })
+    state.enemies = []
     state.projectiles = []
     state.kills = 0
     const now = performance.now()
@@ -486,45 +471,9 @@ function startSinglePlayer() {
         c.nextShotAt = now + Math.random() * Combat.SHOT_EVERY_MS // no disparan todos a la vez
         c.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // la barrita arranca en cero
     }
-    dom.mapTitle.textContent = 'Survive the arena'
-    dom.lanInfo.hidden = true
-    dom.scoreboard.hidden = true
+    dom.mapTitle.textContent = 'Arena'
     updateMapStatus()
     enterMap()
-}
-
-// Un enemigo por cada campeón distinto al tuyo
-function spawnCpuEnemies() {
-    const names = Object.keys(CHAMPIONS).filter((n) => n !== state.championName)
-    const enemies = []
-    for (const [i, name] of names.entries()) {
-        let enemy
-        let tries = 0
-        do {
-            enemy = new Champion(name, { id: `cpu-${i}`, label: name })
-        } while (++tries < 50 && (tooClose(enemy, state.player) || enemies.some((e) => e.overlaps(enemy))))
-        enemy.turnIn = 0
-        enemies.push(enemy)
-    }
-    return enemies
-}
-
-// Los enemigos aparecen lejos de vos para no chocarlos al instante
-const tooClose = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.16
-
-function updateCpuEnemies(dt) {
-    state.enemies.forEach((e) => {
-        if (e.dead) return
-        e.turnIn -= dt
-        if (e.turnIn <= 0) {
-            const angle = Math.random() * Math.PI * 2
-            const speed = Math.random() < 0.3 ? 0 : SPEED * 0.35
-            e.vx = Math.cos(angle) * speed
-            e.vy = Math.sin(angle) * speed
-            e.turnIn = 0.8 + Math.random() * 1.5
-        }
-        if (!e.move(dt)) e.turnIn = 0 // chocó con la lava: cambia de rumbo
-    })
 }
 
 /** Punto para reaparecer: pisable y lejos de los demás campeones vivos. */
@@ -533,12 +482,12 @@ function respawnSpot(champ) {
     let spot
     let tries = 0
     do spot = Terrain.randomSpot(champ.size)
-    while (++tries < 50 && others.some((c) => tooClose(c, spot)))
+    while (++tries < 50 && others.some((c) => Math.hypot(c.x - spot.x, c.y - spot.y) < 0.16))
     return spot
 }
 
-// Combate en tiempo real contra la CPU (mismas reglas que el servidor, en public/combat.js)
-function updateSingleCombat(now, dt) {
+// Combate en tiempo real (reglas en public/combat.js)
+function updateCombat(now, dt) {
     const all = [state.player, ...state.enemies]
     for (const c of all) {
         if (c.dead) {
@@ -565,8 +514,6 @@ function updateSingleCombat(now, dt) {
                 c.nextShotAt = now + Combat.shotEveryMs(c.level)
             }
         }
-        // la CPU tira su ultimate cuando está cargado y tiene a alguien cerca
-        if (c !== state.player && Combat.cpuWantsUltimate(c, all, now)) castUltimate(c, now)
     }
 
     const res = Combat.step(state.projectiles, all, dt, now, Terrain.MAP_H)
@@ -597,7 +544,7 @@ function updateSingleCombat(now, dt) {
     if (next !== state.mapId) changeMap(next, now, all)
 }
 
-/** Pone una arena sin animación (al empezar una partida o entrar al servidor). */
+/** Pone una arena sin animación (al empezar una partida). */
 function setArena(mapId) {
     state.mapId = Terrain.setMap(mapId)
     state.mapTransition = null
@@ -605,7 +552,7 @@ function setArena(mapId) {
 
 /**
  * Cambia de arena con animación. Quien quede parado en lava/agua/vacío se corre al lugar pisable más cercano.
- * champs: a quién mover (un jugador: todos; multijugador: solo a vos, al resto lo mueve el servidor).
+ * champs: a quién mover.
  */
 function changeMap(mapId, now, champs) {
     if (!Terrain.MAPS[mapId] || mapId === state.mapId) return
@@ -626,7 +573,7 @@ function changeMap(mapId, now, champs) {
 
 const hasArenaBonus = (c) => Boolean(c) && Combat.hasMapBonus(c, state.mapId)
 
-/** Lanza la ráfaga del ultimate si está cargado (en un jugador lo calcula el navegador). */
+/** Lanza la ráfaga del ultimate si está cargado. */
 function castUltimate(c, now) {
     const balls = Combat.ultimate(c, now, state.nextProjectileId, state.mapId)
     if (!balls) return false
@@ -637,214 +584,12 @@ function castUltimate(c, now) {
     return true
 }
 
-// Multijugador: cada bola nueva que manda el servidor anima a quien la tiró (hechizo o giro del ultimate)
-const seenShots = new Set()
-function animateNewShots(projectiles, now) {
-    const champs = [state.player, ...state.enemies]
-    const current = new Set()
-    for (const pr of projectiles) {
-        current.add(pr.id)
-        if (seenShots.has(pr.id)) continue
-        const owner = champs.find((c) => c && c.id === pr.owner)
-        if (!owner) continue
-        if (pr.big) {
-            if (now - owner.castAt > 500) owner.act('ultimate', now)
-        } else {
-            owner.act('attack', now, Math.atan2(pr.vy, pr.vx))
-        }
-    }
-    seenShots.clear()
-    for (const id of current) seenShots.add(id)
-}
-
-/** Tecla Espacio o botón ⚡: tu ultimate. En multijugador lo pide al servidor, que decide. */
+/** Tecla Espacio o botón ⚡: tu ultimate. */
 function useUltimate() {
     const p = state.player
     const now = performance.now()
     if (!p || !Combat.canUltimate(p, now)) return
-    if (state.mode === 'single') {
-        castUltimate(p, now)
-        return
-    }
-    wsSend({ type: 'ultimate' })
-    p.nextUltimateAt = now + Combat.ULTIMATE_COOLDOWN_MS // el próximo estado del servidor lo corrige
-    state.bursts.push({ id: p.id, element: p.element, at: now })
-    p.act('ultimate', now)
-}
-
-// ================= 2B. MULTIJUGADOR (LAN, WebSocket) =================
-function connectMultiplayer() {
-    dom.selectError.textContent = 'Connecting…'
-    dom.championButton.disabled = true
-
-    const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
-    let ws
-    try {
-        ws = new WebSocket(`${protocol}://${location.host}/ws`)
-    } catch {
-        return onConnectFailed()
-    }
-    state.ws = ws
-    let welcomed = false
-
-    ws.addEventListener('open', () => {
-        ws.send(JSON.stringify({ type: 'join', name: dom.nameInput.value, champion: state.championName }))
-    })
-    ws.addEventListener('message', (e) => {
-        let msg
-        try { msg = JSON.parse(e.data) } catch { return }
-        if (msg.type === 'welcome') welcomed = true
-        handleServerMessage(msg)
-    })
-    ws.addEventListener('close', () => {
-        state.ws = null
-        if (!welcomed) return onConnectFailed()
-        onDisconnected()
-    })
-}
-
-function onConnectFailed() {
-    dom.championButton.disabled = false
-    dom.selectError.textContent = 'Could not reach the game server. Open the link shown by "npm start" or play 1 Player.'
-}
-
-function onDisconnected() {
-    pauseMap()
-    dom.mapStatus.textContent = 'Disconnected from the server.'
-}
-
-function wsSend(msg) {
-    if (state.ws?.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(msg))
-}
-
-function handleServerMessage(msg) {
-    switch (msg.type) {
-        case 'welcome':
-            state.myId = msg.id
-            dom.championButton.disabled = false
-            dom.selectError.textContent = ''
-            setArena(Terrain.MAPS[msg.map] ? msg.map : 'NEUTRAL')
-            state.player = new Champion(state.championName, { id: msg.id, x: msg.x, y: msg.y, label: dom.nameInput.value || 'You' })
-            state.enemies = []
-            state.projectiles = []
-            syncPlayers(msg.players)
-            dom.mapTitle.textContent = 'Multiplayer arena'
-            dom.lanInfo.hidden = false
-            dom.scoreboard.hidden = false
-            loadLanInfo()
-            enterMap()
-            break
-        case 'state':
-            if (msg.map && msg.map !== state.mapId) changeMap(msg.map, performance.now(), [state.player])
-            syncPlayers(msg.players)
-            state.projectiles = msg.projectiles || []
-            state.projectilesAt = performance.now()
-            animateNewShots(state.projectiles, state.projectilesAt)
-            for (const h of msg.hits || []) {
-                const target = [state.player, ...state.enemies].find((c) => c && c.id === h.target)
-                addDamageNumber(target || { x: h.x, y: h.y, size: 0, scale: 0 }, h.damage, h.mult)
-            }
-            break
-        case 'kill':
-            setPlayerLevel(msg.level, `You defeated ${msg.victim}!`)
-            break
-        case 'eliminated':
-            showMapMessage(`${msg.by || 'Someone'} defeated you 💀 Back in ${Math.round((msg.respawnMs || 3000) / 1000)} s…`)
-            break
-        case 'relocate': // cambió la arena y estabas sobre algo que no se pisa
-        case 'respawn':
-            state.player.x = msg.x
-            state.player.y = msg.y
-            state.sentX = msg.x
-            state.sentY = msg.y
-            updateMapStatus()
-            break
-        case 'error':
-            if (!state.myId) {
-                dom.championButton.disabled = false
-                dom.selectError.textContent = msg.error
-            } else {
-                console.warn('Server error:', msg.error)
-            }
-            break
-    }
-}
-
-function syncPlayers(players) {
-    const me = players.find((p) => p.id === state.myId)
-    if (me && state.player) {
-        state.player.label = me.name
-        applyServerStats(state.player, me)
-        if (me.level) state.player.level = me.level
-    }
-    state.enemies = players
-        .filter((p) => p.id !== state.myId && CHAMPIONS[p.champion])
-        .map((p) => {
-            const existing = state.enemies.find((e) => e.id === p.id)
-            const enemy = existing || new Champion(p.champion, { id: p.id, x: p.x, y: p.y })
-            enemy.label = p.name
-            // al reaparecer salta directo al punto nuevo en vez de deslizarse por el mapa
-            if (enemy.dead && !p.dead) {
-                enemy.x = p.x
-                enemy.y = p.y
-            }
-            enemy.tx = p.x
-            enemy.ty = p.y
-            enemy.level = p.level || 1
-            applyServerStats(enemy, p)
-            return enemy
-        })
-    renderScoreboard(players)
-    updateMapStatus()
-}
-
-// En multijugador la vida, las muertes y el escudo los decide el servidor
-function applyServerStats(champ, p) {
-    if (typeof p.hp === 'number') champ.hp = p.hp
-    if (typeof p.maxHp === 'number') champ.maxHp = p.maxHp
-    champ.dead = Boolean(p.dead)
-    champ.shielded = Boolean(p.shielded)
-    if (typeof p.ultimateIn === 'number') champ.nextUltimateAt = performance.now() + p.ultimateIn
-}
-
-function renderScoreboard(players) {
-    dom.scoreboard.replaceChildren(...[...players]
-        .sort((a, b) => b.wins - a.wins)
-        .map((p) => {
-            const li = document.createElement('li')
-            li.className = p.id === state.myId ? 'is-me' : ''
-            const name = document.createElement('span')
-            name.textContent = `${p.name} · ${p.champion} · Lv${p.level || 1}${p.dead ? ' 💀' : ''}`
-            const wins = document.createElement('strong')
-            wins.textContent = `${p.wins} 🏆`
-            li.append(name, wins)
-            return li
-        }))
-}
-
-async function loadLanInfo() {
-    let url = location.origin
-    try {
-        const { lanUrls } = await (await fetch('/info')).json()
-        // si abriste "localhost", comparte la IP de la red en su lugar
-        if (/^(localhost|127\.)/.test(location.hostname) && lanUrls.length) url = lanUrls[0]
-    } catch { /* se usa location.origin */ }
-    dom.lanUrl.textContent = url
-}
-
-function sendPosition(now) {
-    const p = state.player
-    if (now - state.lastSent < SEND_MS) return
-    if (p.dead || (p.x === state.sentX && p.y === state.sentY)) return
-    state.lastSent = now
-    state.sentX = p.x
-    state.sentY = p.y
-    wsSend({ type: 'move', x: p.x, y: p.y })
-}
-
-function leaveMultiplayer() {
-    state.ws?.close()
-    location.reload()
+    castUltimate(p, now)
 }
 
 // ================= 3. MAPA =================
@@ -877,13 +622,8 @@ function updateMapStatus() {
     let text
     if (state.message && performance.now() < state.message.until) {
         text = state.message.text
-    } else if (state.mode === 'single') {
-        text = `Defeated: ${state.kills} · Level ${state.player?.level || 1} · ${arenaStatus()}`
     } else {
-        const others = state.enemies.length
-        text = others
-            ? `${others + 1} players online · ${arenaStatus()}`
-            : 'You are alone in the arena. Share the link below!'
+        text = `Level ${state.player?.level || 1} · ${arenaStatus()}`
     }
     if (dom.mapStatus.textContent !== text) dom.mapStatus.textContent = text
 }
@@ -919,13 +659,7 @@ function gameLoop(now) {
     p.vy = (dy / len) * SPEED
     if (!p.dead) p.move(dt)
 
-    if (state.mode === 'single') {
-        updateCpuEnemies(dt)
-        updateSingleCombat(now, dt)
-    } else {
-        state.enemies.forEach((e) => e.interpolate(dt))
-        sendPosition(now)
-    }
+    updateCombat(now, dt)
 
     draw()
     updateMapStatus()
@@ -1018,13 +752,12 @@ function drawBursts({ world, camX, camY, time }) {
 
 // Bolas de energía del color de cada elemento, con estela (las del ultimate son más grandes)
 function drawProjectiles({ world, camX, camY }) {
-    const ahead = state.mode === 'multi' ? Math.min((performance.now() - state.projectilesAt) / 1000, 0.1) : 0
     const small = Math.max(3, Combat.PROJECTILE_RADIUS * world)
     const big = Math.max(4, Combat.ULTIMATE_RADIUS * world)
     for (const pr of state.projectiles) {
         const r = pr.big ? big : small
-        const x = (pr.x + pr.vx * ahead) * world - camX
-        const y = (pr.y + pr.vy * ahead) * world - camY
+        const x = pr.x * world - camX
+        const y = pr.y * world - camY
         if (x < -40 || y < -40 || x > dom.canvas.width + 40 || y > dom.canvas.height + 40) continue
         const rgb = AURA_COLORS[pr.element] || '255, 255, 255'
         const tx = x - pr.vx * world * 0.08
@@ -1183,18 +916,18 @@ const inArena = () => Boolean(state.rafId) && screens.map.classList.contains('is
 function setupControls() {
     window.addEventListener('keydown', (e) => {
         // Espacio en la arena: ultimate, sin bajar la página ni "apretar" el botón que tenga el foco
-        if (isSpace(e) && inArena() && e.target !== dom.nameInput) {
+        if (isSpace(e) && inArena()) {
             e.preventDefault()
             if (!e.repeat) useUltimate()
             return
         }
         const dir = KEY_DIRS[e.key]
-        if (!dir || !state.rafId || e.target === dom.nameInput) return
+        if (!dir || !state.rafId) return
         e.preventDefault()
         state.pressed.add(dir)
     })
     window.addEventListener('keyup', (e) => {
-        if (isSpace(e) && inArena() && e.target !== dom.nameInput) e.preventDefault()
+        if (isSpace(e) && inArena()) e.preventDefault()
         const dir = KEY_DIRS[e.key]
         if (dir) state.pressed.delete(dir)
     })
@@ -1227,10 +960,24 @@ function setupControls() {
 }
 
 // ================= 4. NIVELES =================
+// Por ahora no hay enemigos para subir de nivel: en la arena, los botones − y + de la barra de arriba
+// (o ?level=30 en la dirección) saltan entre las etapas de la armadura para probarlas.
+const LEVEL_STEPS = [1, ...ARMOR_STAGES.slice(1), Combat.MAX_LEVEL]
+function testLevel() {
+    const n = Number(new URLSearchParams(location.search).get('level'))
+    return Number.isFinite(n) && n >= 1 ? Combat.clampLevel(Math.floor(n)) : 1
+}
+function stepLevel(delta) {
+    const p = state.player
+    if (!p) return
+    const next = delta > 0 ? LEVEL_STEPS.find((l) => l > p.level) : [...LEVEL_STEPS].reverse().find((l) => l < p.level)
+    if (!next) return
+    setPlayerLevel(next, ['Original armor', 'Polished steel armor', 'White and gold armor, wings!', 'Golden armor, full wings!'][stageFor(next) - 1])
+}
+
 function setPlayerLevel(level, reason) {
-    const up = level > state.player.level
     if (level !== state.player.level) Combat.levelUp(state.player, level)
-    showMapMessage(up ? `${reason} Level up: Lv ${level}! ⬆` : reason)
+    showMapMessage(`Lv ${level} · ${reason}`)
 }
 
 // ================= FONDO DEL MENÚ =================
@@ -1341,28 +1088,60 @@ const menuBackground = (() => {
     return { start, refresh }
 })()
 
+// ================= CABALLERO DEL MENÚ =================
+// En la pantalla de inicio: el caballero en su evolución completa (armadura dorada y alas), quieto y respirando
+const heroKnight = (() => {
+    const canvas = dom.hero
+    const c = canvas?.getContext('2d')
+    const img = new Image()
+    img.src = sheetOf(ARMOR_STAGES.length)
+    let raf = null
+    const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo (S)
+    function paint(now) {
+        const W = canvas.clientWidth || 260
+        const H = canvas.clientHeight || 240
+        if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H }
+        c.clearRect(0, 0, W, H)
+        // con las alas completas el dibujo mide unos 2,2 d de ancho y 1,8 d de alto (de la punta del ala a los pies)
+        const d = Math.min(H * 0.5, W * 0.42)
+        const h = d * 1.35 // alto del cuadro del sprite
+        const cx = W / 2
+        const feet = H * 0.96
+        drawWings(c, cx, feet - h * 0.43, d, wingSize(Combat.MAX_LEVEL), now / 1000)
+        if (img.complete && img.naturalWidth) {
+            const n = Math.floor(now / SHEET.anims.idle.ms) % SHEET.frames
+            const w = h * (SHEET.frameW / SHEET.frameH)
+            c.imageSmoothingEnabled = false
+            c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - h * SHEET.feet, w, h)
+        }
+    }
+    function loop(now) {
+        raf = requestAnimationFrame(loop)
+        if (!document.hidden && screens.mode.classList.contains('is-active')) paint(now)
+    }
+    return {
+        start() {
+            if (!c || raf) return
+            // con movimiento reducido queda quieto: un solo dibujo
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                img.addEventListener('load', () => paint(0))
+                paint(0)
+                return
+            }
+            raf = requestAnimationFrame(loop)
+        },
+    }
+})()
+
 // ================= INICIO =================
 function init() {
-    renderChampionCards()
-    renderRules()
+    heroKnight.start()
     menuBackground.start()
     setupControls()
-    try { dom.nameInput.value = localStorage.getItem('retroarena:name') || '' } catch { /* sin storage */ }
-
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => chooseMode(btn.dataset.mode)))
-    dom.backButton.addEventListener('click', () => showScreen('mode'))
-    dom.championButton.addEventListener('click', onSelectChampion)
-    dom.nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') onSelectChampion() })
-    dom.leaveButton.addEventListener('click', () => (state.mode === 'multi' ? leaveMultiplayer() : location.reload()))
-    dom.copyLink.addEventListener('click', async () => {
-        try {
-            await navigator.clipboard.writeText(dom.lanUrl.textContent)
-            dom.copyLink.textContent = 'Copied!'
-        } catch {
-            dom.copyLink.textContent = 'Copy failed'
-        }
-        setTimeout(() => { dom.copyLink.textContent = 'Copy' }, 1500)
-    })
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', startGame))
+    dom.levelDown.addEventListener('click', () => stepLevel(-1))
+    dom.levelUp.addEventListener('click', () => stepLevel(1))
+    dom.leaveButton.addEventListener('click', () => location.reload())
 }
 
 init()

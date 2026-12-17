@@ -1,79 +1,34 @@
 process.env.NODE_ENV = 'test';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const WebSocket = require('ws');
 const { createServer } = require('../server');
-const { Game, sanitizeName, XP } = require('../lib/game');
 const Combat = require('../public/combat.js');
 const Terrain = require('../public/terrain.js');
-const { game: CFG } = require('../config');
+const fs = require('fs');
+const path = require('path');
+
+const CLIENT = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+const SIZE = Number(CLIENT.match(/const SIZE = ([\d.]+)/)[1]); // tamaño del campeón (coordenadas 0..1)
+const champ = (id, element, x, y, extra = {}) => ({
+  id, element, x, y, size: SIZE, level: 1, hp: 100, maxHp: 100, dead: false, shieldUntil: 0, ...extra,
+});
 
 let server;
 let base;
-let wsUrl;
 
 before(async () => {
   ({ server } = createServer());
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
-  wsUrl = `ws://127.0.0.1:${server.address().port}/ws`;
 });
 after(() => server.close());
 
-/** Cliente de prueba: guarda los mensajes y permite esperar uno concreto. */
-function client() {
-  const ws = new WebSocket(wsUrl);
-  const inbox = [];
-  const waiters = [];
-  ws.on('message', (raw) => {
-    const msg = JSON.parse(raw);
-    inbox.push(msg);
-    waiters.slice().forEach((w) => w.check());
-  });
-  const wait = (type, timeout = 2000) =>
-    new Promise((resolve, reject) => {
-      const w = {
-        check() {
-          const i = inbox.findIndex((m) => m.type === type);
-          if (i === -1) return;
-          clearTimeout(t);
-          waiters.splice(waiters.indexOf(w), 1);
-          resolve(inbox.splice(i, 1)[0]);
-        },
-      };
-      const t = setTimeout(() => reject(new Error(`timeout waiting for ${type}`)), timeout);
-      waiters.push(w);
-      w.check();
-    });
-  const send = (msg) => ws.send(JSON.stringify(msg));
-  const open = new Promise((r) => ws.once('open', r));
-  return { ws, wait, send, open, inbox };
-}
-
 test('does not expose server source or config files', async () => {
-  for (const file of ['/server.js', '/package.json', '/config.js', '/lib/game.js', '/.env']) {
+  for (const file of ['/server.js', '/package.json', '/config.js', '/.env']) {
     assert.equal((await fetch(base + file)).status, 404, file);
   }
   assert.equal((await fetch(`${base}/`)).status, 200);
   assert.equal((await (await fetch(`${base}/health`)).json()).status, 'ok');
-});
-
-test('sanitizeName strips markup and limits length', () => {
-  assert.equal(sanitizeName('<img src=x>Bob'), 'img srcxBob');
-  assert.equal(sanitizeName('abcdefghijklmnop').length, 12);
-  assert.match(sanitizeName(''), /^Player\d+$/);
-});
-
-test('move is capped: a client cannot teleport', () => {
-  let now = 1000;
-  const game = new Game(() => {}, () => now);
-  const { player } = game.join({ champion: 'Knight' });
-  player.x = 0;
-  player.y = 0;
-  now += 50;
-  game.move(player.id, { x: 0.8, y: 0.8 });
-  const moved = Math.hypot(player.x, player.y);
-  assert.ok(moved <= CFG.speed * 0.05 * 1.5 + 1e-9, `moved ${moved}`);
 });
 
 test('terrain: lava blocks, rocks and bridges do not', () => {
@@ -88,8 +43,8 @@ test('terrain: lava blocks, rocks and bridges do not', () => {
   assert.equal(at(700, 300), true, 'piedra de la derecha');
   assert.equal(at(530, 275), true, 'puente derecho');
   for (let i = 0; i < 200; i++) {
-    const p = Terrain.randomSpot(CFG.championSize);
-    assert.ok(Terrain.canStand(p.x, p.y, CFG.championSize));
+    const p = Terrain.randomSpot(SIZE);
+    assert.ok(Terrain.canStand(p.x, p.y, SIZE));
   }
 });
 
@@ -142,8 +97,8 @@ test('every arena is fair: mostly walkable, all of it connected, and spawns work
     }
     assert.equal(seen.size, cells.length, `${id} is all connected`);
     for (let i = 0; i < 50; i++) {
-      const spot = Terrain.nearestSpot(Math.random() * 0.95, Math.random() * (Terrain.MAP_H - 0.05), CFG.championSize, id);
-      assert.ok(Terrain.canStand(spot.x, spot.y, CFG.championSize, id), `${id} nearest spot is walkable`);
+      const spot = Terrain.nearestSpot(Math.random() * 0.95, Math.random() * (Terrain.MAP_H - 0.05), SIZE, id);
+      assert.ok(Terrain.canStand(spot.x, spot.y, SIZE, id), `${id} nearest spot is walkable`);
     }
   }
 });
@@ -179,49 +134,6 @@ test('arena bonus: +10% damage (shots and ultimate) and the ultimate charges 10%
   const fast = timeToCharge('WATER');
   assert.ok(fast > 13500 && fast < 13700, `charged in ${fast} ms`);
 });
-
-test('server: the arena changes with the top level and nobody is left standing on a hazard', () => {
-  let now = 1000;
-  const sent = [];
-  const game = new Game((id, msg) => sent.push({ id, msg }), () => now);
-  assert.equal(game.mapId, 'NEUTRAL', 'every match starts on the neutral arena');
-  const a = game.join({ champion: 'Shaman' }).player; // agua
-  const b = game.join({ champion: 'Reaper' }).player; // sombra
-  game.update();
-  assert.equal(game.mapId, 'NEUTRAL', 'everyone at level 1: stays neutral');
-  b.xp = 2 * XP.kill;
-  b.level = 3;
-  // lo paramos en un lugar que en la arena de sombra es vacío
-  const grid = Terrain.MAPS.SHADOW.grid;
-  let hole = null;
-  for (let r = 0; r < Terrain.ROWS && !hole; r++) for (let c = 0; c < Terrain.COLS; c++) if (grid[r][c] === '.' && r > 5 && c > 5) { hole = { c, r }; break; }
-  a.x = hole.c / Terrain.COLS - CFG.championSize / 2;
-  a.y = (hole.r + 0.5) / Terrain.COLS - CFG.championSize * 0.92;
-  now += 50;
-  game.update();
-  assert.equal(game.mapId, 'SHADOW');
-  assert.equal(Terrain.currentMap(), 'SHADOW');
-  for (const p of [a, b]) assert.ok(Terrain.canStand(p.x, p.y, CFG.championSize), `${p.champion} can stand`);
-  assert.ok(sent.some((s) => s.id === a.id && s.msg.type === 'relocate'), 'moved player is told');
-  game.leave(a.id);
-  game.leave(b.id);
-  assert.equal(game.mapId, 'NEUTRAL', 'an empty arena goes back to neutral');
-});
-
-test('server never lets a player step into lava', () => {
-  let now = 1000;
-  const game = new Game(() => {}, () => now);
-  const { player } = game.join({ champion: 'Knight' });
-  assert.ok(Terrain.canStand(player.x, player.y, CFG.championSize), 'spawn on rocks');
-  // camina 2000 pasos en direcciones al azar: nunca termina parado en lava
-  for (let i = 0; i < 2000; i++) {
-    now += 50;
-    const a = Math.random() * Math.PI * 2;
-    game.move(player.id, { x: player.x + Math.cos(a) * 0.015, y: player.y + Math.sin(a) * 0.015 });
-    assert.ok(Terrain.canStand(player.x, player.y, CFG.championSize), `in lava at ${player.x},${player.y}`);
-  }
-});
-
 
 test('element cycle is balanced: each element beats exactly 2 and loses to 2', () => {
   const beats = Combat.BEATS;
@@ -286,29 +198,6 @@ test('ultimate: 12 big balls in every direction, 1.5x damage, then 15 s to recha
   const cpu = champ('cpu', 'WATER', 0.5, 0.3, { nextUltimateAt: 0 });
   assert.equal(Combat.cpuWantsUltimate(cpu, [cpu, champ('far', 'FIRE', 0.9, 0.3)], 0), false);
   assert.equal(Combat.cpuWantsUltimate(cpu, [cpu, champ('near', 'FIRE', 0.6, 0.3)], 0), true);
-});
-
-test('server: the ultimate is decided by the server and respects the recharge', () => {
-  let now = 1000;
-  const game = new Game(() => {}, () => now);
-  const { player: a } = game.join({ champion: 'Knight' });
-  assert.equal(game.ultimate(a.id), null, 'not charged at the start');
-  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_COOLDOWN_MS, 'bar starts at zero on spawn');
-  now += Combat.ULTIMATE_COOLDOWN_MS;
-  assert.equal(game.ultimate(a.id).length, 12);
-  assert.equal(game.projectiles.length, 12);
-  assert.ok(game.projectilesSnapshot().every((p) => p.big && p.element === 'LIGHTNING'));
-  assert.equal(game.ultimate(a.id), null, 'spamming Space does nothing');
-  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_COOLDOWN_MS);
-  a.dead = true;
-  now += Combat.ULTIMATE_COOLDOWN_MS;
-  assert.equal(game.ultimate(a.id), null, 'not while dead');
-  game.spawn(a);
-  assert.equal(game.snapshot()[0].ultimateIn, Combat.ULTIMATE_COOLDOWN_MS, 'bar back to zero on respawn');
-});
-
-const champ = (id, element, x, y, extra = {}) => ({
-  id, element, x, y, size: CFG.championSize, level: 1, hp: 100, maxHp: 100, dead: false, shieldUntil: 0, ...extra,
 });
 
 test('fireballs fly over lava, hit others but never their owner, and stop at the edge', () => {
@@ -381,154 +270,6 @@ test('balls fly straight: a target that moves away dodges them', () => {
   assert.deepEqual([vx, vy], [again.vx, again.vy], 'direction fixed at firing time');
 });
 
-test('server: champions fire on their own only at a rival in range, every 2 s at level 1', () => {
-  let now = 1000;
-  const game = new Game(() => {}, () => now);
-  const { player: a } = game.join({ champion: 'Knight' });
-  const { player: b } = game.join({ champion: 'Shaman' });
-  Object.assign(a, { x: 0.1, y: 0.3 });
-  Object.assign(b, { x: 0.8, y: 0.3 });
-  now += Combat.SHIELD_MS + Combat.SHOT_EVERY_MS;
-  game.update();
-  assert.equal(game.projectiles.length, 0, 'too far apart: nobody fires');
-  b.x = 0.3;
-  now += 50;
-  game.update();
-  assert.equal(game.projectiles.length, 2, 'in range: one ball each');
-  const colors = game.projectilesSnapshot().map((p) => p.element).sort();
-  assert.deepEqual(colors, ['LIGHTNING', 'WATER'], 'each ball has its element');
-  const ball = game.projectiles.find((p) => p.owner === a.id);
-  assert.ok(ball.vx > 0 && Math.abs(ball.vy) < 1e-9, 'aimed at the rival');
-  now += 100;
-  game.update();
-  assert.equal(game.projectiles.filter((p) => p.owner === a.id).length, 1, 'not before the next shot');
-});
-
-test('server: a kill gives the killer one level, the victim respawns with full life', () => {
-  let now = 10000;
-  const sent = [];
-  const game = new Game((id, msg) => sent.push({ id, msg }), () => now);
-  const { player: a } = game.join({ name: 'Ana', champion: 'Sorceress' });
-  const { player: b } = game.join({ name: 'Beto', champion: 'Behemoth' });
-  Object.assign(a, { x: 0.3, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
-  Object.assign(b, { x: 0.4, y: 0.3, shieldUntil: 0, nextShotAt: Infinity, hp: 10 });
-  game.lastUpdate = now;
-  game.projectiles.push(Combat.fire(a, 0, 99));
-  for (let i = 0; i < 40 && !b.dead; i++) {
-    now += 50;
-    game.update();
-  }
-  assert.ok(b.dead, 'Beto is eliminated');
-  assert.equal(a.level, 2, 'Ana goes up one level');
-  assert.equal(a.maxHp, 107);
-  assert.equal(a.wins, 1);
-  assert.equal(sent.find((s) => s.id === a.id && s.msg.type === 'kill').msg.level, 2);
-  assert.equal(sent.find((s) => s.id === b.id && s.msg.type === 'eliminated').msg.by, 'Ana');
-  assert.deepEqual(Object.fromEntries(game.snapshot().map((p) => [p.name, p.level])), { Ana: 2, Beto: 1 });
-
-  // muerto no se mueve
-  const { x, y } = b;
-  game.move(b.id, { x: x + 0.01, y });
-  assert.deepEqual([b.x, b.y], [x, y]);
-
-  // reaparece a los 3 s con la vida llena y escudo
-  now += Combat.RESPAWN_MS;
-  game.update();
-  assert.equal(b.dead, false);
-  assert.equal(b.hp, Combat.maxHp(1));
-  assert.ok(sent.some((s) => s.id === b.id && s.msg.type === 'respawn'));
-  assert.ok(Terrain.canStand(b.x, b.y, CFG.championSize), 'respawns on rocks');
-  assert.equal(XP.kill, 2, 'one level per kill');
-});
-
-test('server: every hit is reported for the damage numbers, with the element multiplier', () => {
-  let now = 5000;
-  const game = new Game(() => {}, () => now);
-  const { player: a } = game.join({ champion: 'Sorceress' }); // fuego
-  const { player: b } = game.join({ champion: 'Behemoth' }); // naturaleza: el fuego le gana
-  const { player: c } = game.join({ champion: 'Shaman' }); // agua: le gana al fuego
-  Object.assign(a, { x: 0.3, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
-  Object.assign(b, { x: 0.4, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
-  Object.assign(c, { x: 0.2, y: 0.3, shieldUntil: 0, nextShotAt: Infinity });
-  game.lastUpdate = now;
-  game.projectiles.push(Combat.fire(a, 0, 90), Combat.fire(a, Math.PI, 91));
-  const all = [];
-  for (let i = 0; i < 40 && all.length < 2; i++) {
-    now += 50;
-    all.push(...game.hitsSnapshot(game.update()));
-  }
-  const byTarget = Object.fromEntries(all.map((h) => [h.target, h]));
-  assert.deepEqual([byTarget[b.id].damage, byTarget[b.id].mult], [18, 1.5], 'advantage');
-  assert.deepEqual([byTarget[c.id].damage, byTarget[c.id].mult], [6, 0.5], 'disadvantage');
-  assert.ok(typeof byTarget[b.id].x === 'number' && typeof byTarget[b.id].y === 'number', 'where it hit');
-});
-
-test('multiplayer over WebSocket: join, see each other, life and fireballs in the state', async () => {
-  const a = client();
-  const b = client();
-  await Promise.all([a.open, b.open]);
-
-  a.send({ type: 'join', name: 'Ana', champion: 'Sorceress' });
-  await a.wait('welcome');
-  b.send({ type: 'join', name: 'Beto', champion: 'Behemoth' });
-  await b.wait('welcome');
-
-  // A ve a B con su vida, y a los pocos segundos aparecen las bolas de fuego en el estado
-  let st;
-  do st = await a.wait('state'); while (st.players.length < 2);
-  assert.deepEqual(st.players.map((p) => p.name).sort(), ['Ana', 'Beto']);
-  for (const p of st.players) assert.equal(p.maxHp, 100);
-  assert.ok(Array.isArray(st.projectiles), 'fireballs travel in the state');
-  assert.ok(Array.isArray(st.hits), 'hits travel in the state for the damage numbers');
-
-  // si B se desconecta, A deja de verlo
-  b.ws.close();
-  do st = await a.wait('state'); while (st.players.length !== 1);
-  a.ws.close();
-});
-
-test('client rules match the server rules (public/retro-arena.js vs config.js and combat.js)', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
-  for (const [name, element] of Object.entries(Combat.CHAMPION_ELEMENT)) {
-    const m = src.match(new RegExp(`${name}: \\{[^\\n]*element: '([A-Z]+)'`));
-    assert.ok(m, `${name} not found in client`);
-    assert.equal(m[1], element, `${name} element`);
-  }
-  assert.deepEqual(Object.keys(Combat.CHAMPION_ELEMENT).sort(), [...CFG.champions].sort());
-  assert.equal(Number(src.match(/const SPEED = ([\d.]+)/)[1]), CFG.speed);
-  assert.equal(Number(src.match(/const SIZE = ([\d.]+)/)[1]), CFG.championSize);
-  const clientXp = src.match(/const XP = \{ kill: (\d+) \}/);
-  assert.ok(clientXp, 'XP not found in client');
-  assert.equal(+clientXp[1], XP.kill);
-});
-
-test('champion sprites: one recolored knight sheet and card per element, no old GIFs', () => {
-  const fs = require('fs');
-  const path = require('path');
-  const dir = path.join(__dirname, '../public/assets/champions');
-  const files = fs.readdirSync(dir);
-  assert.equal(files.filter((f) => f.endsWith('.gif')).length, 0, 'old GIFs must be gone');
-  const src = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
-  const frameW = +src.match(/frameW: (\d+)/)[1];
-  const frameH = +src.match(/frameH: (\d+)/)[1];
-  const frames = +src.match(/frames: (\d+)/)[1];
-  const anims = (src.match(/anims: \{([^}]*\}){6}/) || [''])[0].match(/row: \d+/g).length;
-  const pngSize = (file) => {
-    const b = fs.readFileSync(path.join(dir, file));
-    assert.equal(b.toString('ascii', 1, 4), 'PNG', `${file} is a PNG`);
-    return [b.readUInt32BE(16), b.readUInt32BE(20)];
-  };
-  for (const el of ['fire', 'water', 'nature', 'lightning', 'shadow']) {
-    assert.deepEqual(pngSize(`${el}.png`), [frameW * frames, frameH * anims * 8], `${el} sheet size`);
-    assert.ok(files.includes(`${el}-card.png`), `${el} card`);
-  }
-});
-
-test('projectile snapshot says who fired it', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../lib/game.js'), 'utf8');
-  assert.match(src, /owner: p\.owner/);
-});
-
 test('champion direction rows follow the pack order E, SE, S, SW, W, NW, N, NE', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../public/retro-arena.js'), 'utf8');
   const dirRow = eval(src.match(/const dirRow = (\(angle\) => [^\n]+)/)[1]);
@@ -551,4 +292,53 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   // el campeón queda en el centro: la cámara no se recorta contra los bordes
   assert.match(src, /const camX = \(p\.x \+ p\.size \/ 2\) \* world - width \/ 2\n/);
   assert.match(src, /const camY = \(p\.y \+ p\.size \/ 2\) \* world - height \/ 2\n/);
+});
+
+test('a champion walking at random never ends up standing on a hazard (terrain slide)', () => {
+  for (const id of Object.keys(Terrain.MAPS)) {
+    Terrain.setMap(id);
+    let { x, y } = Terrain.randomSpot(SIZE);
+    for (let i = 0; i < 1500; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const nx = Math.min(Math.max(x + Math.cos(a) * 0.012, 0), 1 - SIZE);
+      const ny = Math.min(Math.max(y + Math.sin(a) * 0.012, 0), Terrain.MAP_H - SIZE);
+      ({ x, y } = Terrain.slide(x, y, nx, ny, SIZE));
+      assert.ok(Terrain.canStand(x, y, SIZE, id), `${id}: on a hazard at ${x},${y}`);
+    }
+  }
+  Terrain.setMap('NEUTRAL');
+});
+
+test('one knight: no rivals, no multiplayer code left in the client', () => {
+  assert.doesNotMatch(CLIENT, /WebSocket|spawnCpuEnemies|state\.mode/);
+  assert.match(CLIENT, /state\.enemies = \[\]/);
+  assert.ok(!fs.existsSync(path.join(__dirname, '../lib/game.js')), 'server game logic removed');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.doesNotMatch(html, /Multiplayer|data-mode="multi"|select-champion/);
+});
+
+test('armor stages and wings follow the level; every stage sheet exists with the right size', () => {
+  const ARMOR_STAGES = JSON.parse(CLIENT.match(/const ARMOR_STAGES = (\[[^\]]+\])/)[1]);
+  const WINGS_FROM = +CLIENT.match(/const WINGS_FROM = (\d+)/)[1];
+  const stageFor = (level) => ARMOR_STAGES.filter((from) => level >= from).length;
+  const wingSize = eval(CLIENT.match(/const wingSize = (\(level\) => [^\n]+)/)[1]);
+  assert.deepEqual([1, 4, 5, 14, 15, 29, 30, 40].map(stageFor), [1, 1, 2, 2, 3, 3, 4, 4]);
+  assert.equal(wingSize(1), 0);
+  assert.equal(wingSize(WINGS_FROM - 1), 0);
+  assert.ok(wingSize(WINGS_FROM) > 0);
+  assert.ok(wingSize(30) > wingSize(29) && wingSize(40) > wingSize(30), 'wings grow with the golden armor');
+
+  const dir = path.join(__dirname, '../public/assets/champions');
+  const frameW = +CLIENT.match(/frameW: (\d+)/)[1];
+  const frameH = +CLIENT.match(/frameH: (\d+)/)[1];
+  const frames = +CLIENT.match(/frames: (\d+)/)[1];
+  const pngSize = (file) => {
+    const b = fs.readFileSync(path.join(dir, file));
+    assert.equal(b.toString('ascii', 1, 4), 'PNG', `${file} is a PNG`);
+    return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  };
+  for (let n = 1; n <= ARMOR_STAGES.length; n++) {
+    assert.deepEqual(pngSize(`knight-${n}.png`), [frameW * frames, frameH * 6 * 8], `stage ${n} sheet`);
+  }
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['knight-1.png', 'knight-2.png', 'knight-3.png', 'knight-4.png']);
 });
