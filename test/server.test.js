@@ -667,7 +667,7 @@ test('controls: Space is the ultimate and there is no parry anymore', () => {
 
 test('the menu has a short How to play section with the controls and the goal', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>'));
+  const howto = html.slice(html.indexOf('<details class="howto">'), html.indexOf('</details>', html.indexOf('<details class="howto">')));
   assert.ok(howto.length > 0, 'How to play is on the menu');
   for (const words of ['Espacio', 'Shift', 'la espada pega sola', 'Paladín Titán', 'Nueva partida+', 'el hielo te congela', 'como en Pac-Man', 'minimapa', 'Opciones', 'salto de rayo', 'Lv 5', 'Créditos']) assert.ok(howto.includes(words), words);
   // Andres: sección de Créditos en el menú, con los autores de todo lo que no es propio (misma ventana que Cómo jugar)
@@ -719,7 +719,12 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
   assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: none;\s*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\)/, 'the visible modes side by side');
   assert.match(css, /\.mode-card\[hidden\] \{ display: none; \}/, 'hidden modes take no room');
-  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="menu-volume"[^]*data-lang="en"[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu');
+  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="lang-switch menu-lang"[^]*data-lang="en"[^]*<details class="howto options-howto">[^]*data-volumes[^]*data-fullscreen[^]*data-fps-toggle[^]*<\/details>[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu; music, effects, fullscreen and FPS inside Options');
+  const menuBlock = html.slice(html.indexOf('class="menu-settings"'), html.indexOf('<details class="howto options-howto">'));
+  assert.doesNotMatch(menuBlock, /data-volumes|data-fps-toggle|data-fullscreen/, 'only the language stays in sight on the menu (Andres)');
+  assert.match(css, /grid-template-areas:\s*"nick knight options"\s*"howto credits lang";/, 'desktop: two rows of buttons');
+  assert.match(css, /grid-template-areas:\s*"nick lang"\s*"knight options"\s*"howto credits";/, 'phone: two columns');
+  assert.match(css, /\.menu-settings \.howto\.options-howto \{ grid-area: options; \}/);
   assert.match(html, /class="howto-panel" role="dialog"/, 'How to play opens over the menu');
   assert.match(css, /\.howto-panel \{\s*position: fixed;/);
   assert.match(CLIENT, /function setupHowto\(\)/, 'Close, Esc or a tap outside close How to play');
@@ -1370,10 +1375,17 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   const vm = require('vm');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<title>TITAN HORDE<\/title>/);
-  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><img class="logo-wing" src="\.\/assets\/icons\/logo-wing-gold\.png\?v=\d+" alt="" aria-hidden="true"><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
-  assert.match(html, /<\/span><img class="logo-wing logo-wing--right" src="\.\/assets\/icons\/logo-wing-red\.png/, 'wings on both sides: gold left, red right');
+  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"><\/span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
+  assert.match(html, /<\/svg><\/span><span class="logo-wing logo-wing--right" aria-hidden="true"><\/span><\/h1>/, 'wings on both sides: gold left, red right');
   const cssL = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
-  assert.match(cssL, /animation: logo-flap-left 2\.6s ease-in-out infinite;/, 'the wings flap');
+  assert.match(cssL, /animation: logo-wing-flap 2s steps\(24\) infinite;/, 'the wings flap like the paladin wings in the game: 24 frames at 12 fps');
+  assert.match(cssL, /logo-wing-gold\.png\?v=\d+"\) 0 0 \/ 2400% 100% no-repeat;/);
+  assert.match(cssL, /logo-wing--right \{ background-image: url\("\.\/assets\/icons\/logo-wing-red\.png/);
+  assert.match(cssL, /to \{ background-position-x: 104\.3478%; \}/, '24/23: each step lands on a frame');
+  const size = (f) => { const b = fs.readFileSync(path.join(__dirname, '../public/assets/icons', f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const f of ['logo-wing-gold.png', 'logo-wing-red.png']) assert.deepStrictEqual(size(f), [109 * 24, 60], f + ' is a strip of 24 frames of 109x60');
+  assert.match(cssL, /aspect-ratio: 109 \/ 60;/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../scripts/build-logo-wing.py'), 'utf8'), /flap=math\.sin\(phase\)\*0\.09/, 'same flap as wingSprite in the game');
   assert.match(cssL, /prefers-reduced-motion: reduce\) \{\n    \.game-logo \.logo-wing \{ animation: none; \}/, 'still with reduced motion');
   assert.doesNotMatch(cssL, /logo-wing--right \{ transform: scaleX\(-1\)/);
   assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-gold.png')) && fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-red.png')));
