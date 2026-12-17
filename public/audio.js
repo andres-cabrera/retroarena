@@ -497,7 +497,7 @@
     // music.intensity(k) (0 a 1) le dice al tema cuánto va de partida, para sumar capas.
     // Tema del menú: "Demise" de PeriTune (archivo de audio con licencia libre para juegos no comerciales; ver README).
     // Si el archivo no carga, suena el tema propio hecho con Web Audio (MENU_TRACK).
-    const MENU_SONG = { src: './assets/music/demise.mp3', vol: 0.5, fadeS: 1.2 }
+    const MENU_SONG = { src: './assets/music/demise.mp3', vol: 0.32, fadeS: 1.2 } // vol: un 35% más bajo que al principio
 
     const music = (() => {
         let track = TRACKS.menu
