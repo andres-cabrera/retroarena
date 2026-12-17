@@ -1558,6 +1558,11 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     .level-desc { display: none; }
     .level-thumb { aspect-ratio: 265 / 120; }
 }
+/* selector de clase: 3 tarjetas (caballero, y mago y arquero bloqueados) */
+.classes { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 720px; }
+.class-thumb { aspect-ratio: 109 / 78; background: radial-gradient(circle at 50% 45%, #3a1f2a, #0d0709 75%); }
+@media (max-width: 760px) { .classes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
 /* los niveles que vienen, de verde a rojo: un adelanto de color (todavía sin mapa) */
 .level-thumb--tease { display: grid; place-items: center; font-size: clamp(18px, 3vw, 32px); letter-spacing: 0.1em; }
 .level-card--forest .level-thumb--tease { background: radial-gradient(circle at 50% 40%, #2f6b2a, #0f2a12 75%); }

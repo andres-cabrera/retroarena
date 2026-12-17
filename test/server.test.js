@@ -698,7 +698,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? levelSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? secretDemo\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -797,4 +797,23 @@ test('a playable demo: the same demo as the automatic one, but you control the k
   assert.equal(I18n.t('mode.demoplay.name'), 'Playable demo');
   I18n.set('es');
   assert.equal(I18n.t('mode.demoplay.name'), 'Demo jugable');
+});
+
+test('a class select after New Game: only the paladin for now, sorceress and archer coming soon', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const screen = html.match(/<section id="select-class"[\s\S]*?<\/section>/)[0];
+  assert.equal((screen.match(/class="level-card class-card/g) || []).length, 3);
+  assert.equal((screen.match(/data-class-start=/g) || []).length, 1, 'only the knight can be picked');
+  assert.equal((screen.match(/is-locked" type="button" disabled/g) || []).length, 2, 'sorceress and archer are locked');
+  assert.match(js, /data-class-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => levelSelect\.open\(\)\)\)/, 'knight -> level select');
+  assert.match(js, /function back\(\) \{\n\s*classSelect\.open\(\)/, 'back from levels returns to the class select');
+  I18n.set('en');
+  assert.equal(I18n.t('class.title'), 'Choose your class');
+  assert.equal(I18n.t('class.archer.name'), '🏹 Archer');
+  I18n.set('es');
+  assert.equal(I18n.t('class.sorceress.name'), '🔮 Hechicera');
+  I18n.set('en');
+  assert.equal(I18n.t('class.sorceress.name'), '🔮 Sorceress');
+  I18n.set('es');
 });

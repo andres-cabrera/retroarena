@@ -22,6 +22,8 @@ npm test         # tests
 
 **Pantalla de juego:** durante la partida la página no se mueve (sin scroll); arriba van el título, el estado y el botón para volver al menú, y los controles de dirección y el ⚡ van chiquitos sobre el mapa, abajo a la derecha.
 
+**Selector de clase:** **Nueva partida** abre primero la elección de clase: por ahora solo se juega el **🛡️ Paladín**; la **🔮 Hechicera** y el **🏹 Arquero** aparecen bloqueados como 🔒 Próximamente, con siluetas dibujadas en el juego (sin assets nuevos). Después viene el selector de niveles, y ← Volver o Esc regresan paso a paso.
+
 **Selector de niveles:** **Nueva partida** abre una pantalla para elegir el nivel (cabe en una pantalla, sin scroll, con ← Volver o Esc para regresar). Por ahora solo se juega el **Nivel 1: Pradera**. Los demás aparecen bloqueados como 🔒 Próximamente, de verde a rojo: **2 Bosque** (árboles que tapan la vista y arañas), **3 Ruinas del desierto** (escorpiones y trampas), **4 Volcán** (lava y enemigos de fuego) y el **Nivel final: Oscuridad**, donde juega la demo con todo al máximo. New Game+ y Demo arrancan directo.
 
 **Tipos de rata:** en todos los mapas hay ratas normales, ratas grandes (más grandes, con el doble de vida y de daño) y ratas élite, con un aro rojo que late debajo y el triple de vida y de daño (una cada 25; en partida avisan con un siseo). Encima de eso, las ratas se ponen más duras con el tiempo.

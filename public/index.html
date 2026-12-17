@@ -9,13 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1797555300" />
-    <script src="./i18n.js?v=1797555300" defer></script>
-    <script src="./terrain.js?v=1797555300" defer></script>
-    <script src="./arena-art.js?v=1797555300" defer></script>
-    <script src="./audio.js?v=1797555300" defer></script>
-    <script src="./combat.js?v=1797555300" defer></script>
-    <script src="./retro-arena.js?v=1797555300" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1797556500" />
+    <script src="./i18n.js?v=1797556500" defer></script>
+    <script src="./terrain.js?v=1797556500" defer></script>
+    <script src="./arena-art.js?v=1797556500" defer></script>
+    <script src="./audio.js?v=1797556500" defer></script>
+    <script src="./combat.js?v=1797556500" defer></script>
+    <script src="./retro-arena.js?v=1797556500" defer></script>
 </head>
 <body>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
@@ -86,6 +86,31 @@
         </section>
 
         <!-- 1. Nivel: después de Nueva partida. Por ahora solo el nivel 1; los demás, próximamente -->
+        <!-- después de Nueva partida: elegir la clase (por ahora solo el caballero) y después el nivel -->
+        <section id="select-class" class="screen menu-screen level-screen class-screen" aria-labelledby="title-class">
+            <h2 id="title-class" class="game-title game-title--sm" data-i18n="class.title">Elegí tu clase</h2>
+            <div class="levels classes">
+                <button class="level-card class-card" type="button" data-class-start="knight">
+                    <canvas class="level-thumb class-thumb" data-class-thumb="knight" aria-hidden="true"></canvas>
+                    <span class="level-name" data-i18n="class.knight.name">🛡️ Paladín</span>
+                    <span class="level-desc" data-i18n="class.knight.desc">Espada, escudo y rayo de luz. Aguanta los golpes de cerca.</span>
+                </button>
+                <button class="level-card class-card is-locked" type="button" disabled aria-disabled="true">
+                    <canvas class="level-thumb class-thumb" data-class-thumb="sorceress" aria-hidden="true"></canvas>
+                    <span class="level-name" data-i18n="class.sorceress.name">🔮 Hechicera</span>
+                    <span class="level-desc" data-i18n="class.sorceress.desc">Hechizos de lejos.</span>
+                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
+                </button>
+                <button class="level-card class-card is-locked" type="button" disabled aria-disabled="true">
+                    <canvas class="level-thumb class-thumb" data-class-thumb="archer" aria-hidden="true"></canvas>
+                    <span class="level-name" data-i18n="class.archer.name">🏹 Arquero</span>
+                    <span class="level-desc" data-i18n="class.archer.desc">Flechas rápidas, a distancia.</span>
+                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
+                </button>
+            </div>
+            <button class="btn btn-ghost btn-sm level-back" type="button" data-class-back data-i18n="level.back">← Volver</button>
+        </section>
+
         <section id="select-level" class="screen menu-screen level-screen" aria-labelledby="title-level">
             <h2 id="title-level" class="game-title game-title--sm" data-i18n="level.title">Elegí el nivel</h2>
             <div class="levels">

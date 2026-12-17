@@ -236,7 +236,8 @@ const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 const $ = (id) => document.getElementById(id)
 const screens = {
     mode: $('select-mode'),
-    level: $('select-level'), // después de Nueva partida: elegir el nivel
+    cls: $('select-class'), // después de Nueva partida: elegir la clase
+    level: $('select-level'), // ...y después el nivel
     map: $('see-map'),
 }
 const dom = {
@@ -3697,8 +3698,7 @@ const levelSelect = (() => {
     }
 
     function back() {
-        showScreen('mode')
-        document.querySelector('[data-mode="single"]')?.focus?.()
+        classSelect.open() // vuelve a elegir la clase
     }
 
     function setup() {
@@ -3713,6 +3713,89 @@ const levelSelect = (() => {
         })
     }
 
+    return { open, setup }
+})()
+
+// Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; la hechicera y el
+// arquero se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
+const classSelect = (() => {
+    function drawKnight(canvas) {
+        const img = new Image()
+        img.onload = () => {
+            const fw = SHEET.frameW, fh = SHEET.frameH
+            canvas.width = fh * 1.4
+            canvas.height = fh
+            const g = canvas.getContext('2d')
+            g.imageSmoothingEnabled = false
+            const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo
+            g.drawImage(img, 0, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
+        }
+        img.src = sheetOf(4) // la armadura dorada del final, como en el menú
+    }
+    /** Silueta oscura con un borde de color: una túnica con bastón (hechicera) o un cuerpo con arco (arquero). */
+    function drawSilhouette(canvas, kind) {
+        canvas.width = 109
+        canvas.height = 78
+        const g = canvas.getContext('2d')
+        const cx = canvas.width / 2
+        const rim = kind === 'sorceress' ? 'rgba(150, 110, 255, 0.9)' : 'rgba(120, 220, 120, 0.9)'
+        g.fillStyle = '#120a14'
+        g.strokeStyle = rim
+        g.lineWidth = 2
+        g.beginPath()
+        g.arc(cx, 20, 8, 0, Math.PI * 2) // cabeza
+        if (kind === 'sorceress') {
+            g.moveTo(cx - 9, 22); g.lineTo(cx, 4); g.lineTo(cx + 9, 22) // sombrero
+            g.moveTo(cx - 8, 28); g.lineTo(cx - 18, 72); g.lineTo(cx + 18, 72); g.lineTo(cx + 8, 28); g.closePath() // túnica
+        } else {
+            g.moveTo(cx - 9, 28); g.lineTo(cx - 11, 54); g.lineTo(cx - 8, 72); g.lineTo(cx - 2, 72); g.lineTo(cx, 54)
+            g.lineTo(cx + 2, 72); g.lineTo(cx + 8, 72); g.lineTo(cx + 11, 54); g.lineTo(cx + 9, 28); g.closePath() // cuerpo
+        }
+        g.fill()
+        g.stroke()
+        g.beginPath()
+        if (kind === 'sorceress') {
+            g.moveTo(cx + 24, 14); g.lineTo(cx + 24, 74) // bastón
+            g.stroke()
+            g.fillStyle = rim
+            g.beginPath(); g.arc(cx + 24, 12, 5, 0, Math.PI * 2); g.fill() // la piedra del bastón
+        } else {
+            g.arc(cx - 20, 44, 22, -1.1, 1.1) // arco
+            g.moveTo(cx - 20 + Math.cos(-1.1) * 22, 44 + Math.sin(-1.1) * 22)
+            g.lineTo(cx - 20 + Math.cos(1.1) * 22, 44 + Math.sin(1.1) * 22) // cuerda
+            g.stroke()
+        }
+    }
+    let drawn = false
+    function drawThumbs() {
+        if (drawn) return
+        drawn = true
+        document.querySelectorAll('[data-class-thumb]').forEach((canvas) => {
+            if (canvas.dataset.classThumb === 'knight') drawKnight(canvas)
+            else drawSilhouette(canvas, canvas.dataset.classThumb)
+        })
+    }
+    function open() {
+        if (!screens.cls) return levelSelect.open()
+        showScreen('cls')
+        screens.cls.querySelector('[data-class-start]')?.focus?.()
+        requestAnimationFrame(drawThumbs)
+    }
+    function back() {
+        showScreen('mode')
+        document.querySelector('[data-mode="single"]')?.focus?.()
+    }
+    function setup() {
+        if (!screens.cls) return
+        screens.cls.querySelectorAll('[data-class-start]').forEach((btn) => btn.addEventListener('click', () => levelSelect.open()))
+        screens.cls.querySelector('[data-class-back]')?.addEventListener('click', back)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && screens.cls.classList.contains('is-active')) {
+                e.preventDefault()
+                back()
+            }
+        })
+    }
     return { open, setup }
 })()
 
@@ -3890,9 +3973,10 @@ function init() {
     menuBackground.start()
     setupControls()
     // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? levelSelect.open()
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open()
         : btn.dataset.mode === 'demoplay' ? secretDemo.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
+    classSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
     dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
