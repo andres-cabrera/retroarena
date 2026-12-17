@@ -204,20 +204,24 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed) {
 
 // Las alas se dibujan en pixel art, con el mismo tamaño de píxel que la hoja del caballero
 // (un cuadro de 78 px de alto mide 1,35 d): se arman en una grilla chica y se agrandan sin suavizar.
-// Cada cuadro del aleteo (8 pasos) queda guardado, así no se recalcula en cada frame.
+// Cada cuadro del aleteo (24 pasos, uno cada 1/12 s) queda guardado, así no se recalcula en cada frame;
+// se arma como mucho uno nuevo por frame, y mientras tanto se usa el más cercano que ya esté listo.
 const WING_UNIT = 78 / 1.35 // d medido en píxeles del sprite
-const WING_STEPS = 8
+const WING_STEPS = 24
+const WING_FPS = 12
+let wingBuiltAt = -1
 const WING_FILL = [[14, 8, 18], [26, 13, 32], [40, 19, 44], [58, 24, 52], [78, 30, 58]]
 const wingCache = new Map()
 
 function wingSprite(size, step) {
     const key = `${size.toFixed(2)}|${step}`
     if (wingCache.has(key)) return wingCache.get(key)
-    if (wingCache.size > 64) wingCache.clear()
+    if (wingCache.size > 160) wingCache.clear()
     const d = WING_UNIT
     const L = d * 0.62 * size
-    const flap = Math.sin((step / WING_STEPS) * Math.PI * 2) * 0.07
-    const bright = step % 4 < 2 // el borde late suave entre dos rojos
+    const phase = (step / WING_STEPS) * Math.PI * 2
+    const flap = Math.sin(phase) * 0.09
+    const bright = Math.sin(phase * 2) > 0 // el borde late suave entre dos rojos
     const curve = (p0, p1, p2, out) => {
         for (let i = 0; i <= 10; i++) {
             const t = i / 10
@@ -335,8 +339,19 @@ function wingSprite(size, step) {
 /** Alas propias, oscuras y en punta, que salen por detrás de los hombros. sy: altura de los hombros. */
 function drawWings(c, cx, sy, d, size, t) {
     if (!size) return
-    const step = Math.floor(t * 5) % WING_STEPS
-    const sprite = wingSprite(size, step)
+    const step = Math.floor(t * WING_FPS) % WING_STEPS
+    const key = (n) => `${size.toFixed(2)}|${n}`
+    let sprite = wingCache.get(key(step))
+    if (!sprite) {
+        const now = performance.now()
+        if (now - wingBuiltAt > 12) { // uno nuevo por frame
+            wingBuiltAt = now
+            sprite = wingSprite(size, step)
+        } else {
+            for (let k = 1; k < WING_STEPS && !sprite; k++) sprite = wingCache.get(key((step - k + WING_STEPS) % WING_STEPS))
+            if (!sprite) return
+        }
+    }
     if (!sprite.canvas) return
     const px = d / WING_UNIT // tamaño en pantalla de un píxel del sprite
     const smooth = c.imageSmoothingEnabled
