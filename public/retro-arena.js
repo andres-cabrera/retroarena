@@ -214,7 +214,9 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // salto de rayo: recorre dist en travelMs (se ve el viaje, no es instantáneo) y lastima a las ratas por las que pasa
 // Andres (v0.25): más largo (0,26 → 0,38 del mapa) y que deje más rastro de electricidad: la estela dura más (fxMs) y
 // en el camino quedan arcos chicos y chispas que siguen chisporroteando un rato (trailMs).
-const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01 }
+const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01,
+    // Andres (v0.25): una explosión divina al llegar. Pega la mitad que el rayo, a las ratas alrededor del caballero.
+    blastR: 0.1, blastPower: 1.2, blastMs: 750 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -1750,11 +1752,27 @@ function dashSteer(p, now) {
         d.fx.live = false
         d.fx.at = now // la estela empieza a apagarse al llegar
         p.dash = null
+        if (!p.dead) dashBlast(p, d, now)
         return false
     }
     p.vx = d.ux * d.speed
     p.vy = d.uy * d.speed
     return true
+}
+
+/** Explosión divina al llegar del salto de rayo (diseño propio): lastima a las ratas y titanes cerca de donde cae. */
+function dashBlast(p, d, now) {
+    const c = centerOf(p)
+    d.fx.x1 = c.x
+    d.fx.y1 = c.y
+    d.fx.blastAt = now
+    for (const e of [...state.enemies]) {
+        if (e.dead || !Combat.canBeHit(e, now)) continue
+        const ec = centerOf(e)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= DASH.blastR + e.size * 0.4) powerHit(p, e, DASH.blastPower, now)
+    }
+    state.shakeAt = now
+    sound?.holyBlast?.()
 }
 
 /** Después de moverse en el salto: lastima a las ratas del tramo recorrido, alarga la estela y deja imágenes fantasma. */
@@ -1821,6 +1839,7 @@ function drawDashes(view) {
         const ny = (x1 - x0) / len
         const R = SIZE * world
         drawDashResidue(d, view, { x0, y0, x1, y1, len, nx, ny, R })
+        if (d.blastAt) drawDashBlast(d, view, x1, y1)
         if (a <= 0) continue
         // destellos en la salida y en la llegada
         for (const [x, y, k] of [[x0, y0, 0.7], [x1, y1, 1]]) {
@@ -1856,6 +1875,60 @@ function drawDashes(view) {
             const off = (seeded(d.seed + jitter, 60 + k) - 0.5) * R * 1.6
             ctx.fillRect(Math.round(x0 + (x1 - x0) * f + nx * off), Math.round(y0 + (y1 - y0) * f + ny * off), 2, 2)
         }
+    }
+}
+
+/**
+ * Explosión divina (diseño propio): un destello blanco y dorado, un anillo de luz que se abre hasta blastR, una columna
+ * de luz que baja del cielo y se afina, y rayitos dorados que salen en cruz y en diagonal.
+ */
+function drawDashBlast(d, view, x, y) {
+    const { world, time } = view
+    const t = clamp((time - d.blastAt) / DASH.blastMs, 0, 1)
+    if (t >= 1) return
+    const a = 1 - t
+    const Rb = DASH.blastR * world
+    // destello del centro
+    const core = ctx.createRadialGradient(x, y, 0, x, y, Rb * (0.6 + 0.6 * t))
+    core.addColorStop?.(0, `rgba(255, 255, 245, ${0.95 * a})`)
+    core.addColorStop?.(0.35, `rgba(255, 228, 140, ${0.6 * a})`)
+    core.addColorStop?.(1, 'rgba(255, 200, 80, 0)')
+    ctx.fillStyle = core
+    ctx.fillRect(x - Rb * 1.2, y - Rb * 1.2, Rb * 2.4, Rb * 2.4)
+    // columna de luz del cielo
+    const colW = Rb * 0.45 * a
+    const col = ctx.createLinearGradient(x, y - Rb * 3, x, y)
+    col.addColorStop?.(0, 'rgba(255, 240, 190, 0)')
+    col.addColorStop?.(1, `rgba(255, 250, 225, ${0.7 * a})`)
+    ctx.fillStyle = col
+    ctx.fillRect(x - colW / 2, y - Rb * 3, colW, Rb * 3)
+    // anillo que se abre (dorado por fuera, blanco por dentro)
+    const ring = Rb * (0.25 + 0.85 * Math.sqrt(t))
+    for (const [w, c] of [[Rb * 0.16 * a + 2, `rgba(255, 205, 90, ${0.75 * a})`], [Rb * 0.05 * a + 1, `rgba(255, 255, 240, ${a})`]]) {
+        ctx.strokeStyle = c
+        ctx.lineWidth = w
+        ctx.beginPath()
+        ctx.ellipse?.(x, y, ring, ring * 0.62, 0, 0, Math.PI * 2)
+        ctx.stroke()
+    }
+    // rayitos dorados en cruz y en diagonal
+    ctx.strokeStyle = `rgba(255, 236, 170, ${0.85 * a})`
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4 + d.seed
+        const r0 = ring * 0.55
+        const r1 = ring * (k % 2 ? 1.05 : 1.35)
+        ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0 * 0.62)
+        ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1 * 0.62)
+    }
+    ctx.stroke()
+    // chispas doradas que suben
+    ctx.fillStyle = `rgba(255, 230, 150, ${a})`
+    for (let k = 0; k < 14; k++) {
+        const ang = seeded(d.seed, 200 + k) * Math.PI * 2
+        const r = ring * (0.3 + 0.8 * seeded(d.seed, 220 + k))
+        ctx.fillRect(Math.round(x + Math.cos(ang) * r), Math.round(y + Math.sin(ang) * r * 0.62 - Rb * 0.9 * t * seeded(d.seed, 240 + k)), 2, 2)
     }
 }
 
@@ -2629,6 +2702,7 @@ function demoBotCfg(now) {
     const c = clamp((now - b.clumsyAt) / DEMO.bot.rampMs, 0, 1)
     b.clumsy = c
     cfg.bossFood = 0.5 * (1 - c) // con los titanes encima también va a comer (el AFK no; se olvida cuando se pone torpe)
+    cfg.rollOften = DEMO.bot.rollOften * (1 - 0.5 * c) // rueda seguido desde el arranque (torpe, un poco menos)
     if (c <= 0) return cfg
     const less = 1 - c
     return {
@@ -3088,7 +3162,7 @@ const DEMO = {
     // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
     // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
-    bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000 },
+    bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000, rollOften: 0.45 }, // rollOften: chance de rodar en cada decisión con la rodada lista
     death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
     // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
@@ -3216,11 +3290,42 @@ function afkThink(now, a = state.afk, cfg = afkCfg()) {
     if (dx < 0) state.pressed.add('left')
     if (dy > 0) state.pressed.add('down')
     if (dy < 0) state.pressed.add('up')
+    // Demo automática (Andres v0.25): usa la rodada seguido desde el arranque, no solo con los titanes. Con el salto
+    // de rayo apunta a la fila de ratas más larga; con la rodada común rueda hacia donde decidió ir.
+    if (cfg.rollOften && now >= (p.nextRollAt || 0) && Math.random() < cfg.rollOften) {
+        const aim = hasDash(p) ? dashAim(p, foes) : null
+        p.face = aim ?? go
+        roll()
+        return
+    }
     // pericia: con poca vida y rodeado, rueda para salir hacia donde decidió ir (el Novato no lo hace)
     if (cfg.panic && p.hp < p.maxHp * cfg.panicHp && near >= 3 && now >= (p.nextRollAt || 0) && Math.random() < cfg.panic) {
         p.face = go
         roll()
     }
+}
+
+/** Demo automática: hacia dónde tirar el salto de rayo para cruzar más ratas (null si no hay ninguna en el camino). */
+function dashAim(p, foes) {
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    let best = null
+    let most = 0
+    for (let k = 0; k < 16; k++) {
+        const ang = (k / 16) * Math.PI * 2
+        const ux = Math.cos(ang)
+        const uy = Math.sin(ang)
+        if (!Terrain.canStand(p.x + ux * 0.03, p.y + uy * 0.03, p.size)) continue // pegado a un arbusto o un pozo
+        let n = 0
+        for (const e of foes) {
+            const dx = e.x + e.size / 2 - cx
+            const dy = e.y + e.size / 2 - cy
+            const along = dx * ux + dy * uy
+            if (along > 0 && along < DASH.dist * 0.85 && Math.abs(dx * uy - dy * ux) < DASH.width + e.size * 0.4) n++
+        }
+        if (n > most) { most = n; best = ang }
+    }
+    return best
 }
 
 /** AFK: con la partida quieta eligiendo pieza, tarda un poco y elige cualquiera (ts: hora real, no la del juego). */

@@ -2017,7 +2017,7 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
 
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000 \}/);
+  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000, rollOften: 0.45 \}/);
   assert.match(js, /death: \{ showAfterMs: 1200, restartMs: 6000 \}/);
   assert.match(js, /function afkThink\(now, a = state\.afk, cfg = afkCfg\(\)\)/, 'the AFK keeps its own AI and settings');
   assert.match(js, /const c = clamp\(\(now - b\.clumsyAt\) \/ DEMO\.bot\.rampMs, 0, 1\)/);
@@ -2058,4 +2058,19 @@ test('alma gemela = soldado ángel: aparece cada vez que la vida baja a rojo, en
   assert.match(rules, /sh\.el\?\.remove\(\)/, 'its sprite goes away, so it can come back the next time');
   assert.match(js, /lowHpRules\(now\)\n\s*angelRules\(now\)/);
   assert.match(js, /state\.angel = null\n\s*state\.angelReadyAt = 0/, 'resets on a new match');
+});
+
+test('rodada: la Demo la usa seguido desde el arranque y el salto de rayo termina en una explosión divina (Andres, v0.25)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  const audio = fs.readFileSync(path.join(__dirname, '..', 'public', 'audio.js'), 'utf8');
+  // la Demo rueda seguido (no solo con los titanes) y apunta el salto de rayo a la fila de ratas más larga
+  assert.match(js, /cfg\.rollOften = DEMO\.bot\.rollOften \* \(1 - 0\.5 \* c\)/);
+  assert.match(js, /if \(cfg\.rollOften && now >= \(p\.nextRollAt \|\| 0\) && Math\.random\(\) < cfg\.rollOften\)/);
+  assert.match(js, /function dashAim\(p, foes\)/);
+  // explosión al llegar: pega la mitad que el rayo, alrededor del caballero
+  assert.match(js, /blastR: 0\.1, blastPower: 1\.2, blastMs: 750/);
+  assert.match(js, /if \(!p\.dead\) dashBlast\(p, d, now\)/);
+  assert.match(js, /powerHit\(p, e, DASH\.blastPower, now\)/);
+  assert.match(js, /if \(d\.blastAt\) drawDashBlast\(d, view, x1, y1\)/);
+  assert.match(audio, /holyBlast\(\) \{/);
 });
