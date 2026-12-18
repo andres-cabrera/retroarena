@@ -1138,6 +1138,17 @@
         },
         /** Subida de nivel: el sonido "Level Up" en archivo (si no está, la fanfarria). Si subís varios
          *  niveles seguidos suena una sola vez, no encimado. */
+        /** Cascabeles de Navidad (diseño propio, sintetizado): tres sacudidas de campanitas que suben, con brillo. */
+        jingle() {
+            return play('jingle', 1200, (t) => {
+                const shakes = [[0, 79], [0.12, 83], [0.24, 86], [0.42, 91]]
+                for (const [dt, n] of shakes) {
+                    const f = midi(n)
+                    ring(t + dt, [f, f * 2.76, f * 5.4], 0.5, 0.07)
+                    hiss(sfxBus, { at: t + dt, dur: 0.09, vol: 0.05, type: 'highpass', freq: 6000, q: 0.7 }) // el sonajero
+                }
+            })
+        },
         levelUp() {
             return play('levelUp', 1500, (t) => {
                 if (!playSample('levelUp', t)) sfx.fanfare(true)

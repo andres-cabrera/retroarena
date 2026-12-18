@@ -1676,3 +1676,11 @@ test('elegir clase: el Paladín en el centro y las demás a la derecha; auras si
     assert.doesNotMatch(js.slice(js.indexOf('const AURA = {'), js.indexOf('let raf = 0', js.indexOf('const AURA = {'))), /strokeRect/)
     assert.match(js, /g\.clip\('evenodd'\)/)
 })
+
+test('navidad: tocar el cartel hace una ráfaga con cascabeles, con límite', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
+    const audio = fs.readFileSync(path.join(__dirname, '..', 'public', 'audio.js'), 'utf8')
+    assert.match(js, /const BURST = \{ ms: 1500, cooldownMs: 4000, flakes: 18, stars: 8 \}/)
+    assert.match(js, /if \(now < busyUntil \|\| !xmasOn\(\)\) return/)
+    assert.match(audio, /jingle\(\) \{\n\s+return play\('jingle', 1200/)
+})

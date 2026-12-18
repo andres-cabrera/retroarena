@@ -2292,3 +2292,33 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
    sobresale abajo. El menú sigue pudiendo desplazarse en pantallas diminutas, pero sin barra visible. */
 body:not(.in-game) .app { overflow-x: hidden; scrollbar-width: none; }
 body:not(.in-game) .app::-webkit-scrollbar { display: none; }
+
+/* Cartel de Navidad: se puede tocar (rebote, arbolitos que se sacuden, ráfaga de copos y estrellitas; ver xmasBurst) */
+.xmas-banner { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xmas-banner:focus-visible { outline: 2px solid #ffe27a; outline-offset: 3px; }
+.xmas-banner.is-burst { animation: xmas-bounce 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), xmas-glow 1.5s ease-out; }
+.xmas-banner.is-burst .pix-icon { animation: xmas-shake 0.5s ease-in-out 2; }
+@keyframes xmas-bounce { 0% { transform: scale(1); } 35% { transform: scale(1.12) translateY(-3px); } 100% { transform: scale(1); } }
+@keyframes xmas-glow { 0% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 30px rgba(255, 226, 122, .9); } 100% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 12px rgba(255, 210, 63, .3); } }
+@keyframes xmas-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+.xmas-burst { position: fixed; z-index: 70; width: 0; height: 0; pointer-events: none; }
+.xmas-bit {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--s);
+    height: var(--s);
+    background: #ffffff;
+    box-shadow: 0 0 4px rgba(255, 255, 255, .8);
+    animation: xmas-bit var(--d) cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+.xmas-bit.is-star { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); box-shadow: none; }
+@keyframes xmas-bit {
+    0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+    45% { transform: translate(var(--dx), var(--dy)) rotate(90deg); opacity: 1; }
+    100% { transform: translate(var(--dx), calc(var(--dy) + var(--fall))) rotate(200deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .xmas-banner.is-burst { animation: xmas-glow 1.5s ease-out; }
+    .xmas-banner.is-burst .pix-icon { animation: none; }
+}

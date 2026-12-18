@@ -4016,6 +4016,57 @@ function xmasDecor() {
     if (sub) sub.textContent = L('Special holiday test', 'Prueba especial por fiestas')
 }
 
+/**
+ * Tocar el cartel de Navidad (Andres): el cartel rebota, los arbolitos se sacuden y sale una ráfaga de copos y
+ * estrellitas de pixel art que caen y se desvanecen, con cascabeles. Con límite: mientras dura no responde y después
+ * espera unos segundos; las partículas son siempre las mismas 26. Con movimiento reducido solo brilla.
+ */
+const xmasBurst = (() => {
+    const BURST = { ms: 1500, cooldownMs: 4000, flakes: 18, stars: 8 }
+    let busyUntil = 0
+    function fire(banner) {
+        const now = performance.now()
+        if (now < busyUntil || !xmasOn()) return
+        busyUntil = now + BURST.ms + BURST.cooldownMs
+        globalThis.Sound?.jingle?.()
+        banner.classList.remove('is-burst')
+        void banner.offsetWidth // reinicia la animación
+        banner.classList.add('is-burst')
+        setTimeout(() => banner.classList.remove('is-burst'), BURST.ms)
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+        const r = banner.getBoundingClientRect()
+        const layer = document.createElement('div')
+        layer.className = 'xmas-burst'
+        layer.setAttribute('aria-hidden', 'true')
+        Object.assign(layer.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px` })
+        for (let i = 0; i < BURST.flakes + BURST.stars; i++) {
+            const star = i >= BURST.flakes
+            const p = document.createElement('span')
+            p.className = star ? 'xmas-bit is-star' : 'xmas-bit'
+            const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5 // hacia arriba y a los costados
+            const dist = 50 + Math.random() * 90
+            p.style.setProperty('--dx', `${Math.cos(ang) * dist}px`)
+            p.style.setProperty('--dy', `${Math.sin(ang) * dist * 0.7}px`)
+            p.style.setProperty('--fall', `${60 + Math.random() * 70}px`)
+            p.style.setProperty('--d', `${0.9 + Math.random() * 0.6}s`)
+            p.style.setProperty('--s', star ? `${4 + Math.round(Math.random() * 2)}px` : `${2 + Math.round(Math.random() * 2)}px`)
+            if (star) p.style.background = ['#ffd23f', '#ff5a5a', '#7cf08a'][i % 3]
+            layer.appendChild(p)
+        }
+        document.body.appendChild(layer)
+        setTimeout(() => layer.remove(), BURST.ms + 200)
+    }
+    function init() {
+        const banner = document.querySelector('.xmas-banner')
+        if (!banner) return
+        banner.setAttribute('role', 'button')
+        banner.tabIndex = 0
+        banner.addEventListener('click', () => fire(banner))
+        banner.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(banner) } })
+    }
+    return { init, BURST }
+})()
+
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
 const ngLabel = (n) => (n > 1 ? String(n) : '')
 
@@ -7244,6 +7295,7 @@ function init() {
     document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = `v${GAME_VERSION} alpha` })
     adminMode.init()
     xmasDecor()
+    xmasBurst.init()
     I18n.onChange?.(xmasDecor)
     nickDialog.init()
     menuSizes.init()
