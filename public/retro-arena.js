@@ -6847,6 +6847,9 @@ const classSelect = (() => {
 // En la pantalla de inicio: el paladín como al máximo (Andres): la armadura más alta, las alas y volando, aunque
 // todavía no las tengas. Lo que tenés puesto se ve en el Inventario.
 const HERO_ARMOR = () => INV.armor[INV.armor.length - 1]
+// mismo corte que el CSS: desde ahí el paladín va a la izquierda con su nickname encima
+const WIDE_HERO = window.matchMedia?.('(min-width: 1600px) and (min-height: 600px)')
+const NICK_CROWN = [[0, 0], [4, 0], [8, 0], [0, 1], [3, 1], [4, 1], [5, 1], [8, 1], [0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [7, 2], [8, 2]]
 
 const heroKnight = (() => {
     const canvas = dom.hero
@@ -6885,6 +6888,45 @@ const heroKnight = (() => {
             c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - lift - h * SHEET.feet, w, h)
             c.filter = 'none'
         }
+        // Andres: en pantallas anchas (paladín a la izquierda) el nickname va arriba de su cabeza, entre las alas,
+        // con la corona y el master level abajo; sube y baja con él
+        if (WIDE_HERO?.matches && NICK) nickTag(cx, feet - lift - d * 1.2, d)
+    }
+    function nickTag(cx, y, d) {
+        const fs = Math.round(Math.max(10, Math.min(15, d * 0.07)))
+        c.save()
+        c.textAlign = 'center'
+        c.textBaseline = 'alphabetic'
+        c.lineJoin = 'round'
+        c.font = `${fs}px "Press Start 2P", ui-monospace, monospace`
+        c.lineWidth = Math.max(3, fs * 0.38)
+        c.strokeStyle = 'rgba(12, 4, 8, 0.9)'
+        c.fillStyle = '#fff6e0'
+        c.strokeText(NICK, cx, y)
+        c.fillText(NICK, cx, y)
+        // corona en pixel art (la misma del botón) y el número
+        const k = Math.max(1, Math.round(fs / 6))
+        const ml = String(master.lv)
+        const fs2 = Math.max(8, Math.round(fs * 0.8))
+        c.font = `${fs2}px "Press Start 2P", ui-monospace, monospace`
+        const tw = c.measureText(ml).width
+        const cw = 9 * k
+        const gap = Math.round(fs2 * 0.45)
+        const x0 = Math.round(cx - (cw + gap + tw) / 2)
+        const y0 = Math.round(y + fs * 0.55)
+        c.fillStyle = 'rgba(12, 4, 8, 0.9)'
+        c.fillRect(x0 - k, y0 - k, cw + 2 * k, 7 * k + 2 * k)
+        const px = (x, yy, ww, hh, col) => { c.fillStyle = col; c.fillRect(x0 + x * k, y0 + yy * k, ww * k, hh * k) }
+        NICK_CROWN.forEach(([x, yy]) => px(x, yy, 1, 1, '#ffc44d'))
+        px(0, 3, 9, 4, '#ffc44d')
+        px(0, 6, 9, 1, '#b8741a')
+        px(4, 4, 1, 1, '#e8433a')
+        c.textAlign = 'left'
+        c.lineWidth = Math.max(3, fs2 * 0.38)
+        c.strokeText(ml, x0 + cw + gap, y0 + 7 * k)
+        c.fillStyle = '#ffd23f'
+        c.fillText(ml, x0 + cw + gap, y0 + 7 * k)
+        c.restore()
     }
     function loop(now) {
         raf = requestAnimationFrame(loop)
@@ -6897,11 +6939,14 @@ const heroKnight = (() => {
             if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 still = true
                 img.addEventListener('load', () => paint(0))
+                WIDE_HERO?.addEventListener?.('change', () => paint(0))
                 paint(0)
                 return
             }
             raf = requestAnimationFrame(loop)
         },
+        /** Otro nickname o master level: con movimiento reducido hay que volver a dibujarlo. */
+        repaint() { if (still && c) paint(0) },
         /** Otra armadura: baja la hoja nueva y recién ahí la cambia, así el caballero no desaparece un instante. */
         reload() {
             const next = new Image()
@@ -7051,6 +7096,7 @@ const nickDialog = (() => {
             btn.title = `${L('Change your nickname', 'Cambiar tu nickname')} · Master level ${master.lv} (${next})`
         })
         updateAfkBadge() // también cambia de idioma
+        try { heroKnight.repaint() } catch (_) { /* todavía no existe al arrancar */ }
         try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ }
     }
     function open(editing) {

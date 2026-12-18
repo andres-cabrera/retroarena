@@ -2660,18 +2660,23 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
    con un tamaño que sale del ancho libre y no del alto que sobra. Más angosto queda centrado como siempre. */
 @keyframes screenFade { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 1600px) and (min-height: 600px) {
+    /* medidas del paladín */
+    body:not(.in-game):has(#select-mode.is-active) {
+        --hk-w: clamp(300px, calc((100vw - 900px) / 2 - 30px), 470px); /* 900: la fila de botones mide 880 */
+        --hk-h: min(78vh, calc(var(--hk-w) * 0.92));
+        --hk-l: max(8px, calc(((100vw - 900px) / 2 - var(--hk-w)) / 2));
+    }
     /* la columna aparece solo con un fundido: si se moviera, el paladín fijo saltaría al terminar la animación */
     body:not(.in-game) #select-mode.is-active { animation-name: screenFade; }
     body:not(.in-game) #select-mode .hero-knight {
-        --hk-w: clamp(300px, calc((100vw - 900px) / 2 - 30px), 470px); /* 900: la fila de botones mide 880 */
         position: fixed;
         z-index: 2;
         top: 50%;
-        left: max(8px, calc(((100vw - 900px) / 2 - var(--hk-w)) / 2));
+        left: var(--hk-l);
         transform: translateY(-50%);
         flex: none;
         width: var(--hk-w);
-        height: min(78vh, calc(var(--hk-w) * 0.92));
+        height: var(--hk-h);
         max-height: none;
         min-height: 0;
         margin: 0;

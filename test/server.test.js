@@ -1870,3 +1870,13 @@ test('lobby: on wide screens (1600 px+) the knight moves to the free space on th
   assert.match(block, /#select-mode \.hero-knight \{[^}]*position: fixed/);
   assert.match(block, /animation-name: screenFade/, 'no slide, so the fixed knight does not jump');
 });
+
+test('lobby wide layout: nickname with crown above the knight, TC balance stays top-left', () => {
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(js, /const WIDE_HERO = window\.matchMedia\?\.\('\(min-width: 1600px\) and \(min-height: 600px\)'\)/);
+  assert.match(js, /if \(WIDE_HERO\?\.matches && NICK\) nickTag\(/);
+  const block = css.slice(css.indexOf('@media (min-width: 1600px) and (min-height: 600px)'));
+  assert.doesNotMatch(block, /\.tc-pill/, 'Andres: TC stays where it was');
+});
