@@ -15,6 +15,7 @@
     font-style: normal;
     font-weight: 400;
     font-display: swap;
+    size-adjust: 125%; /* DotGothic16 se ve más chica que Press Start 2P al mismo tamaño */
     src: url('./assets/fonts/dotgothic16-ja.woff2') format('woff2');
     unicode-range: U+3000-303F, U+3040-30FF, U+4E00-9FFF, U+FF00-FFEF;
 }
@@ -1541,7 +1542,8 @@ body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(
 /* Desplegable 🌐 (v0.24): el botón muestra el idioma actual y abre la lista hacia arriba */
 .lang-drop { position: relative; }
 .lang-drop .lang-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 11em; white-space: nowrap; }
-.lang-drop .lang-caret { font-size: 0.8em; transition: transform 0.15s; }
+.lang-drop.is-open { z-index: 60; }
+.lang-drop .lang-caret { width: 0; height: 0; font-size: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid currentColor; transition: transform 0.15s; }
 .lang-drop.is-open .lang-caret { transform: rotate(180deg); }
 .lang-list {
     position: absolute;
@@ -1560,7 +1562,7 @@ body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 .lang-list[hidden] { display: none; }
-.lang-list .btn { width: 100%; min-width: 0; white-space: nowrap; }
+.lang-list .btn { width: 100%; min-width: 0; white-space: nowrap; background: #1c1020; }
 .menu-settings .menu-lang .lang-toggle { width: 100%; min-width: 0; padding: 10px 14px; font-size: 10px; line-height: 1.6; color: var(--gold); }
 
 /* ---------- Menú principal en una sola pantalla, sin scroll ----------
