@@ -1,8 +1,11 @@
 /**
- * Idiomas de Titan Horde: inglés por defecto (Andres), con un selector ES / EN en el menú y en Options.
+ * Idiomas de Titan Horde: español, inglés y japonés (v0.24). Abre en el idioma del navegador y se cambia con el
+ * desplegable 🌐 del menú y de Opciones. El japonés está en i18n-ja.js (traducción automática, falta que la revise
+ * alguien nativo); lo que no tenga traducción sale en inglés.
  * La elección queda guardada entre visitas (localStorage 'titanhorde.lang').
  * - En el HTML: data-i18n (texto), data-i18n-html (texto con etiquetas), data-i18n-aria y data-i18n-title.
- * - En el juego: I18n.L('English', 'Español') elige la frase según el idioma activo.
+ * - En el juego: I18n.L('English', 'Español', '日本語') elige la frase según el idioma activo. Sin el tercero, el
+ *   japonés sale de I18N_JA.phrases buscando por la frase en inglés.
  */
 ;(function (root) {
     'use strict'
@@ -23,17 +26,25 @@
         }
     } catch (e) { /* sin localStorage: nada que pasar */ }
     const KEY = 'titanhorde.lang'
-    const LANGS = ['es', 'en']
+    const LANGS = ['es', 'en', 'ja']
+    /** Nombre de cada idioma en su propio idioma, para el desplegable. */
+    const NAMES = { es: 'Español', en: 'English', ja: '日本語' }
+    /** Cómo se escriben los números en cada idioma (1.234 / 1,234). */
+    const LOCALES = { es: 'es-UY', en: 'en-US', ja: 'ja-JP' }
+    const JA = root.I18N_JA || { text: {}, phrases: {} }
     /** Idioma del navegador (Andres): el primero que tiene puesto la persona, por ejemplo en Chrome. Cualquier
-     *  español (es, es-UY, es-AR…) abre en español; cualquier otro idioma, en inglés. */
+     *  español (es, es-UY, es-AR…) abre en español, cualquier japonés (ja, ja-JP) en japonés y cualquier otro
+     *  idioma, en inglés. */
     function browserLang() {
         try {
             const nav = root.navigator || {}
             const first = (nav.languages && nav.languages[0]) || nav.language || ''
-            return /^es\b/i.test(String(first)) ? 'es' : 'en'
+            if (/^es\b/i.test(String(first))) return 'es'
+            if (/^ja\b/i.test(String(first))) return 'ja'
+            return 'en'
         } catch (e) { return 'en' }
     }
-    let lang = browserLang() // primera visita: el idioma del navegador; si eligió ES/EN, manda su elección
+    let lang = browserLang() // primera visita: el idioma del navegador; si eligió uno en el desplegable, manda su elección
     try {
         const saved = root.localStorage && root.localStorage.getItem(KEY)
         if (LANGS.includes(saved)) lang = saved
@@ -167,6 +178,7 @@
                 '<li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li>',
                 '<li><b>Voz de los titanes:</b> Andrés Cabrera.</li>',
                 '<li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li>',
+                '<li><b>Letra en japonés:</b> <a href="https://fonts.google.com/specimen/DotGothic16" target="_blank" rel="noopener">DotGothic16</a>, de The DotGothic16 Project Authors (SIL Open Font License 1.1), recortada a los caracteres del juego.</li>',
                 '<li>¡Gracias a todos por compartir su trabajo!</li>',
             ].join(''),
             en: [
@@ -177,6 +189,7 @@
                 '<li><b>Sounds:</b> sword, weapon, hit, material and XP gem sounds from the "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" by ci (CC0). "Level Up 08" by Universfield, on <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (Pixabay Content License).</li>',
                 '<li><b>Titan voice:</b> Andrés Cabrera.</li>',
                 '<li><b>Damage numbers:</b> <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a> font by The Oswald Project Authors (SIL Open Font License 1.1).</li>',
+                '<li><b>Japanese text:</b> <a href="https://fonts.google.com/specimen/DotGothic16" target="_blank" rel="noopener">DotGothic16</a> font by The DotGothic16 Project Authors (SIL Open Font License 1.1), subset to the game\'s characters.</li>',
                 '<li>Thanks to everyone for sharing their work!</li>',
             ].join(''),
         },
@@ -236,14 +249,24 @@
         'footer': { es: 'Hecho por andres-cabrera', en: 'Powered by andres-cabrera' },
     }
 
+    // el japonés de cada texto del HTML se suma a TEXT, así todo lo que recorre TEXT (por ejemplo el alto fijo de
+    // los botones del menú) ve los tres idiomas
+    for (const key of Object.keys(JA.text || {})) if (TEXT[key]) TEXT[key].ja = JA.text[key]
+
     const listeners = []
     const t = (key) => {
         const entry = TEXT[key]
-        return entry ? entry[lang] ?? entry.es : key
+        if (!entry) return key
+        if (entry[lang] != null) return entry[lang]
+        return lang === 'ja' ? entry.en ?? entry.es : entry.es
     }
-    const L = (en, es) => (lang === 'en' ? en : es)
+    const L = (en, es, ja) => {
+        if (lang === 'en') return en
+        if (lang === 'ja') return ja ?? (JA.phrases && JA.phrases[en]) ?? en
+        return es
+    }
 
-    /** Pone el idioma activo en todo lo que tiene data-i18n y marca el botón ES / EN que corresponde. */
+    /** Pone el idioma activo en todo lo que tiene data-i18n y marca el idioma elegido en los desplegables 🌐. */
     function apply(doc = root.document) {
         if (!doc || !doc.querySelectorAll) return
         if (doc.documentElement) doc.documentElement.lang = lang
@@ -254,8 +277,9 @@
         doc.querySelectorAll('[data-lang]').forEach((btn) => {
             const on = btn.dataset.lang === lang
             btn.classList.toggle('is-active', on)
-            btn.setAttribute('aria-pressed', String(on))
+            btn.setAttribute('aria-checked', String(on))
         })
+        doc.querySelectorAll('[data-lang-current]').forEach((el) => { el.textContent = NAMES[lang] })
     }
 
     function set(next) {
@@ -269,6 +293,8 @@
     root.I18n = {
         get lang() { return lang },
         LANGS,
+        NAMES,
+        get locale() { return LOCALES[lang] },
         TEXT,
         t,
         L,

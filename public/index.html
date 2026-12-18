@@ -17,14 +17,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1799432100" />
-    <script src="./i18n.js?v=1799432100" defer></script>
-    <script src="./terrain.js?v=1799432100" defer></script>
-    <script src="./arena-art.js?v=1799432100" defer></script>
-    <script src="./village-art.js?v=1799432100" defer></script>
-    <script src="./audio.js?v=1799432100" defer></script>
-    <script src="./combat.js?v=1799432100" defer></script>
-    <script src="./retro-arena.js?v=1799432100" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1799436000" />
+    <script src="./i18n-ja.js?v=1799436000" defer></script>
+    <script src="./i18n.js?v=1799436000" defer></script>
+    <script src="./terrain.js?v=1799436000" defer></script>
+    <script src="./arena-art.js?v=1799436000" defer></script>
+    <script src="./village-art.js?v=1799436000" defer></script>
+    <script src="./audio.js?v=1799436000" defer></script>
+    <script src="./combat.js?v=1799436000" defer></script>
+    <script src="./retro-arena.js?v=1799436000" defer></script>
 </head>
 <body>
     <!-- Al abrir: pantalla "Conectando al servidor" (Andres: que parezca un juego online conectándose). La barra sigue la
@@ -42,13 +43,15 @@
     (function () {
         var box = document.getElementById('boot-screen')
         if (!box) return
-        // mismo idioma que el juego: la elección guardada (ES/EN) y, si no eligió nunca, el idioma del navegador
-        var first = (navigator.languages && navigator.languages[0]) || navigator.language || ''
-        var es = /^es\b/i.test(String(first))
-        try { var saved = localStorage.getItem('titanhorde.lang') || localStorage.getItem('retroarena.lang'); if (saved === 'es' || saved === 'en') es = saved === 'es' } catch (e) { /* sin localStorage: el del navegador */ }
-        var T = es
-            ? { title: 'CONECTANDO AL SERVIDOR', done: 'CONECTADO', steps: ['Descargando el juego', 'Cargando la letra', 'Cargando imágenes'], ready: 'Listo' }
-            : { title: 'CONNECTING TO SERVER', done: 'CONNECTED', steps: ['Downloading the game', 'Loading the font', 'Loading images'], ready: 'Ready' }
+        // mismo idioma que el juego: la elección guardada (ES/EN/JA) y, si no eligió nunca, el idioma del navegador
+        var first = String((navigator.languages && navigator.languages[0]) || navigator.language || '')
+        var lang = /^es\b/i.test(first) ? 'es' : /^ja\b/i.test(first) ? 'ja' : 'en'
+        try { var saved = localStorage.getItem('titanhorde.lang') || localStorage.getItem('retroarena.lang'); if (saved === 'es' || saved === 'en' || saved === 'ja') lang = saved } catch (e) { /* sin localStorage: el del navegador */ }
+        var T = {
+            es: { title: 'CONECTANDO AL SERVIDOR', done: 'CONECTADO', steps: ['Descargando el juego', 'Cargando la letra', 'Cargando imágenes'], ready: 'Listo' },
+            en: { title: 'CONNECTING TO SERVER', done: 'CONNECTED', steps: ['Downloading the game', 'Loading the font', 'Loading images'], ready: 'Ready' },
+            ja: { title: 'サーバーに接続中', done: '接続完了', steps: ['ゲームをダウンロード中', '文字を読み込み中', '画像を読み込み中'], ready: '準備完了' },
+        }[lang]
         var q = function (k) { return box.querySelector('[data-boot-' + k + ']') }
         var title = q('title'), fill = q('fill'), step = q('step'), pct = q('pct')
         title.textContent = T.title
@@ -190,7 +193,7 @@
             <!-- versión del juego (Andres): etiqueta chica y tenue pegada abajo a la derecha de HORDE; 15 toques = modo admin -->
             <h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"></span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8" width="48" height="8" aria-hidden="true" focusable="false"><path d="M0 0h10v1h-10zM0 1h10v1h-10zM4 2h2v1h-2zM4 3h2v1h-2zM4 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 7h2v1h-2zM12 0h6v1h-6zM12 1h6v1h-6zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2zM12 6h6v1h-6zM12 7h6v1h-6zM20 0h10v1h-10zM20 1h10v1h-10zM24 2h2v1h-2zM24 3h2v1h-2zM24 4h2v1h-2zM24 5h2v1h-2zM24 6h2v1h-2zM24 7h2v1h-2zM34 0h3v1h-3zM33 1h5v1h-5zM32 2h2v1h-2zM37 2h2v1h-2zM32 3h2v1h-2zM37 3h2v1h-2zM32 4h7v1h-7zM32 5h7v1h-7zM32 6h2v1h-2zM37 6h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM41 0h2v1h-2zM46 0h2v1h-2zM41 1h3v1h-3zM46 1h2v1h-2zM41 2h4v1h-4zM46 2h2v1h-2zM41 3h7v1h-7zM41 4h2v1h-2zM44 4h4v1h-4zM41 5h2v1h-2zM45 5h3v1h-3zM41 6h2v1h-2zM46 6h2v1h-2zM41 7h2v1h-2zM46 7h2v1h-2z"/></svg><svg class="logo-word logo-horde" viewBox="0 0 43 8" width="43" height="8" aria-hidden="true" focusable="false"><path d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM10 0h5v1h-5zM9 1h7v1h-7zM9 2h2v1h-2zM14 2h2v1h-2zM9 3h2v1h-2zM14 3h2v1h-2zM9 4h2v1h-2zM14 4h2v1h-2zM9 5h2v1h-2zM14 5h2v1h-2zM9 6h7v1h-7zM10 7h5v1h-5zM18 0h6v1h-6zM18 1h7v1h-7zM18 2h2v1h-2zM23 2h2v1h-2zM18 3h7v1h-7zM18 4h6v1h-6zM18 5h2v1h-2zM21 5h3v1h-3zM18 6h2v1h-2zM22 6h3v1h-3zM18 7h2v1h-2zM23 7h2v1h-2zM27 0h6v1h-6zM27 1h7v1h-7zM27 2h2v1h-2zM32 2h2v1h-2zM27 3h2v1h-2zM32 3h2v1h-2zM27 4h2v1h-2zM32 4h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM27 6h7v1h-7zM27 7h6v1h-6zM36 0h7v1h-7zM36 1h7v1h-7zM36 2h2v1h-2zM36 3h6v1h-6zM36 4h6v1h-6zM36 5h2v1h-2zM36 6h7v1h-7zM36 7h7v1h-7z"/></svg><span class="game-version game-version--logo" data-version>v0.17 alpha</span></span><span class="logo-wing logo-wing--right" aria-hidden="true"></span></h1>
             <!-- Navidad: cartel chico bajo el título y nieve suave en el menú; se ve solo en fecha (ver XMAS) -->
-            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799432100"><span><small data-xmas-sub>Prueba especial por fiestas</small><strong data-xmas-title>¡Feliz Navidad!</strong></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799432100"></p>
+            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799436000"><span><small data-xmas-sub>Prueba especial por fiestas</small><strong data-xmas-title>¡Feliz Navidad!</strong></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799436000"></p>
             <!-- el caballero en su evolución completa: armadura dorada y alas -->
             <canvas id="hero-knight" class="hero-knight" aria-label="El paladín en su evolución completa" data-i18n-aria="hero.aria"></canvas>
             <div class="modes">
@@ -206,7 +209,7 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799432100"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799436000"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al paladín jugar solo con su build máxima</span>
                 </button>
@@ -237,11 +240,14 @@
             <button id="inv-button" class="btn btn-ghost btn-sm knight-switch inv-cta" type="button" data-i18n="inv.button">🎒 Inventario</button>
             <!-- árbol de habilidades: se abre para mirar, todavía deshabilitado (Próximamente) -->
             <button id="skills-button" class="btn btn-ghost btn-sm knight-switch skills-btn" type="button" data-i18n="skills.button">🌳 Habilidades</button>
-            <!-- idioma: lo único de los ajustes que queda a la vista en el menú (Andres) -->
-            <div class="lang-switch menu-lang" role="group" aria-label="Idioma" data-i18n-aria="lang.aria">
-                <span data-i18n="lang.label">🌐 Idioma</span>
-                <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
-                <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
+            <!-- idioma: lo único de los ajustes que queda a la vista en el menú (Andres); desde la v0.24 es un desplegable 🌐 con español, inglés y japonés -->
+            <div class="lang-switch lang-drop menu-lang" data-lang-drop>
+                <button class="btn btn-ghost btn-sm lang-toggle" type="button" aria-haspopup="menu" aria-expanded="false" data-lang-toggle aria-label="Idioma" data-i18n-aria="lang.aria"><span class="lang-globe" aria-hidden="true">🌐</span><span data-lang-current>Español</span> <span class="lang-caret" aria-hidden="true"></span></button>
+                <div class="lang-list" role="menu" hidden data-lang-list>
+                    <button class="btn btn-ghost btn-sm is-active" type="button" role="menuitemradio" data-lang="es" lang="es" aria-checked="true">Español</button>
+                    <button class="btn btn-ghost btn-sm" type="button" role="menuitemradio" data-lang="en" lang="en" aria-checked="false">English</button>
+                    <button class="btn btn-ghost btn-sm" type="button" role="menuitemradio" data-lang="ja" lang="ja" aria-checked="false">日本語</button>
+                </div>
             </div>
             <!-- música, efectos, pantalla completa y FPS: en una ventana encima del menú, como Cómo jugar (Andres: así no ocupan lugar) -->
             <details class="howto options-howto">
@@ -280,7 +286,7 @@
                 <div class="credits-roll">
                 <div class="credits-track">
                 <p id="credits-heading" class="howto-heading" data-i18n="credits.title">🎖️ Créditos</p>
-                <ul data-i18n-html="credits.list"><li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li><li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li><li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li><li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li><li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li><li><b>Voz de los titanes:</b> Andrés Cabrera.</li><li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li><li>¡Gracias a todos por compartir su trabajo!</li></ul>
+                <ul data-i18n-html="credits.list"><li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li><li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li><li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li><li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li><li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li><li><b>Voz de los titanes:</b> Andrés Cabrera.</li><li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li><li><b>Letra en japonés:</b> <a href="https://fonts.google.com/specimen/DotGothic16" target="_blank" rel="noopener">DotGothic16</a>, de The DotGothic16 Project Authors (SIL Open Font License 1.1), recortada a los caracteres del juego.</li><li>¡Gracias a todos por compartir su trabajo!</li></ul>
                 </div>
                 </div>
                 <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
@@ -416,10 +422,13 @@
                             <label class="volume-row"><span data-i18n="volume.music">🎵 Música</span><input type="range" min="0" max="100" step="5" data-level="music" aria-label="Volumen de la música" data-i18n-aria="volume.music.aria" /><output data-level-out="music">100%</output></label>
                             <label class="volume-row"><span data-i18n="volume.sfx">💥 Efectos</span><input type="range" min="0" max="100" step="5" data-level="sfx" aria-label="Volumen de los efectos" data-i18n-aria="volume.sfx.aria" /><output data-level-out="sfx">100%</output></label>
                         </div>
-                        <div class="lang-switch" role="group" aria-label="Idioma" data-i18n-aria="lang.aria">
-                            <span data-i18n="lang.label">🌐 Idioma</span>
-                            <button class="btn btn-ghost btn-sm is-active" type="button" data-lang="es" aria-pressed="true">ES</button>
-                            <button class="btn btn-ghost btn-sm" type="button" data-lang="en" aria-pressed="false">EN</button>
+                        <div class="lang-switch lang-drop" data-lang-drop>
+                            <button class="btn btn-ghost btn-sm lang-toggle" type="button" aria-haspopup="menu" aria-expanded="false" data-lang-toggle aria-label="Idioma" data-i18n-aria="lang.aria"><span class="lang-globe" aria-hidden="true">🌐</span><span data-lang-current>Español</span> <span class="lang-caret" aria-hidden="true"></span></button>
+                            <div class="lang-list" role="menu" hidden data-lang-list>
+                                <button class="btn btn-ghost btn-sm is-active" type="button" role="menuitemradio" data-lang="es" lang="es" aria-checked="true">Español</button>
+                                <button class="btn btn-ghost btn-sm" type="button" role="menuitemradio" data-lang="en" lang="en" aria-checked="false">English</button>
+                                <button class="btn btn-ghost btn-sm" type="button" role="menuitemradio" data-lang="ja" lang="ja" aria-checked="false">日本語</button>
+                            </div>
                         </div>
                         <div class="screen-extras"><button class="btn btn-ghost btn-sm" type="button" data-fullscreen hidden data-i18n="fullscreen.enter">⛶ Pantalla completa</button><label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label></div>
                         <button class="btn btn-ghost btn-sm nick-switch" type="button" data-nick-edit>👤 —</button>

@@ -35,8 +35,8 @@ const worldScale = (w, h, wrap = Terrain.wraps(), camK = 1, free = false) => {
 /** Cuánto más ancha que la de pantalla completa es la vista (1 o más): las ratas nacen y vuelven a salir más lejos. */
 const spawnK = () => (dom.canvas?.width && state.world ? clamp(dom.canvas.width / 2 / state.world / VIEW.refHalfW, 1, 2) : 1)
 const spawnRange = () => FOE.spawn.map((r) => r * spawnK())
-// Idioma: español por defecto, inglés con el selector ES / EN (public/i18n.js). L('English', 'Español')
-const L = (en, es) => (globalThis.I18n ? globalThis.I18n.L(en, es) : es)
+// Idioma: español, inglés o japonés con el desplegable 🌐 (public/i18n.js). L(inglés, español[, japonés]) elige la frase
+const L = (en, es, ja) => (globalThis.I18n ? globalThis.I18n.L(en, es, ja) : es) // ja: solo en frases con números o nombres; el resto sale de i18n-ja.js
 const SPRITE_ZOOM = 1.84 // los campeones se dibujan más grandes que su caja de colisión; los pies quedan en el mismo lugar
 
 // Ciclo de 4 elementos (en public/combat.js): fuego > naturaleza > rayo > agua > fuego (+50% contra el débil)
@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.23'
+const GAME_VERSION = '0.24'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -140,19 +140,19 @@ const pctOf = (v) => Math.round(v * 100)
 // Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
 const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
-    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`) },
-    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`)) },
-    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`) },
-    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`ultimate recharges ${pctOf(v)}% faster`, `la ultimate se recarga ${pctOf(v)}% más rápido`) },
-    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`) },
-    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`) },
+    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
+    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`, `光の矢のダメージ+${pctOf(v - 0.2)}%`)) },
+    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
+    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`ultimate recharges ${pctOf(v)}% faster`, `la ultimate se recarga ${pctOf(v)}% más rápido`, `必殺技のチャージが${pctOf(v)}%速くなる`) },
+    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
+    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
-        ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`)
-        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.08, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`) },
+        ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
+        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.08, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
-    sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`) },
-    blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`) },
+    sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
+    blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
 }
 // Poderes de late game (diseño propio): rayos que caen del cielo sobre los grupos de ratas y espadas de luz
 // que giran alrededor del paladín. Cada nivel suma rayos (y recarga más rápido) o espadas (y más radio).
@@ -453,7 +453,7 @@ function invBonus() {
     return { dmg: Math.min(INV.cap.dmg, dmg), red: Math.min(INV.cap.red, red) }
 }
 /** Texto del bono de un ítem: "+2% daño · -3% daño recibido". */
-const invBonusText = (b) => [b.dmg ? L(`+${pctOf(b.dmg)}% damage`, `+${pctOf(b.dmg)}% de daño`) : '', b.red ? L(`-${pctOf(b.red)}% damage taken`, `-${pctOf(b.red)}% de daño recibido`) : ''].filter(Boolean).join(' · ')
+const invBonusText = (b) => [b.dmg ? L(`+${pctOf(b.dmg)}% damage`, `+${pctOf(b.dmg)}% de daño`, `ダメージ+${pctOf(b.dmg)}%`) : '', b.red ? L(`-${pctOf(b.red)}% damage taken`, `-${pctOf(b.red)}% de daño recibido`, `受けるダメージ-${pctOf(b.red)}%`) : ''].filter(Boolean).join(' · ')
 /** Los bonos solo cuentan en Nueva partida y AFK, para el caballero del jugador. */
 const invActive = (c) => Boolean(c && c === state.player && state.waves && !state.demo)
 const invDmgK = (c) => (invActive(c) ? 1 + invBonus().dmg : 1)
@@ -970,9 +970,14 @@ function wingSprite(size, step) {
 // (la del otro lado queda escondida) y se corren hacia la espalda. Para volver a como estaba: WING_TURN = false.
 const WING_TURN = true
 const WING_SIDE_NARROW = 0.2 // de perfil quedan al 80% del ancho (al 50% se veían demasiado finas)
+// v0.24 (Andres: "que se muevan y estén en la espalda del personaje"): de espaldas a la cámara (mirando hacia arriba)
+// las alas se dibujan delante del cuerpo, pegadas a la espalda; y el aleteo va con el vuelo: bajan cuando el caballero sube.
+// Para volver a como estaba en la v0.23 (siempre detrás, sin sincronizar): WING_BACK = false.
+const WING_BACK = true
+const wingsInFront = (dir) => WING_BACK && Math.sin((dir * Math.PI) / 4) < -0.3 // filas NO, N y NE: se le ve la espalda
 function drawWings(c, cx, sy, d, size, t, dir = 2) {
     if (!size) return
-    const step = Math.floor(t * WING_FPS) % WING_STEPS
+    const step = (Math.floor(t * WING_FPS) + (WING_BACK ? WING_STEPS / 2 : 0)) % WING_STEPS // medio aleteo corrido: abajo cuando el cuerpo está arriba
     const key = (n) => `${size.toFixed(2)}|${n}`
     let sprite = wingCache.get(key(step))
     if (!sprite) {
@@ -1000,6 +1005,41 @@ function drawWings(c, cx, sy, d, size, t, dir = 2) {
         c.drawImage(sprite.canvas, Math.round(cx + sprite.ox * px), Math.round(sy + sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
     }
     c.imageSmoothingEnabled = smooth
+}
+
+/** Alas delante del cuerpo (de espaldas): van en un canvas chico dentro del sprite del DOM, entre el caballero y su cartel. */
+function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, blend = '' } = {}) {
+    let el = owner.wingEl
+    if (!el) {
+        el = owner.wingEl = document.createElement('canvas')
+        el.className = 'map-wings'
+    }
+    const parent = before ? before.parentNode : owner.el
+    if (el.parentNode !== parent || el.nextSibling !== before) parent.insertBefore(el, before || null)
+    if (!size || !wingsInFront(dir)) {
+        el.hidden = true
+        return false
+    }
+    const span = Math.max(1, size)
+    const W = Math.ceil(d * 3 * span)
+    const H = Math.ceil(d * 2 * span)
+    const left = Math.round(cx - W / 2)
+    const top = Math.round(sy - H * 0.6)
+    if (el.width !== W) el.width = W
+    if (el.height !== H) el.height = H
+    const g = el.getContext('2d')
+    if (!g) return false
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, W, H)
+    g.globalAlpha = alpha
+    g.setTransform(1, 0, 0, 1, -left, -top)
+    drawWings(g, cx, sy, d, size, t, dir)
+    el.hidden = false
+    el.style.width = `${W * k}px`
+    el.style.height = `${H * k}px`
+    el.style.transform = `translate(${left * k}px, ${top * k}px)`
+    if (el.style.mixBlendMode !== blend) el.style.mixBlendMode = blend
+    return true
 }
 
 // Experiencia: eliminar a un rival da 2 puntos; un nivel cada 2 puntos (igual que el servidor)
@@ -1126,7 +1166,9 @@ class Champion {
         const lift = this === state.player ? flightLift(this, s * vs, view.time) : 0
 
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
-        if (!this.dead) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
+        // (de espaldas van delante del cuerpo: las dibuja drawWingsFront más abajo, dentro del sprite)
+        const wingY = feet - lift - s * vs * 1.35 * 0.43
+        if (!this.dead && !wingsInFront(this.dir)) drawWings(ctx, cx, wingY, s * vs, lookWings(this.level), view.time / 1000, this.dir)
 
         // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
         // (Andres: cuando vuela, el anillo y el aura suben con él, a la altura de sus pies; en el piso queda la sombra)
@@ -1233,6 +1275,7 @@ class Champion {
         const shielded = !rolling && (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
+        drawWingsFront(this, tag, k, cx, wingY + d * 0.04, d, this.dead ? 0 : lookWings(this.level), view.time / 1000, this.dir, { alpha: shielded ? 0.4 : 1 })
         tag.hidden = this.dead
         const [label, bar, skills] = tag.children
         const [rollBar, ult] = skills.children
@@ -1365,8 +1408,8 @@ function startGame(mode = 'single', ng = null) {
     else {
         const at = `${MATCH.bossAt / 60000}:00`
         showMapMessage(state.ng
-            ? L(`New Game+${state.ng > 1 ? state.ng : ''}: tougher hordes · the ${BOSS.name} comes at ${at}`, `Nueva partida+${state.ng > 1 ? state.ng : ''}: hordas más duras · el ${BOSS.name} llega a los ${at}`)
-            : L(`Survive the horde · the ${BOSS.name} comes at ${at}`, `Sobreviví a la horda · el ${BOSS.name} llega a los ${at}`), 4500)
+            ? L(`New Game+${state.ng > 1 ? state.ng : ''}: tougher hordes · the ${BOSS.name} comes at ${at}`, `Nueva partida+${state.ng > 1 ? state.ng : ''}: hordas más duras · el ${BOSS.name} llega a los ${at}`, `ニューゲーム+${state.ng > 1 ? state.ng : ''}：手ごわい群れ · ${at}に${BOSS.name}が来る`)
+            : L(`Survive the horde · the ${BOSS.name} comes at ${at}`, `Sobreviví a la horda · el ${BOSS.name} llega a los ${at}`, `群れを生き延びろ · ${at}に${BOSS.name}が来る`), 4500)
     }
 }
 
@@ -1468,14 +1511,14 @@ function landHit(target, damage, killed, ownerId, mult, now, excellent = false) 
                 dropGems(victim, state.demo ? DEMO.killXp(killer.level) : (victim.xp ?? 1) * (victim.boss ? 1 : FOE.xpK), now)
             } else if (killer === state.player) {
                 state.kills++
-                setPlayerLevel(level, L(`You defeated ${victim.label}!`, `¡Venciste a ${victim.label}!`))
+                setPlayerLevel(level, L(`You defeated ${victim.label}!`, `¡Venciste a ${victim.label}!`, `${victim.label}を倒した！`))
             } else if (!killer.foe && level !== killer.level) {
                 Combat.levelUp(killer, level)
             }
         }
         if (victim.boss) (victim.copy ? copyDefeated(now) : victim.invader ? invaderDefeated(now) : bossDefeated(now))
         if (victim === state.player) {
-            showMapMessage(L(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`, `${killer ? killer.label : 'Alguien'} te venció 💀 Volvés en ${Combat.RESPAWN_MS / 1000} s…`))
+            showMapMessage(L(`${killer ? killer.label : 'Someone'} defeated you 💀 Back in ${Combat.RESPAWN_MS / 1000} s…`, `${killer ? killer.label : 'Alguien'} te venció 💀 Volvés en ${Combat.RESPAWN_MS / 1000} s…`, `${killer ? killer.label : '誰か'}に倒された 💀 ${Combat.RESPAWN_MS / 1000}秒後に復活…`))
         }
     }
 }
@@ -2346,9 +2389,9 @@ function gainMaster(amount) {
     const fresh = INV_SLOTS.flatMap((slot) => INV[slot]).filter((it) => it.ml > master.lv - up && it.ml <= master.lv)
     if (fresh.length) {
         const names = fresh.map((it) => it.name).join(', ')
-        showMapMessage(L(`⭐ Master level ${master.lv}! 🔓 New in the Inventory: ${names}`, `⭐ ¡Master level ${master.lv}! 🔓 Nuevo en el Inventario: ${names}`), 5000)
+        showMapMessage(L(`⭐ Master level ${master.lv}! 🔓 New in the Inventory: ${names}`, `⭐ ¡Master level ${master.lv}! 🔓 Nuevo en el Inventario: ${names}`, `⭐ Master Lv.${master.lv}！ 🔓 インベントリに新しいアイテム：${names}`), 5000)
         sound?.pickup?.()
-    } else showMapMessage(L(`⭐ Master level ${master.lv}!`, `⭐ ¡Master level ${master.lv}!`), 2500)
+    } else showMapMessage(L(`⭐ Master level ${master.lv}!`, `⭐ ¡Master level ${master.lv}!`, `⭐ Master Lv.${master.lv}！`), 2500)
     nickDialog.refresh()
 }
 
@@ -2356,8 +2399,8 @@ function gainMaster(amount) {
 function masterLine() {
     const up = state.match?.masterUp || 0
     const gained = up ? ` (+${up})` : ''
-    if (master.lv >= MASTER.max) return L(`⭐ Master level ${master.lv}${gained} · max`, `⭐ Master level ${master.lv}${gained} · máximo`)
-    return L(`⭐ Master level ${master.lv}${gained} · ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP to the next`, `⭐ Master level ${master.lv}${gained} · ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP para el siguiente`)
+    if (master.lv >= MASTER.max) return L(`⭐ Master level ${master.lv}${gained} · max`, `⭐ Master level ${master.lv}${gained} · máximo`, `⭐ Master Lv.${master.lv}${gained} · 最大`)
+    return L(`⭐ Master level ${master.lv}${gained} · ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP to the next`, `⭐ Master level ${master.lv}${gained} · ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP para el siguiente`, `⭐ Master Lv.${master.lv}${gained} · 次まで ${Math.floor(master.xp)}/${masterNeed(master.lv)} XP`)
 }
 
 /** Gemas que vuelan hacia el caballero, imanes que aparecen y se juntan. */
@@ -2694,7 +2737,7 @@ function drawShadowKnight(view) {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.6 * alpha
-    drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
+    if (!wingsInFront(sh.dir)) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
     // un halo suave detrás del cuerpo
     const halo = ctx.createRadialGradient(cx, feet - lift - s * vs * 0.5, 0, cx, feet - lift - s * vs * 0.5, s * vs * 0.9)
     halo.addColorStop(0, 'rgba(255, 245, 215, 0.45)')
@@ -2733,6 +2776,8 @@ function drawShadowKnight(view) {
     const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
     if (img.style.filter !== glow) img.style.filter = glow
     img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+    // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
+    drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
 
 /** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */
@@ -2753,7 +2798,7 @@ function demoDefeat() {
     state.over = true
     d.restartAt = performance.now() + DEMO.death.restartMs // reloj real: la partida queda quieta
     dom.endTitle.textContent = L('The paladin fell', 'El paladín cayó')
-    const lasted = Object.assign(document.createElement('p'), { textContent: L(`He held out ${fmtTime(d.diedAt - d.startAt)} against the horde`, `Aguantó ${fmtTime(d.diedAt - d.startAt)} contra la horda`) })
+    const lasted = Object.assign(document.createElement('p'), { textContent: L(`He held out ${fmtTime(d.diedAt - d.startAt)} against the horde`, `Aguantó ${fmtTime(d.diedAt - d.startAt)} contra la horda`, `群れを相手に${fmtTime(d.diedAt - d.startAt)}耐えた`) })
     d.countEl = document.createElement('p')
     dom.endText.replaceChildren(lasted, d.countEl)
     demoCountdown(performance.now())
@@ -2769,7 +2814,7 @@ function demoCountdown(ts) {
     const d = state.demo
     if (!d?.restartAt) return
     const left = Math.max(0, Math.ceil((d.restartAt - ts) / 1000))
-    const txt = L(`The demo starts again in ${left} s`, `La demo vuelve a empezar en ${left} s`)
+    const txt = L(`The demo starts again in ${left} s`, `La demo vuelve a empezar en ${left} s`, `${left}秒後にデモが再開します`)
     if (d.countEl && d.countEl.textContent !== txt) d.countEl.textContent = txt
     if (ts >= d.restartAt) startGame(d.manual ? 'demoplay' : 'demo')
 }
@@ -3133,7 +3178,7 @@ function updateAfkBadge() {
         small.textContent = L('Full-build character test with maxed stats', 'Prueba de personaje con build completa y stats al máximo')
         small.style.setProperty('--chars', String(small.textContent.length))
         el.replaceChildren(big, small)
-    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · 33% Master Lv. XP · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · 33% XP de Master Lv. · Esc para el menú`)
+    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · 33% Master Lv. XP · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · 33% XP de Master Lv. · Esc para el menú`, `AFK · ${afkRankOf(state.afk?.rank).name} · Master Lv.経験値33% · Escでメニュー`)
 }
 
 
@@ -3274,7 +3319,7 @@ class Foe {
         this.team = 'foes'
         this.element = element
         this.special = special // rata especial: su mordida deja el efecto de su elemento (HEX)
-        this.label = ELEMENTS[element] ? L(`${ELEMENTS[element].label} rat`, `rata de ${ELEMENTS[element].label.toLowerCase()}`) : L('Rat', 'una rata')
+        this.label = ELEMENTS[element] ? L(`${ELEMENTS[element].label} rat`, `rata de ${ELEMENTS[element].label.toLowerCase()}`, `${ELEMENTS[element].label}のネズミ`) : L('Rat', 'una rata')
         this.level = level
         const t = RAT_TIER[tier] || FOE_KINDS[tier] || null
         this.kind = FOE_KINDS[tier] ? tier : 'rat' // rata, murciélago o mímico
@@ -3750,7 +3795,7 @@ function spawnBoss(now) {
     state.quake = { at: now, ms: 1100, px: 9 }
     state.flash = { at: now, ms: 650, rgb: '60, 10, 90' }
     sound?.titan?.('cry')
-    showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to win`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar`), 5000)
+    showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is here! Beat it to win`, `${BOSS.icon} ¡Llegó el ${BOSS.name}! Vencelo para ganar`, `${BOSS.icon} ${BOSS.name}が現れた！倒せば勝利`), 5000)
 }
 
 /** Golpe de un ataque del titán: saca una parte de tu vida máxima (la rodada lo esquiva). */
@@ -3807,7 +3852,7 @@ function titanRules(b, now) {
         if (!b.invader && !b.copy) state.flash = { at: now, ms: 500, rgb: '160, 20, 30' }
         sound?.titan?.('cry')
         if (b.copy) showMapMessage(L('🌑 Your dark copy is enraged!', '🌑 ¡Tu copia oscura se enfurece!'), 3000)
-        else if (!b.invader) showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`), 3000)
+        else if (!b.invader) showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is enraged!`, `${BOSS.icon} ¡El ${BOSS.name} se enfurece!`, `${BOSS.icon} ${BOSS.name}が怒り狂った！`), 3000)
     }
     const pace = b.enraged ? BOSS.rage.pace : 1
     // la embestida pega una vez si te alcanza
@@ -3874,7 +3919,7 @@ function bossDefeated(now) {
     state.wingFx = now
     sound?.fanfare()
     sound?.pickup()
-    showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}!`), 5000)
+    showMapMessage(L(`${BOSS.icon} ${BOSS.name} defeated!`, `${BOSS.icon} ¡Venciste al ${BOSS.name}!`, `${BOSS.icon} ${BOSS.name}を倒した！`), 5000)
     for (const e of state.enemies) if (e.foe && !e.dead) { e.dead = true; e.diedAt = now } // la horda se deshace
 }
 
@@ -4042,7 +4087,7 @@ function drawMapIntro(key = 'mapIntro') {
     // chico llega un poquito después que el nombre
     const slide = (k) => -((1 - k) ** 3) * width * 0.6 + outK ** 2 * width * 0.35
     const subIn = clamp((t - MAP_INTRO.inMs * 0.25) / MAP_INTRO.inMs, 0, 1)
-    const font = (px) => `${px}px "Press Start 2P", monospace`
+    const font = (px) => `${px}px "Press Start 2P", "TH Japanese", monospace`
     ic.save()
     ic.globalAlpha = clamp(a, 0, 1)
     // banda de fondo teñida con el color del mapa, con filos finos arriba y abajo
@@ -4115,7 +4160,7 @@ function mapIntroArt(name, px, tw, pad, cfg, t) {
     const cy = h / 2
     const top = cy - px / 2
     c.clearRect(0, 0, w, h)
-    c.font = `${px}px "Press Start 2P", monospace`
+    c.font = `${px}px "Press Start 2P", "TH Japanese", monospace`
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     // letra: tres franjas duras de arriba abajo (claro, medio, oscuro), como el pixel art
@@ -4246,7 +4291,7 @@ function drawBossBar() {
         const left = DEMO.invasion.count - inv.titans.filter((t) => t.dead).length
         ctx.fillText(`${BOSS.icon} ${L('TITAN INVASION', 'INVASIÓN DE TITANES')} · ${left}/${DEMO.invasion.count}`, width / 2, y - 5)
     } else if (b.copy) {
-        const who = NICK ? L(`DARK COPY OF ${NICK.toUpperCase()}`, `COPIA OSCURA DE ${NICK.toUpperCase()}`) : L('YOUR DARK COPY', 'TU COPIA OSCURA')
+        const who = NICK ? L(`DARK COPY OF ${NICK.toUpperCase()}`, `COPIA OSCURA DE ${NICK.toUpperCase()}`, `${NICK.toUpperCase()}のダークコピー`) : L('YOUR DARK COPY', 'TU COPIA OSCURA')
         ctx.fillText(`🌑 ${who} · ${L('Lv.', 'Lv.')} ${b.level}${rage}`, width / 2, y - 5)
     } else {
         ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
@@ -4268,7 +4313,7 @@ function matchRules(now) {
     sound?.music?.intensity?.(elapsed / MATCH.bossAt) // la música del nivel suma capas a medida que pasan los minutos
     if (!m.boss && !m.warned && elapsed >= MATCH.bossAt - MATCH.warnMs) {
         m.warned = true
-        showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is coming…`, `${BOSS.icon} Se acerca el ${BOSS.name}…`), MATCH.warnMs)
+        showMapMessage(L(`${BOSS.icon} The ${BOSS.name} is coming…`, `${BOSS.icon} Se acerca el ${BOSS.name}…`, `${BOSS.icon} ${BOSS.name}が近づいてくる…`), MATCH.warnMs)
     }
     if (!m.boss && elapsed >= MATCH.bossAt) spawnBoss(now)
     darkCopyRules(now, elapsed)
@@ -4402,13 +4447,13 @@ const rankCard = (() => {
         return svg
     }
     function fill(list) {
-        const es = (globalThis.I18n?.lang || 'es') === 'es'
+        const locale = globalThis.I18n?.locale || 'es-UY'
         list.replaceChildren(...ROWS.map((row, i) => {
             const li = document.createElement('li')
             li.className = 'rank-row'
             const pos = document.createElement('span'); pos.className = 'rank-pos'; pos.textContent = String(i + 1)
-            const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = es ? row.es : row.en
-            const dps = document.createElement('span'); dps.className = 'rank-dps'; dps.textContent = row.dps.toLocaleString(es ? 'es-UY' : 'en-US')
+            const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = L(row.en, row.es)
+            const dps = document.createElement('span'); dps.className = 'rank-dps'; dps.textContent = row.dps.toLocaleString(locale)
             li.append(pos, flag(row.id), name, dps)
             return li
         }))
@@ -4488,10 +4533,10 @@ function endTrial(now) {
     state.picks = 0
     closeGearPick()
     const p = state.player
-    dom.endTitle.textContent = NICK ? L(`Thanks so much for playing, ${NICK}!`, `¡Muchas gracias por jugar, ${NICK}!`) : L('Thanks so much for playing!', '¡Muchas gracias por jugar!')
+    dom.endTitle.textContent = NICK ? L(`Thanks so much for playing, ${NICK}!`, `¡Muchas gracias por jugar, ${NICK}!`, `${NICK}さん、遊んでくれて本当にありがとう！`) : L('Thanks so much for playing!', '¡Muchas gracias por jugar!')
     const lines = [
         L("You reached the end of the trial. The full game is in development and not for sale yet.", 'Llegaste al final de la prueba. El juego completo está en desarrollo y todavía no está a la venta.'),
-        L(`${BOSS.icon} You beat the ${BOSS.name} at ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} rats defeated`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} ratas eliminadas`),
+        L(`${BOSS.icon} You beat the ${BOSS.name} at ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} rats defeated`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${fmtTime(m.bossDoneAt || now - m.at)} · Lv ${p.level} · ${state.kills} ratas eliminadas`, `${BOSS.icon} ${fmtTime(m.bossDoneAt || now - m.at)}で${BOSS.name}を撃破 · Lv ${p.level} · ネズミ${state.kills}匹撃破`),
         masterLine(),
     ]
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
@@ -4514,9 +4559,9 @@ function endMatch(now, won) {
     closeGearPick()
     const p = state.player
     const time = fmtTime((won ? m.bossDoneAt : now - m.at) || 0)
-    dom.endTitle.textContent = won ? (NICK ? L(`Victory, ${NICK}!`, `¡Victoria, ${NICK}!`) : L('Victory!', '¡Victoria!')) : NICK ? L(`Defeated, ${NICK}`, `Derrota, ${NICK}`) : L('Defeated', 'Derrota')
+    dom.endTitle.textContent = won ? (NICK ? L(`Victory, ${NICK}!`, `¡Victoria, ${NICK}!`, `${NICK}さん、勝利！`) : L('Victory!', '¡Victoria!')) : NICK ? L(`Defeated, ${NICK}`, `Derrota, ${NICK}`, `${NICK}さん、敗北`) : L('Defeated', 'Derrota')
     const lines = won
-        ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time}`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time}`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: hordas más duras`)]
+        ? [L(`${BOSS.icon} You beat the ${BOSS.name} at ${time}`, `${BOSS.icon} Venciste al ${BOSS.name} a los ${time}`, `${BOSS.icon} ${time}で${BOSS.name}を撃破`), L(`Lv ${p.level} · ${state.kills} rats defeated`, `Lv ${p.level} · ${state.kills} ratas eliminadas`, `Lv ${p.level} · ネズミ${state.kills}匹撃破`), L(`New Game+${ngLabel((state.ng || 0) + 1)} unlocked: tougher hordes`, `Nueva partida+${ngLabel((state.ng || 0) + 1)} desbloqueada: hordas más duras`, `ニューゲーム+${ngLabel((state.ng || 0) + 1)}解放：手ごわい群れ`)]
         : [] // Andres: en la derrota, sin "la horda te atrapó" ni las ratas eliminadas; solo el master level
     lines.push(masterLine())
     dom.endText.replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })))
@@ -4546,7 +4591,7 @@ function reviveOffer(won) {
     dom.againButton.dataset.revive = can ? '1' : ''
     if (!can) return
     // todavía no perdiste: "Caíste" y Continuar apagado hasta sacar el corazón del cofre
-    dom.endTitle.textContent = NICK ? L(`You fell, ${NICK}!`, `¡Caíste, ${NICK}!`) : L('You fell!', '¡Caíste!')
+    dom.endTitle.textContent = NICK ? L(`You fell, ${NICK}!`, `¡Caíste, ${NICK}!`, `${NICK}さん、倒れた！`) : L('You fell!', '¡Caíste!')
     dom.againButton.textContent = L('Continue', 'Continuar')
     dom.againButton.disabled = true
     m.reviveTaps = 0
@@ -4559,8 +4604,8 @@ function reviveHint() {
     const m = state.match
     const need = REVIVE.taps - (m.reviveTaps || 0)
     dom.reviveHint.textContent = m.reviveTaps
-        ? L(`${need} more ${need === 1 ? 'tap' : 'taps'}…`, `${need} ${need === 1 ? 'toque más' : 'toques más'}…`)
-        : L(`Tap the chest ${REVIVE.taps} times to get a heart`, `Tocá el cofre ${REVIVE.taps} veces para sacar un corazón`)
+        ? L(`${need} more ${need === 1 ? 'tap' : 'taps'}…`, `${need} ${need === 1 ? 'toque más' : 'toques más'}…`, `あと${need}回タップ…`)
+        : L(`Tap the chest ${REVIVE.taps} times to get a heart`, `Tocá el cofre ${REVIVE.taps} veces para sacar un corazón`, `宝箱を${REVIVE.taps}回タップしてハートを手に入れよう`)
 }
 
 function reviveTap() {
@@ -4985,7 +5030,7 @@ function waveRules(now, dt) {
         p.exc = { ...p.exc, [item.piece]: true }
         sound?.equip?.()
         const pct = Math.round(excChance(p) * 100)
-        showMapMessage(L(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, `✦ ¡${EXC_SET[item.piece]}! Chance de golpe excelente: ${pct}%`), 3000)
+        showMapMessage(L(`✦ ${EXC_SET[item.piece]}! Excellent damage chance: ${pct}%`, `✦ ¡${EXC_SET[item.piece]}! Chance de golpe excelente: ${pct}%`, `✦ ${EXC_SET[item.piece]}！エクセレント攻撃の確率：${pct}%`), 3000)
         updateGearBar()
     }
 }
@@ -5057,7 +5102,7 @@ function invasionRules(now) {
             inv.n++
             inv.spawnAt = now
             sound?.music?.play?.('boss') // la invasión pelea con la música del jefe
-            state.bossIntro = { name: L('Titan invasion', 'Invasión de titanes'), title: L(`${cfg.count} Titans are coming`, `Llegan ${cfg.count} titanes`) }
+            state.bossIntro = { name: L('Titan invasion', 'Invasión de titanes'), title: L(`${cfg.count} Titans are coming`, `Llegan ${cfg.count} titanes`, `タイタンが${cfg.count}体やって来る`) }
             state.bossIntroAt = now
             state.flash = { at: now, ms: 650, rgb: '120, 10, 30' }
         }
@@ -5216,7 +5261,7 @@ function eatFood(now, heal = FOOD.heal) {
     const healed = Math.round(p.hp - before)
     sound?.pickup()
     if (healed > 0) addHealNumber(p, healed, now)
-    showMapMessage(L(`🍗 Chicken: +${healed} HP`, `🍗 Pollo: +${healed} de vida`), 1800)
+    showMapMessage(L(`🍗 Chicken: +${healed} HP`, `🍗 Pollo: +${healed} de vida`, `🍗 チキン：HP+${healed}`), 1800)
 }
 
 /** Elemento de las bolas del caballero: luz (no tiene elemento). */
@@ -5295,7 +5340,7 @@ function openGearPick() {
         dom.gearCards.appendChild(btn)
     })
     const title = dom.gearPick.querySelector('.gear-pick-title')
-    if (title) title.textContent = L(`Level ${p.level}! Pick one${state.picks > 1 ? ` (${state.picks} to pick)` : ''}`, `¡Nivel ${p.level}! Elegí una${state.picks > 1 ? ` (te quedan ${state.picks})` : ''}`)
+    if (title) title.textContent = L(`Level ${p.level}! Pick one${state.picks > 1 ? ` (${state.picks} to pick)` : ''}`, `¡Nivel ${p.level}! Elegí una${state.picks > 1 ? ` (te quedan ${state.picks})` : ''}`, `レベル${p.level}！1つ選んでください${state.picks > 1 ? `（残り${state.picks}回）` : ''}`)
     dom.gearPick.hidden = false
     dom.gearCards.firstChild?.focus?.()
 }
@@ -5351,7 +5396,7 @@ function updateGearBar() {
 function excBadge(p) {
     const n = Object.keys(p.exc || {}).length
     const names = Object.keys(p.exc || {}).map((k) => EXC_SET[k]).join(', ') || L('none yet', 'ninguna todavía')
-    return `<span class="exc-badge${n ? '' : ' is-empty'}" title="${L(`Excellent set (${n}/5): ${names}. Excellent damage chance`, `Set Excelente (${n}/5): ${names}. Chance de golpe excelente`)} ${Math.round(excChance(p) * 100)}%">✦${n}/5 · ${Math.round(excChance(p) * 100)}%</span>`
+    return `<span class="exc-badge${n ? '' : ' is-empty'}" title="${L(`Excellent set (${n}/5): ${names}. Excellent damage chance`, `Set Excelente (${n}/5): ${names}. Chance de golpe excelente`, `エクセレントセット（${n}/5）：${names}。エクセレント攻撃の確率`)} ${Math.round(excChance(p) * 100)}%">✦${n}/5 · ${Math.round(excChance(p) * 100)}%</span>`
 }
 
 // Piezas del set Excellent en pixel art (diseño propio): acero claro con brillo celeste.
@@ -5485,11 +5530,11 @@ function changeMap(mapId, now, champs) {
         c.y = spot.y
     }
     const { icon, label } = ARENAS[mapId]
-    if (state.demo) return showMapMessage(L(`${icon} ${label} arena`, `${icon} Arena: ${label}`), 3000)
-    if (state.practice) return showMapMessage(L(`${icon} ${label} arena: ${label} rats deal double damage!`, `${icon} Arena: ${label}. ¡Las ratas de ${label.toLowerCase()} pegan el doble!`), 3000)
-    if (mapId === 'NEUTRAL') return showMapMessage(L(`${icon} Neutral arena: no bonus for anyone.`, `${icon} Arena neutral: nadie tiene ventaja.`), 4000)
+    if (state.demo) return showMapMessage(L(`${icon} ${label} arena`, `${icon} Arena: ${label}`, `${icon} ${label}のアリーナ`), 3000)
+    if (state.practice) return showMapMessage(L(`${icon} ${label} arena: ${label} rats deal double damage!`, `${icon} Arena: ${label}. ¡Las ratas de ${label.toLowerCase()} pegan el doble!`, `${icon} ${label}のアリーナ：${label}のネズミのダメージが2倍！`), 3000)
+    if (mapId === 'NEUTRAL') return showMapMessage(L(`${icon} Neutral arena: no bonus for anyone.`, `${icon} Arena neutral: nadie tiene ventaja.`, `${icon} 中立のアリーナ：誰にもボーナスなし。`), 4000)
     const mine = state.player?.element === mapId ? L(' Your champion is boosted!', ' ¡Tu campeón sale reforzado!') : ''
-    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y ultimate más rápida.${mine}`), 4000)
+    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y ultimate más rápida.${mine}`, `${icon} ${label}のアリーナ！${label}の英雄：ダメージ+${BONUS_PCT}%、必殺技が速くたまる。${mine}`), 4000)
 }
 
 /** Las ratas (y el jefe) del elemento del escenario pegan el doble; el caballero nunca. */
@@ -5622,7 +5667,7 @@ function showMapMessage(text, ms = 3000) {
 
 function arenaStatus() {
     const { icon, label } = ARENAS[state.mapId]
-    return L(`${icon} ${label} arena`, `${icon} Arena: ${label}`)
+    return L(`${icon} ${label} arena`, `${icon} Arena: ${label}`, `${icon} ${label}のアリーナ`)
 }
 
 function updateMapStatus() {
@@ -5749,7 +5794,7 @@ function updateXpBar() {
     if (dom.xpBar.style.getPropertyValue('--xp-rgb') !== rgb) dom.xpBar.style.setProperty('--xp-rgb', rgb)
     const got = max ? per : Math.min(per, Math.floor(state.xp || 0))
     const pct = Math.round((got / per) * 100)
-    const text = max ? `Lv ${p.level} · XP MAX` : L(`Lv ${p.level} · XP ${got}/${per} · next Lv ${p.level + 1}`, `Lv ${p.level} · XP ${got}/${per} · próximo Lv ${p.level + 1}`)
+    const text = max ? `Lv ${p.level} · XP MAX` : L(`Lv ${p.level} · XP ${got}/${per} · next Lv ${p.level + 1}`, `Lv ${p.level} · XP ${got}/${per} · próximo Lv ${p.level + 1}`, `Lv ${p.level} · XP ${got}/${per} · 次は Lv ${p.level + 1}`)
     if (dom.xpText.textContent !== text) {
         dom.xpText.textContent = text
         dom.xpFill.style.width = `${pct}%`
@@ -7009,7 +7054,7 @@ const afkSelect = (() => {
             add('afk-rank-icon', r.icon)
             add('level-name', r.name)
             add('level-desc', r.desc)
-            if (!open) add('level-soon', L(`🔒 Master level ${r.ml}`, `🔒 Master level ${r.ml}`))
+            if (!open) add('level-soon', L(`🔒 Master level ${r.ml}`, `🔒 Master level ${r.ml}`, `🔒 Master Lv.${r.ml}`))
             return btn
         }))
     }
@@ -7471,7 +7516,7 @@ const heroKnight = (() => {
         c.textAlign = 'center'
         c.textBaseline = 'alphabetic'
         c.lineJoin = 'round'
-        c.font = `${fs}px "Press Start 2P", ui-monospace, monospace`
+        c.font = `${fs}px "Press Start 2P", "TH Japanese", ui-monospace, monospace`
         c.lineWidth = Math.max(3, fs * 0.38)
         c.strokeStyle = 'rgba(12, 4, 8, 0.9)'
         c.fillStyle = '#fff6e0'
@@ -7490,7 +7535,7 @@ const heroKnight = (() => {
         c.lineJoin = 'round'
         const cw = 9 * k
         const padX = 2 * k
-        const font = () => { c.font = `${fs2}px "Press Start 2P", ui-monospace, monospace` }
+        const font = () => { c.font = `${fs2}px "Press Start 2P", "TH Japanese", ui-monospace, monospace` }
         font()
         let tw = c.measureText(ml).width
         // con Master Lv.1000 o en un celular angosto, la letra achica para que la cajita entre entera
@@ -7734,7 +7779,7 @@ const menuSizes = (() => {
     const ICON = /^((?:\p{Extended_Pictographic}|[\u2600-\u27BF\u2B50])\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*(.*)$/u
     /** "⚙️ Opciones" -> <span class="btn-ico">⚙️</span>Opciones (solo en los botones de abajo del menú). */
     function splitIcons(root = document) {
-        root.querySelectorAll('.menu-settings .knight-switch, .menu-settings .howto > summary, .menu-settings .menu-lang > span').forEach((el) => {
+        root.querySelectorAll('.menu-settings .knight-switch, .menu-settings .howto > summary').forEach((el) => {
             if (!el.replaceChildren || el.querySelector('.btn-ico')) return
             const m = (el.textContent || '').match(ICON)
             if (!m) return
@@ -7748,7 +7793,8 @@ const menuSizes = (() => {
             el.replaceChildren(ico, txt)
         })
     }
-    function other() { return I18n.lang === 'es' ? 'en' : 'es' }
+    // los otros idiomas (con japonés ya son dos): el botón toma el alto del más alto de todos
+    function others() { return (I18n.LANGS || ['es', 'en']).filter((l) => l !== I18n.lang) }
     function lock() {
         if (typeof document === 'undefined' || !document.querySelector) return
         splitIcons()
@@ -7757,19 +7803,22 @@ const menuSizes = (() => {
             if (!box || !box.getBoundingClientRect || !box.offsetParent) continue // el menú no está a la vista
             const items = [...box.querySelectorAll(itemSel)]
             items.forEach((el) => { el.style.minHeight = '' })
-            const clone = box.cloneNode(true)
-            clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
-            clone.setAttribute('aria-hidden', 'true')
-            Object.assign(clone.style, { position: 'absolute', left: '0', top: '0', width: `${box.getBoundingClientRect().width}px`, visibility: 'hidden', pointerEvents: 'none', zIndex: '-1' })
-            const lang = other()
-            clone.querySelectorAll('[data-i18n]').forEach((el) => {
-                const e = I18n.TEXT[el.dataset.i18n]
-                if (e && e[lang] != null) el.textContent = e[lang]
-            })
-            box.parentNode.appendChild(clone)
-            splitIcons(clone)
-            const h = Math.ceil(Math.max(...items.map((el) => el.getBoundingClientRect().height), ...[...clone.querySelectorAll(itemSel)].map((el) => el.getBoundingClientRect().height)))
-            clone.remove()
+            const heights = items.map((el) => el.getBoundingClientRect().height)
+            for (const lang of others()) {
+                const clone = box.cloneNode(true)
+                clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
+                clone.setAttribute('aria-hidden', 'true')
+                Object.assign(clone.style, { position: 'absolute', left: '0', top: '0', width: `${box.getBoundingClientRect().width}px`, visibility: 'hidden', pointerEvents: 'none', zIndex: '-1' })
+                clone.querySelectorAll('[data-i18n]').forEach((el) => {
+                    const e = I18n.TEXT[el.dataset.i18n]
+                    if (e && e[lang] != null) el.textContent = e[lang]
+                })
+                box.parentNode.appendChild(clone)
+                splitIcons(clone)
+                heights.push(...[...clone.querySelectorAll(itemSel)].map((el) => el.getBoundingClientRect().height))
+                clone.remove()
+            }
+            const h = Math.ceil(Math.max(...heights))
             if (h > 0) items.forEach((el) => { el.style.minHeight = `${h}px` })
         }
     }
@@ -7909,12 +7958,12 @@ const invDialog = (() => {
         if (!wrap) return
         const lv = master.lv
         wrap.querySelector('[data-inv-master]').textContent = lv >= MASTER.max
-            ? L(`⭐ Master level ${lv} · max`, `⭐ Master level ${lv} · máximo`)
-            : L(`⭐ Master level ${lv} · ${Math.floor(master.xp)}/${masterNeed(lv)} XP to the next`, `⭐ Master level ${lv} · ${Math.floor(master.xp)}/${masterNeed(lv)} XP para el siguiente`)
+            ? L(`⭐ Master level ${lv} · max`, `⭐ Master level ${lv} · máximo`, `⭐ Master Lv.${lv} · 最大`)
+            : L(`⭐ Master level ${lv} · ${Math.floor(master.xp)}/${masterNeed(lv)} XP to the next`, `⭐ Master level ${lv} · ${Math.floor(master.xp)}/${masterNeed(lv)} XP para el siguiente`, `⭐ Master Lv.${lv} · 次まで ${Math.floor(master.xp)}/${masterNeed(lv)} XP`)
         const b = invBonus()
         const total = invBonusText(b) || L('no bonus', 'sin bono')
         const fly = wingsOn() ? L(' · flies, +8% speed', ' · vuela, +8% de velocidad') : ''
-        wrap.querySelector('[data-inv-total]').textContent = `${equippedArmor().name}\n${L('Equipped', 'Puesto')}: ${total}${fly}\n${L(`Cap: ${pctOf(INV.cap.dmg)}% each`, `Tope: ${pctOf(INV.cap.dmg)}% cada uno`)}`
+        wrap.querySelector('[data-inv-total]').textContent = `${equippedArmor().name}\n${L('Equipped', 'Puesto')}: ${total}${fly}\n${L(`Cap: ${pctOf(INV.cap.dmg)}% each`, `Tope: ${pctOf(INV.cap.dmg)}% cada uno`, `上限：それぞれ${pctOf(INV.cap.dmg)}%`)}`
         painters = [previewPainter(wrap.querySelector('[data-inv-knight]'))]
         const slots = wrap.querySelector('[data-inv-slots]')
         slots.replaceChildren(...INV_SLOTS.map((slot) => {
@@ -7953,7 +8002,7 @@ const invDialog = (() => {
                     Object.assign(document.createElement('span'), { className: 'inv-bonus', textContent: (invBonusText(it) || '—') + extra }),
                     Object.assign(document.createElement('span'), {
                         className: 'inv-req',
-                        textContent: open ? `Master level ${it.ml} ✓` : L(`Master level ${it.ml} · ${it.ml - lv} to go`, `Master level ${it.ml} · te faltan ${it.ml - lv}`),
+                        textContent: open ? `Master level ${it.ml} ✓` : L(`Master level ${it.ml} · ${it.ml - lv} to go`, `Master level ${it.ml} · te faltan ${it.ml - lv}`, `Master Lv.${it.ml} · あと${it.ml - lv}`),
                     }),
                 )
                 const btn = document.createElement('button')
@@ -8266,12 +8315,59 @@ function setupLanguage(refresh) {
         document.querySelectorAll('.lang-switch').forEach((el) => (el.hidden = true))
         return
     }
+    // desplegable 🌐 (Andres, v0.24): un botón con el idioma actual que abre la lista Español / English / 日本語
+    const drops = [...document.querySelectorAll('[data-lang-drop]')]
+    const listOf = (drop) => drop.querySelector('[data-lang-list]')
+    const toggleOf = (drop) => drop.querySelector('[data-lang-toggle]')
+    const isOpen = (drop) => !listOf(drop).hidden
+    function close(drop, focus) {
+        if (!isOpen(drop)) return
+        listOf(drop).hidden = true
+        drop.classList.remove('is-open')
+        toggleOf(drop).setAttribute('aria-expanded', 'false')
+        if (focus) toggleOf(drop).focus()
+    }
+    function open(drop) {
+        drops.forEach((d) => d !== drop && close(d))
+        listOf(drop).hidden = false
+        drop.classList.add('is-open')
+        toggleOf(drop).setAttribute('aria-expanded', 'true')
+        ;(listOf(drop).querySelector('[data-lang].is-active') || listOf(drop).querySelector('[data-lang]'))?.focus()
+    }
+    drops.forEach((drop) => {
+        toggleOf(drop).addEventListener('click', (e) => {
+            e.preventDefault()
+            if (isOpen(drop)) close(drop); else open(drop)
+        })
+        drop.addEventListener('keydown', (e) => {
+            if (!isOpen(drop)) return
+            const items = [...listOf(drop).querySelectorAll('[data-lang]')]
+            const at = items.indexOf(document.activeElement)
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                e.stopPropagation()
+                const step = e.key === 'ArrowDown' ? 1 : -1
+                items[(at + step + items.length) % items.length]?.focus()
+            }
+        })
+    })
+    // Esc cierra la lista sin abrir ni cerrar el menú de pausa; tocar afuera también la cierra
+    document.addEventListener('keydown', (e) => {
+        const drop = drops.find(isOpen)
+        if (drop && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(drop, true) }
+    }, true)
+    document.addEventListener('pointerdown', (e) => { drops.forEach((d) => { if (isOpen(d) && !d.contains(e.target)) close(d) }) })
     document.querySelectorAll('[data-lang]').forEach((btn) => btn.addEventListener('click', (e) => {
         e.preventDefault()
         i18n.set(btn.dataset.lang)
+        const drop = btn.closest('[data-lang-drop]')
+        if (drop) close(drop)
         btn.blur() // que Espacio siga siendo la ultimate
     }))
-    i18n.onChange(refresh)
+    // la letra japonesa se baja sola para el HTML, pero el mapa (canvas) la necesita ya cargada para dibujarla
+    const loadJa = () => { if (i18n.lang === 'ja') document.fonts?.load?.('16px "TH Japanese"', '日本語')?.catch?.(() => {}) }
+    i18n.onChange(() => { loadJa(); refresh() })
+    loadJa()
     i18n.apply()
 }
 
