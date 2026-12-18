@@ -2154,9 +2154,10 @@ test('firma de estudio: Andresoft Games en el pie y en los créditos, en los tre
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
   const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8')
   const ja = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n-ja.js'), 'utf8')
-  assert.match(html, /data-i18n="footer">Hecho por Andresoft Games</)
-  assert.match(i18n, /'footer': \{ es: 'Hecho por Andresoft Games', en: 'Made by Andresoft Games' \}/)
-  assert.match(ja, /"footer": "制作：Andresoft Games"/)
+  assert.match(html, /data-i18n="footer">© 2026 Andresoft Games</)
+  assert.match(i18n, /'footer': \{ es: '© 2026 Andresoft Games', en: '© 2026 Andresoft Games' \}/)
+  assert.match(ja, /"footer": "© 2026 Andresoft Games"/)
+  assert.doesNotMatch(html + i18n + ja, /Andresoft Games®|® ?Andresoft/) // ® solo con marca registrada
   for (const s of [html, i18n, ja]) assert.doesNotMatch(s, /andres-cabrera/)
   assert.match(i18n, /Titan Horde, a game by<\/b> Andresoft Games/)
   // la voz del Titán sigue siendo de Andrés (es un crédito de persona)

@@ -842,10 +842,13 @@ button:focus-visible {
 .footer {
     padding: 16px;
     text-align: center;
-    font-size: 9px;
-    color: var(--muted);
-    opacity: 0.7;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #f3d9a4;
+    opacity: 0.92;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000, 0 0 6px rgba(255, 190, 90, 0.35);
 }
+@media (max-width: 520px), (max-height: 520px) { .footer { font-size: 10px; letter-spacing: 0.5px; } }
 
 /* ---------- Animaciones ---------- */
 @keyframes screenIn {
@@ -984,7 +987,7 @@ body.in-game #see-map {
     max-width: 100%;
 }
 /* consejos que se desplazan (v0.27): uno por vez, entra por la derecha, se queda a la vista y sale por la izquierda */
-#see-map .tips { display: flex; align-items: center; gap: 8px; text-overflow: clip; }
+#see-map .tips { display: flex; align-items: center; gap: 8px; text-overflow: clip; width: 100%; align-self: stretch; font-size: 9px; }
 .tips-icon { flex: none; }
 .tips-track { position: relative; flex: 1; min-width: 0; height: 1.7em; overflow: hidden; }
 .tips-text { position: absolute; left: 0; top: 50%; white-space: nowrap; transform: translate(-200vw, -50%); will-change: transform; }

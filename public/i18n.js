@@ -246,7 +246,7 @@
         'dpad.roll': { es: 'Rodada (Shift)', en: 'Roll (Shift)' },
         'xp.aria': { es: 'Experiencia', en: 'Experience' },
         'tips.aria': { es: 'Consejos', en: 'Tips' },
-        'footer': { es: 'Hecho por Andresoft Games', en: 'Made by Andresoft Games' }, // Andres v0.27: firma de estudio
+        'footer': { es: '© 2026 Andresoft Games', en: '© 2026 Andresoft Games' }, // Andres v0.27: firma de estudio con © (no ®: la marca no está registrada)
     }
 
     // el japonés de cada texto del HTML se suma a TEXT, así todo lo que recorre TEXT (por ejemplo el alto fijo de
