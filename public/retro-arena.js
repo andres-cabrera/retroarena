@@ -6126,7 +6126,7 @@ const classSelect = (() => {
         const p = edgePoint(st)
         const sp = 6 + Math.random() * 10
         st.puffs.push({
-            x: p.x + p.nx * 4, y: p.y + p.ny * 4,
+            x: p.x + p.nx * Math.random() * 3, y: p.y + p.ny * Math.random() * 3, // pegada al borde
             vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4, // sube un poco
             r: 14 + Math.random() * 14, life: 2.6 + Math.random() * 1.6, age: age || 0,
             alt: Math.random() < 0.35,
@@ -6141,13 +6141,9 @@ const classSelect = (() => {
         g.save()
         g.translate(st.x, st.y)
         g.globalCompositeOperation = look.add ? 'lighter' : 'source-over'
-        // halo suave que envuelve la tarjeta y late despacio
-        const pulse = moving ? 0.5 + 0.5 * Math.sin(now / 900) : 0.5
-        for (const [lw, al] of [[18, 0.16], [11, 0.22], [5, 0.3]]) {
-            g.strokeStyle = `rgba(${look.ring}, ${al * (look.add ? 0.6 : 1) * (0.8 + pulse * 0.4)})`
-            g.lineWidth = lw
-            g.strokeRect(-lw / 2 + 1, -lw / 2 + 1, st.w + lw - 2, st.h + lw - 2)
-        }
+        // sin marcos rectos (Andres: se notaban rectángulos): solo manchas redondas que nacen pegadas al borde;
+        // el pulso lento cambia un poco su intensidad
+        const pulse = moving ? 0.85 + 0.15 * Math.sin(now / 900) : 1
         const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
         st.puffs = st.puffs.filter((p) => {
             if (moving) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
@@ -6157,7 +6153,7 @@ const classSelect = (() => {
             // cerca del borde del canvas se desvanece para que no se vea un corte recto
             const ax = st.x + p.x, ay = st.y + p.y
             const room = Math.min(ax, ay, W - ax, H - ay)
-            const a = Math.sin(Math.PI * k) * look.alpha[p.alt ? 1 : 0] * Math.max(0, Math.min(1, room / r))
+            const a = Math.sin(Math.PI * k) * look.alpha[p.alt ? 1 : 0] * pulse * Math.max(0, Math.min(1, room / r))
             const col = look.blobs[p.alt ? 1 : 0]
             const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
             grd.addColorStop(0, `rgba(${col}, ${a})`)
@@ -6198,7 +6194,9 @@ const classSelect = (() => {
         g.rect(0, 0, W, H)
         aura.canvas.parentElement.querySelectorAll('.class-card').forEach((el) => {
             const r = el.getBoundingClientRect()
-            g.rect(r.left - aura.box.left + PAD, r.top - aura.box.top + PAD, r.width, r.height)
+            const x = r.left - aura.box.left + PAD, y = r.top - aura.box.top + PAD
+            if (g.roundRect) g.roundRect(x + 1, y + 1, r.width - 2, r.height - 2, 13) // las esquinas redondeadas de la tarjeta
+            else g.rect(x, y, r.width, r.height)
         })
         g.clip('evenodd')
         auraCards().forEach((st) => paintAura(g, st, now, dt))

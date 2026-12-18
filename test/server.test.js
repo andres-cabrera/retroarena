@@ -1666,3 +1666,12 @@ test('elegir clase: paladín animado y esencia oscura alrededor del nigromante',
     assert.match(html, /data-class-start="knight" data-aura="light"/)
     assert.match(html, /data-aura="dark">\s*<canvas class="level-thumb class-thumb" data-class-thumb="necro"/)
 })
+
+test('elegir clase: el Paladín en el centro y las demás a la derecha; auras sin marcos rectos', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
+    assert.match(css, /\.levels\.classes \{[\s\S]*padding-left: calc\(50% - var\(--cw\) \/ 2\)/)
+    assert.match(css, /overflow-x: clip/)
+    assert.doesNotMatch(js.slice(js.indexOf('const AURA = {'), js.indexOf('let raf = 0', js.indexOf('const AURA = {'))), /strokeRect/)
+    assert.match(js, /g\.clip\('evenodd'\)/)
+})

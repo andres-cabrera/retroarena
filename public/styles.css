@@ -2255,3 +2255,19 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     pointer-events: none;
     z-index: 0;
 }
+
+/* Elegir clase (Andres): el Paladín en el centro de la pantalla y las siguientes clases a su derecha; a la izquierda
+   nada. En pantallas angostas las de la derecha quedan asomando, cortadas por el borde, sin barra de scroll. */
+.app:has(> .class-screen.is-active) { max-width: none; }
+.levels.classes {
+    --cw: clamp(130px, 17vw, 240px);
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: clamp(16px, 3vw, 40px);
+    width: 100%;
+    max-width: none;
+    padding-left: calc(50% - var(--cw) / 2);
+    overflow-x: clip;
+}
+.levels.classes > .class-card { flex: 0 0 var(--cw); width: var(--cw); }
