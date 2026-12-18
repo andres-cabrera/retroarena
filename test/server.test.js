@@ -941,7 +941,7 @@ test('a playable demo: the same demo as the automatic one, but you control the k
   assert.match(js, /\(mode === 'demoplay' && !ENABLE_DEMO_PLAY\)\) return/, 'nothing reaches it');
   assert.match(js, /const SECRET = \{ taps: 10, gapMs: 2500/, '10 taps in a row open it');
   assert.match(js, /btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\)/);
-  assert.equal(I18n.t('mode.demo.name'), 'Demo automática');
+  assert.equal(I18n.t('mode.demo.name'), 'Demo');
   assert.equal(I18n.t('mode.demoplay.buy'), 'Para jugar con el paladín al máximo, primero tenés que comprarle el juego a Andrés.');
   assert.match(js, /if \(taps < need\) \{[\s\S]*?\$\{keys\}\.buy/, 'each locked tap shows the joke');
   assert.match(js, /const secretDemo = secretCard\('demoplay', SECRET\.taps, 'mode\.demoplay', '🎮'\)/);
@@ -1337,7 +1337,7 @@ test('modo AFK: juega torpe toda la partida, XP de partida completa y 33% de mas
 test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /MEADOW: \{ icon: '🌳', get label\(\) \{ return L\('Meadows', 'Praderas'\) \} \}/);
   assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \}, top: '#e9ffb0'/, 'map colors (Andres)');
-  assert.match(CLIENT, /DARK: \{ get sub\(\) \{ return L\('Auto demo', 'Demo automática'\) \}, top: '#f1dcff'/);
+  assert.match(CLIENT, /DARK: \{ get sub\(\) \{ return L\('Demo', 'Demo'\) \}, top: '#f1dcff'/);
   assert.match(CLIENT, /const slide = \(k\) => -\(\(1 - k\) \*\* 3\) \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
   assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t\)/);
   assert.match(CLIENT, /state\.mapIntro = \{ at: performance\.now\(\) \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
@@ -1352,7 +1352,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.26'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.27'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -2091,8 +2091,8 @@ test('wiki de personajes (Andres, v0.26): botón en el menú, ficha del Paladín
   assert.match(CLIENT, /\{ id: 'necro', name: 'class\.necro\.name', intro: 'class\.necro\.desc', locked: true \}/, 'necro: only its card line');
   assert.match(CLIENT, /\{ id: 'mystery', name: 'class\.mystery\.name', locked: true \}/, '??? reveals nothing');
   assert.match(CLIENT, /wikiDialog\.init\(\)/);
-  assert.match(CLIENT, /portrait: '\.\/assets\/icons\/wiki-paladin\.svg'/, 'paladin portrait: face hidden in the helmet');
-  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'wiki-paladin.svg')));
+  assert.match(CLIENT, /portrait: '\.\/assets\/icons\/wiki-clerigo\.svg'/, 'cleric portrait: face hidden in the hood');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'wiki-clerigo.svg')));
   assert.match(CLIENT, /L\('✨ Divine guardian!', '✨ ¡Guardián divino!'\)/, 'the in-game banner matches the wiki');
 });
 
@@ -2107,3 +2107,27 @@ test('"Ultimate" ya no aparece en lo que se lee: es la habilidad de clase en los
   assert.doesNotMatch(CLIENT, /L\([^\n]*[Uu]ltimate[^\n]*\)/, 'no visible text with Ultimate');
   assert.match(ja, /クラススキル/);
 });
+
+test('la Demo se llama solo "Demo" en los tres idiomas (Andres, v0.27)', () => {
+  const fs = require('fs')
+  const path = require('path')
+  const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8')
+  const html = pub('index.html')
+  assert.match(html, /data-i18n="mode\.demo\.name">Demo</)
+  assert.doesNotMatch(pub('i18n.js'), /Demo automática|Auto demo/)
+  assert.doesNotMatch(pub('i18n-ja.js'), /オートデモ|"Auto demo"/)
+  assert.match(pub('i18n-ja.js'), /"mode\.demo\.name": "デモ"/)
+  assert.doesNotMatch(pub('retro-arena.js'), /L\('Auto demo'/)
+})
+
+test('pueblo del lobby: los vecinos con bandera alientan a su país con un globito, de a uno (Andres, v0.27)', () => {
+  const fs = require('fs')
+  const path = require('path')
+  const village = fs.readFileSync(path.join(__dirname, '..', 'public', 'village-art.js'), 'utf8')
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
+  assert.match(village, /uy: \['¡Vamo arriba la celeste!'/)
+  for (const code of ['uy', 'ar', 'br', 'cl', 'mx', 'co', 'py']) assert.match(village, new RegExp(`\\n        ${code}: \\['`), code)
+  assert.match(village, /FLAGS, CHANTS, draw \}/)
+  assert.match(js, /if \(order\[index\] === 'VILLAGE' && !switching\) drawChant\(view, now, still\)/)
+  assert.match(js, /const CHANT_MS = 2800/)
+})

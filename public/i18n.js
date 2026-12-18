@@ -85,7 +85,7 @@
         'level.back': { es: '← Volver', en: '← Back' },
         'afk.title': { es: 'Pericia del caballero', en: 'Knight skill' },
         'afk.sub': { es: 'Qué tan bien juega solo. Con cualquiera gana el 33% de la XP de Master Lv.', en: 'How well it plays on its own. Any of them earns 33% of Master Lv. XP.' },
-        'mode.demo.name': { es: 'Demo automática', en: 'Auto demo' },
+        'mode.demo.name': { es: 'Demo', en: 'Demo' },
         'mode.demo.desc': { es: 'Mirá al paladín jugar solo con su build máxima', en: 'Watch the paladin play solo with a maxed-out build' },
         'mode.afk.name': { es: 'Modo AFK', en: 'AFK mode' },
         'mode.afk.desc': { es: 'Tu personaje juega por vos · gana el 33% de la XP de Master Lv.', en: 'Your character plays for you · earns 33% of Master Lv. XP' },

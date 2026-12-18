@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.26'
+const GAME_VERSION = '0.27'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -106,7 +106,7 @@ const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // brillo (r, g, b); sub: color del texto chico.
 const MAP_INTRO = {
     MEADOW: { get sub() { return L('Map 1', 'Mapa 1') }, top: '#e9ffb0', mid: '#a6e05a', low: '#4f9a2c', edge: '#0d2610', glow: '64, 150, 52', subColor: '#e4f6cc' },
-    DARK: { get sub() { return L('Auto demo', 'Demo automática') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
+    DARK: { get sub() { return L('Demo', 'Demo') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
     // Nivel Dios (Demo automática): dorado
     GOD: { get sub() { return L('Beyond level 60', 'Más allá del nivel 60') }, top: '#fff7cf', mid: '#ffd23f', low: '#d8861a', edge: '#2a1400', glow: '255, 190, 70', subColor: '#fff0c4' },
     inMs: 600,
@@ -6936,14 +6936,102 @@ const menuBackground = (() => {
         let sy = (frame.height - sh) / 2
         if (!drift || crop <= 1) {
             bg.drawImage(frame, sx, sy, sw, sh, (width - w) / 2, (height - h) / 2, w, h)
-            return
+            return { ox: (width - w) / 2, oy: (height - h) / 2, sx, sy, k } // pantalla = o + (mapa - s) * k
         }
         sx += drift.x * Math.min(sx - 1, sw * PAN.x)
         sy += drift.y * Math.min(sy - 1, sh * PAN.y)
         const ix = Math.floor(sx)
         const iy = Math.floor(sy)
-        bg.drawImage(frame, ix, iy, sw + 1, sh + 1,
-            Math.round((width - w) / 2 - (sx - ix) * k), Math.round((height - h) / 2 - (sy - iy) * k), w + k, h + k)
+        const ox = Math.round((width - w) / 2 - (sx - ix) * k)
+        const oy = Math.round((height - h) / 2 - (sy - iy) * k)
+        bg.drawImage(frame, ix, iy, sw + 1, sh + 1, ox, oy, w + k, h + k)
+        return { ox, oy, sx: ix, sy: iy, k }
+    }
+
+    // Andres (v0.27): en el pueblo, los vecinos con bandera alientan a su país, de a uno, con un globito. Las frases
+    // quedan en su idioma original en los tres idiomas del juego (así se canta en la tribuna). Van en el canvas del
+    // fondo, que está detrás del menú: nunca tapan botones ni textos.
+    const CHANT_MS = 2800
+    const CHANT_GAP_MS = 700
+    const chant = { folk: -1, text: '', from: 0, until: 0, lastFolk: -1, said: {} }
+    function uiRects() {
+        const rects = []
+        const active = Object.values(screens).find((el) => el.classList.contains('is-active'))
+        const vw = window.innerWidth * window.innerHeight
+        for (const el of [...(active?.querySelectorAll(':scope > *, :scope > * > *') || []), document.querySelector('.rank-card')]) {
+            const r = el?.getBoundingClientRect?.()
+            if (r && r.width > 0 && r.height > 0 && r.width * r.height < vw * 0.6) rects.push(r)
+        }
+        return rects
+    }
+    function pickChant(view, now) {
+        const folks = VillageArt.FOLKS
+        const { width, height } = canvas
+        const rects = uiRects()
+        const free = (x, y) => x > 40 && x < width - 40 && y > 70 && y < height - 20 &&
+            !rects.some((r) => x > r.left - 20 && x < r.right + 20 && y > r.top - 40 && y < r.bottom + 10)
+        const options = []
+        folks.forEach((f, n) => {
+            if (!f.flag || !VillageArt.CHANTS[f.flag] || n === chant.lastFolk) return
+            const x = view.ox + (f.x + 2 - view.sx) * view.k
+            const y = view.oy + (f.y - 14 - view.sy) * view.k
+            if (x > 0 && x < width && y > 0 && y < height) options.push({ n, ok: free(x, y) })
+        })
+        const best = options.filter((o) => o.ok)
+        const list = best.length ? best : options
+        if (!list.length) { chant.folk = -1; chant.until = now + 600; return }
+        const n = list[Math.floor(Math.random() * list.length)].n
+        const lines = VillageArt.CHANTS[folks[n].flag]
+        let i = Math.floor(Math.random() * lines.length)
+        if (lines.length > 1 && i === chant.said[folks[n].flag]) i = (i + 1) % lines.length
+        chant.said[folks[n].flag] = i
+        Object.assign(chant, { folk: n, lastFolk: n, text: lines[i], from: now, until: now + CHANT_MS })
+    }
+    function drawChant(view, now, still) {
+        if (!globalThis.VillageArt?.CHANTS || !view) return
+        if (now >= chant.until + CHANT_GAP_MS) pickChant(view, now)
+        if (chant.folk < 0 || now >= chant.until) return
+        const f = VillageArt.FOLKS[chant.folk]
+        const { width } = canvas
+        const ax = Math.round(view.ox + (f.x + 2 - view.sx) * view.k)
+        const ay = Math.round(view.oy + (f.y - 15 - view.sy) * view.k)
+        const px = Math.max(9, Math.min(13, Math.round(width / 115)))
+        const pop = still ? 1 : Math.min(1, (now - chant.from) / 140)
+        const fade = Math.min(1, (chant.until - now) / 220)
+        bg.save()
+        bg.globalAlpha = fade
+        bg.font = `${px}px "Press Start 2P", "TH Japanese", monospace`
+        bg.textAlign = 'center'
+        bg.textBaseline = 'middle'
+        const tw = Math.ceil(bg.measureText(chant.text).width)
+        const bw = Math.round((tw + px * 1.6) * (0.6 + 0.4 * pop))
+        const bh = Math.round(px * 2.2)
+        const tail = Math.round(px * 0.7)
+        let bx = Math.round(ax - bw / 2)
+        bx = Math.max(8, Math.min(width - bw - 8, bx))
+        const by = Math.max(4, ay - bh - tail)
+        const u = Math.max(2, Math.round(px / 6)) // el "pixel" del globito
+        bg.fillStyle = '#1b1b24'
+        bg.fillRect(bx - u, by, bw + u * 2, bh)
+        bg.fillRect(bx, by - u, bw, bh + u * 2)
+        bg.fillStyle = '#fffaf0'
+        bg.fillRect(bx, by, bw, bh)
+        bg.fillStyle = '#e6dcc4'
+        bg.fillRect(bx, by + bh - u, bw, u)
+        // la colita apunta al vecino, hecha de escalones
+        const tx = Math.max(bx + u * 2, Math.min(bx + bw - u * 4, ax - u))
+        for (let j = 0; j < 3; j++) {
+            const ww = u * (3 - j)
+            bg.fillStyle = '#1b1b24'
+            bg.fillRect(tx - u, by + bh + j * u, ww + u * 2, u + 1)
+            bg.fillStyle = j === 0 ? '#e6dcc4' : '#fffaf0'
+            if (ww > 0) bg.fillRect(tx, by + bh + j * u - (j === 0 ? u : 0), ww, u + (j === 0 ? u : 0))
+        }
+        if (pop >= 1) {
+            bg.fillStyle = '#2a2230'
+            bg.fillText(chant.text, bx + bw / 2, by + bh / 2 + 1)
+        }
+        bg.restore()
     }
 
     // paseo de la cámara: dos ondas por eje, para que no se note la vuelta. PAN es cuánto se aleja del centro
@@ -6972,12 +7060,14 @@ const menuBackground = (() => {
         const phase = still ? 0 : Math.floor(now / ARENA_FRAME_MS)
         // con la cámara paseando se redibuja a ~30 cuadros por segundo; con "reducir movimiento", quieta
         const drift = still ? null : driftAt(now)
-        const key = switching || drift ? `s${Math.floor(now / 33)}` : `${index}:${phase}`
+        const key = switching || drift ? `s${Math.floor(now / 33)}` : `${index}:${phase}:${chant.folk}:${now < chant.until}`
         if (key !== last) {
             last = key
             const { width, height } = canvas
             bg.imageSmoothingEnabled = false
-            paint(order[index], phase, drift)
+            const view = paint(order[index], phase, drift)
+            if (order[index] === 'VILLAGE' && !switching) drawChant(view, now, still)
+            else chant.until = Math.min(chant.until, now)
             if (switching) {
                 const next = order[(index + 1) % order.length]
                 const ease = 1 - Math.pow(1 - k, 3)
@@ -8518,7 +8608,7 @@ const WIKI = [
     {
         id: 'knight', name: 'class.knight.name',
         // Andres: la cara del paladín oculta en el casco, en sombra, que parezca un guardián divino (dibujo propio)
-        portrait: './assets/icons/wiki-paladin.svg',
+        portrait: './assets/icons/wiki-clerigo.svg', // Andres v0.27: un clérigo con la cara en la sombra de la capucha
         intro: ['A holy knight. The sword hits the nearest rat by itself and the shield takes the blows up close.',
             'Caballero sagrado. La espada pega sola a la rata más cercana y el escudo aguanta los golpes de cerca.',
             '聖なる騎士。剣は一番近いネズミを自動で攻撃し、盾が近くの攻撃を受け止める。'],

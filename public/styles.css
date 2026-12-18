@@ -2764,8 +2764,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .wiki-head-txt { min-width: 0; }
 .wiki-portrait {
     flex: 0 0 auto;
-    width: 96px;
-    height: 96px;
+    width: 128px;
+    height: 128px;
     image-rendering: pixelated;
     background: radial-gradient(circle at 50% 45%, rgba(255, 224, 138, 0.28), rgba(0, 0, 0, 0.35) 70%);
     border: 2px solid var(--gold);
@@ -2783,5 +2783,5 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 @media (max-width: 640px) {
     .wiki-page { padding: 10px; }
     .wiki-item, .wiki-intro { font-size: 9px; }
-    .wiki-portrait { width: 72px; height: 72px; }
+    .wiki-portrait { width: 64px; height: 64px; }
 }

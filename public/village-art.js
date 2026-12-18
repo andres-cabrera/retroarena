@@ -79,6 +79,17 @@
         py: ['rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'wwwwwyywwwww', 'wwwwwyywwwww', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn'],
     }
 
+    // Andres (v0.27): lo que grita cada hincha, en el idioma de su país. Aliento amistoso, sin meterse con nadie.
+    const CHANTS = {
+        uy: ['¡Vamo arriba la celeste!', '¡Soy celeste!', '¡Uruguay nomá!'],
+        ar: ['¡Vamos, Argentina!', '¡Dale, campeón!'],
+        br: ['Vai, Brasil!', 'Pra frente, Brasil!'],
+        cl: ['¡Chi chi chi, le le le!', '¡Vamos, Chile!'],
+        mx: ['¡Viva México!', '¡Sí se puede!'],
+        co: ['¡Vamos, Colombia!', '¡Arriba mi Selección!'],
+        py: ['¡Vamos, Paraguay!', '¡Arriba la Albirroja!'],
+    }
+
     function draw(c, phase = 0, opts = {}) {
         const img = c.createImageData(W, H)
         const d = img.data
@@ -334,5 +345,5 @@
         c.putImageData(img, 0, 0)
     }
 
-    return { W, H, PLAZA, ROAD_H, ROAD_V, HOUSES, FOLKS, FLAGS, draw }
+    return { W, H, PLAZA, ROAD_H, ROAD_V, HOUSES, FOLKS, FLAGS, CHANTS, draw }
 })
