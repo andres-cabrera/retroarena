@@ -1861,3 +1861,12 @@ test('village: some villagers wave own pixel-art flags, Uruguay most often', () 
   assert.ok(flags.filter((f) => f === 'uy').length >= 2);
   for (const f of flags) { assert.ok(V.FLAGS[f]); assert.equal(V.FLAGS[f].length, 8); V.FLAGS[f].forEach((r) => assert.equal(r.length, 12)) }
 });
+
+test('lobby: on wide screens (1600 px+) the knight moves to the free space on the left, centered below that', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../public/styles.css'), 'utf8');
+  const i = css.indexOf('@media (min-width: 1600px) and (min-height: 600px)');
+  assert.ok(i > 0);
+  const block = css.slice(i, i + 1400);
+  assert.match(block, /#select-mode \.hero-knight \{[^}]*position: fixed/);
+  assert.match(block, /animation-name: screenFade/, 'no slide, so the fixed knight does not jump');
+});
