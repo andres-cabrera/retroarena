@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.31'
+const GAME_VERSION = '0.32'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -701,7 +701,7 @@ const arenaPrep = (() => {
         if (!Terrain.MAPS[mapId] || typeof Worker !== 'function' || typeof ImageData !== 'function') return Promise.resolve()
         pending[key] = new Promise((done) => {
             let w = null
-            try { w = new Worker('./arena-worker.js?v=031') } catch (e) { done(); return }
+            try { w = new Worker('./arena-worker.js?v=032') } catch (e) { done(); return }
             const frames = []
             let got = 0
             const finish = () => { try { w.terminate() } catch (e) { /* nada */ } delete pending[key]; done() }
@@ -7444,6 +7444,8 @@ const noticeCard = (message) => (() => {
     }
 })()
 // Comprar juego: cuesta 1000 Titan Coins y el saldo es 0, así que abre la ventana con "Saldo insuficiente".
+/** v0.32: true dentro de la app de Android de Google Play (lo marca el script del head de index.html). */
+const androidApp = () => Boolean(typeof window !== 'undefined' && window.TITAN_ANDROID)
 const buyCard = { tap: () => tcDialog.open('buy') }
 // Nueva partida+: se ve en el menú, con candado, para dar ganas; al tocarla recuerda cómo se desbloquea.
 const ngLockedCard = noticeCard(() => I18n.t('mode.ng.locked'))
@@ -9411,7 +9413,7 @@ const tcDialog = (() => {
         document.querySelectorAll('[data-tc-balance]').forEach((el) => { el.textContent = String(TC.balance) })
     }
     function open(m) {
-        if (!wrap) return
+        if (!wrap || androidApp()) return // v0.32: en la app de Android no se abre (Google Play no acepta pagos por fuera)
         mode = m === 'buy' ? 'buy' : 'topup'
         render()
         wrap.hidden = false
@@ -9421,6 +9423,7 @@ const tcDialog = (() => {
     function init() {
         wrap = $('tc-dialog')
         document.querySelectorAll('[data-tc-open]').forEach((b) => b.addEventListener('click', () => open(b.dataset.tcOpen)))
+        if (androidApp()) document.querySelectorAll('[data-tc-open]').forEach((b) => { b.tabIndex = -1; b.setAttribute('aria-disabled', 'true') })
         if (!wrap) return
         wrap.querySelector('[data-tc-close]')?.addEventListener('click', close)
         wrap.querySelector('[data-tc-topup]')?.addEventListener('click', () => open('topup'))
