@@ -2425,7 +2425,8 @@ test('v0.30: el AFK toca el cofre más rápido cuanto más pericia; el Experto c
 test('v0.30: la elección al subir de nivel es un pergamino vertical con brisa de poder (Andres)', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
   assert.match(css, /#gear-pick \.gear-pick-cards \{\n\s+grid-template-columns: 1fr;/, 'una debajo de la otra');
-  assert.match(css, /animation: scroll-open 0\.42s steps\(7, end\) both, scroll-sway/, 'se desenrolla y se mece');
+  assert.match(css, /animation: scroll-open 0\.6s cubic-bezier\(0\.22, 0\.9, 0\.3, 1\) both, scroll-sway/, 'se desenrolla suave y se mece');
+  assert.match(css, /@keyframes rod-top \{\n\s+from \{ transform: translateY\(calc\(var\(--half\) - 6px\)\); \}/, 'las varillas se abren desde el medio');
   assert.match(css, /#gear-pick::before \{[\s\S]*?animation: pick-breeze/, 'chispas con viento');
   assert.match(css, /#gear-pick::after \{[\s\S]*?animation: pick-streaks/, 'rayos de luz');
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s+#gear-pick, #gear-pick::before/, 'sin movimiento si la persona lo pide');

@@ -2969,7 +2969,7 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     background:
         radial-gradient(ellipse at 50% 50%, rgba(var(--breeze), 0.22), rgba(var(--breeze), 0) 55%),
         rgba(8, 2, 4, 0.76);
-    animation: pick-glow 2.4s ease-in-out infinite;
+    animation: pick-fade 0.25s ease-out both, pick-glow 2.4s ease-in-out 0.25s infinite;
 }
 #gear-pick.is-god { --breeze: 255, 196, 60; }
 /* chispas: tres capas de puntitos cuadrados que viajan a distinta velocidad, como llevadas por el viento */
@@ -3036,7 +3036,11 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     border: 0;
     box-shadow: 0 0 0 2px #2a1606, 0 10px 0 -2px rgba(0, 0, 0, 0.45), 0 0 40px rgba(var(--breeze), 0.35);
     transform-origin: 50% 50%;
-    animation: scroll-open 0.42s steps(7, end) both, scroll-sway 4s ease-in-out 0.42s infinite;
+    /* v0.30 (Andres: "más fluida"): el papel se descubre desde el medio (clip-path) mientras las dos varillas se
+       abren hacia arriba y abajo, con una curva suave; --half (la mitad del alto) lo pone el juego al abrir */
+    --half: 120px;
+    will-change: clip-path, transform;
+    animation: scroll-open 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) both, scroll-sway 4s ease-in-out 0.6s infinite;
 }
 #gear-pick .gear-pick-box::before,
 #gear-pick .gear-pick-box::after {
@@ -3051,8 +3055,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
         linear-gradient(180deg, #2a1606 0 2px, #9b6634 2px 4px, #c98b4c 4px 6px, #8a5328 6px 10px, #5a3416 10px 12px, #2a1606 12px);
     box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
 }
-#gear-pick .gear-pick-box::before { top: -9px; }
-#gear-pick .gear-pick-box::after { bottom: -9px; }
+#gear-pick .gear-pick-box::before { top: -9px; animation: rod-top 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+#gear-pick .gear-pick-box::after { bottom: -9px; animation: rod-bottom 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
 #gear-pick .gear-pick-title {
     margin: 2px 0 12px;
     font-size: 12px;
@@ -3083,12 +3087,12 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     border: 2px solid #6b4318;
     border-left: 6px solid rgb(var(--el-rgb));
     box-shadow: 0 3px 0 rgba(58, 36, 16, 0.55);
-    animation: card-in 0.36s steps(6, end) both;
+    animation: card-in 0.4s cubic-bezier(0.22, 0.9, 0.3, 1) both;
 }
-#gear-pick .gear-card:nth-child(1) { animation-delay: 0.3s; }
+#gear-pick .gear-card:nth-child(1) { animation-delay: 0.32s; }
 #gear-pick .gear-card:nth-child(2) { animation-delay: 0.42s; }
-#gear-pick .gear-card:nth-child(3) { animation-delay: 0.54s; }
-#gear-pick .gear-card:nth-child(4) { animation-delay: 0.66s; }
+#gear-pick .gear-card:nth-child(3) { animation-delay: 0.52s; }
+#gear-pick .gear-card:nth-child(4) { animation-delay: 0.62s; }
 #gear-pick .gear-card .gear-name { flex: 1; font-size: 10px; }
 #gear-pick .gear-card .gear-note { flex: 2; font-size: 8px; opacity: 0.85; }
 #gear-pick .gear-card .gear-icon { font-size: 28px; filter: drop-shadow(1px 2px 0 rgba(58, 36, 16, 0.5)); }
@@ -3111,15 +3115,28 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 #gear-pick.is-god .gear-card { border-color: #8a5a14; border-left-color: #ffb020; }
 #gear-pick.is-god .gear-pick-box { box-shadow: 0 0 0 2px #2a1606, 0 10px 0 -2px rgba(0, 0, 0, 0.45), 0 0 60px rgba(255, 196, 60, 0.6); }
 @keyframes scroll-open {
-    from { transform: scaleY(0.06); }
-    to { transform: scaleY(1); }
+    from { clip-path: inset(calc(50% - 8px) -60px calc(50% - 8px) -60px); opacity: 0.6; }
+    25% { opacity: 1; }
+    to { clip-path: inset(-60px -60px -60px -60px); opacity: 1; }
+}
+@keyframes rod-top {
+    from { transform: translateY(calc(var(--half) - 6px)); }
+    to { transform: translateY(0); }
+}
+@keyframes rod-bottom {
+    from { transform: translateY(calc(6px - var(--half))); }
+    to { transform: translateY(0); }
+}
+@keyframes pick-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 @keyframes scroll-sway {
     0%, 100% { transform: translateY(0) rotate(-0.4deg); }
     50% { transform: translateY(-3px) rotate(0.4deg); }
 }
 @keyframes card-in {
-    from { opacity: 0; transform: translateX(-18px); }
+    from { opacity: 0; transform: translateX(-14px); }
     to { opacity: 1; transform: translateX(0); }
 }
 /* celular angosto: el texto de la mejora va abajo del nombre */
@@ -3137,5 +3154,6 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 }
 @media (prefers-reduced-motion: reduce) {
     #gear-pick, #gear-pick::before, #gear-pick::after,
-    #gear-pick .gear-pick-box, #gear-pick .gear-card { animation: none; }
+    #gear-pick .gear-pick-box, #gear-pick .gear-card,
+    #gear-pick .gear-pick-box::before, #gear-pick .gear-pick-box::after { animation: none; }
 }

@@ -2964,6 +2964,7 @@ function openGodPick() {
     if (title) title.textContent = L(`God level ${roman(g.lv)}! Pick an upgrade`, `¡Nivel Dios ${roman(g.lv)}! Elegí una mejora`, `神レベル${roman(g.lv)}！強化を1つ選んでください`)
     dom.gearPick.classList.add('is-god')
     dom.gearPick.hidden = false
+    unrollPick()
     if (!demoAuto()) dom.gearCards.firstChild?.focus?.()
 }
 
@@ -6018,7 +6019,15 @@ function openGearPick() {
     const title = dom.gearPick.querySelector('.gear-pick-title')
     if (title) title.textContent = L(`Level ${p.level}! Pick one${state.picks > 1 ? ` (${state.picks} to pick)` : ''}`, `¡Nivel ${p.level}! Elegí una${state.picks > 1 ? ` (te quedan ${state.picks})` : ''}`, `レベル${p.level}！1つ選んでください${state.picks > 1 ? `（残り${state.picks}回）` : ''}`)
     dom.gearPick.hidden = false
+    unrollPick()
     dom.gearCards.firstChild?.focus?.()
+}
+
+// v0.30 (Andres: animación más fluida): al abrir, las varillas del pergamino salen desde el medio; el CSS necesita
+// saber la mitad del alto del papel para arrancarlas juntas
+function unrollPick() {
+    const box = dom.gearPick?.querySelector('.gear-pick-box')
+    if (box) box.style.setProperty('--half', `${Math.round(box.offsetHeight / 2)}px`)
 }
 
 function closeGearPick() {
