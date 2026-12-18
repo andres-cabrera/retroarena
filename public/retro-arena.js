@@ -970,9 +970,14 @@ function wingSprite(size, step) {
 // (la del otro lado queda escondida) y se corren hacia la espalda. Para volver a como estaba: WING_TURN = false.
 const WING_TURN = true
 const WING_SIDE_NARROW = 0.2 // de perfil quedan al 80% del ancho (al 50% se veían demasiado finas)
+// v0.24 (Andres: "que se muevan y estén en la espalda del personaje"): de espaldas a la cámara (mirando hacia arriba)
+// las alas se dibujan delante del cuerpo, pegadas a la espalda; y el aleteo va con el vuelo: bajan cuando el caballero sube.
+// Para volver a como estaba en la v0.23 (siempre detrás, sin sincronizar): WING_BACK = false.
+const WING_BACK = true
+const wingsInFront = (dir) => WING_BACK && Math.sin((dir * Math.PI) / 4) < -0.3 // filas NO, N y NE: se le ve la espalda
 function drawWings(c, cx, sy, d, size, t, dir = 2) {
     if (!size) return
-    const step = Math.floor(t * WING_FPS) % WING_STEPS
+    const step = (Math.floor(t * WING_FPS) + (WING_BACK ? WING_STEPS / 2 : 0)) % WING_STEPS // medio aleteo corrido: abajo cuando el cuerpo está arriba
     const key = (n) => `${size.toFixed(2)}|${n}`
     let sprite = wingCache.get(key(step))
     if (!sprite) {
@@ -1000,6 +1005,41 @@ function drawWings(c, cx, sy, d, size, t, dir = 2) {
         c.drawImage(sprite.canvas, Math.round(cx + sprite.ox * px), Math.round(sy + sprite.oy * px), Math.round(sprite.w * px), Math.round(sprite.h * px))
     }
     c.imageSmoothingEnabled = smooth
+}
+
+/** Alas delante del cuerpo (de espaldas): van en un canvas chico dentro del sprite del DOM, entre el caballero y su cartel. */
+function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, blend = '' } = {}) {
+    let el = owner.wingEl
+    if (!el) {
+        el = owner.wingEl = document.createElement('canvas')
+        el.className = 'map-wings'
+    }
+    const parent = before ? before.parentNode : owner.el
+    if (el.parentNode !== parent || el.nextSibling !== before) parent.insertBefore(el, before || null)
+    if (!size || !wingsInFront(dir)) {
+        el.hidden = true
+        return false
+    }
+    const span = Math.max(1, size)
+    const W = Math.ceil(d * 3 * span)
+    const H = Math.ceil(d * 2 * span)
+    const left = Math.round(cx - W / 2)
+    const top = Math.round(sy - H * 0.6)
+    if (el.width !== W) el.width = W
+    if (el.height !== H) el.height = H
+    const g = el.getContext('2d')
+    if (!g) return false
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, W, H)
+    g.globalAlpha = alpha
+    g.setTransform(1, 0, 0, 1, -left, -top)
+    drawWings(g, cx, sy, d, size, t, dir)
+    el.hidden = false
+    el.style.width = `${W * k}px`
+    el.style.height = `${H * k}px`
+    el.style.transform = `translate(${left * k}px, ${top * k}px)`
+    if (el.style.mixBlendMode !== blend) el.style.mixBlendMode = blend
+    return true
 }
 
 // Experiencia: eliminar a un rival da 2 puntos; un nivel cada 2 puntos (igual que el servidor)
@@ -1126,7 +1166,9 @@ class Champion {
         const lift = this === state.player ? flightLift(this, s * vs, view.time) : 0
 
         // alas detrás del caballero (los hombros quedan a media altura del cuadro de la hoja)
-        if (!this.dead) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(this.level), view.time / 1000, this.dir)
+        // (de espaldas van delante del cuerpo: las dibuja drawWingsFront más abajo, dentro del sprite)
+        const wingY = feet - lift - s * vs * 1.35 * 0.43
+        if (!this.dead && !wingsInFront(this.dir)) drawWings(ctx, cx, wingY, s * vs, lookWings(this.level), view.time / 1000, this.dir)
 
         // tu caballero: un anillo de luz dorada en el piso, como el de las ratas pero sin el rojo de peligro
         // (Andres: cuando vuela, el anillo y el aura suben con él, a la altura de sus pies; en el piso queda la sombra)
@@ -1233,6 +1275,7 @@ class Champion {
         const shielded = !rolling && (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
         img.style.opacity = shielded ? 0.4 : 1
         const tag = this.el.lastChild
+        drawWingsFront(this, tag, k, cx, wingY + d * 0.04, d, this.dead ? 0 : lookWings(this.level), view.time / 1000, this.dir, { alpha: shielded ? 0.4 : 1 })
         tag.hidden = this.dead
         const [label, bar, skills] = tag.children
         const [rollBar, ult] = skills.children
@@ -2694,7 +2737,7 @@ function drawShadowKnight(view) {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.6 * alpha
-    drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
+    if (!wingsInFront(sh.dir)) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
     // un halo suave detrás del cuerpo
     const halo = ctx.createRadialGradient(cx, feet - lift - s * vs * 0.5, 0, cx, feet - lift - s * vs * 0.5, s * vs * 0.9)
     halo.addColorStop(0, 'rgba(255, 245, 215, 0.45)')
@@ -2733,6 +2776,8 @@ function drawShadowKnight(view) {
     const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
     if (img.style.filter !== glow) img.style.filter = glow
     img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+    // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
+    drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
 
 /** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */

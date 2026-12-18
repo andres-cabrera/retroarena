@@ -918,6 +918,19 @@ test('trial: the wings turn with the knight (narrower and toward the back in pro
   assert.match(js, /lookWings\(this\.level\), view\.time \/ 1000, this\.dir\)/);
 });
 
+test('wings on the back (v0.24): facing away they go in front of the body, inside the sprite; flap synced with the flight; easy to switch off', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(js, /const WING_BACK = true/, 'false goes back to v0.23 (always behind)');
+  assert.match(js, /const wingsInFront = \(dir\) => WING_BACK && Math\.sin\(\(dir \* Math\.PI\) \/ 4\) < -0\.3/, 'rows NW, N and NE show the back');
+  assert.match(js, /WING_BACK \? WING_STEPS \/ 2 : 0/, 'half a flap shifted: down when the body is up');
+  assert.match(js, /function drawWingsFront\(owner, before, k, cx, sy, d, size, t, dir/);
+  assert.match(js, /if \(!this\.dead && !wingsInFront\(this\.dir\)\) drawWings\(ctx/, 'on the canvas only when they go behind');
+  assert.match(js, /drawWingsFront\(this, tag, k,/, 'between the knight and its name tag');
+  assert.match(js, /drawWingsFront\(sh, null, k,[^\n]*blend: 'screen'/, 'the twin soul too, with light wings');
+  assert.match(css, /\.map-sprite \.map-wings \{ image-rendering: pixelated; \}/);
+});
+
 test('a playable demo: the same demo as the automatic one, but you control the knight (off for now)', () => {
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');

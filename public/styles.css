@@ -370,6 +370,7 @@ button:focus-visible {
 }
 
 .map-sprite .map-knight,
+.map-sprite .map-wings,
 .map-sprite .map-tag {
     position: absolute;
     top: 0;
@@ -381,6 +382,10 @@ button:focus-visible {
     background-repeat: no-repeat;
     image-rendering: pixelated;
 }
+
+/* v0.24: alas delante del cuerpo cuando el caballero está de espaldas */
+.map-sprite .map-wings { image-rendering: pixelated; }
+.map-sprite .map-wings[hidden] { display: none; }
 
 .map-tag[hidden] {
     display: none;
