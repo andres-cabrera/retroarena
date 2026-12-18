@@ -2239,6 +2239,13 @@ test('la Demo muestra el reloj de 15:00 con DPS y XP, y el cartel DEMO va abajo 
     assert.match(CSS, /\.run-stats \{\n    font-size: 10px;/)
 })
 
+test('las tarjetas de pericia del AFK quedan centradas, mismo alto, con el requisito abajo (Andres, v0.27)', () => {
+    const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
+    assert.match(CSS, /\.levels\.afk-ranks \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); max-width: 960px; margin: 0 auto; align-items: stretch; \}/)
+    assert.match(CSS, /\.afk-rank \.level-soon \{ margin-top: auto;/)
+    assert.match(CSS, /\.levels\.afk-ranks \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); max-width: 460px; \}/)
+})
+
 test('el guardián divino muere con la voz de Andrés y explota; el panel del reloj tiene tamaño fijo (Andres, v0.27)', () => {
     assert.match(CLIENT, /dieMs: 800, blastR: 0\.13, blastPower: 1\.2, blastMs: 1200/)
     assert.match(CLIENT, /function angelBlast\(p, sh, now\)/)

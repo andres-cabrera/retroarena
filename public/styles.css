@@ -2135,7 +2135,20 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
 
 /* Pericia del AFK */
 .afk-sub { margin: -0.4em auto 0.8em; max-width: 34em; text-align: center; font-size: 12px; opacity: 0.85; }
-.afk-rank-icon { font-size: 34px; line-height: 1.2; }
+/* Andres v0.27: 4 tarjetas centradas, mismo ancho y alto; ícono, nombre y texto arriba, el requisito de nivel siempre abajo */
+.levels.afk-ranks { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 960px; margin: 0 auto; align-items: stretch; }
+.afk-rank { justify-content: flex-start; padding: 12px 12px 14px; }
+.afk-rank .level-desc { display: block; text-wrap: pretty; }
+.afk-rank .level-soon { margin-top: auto; padding-top: 6px; }
+.afk-rank-icon { display: grid; place-items: center; height: 42px; font-size: 34px; line-height: 1; }
+@media (max-width: 760px) {
+    .levels.afk-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 460px; }
+    .afk-rank .level-desc { font-size: 11px; }
+}
+@media (max-height: 520px) {
+    .afk-rank-icon { height: 30px; font-size: 24px; }
+    .afk-rank .level-desc { font-size: 10px; }
+}
 .afk-rank.is-current:not(.is-locked) { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 210, 90, 0.35), var(--shadow); }
 
 /* Pantalla de entrada "Conectando al servidor" (ver #boot-screen en index.html): tapa todo hasta que la página cargó */
