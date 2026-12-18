@@ -9,8 +9,8 @@ cambia el ícono, el nombre o el paquete.
 
 - **Nombre del paquete:** propuesto `com.andrescabrera.titanhorde` (sale de tu dominio). No se puede cambiar
   nunca después de la primera subida. Está en `android/twa-manifest.json`.
-- **Correo de contacto:** Google lo muestra en la ficha, y va también en la política de privacidad
-  (`public/privacidad/index.html`, donde dice `[CORREO DE CONTACTO]` y `[CONTACT EMAIL]`).
+- **Correo de contacto:** gamesandresoft@gmail.com (Andres). Va en la ficha de Play y ya está en la política
+  de privacidad (`public/privacidad/index.html`).
 - **Público:** en "Público objetivo" de Play Console. Si marcás menores de 13, Google pide más cosas (política
   para familias). Para empezar conviene 13+ o 16+.
 
