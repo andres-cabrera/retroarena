@@ -1978,7 +1978,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     user-select: none;
     z-index: 2;
 }
-.game-version--logo {
+.game-version--logo,
+.game-version--boot {
     display: block;
     width: max-content;
     margin: 0.35em 0 0 auto; /* pegada abajo a la derecha de HORDE */
@@ -1998,7 +1999,9 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     -webkit-tap-highlight-color: transparent;
 }
 body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color: rgba(255, 210, 63, .4); }
-@media (max-height: 520px) { .game-logo .game-version--logo { align-self: flex-end; margin: 0 0 0 0.3em; font-size: 7px; } }
+/* v0.29 (Andres): en la pantalla de entrada la versión va con el logo; ahí no se toca (el modo admin es solo el del menú) */
+.game-version--boot { pointer-events: none; }
+@media (max-height: 520px) { .game-logo .game-version--boot, .game-logo .game-version--logo { align-self: flex-end; margin: 0 0 0 0.3em; font-size: 7px; } }
 /* aviso chico al prender o apagar el modo admin */
 .admin-toast {
     position: fixed;
@@ -2950,3 +2953,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .afk-badge--demo.is-left .demo-badge-title { font-size: 11px; }
 .afk-badge--demo.is-left .demo-badge-sub { white-space: normal; font-size: 6px; line-height: 1.5; text-align: center; }
 .gear-bar.is-below-hud { max-width: calc(100% - var(--mm, 0px) - 28px); } /* celular: debajo del reloj, a lo ancho */
+
+/* v0.29 (Andres): elección al subir de Nivel Dios (la misma ventana que el equipo, en dorado) */
+.gear-pick.is-god .gear-pick-title { color: #ffd23f; text-shadow: 0 0 10px rgba(255, 190, 70, .6); }
+.gear-pick.is-god .gear-pick-legend { display: none; }
+.gear-pick.is-god .gear-card { border-color: rgba(255, 210, 63, .7); }

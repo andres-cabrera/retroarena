@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.28'
+const GAME_VERSION = '0.29'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -150,7 +150,8 @@ const GEAR_SLOTS = {
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
         : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.2, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
+    // v0.29 (Andres: "botas a 125% mejor"): +25% por nivel, +125% al máximo (antes +20%, +100%)
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.25, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
     blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
@@ -448,21 +449,25 @@ const saveInventory = () => {
 const equippedArmor = () => invItem('armor', inventory.armor) || INV.armor[0]
 const wingsOn = () => Boolean(inventory.wings)
 /** Bonos del inventario sumados, con tope. */
-function invBonus() {
+function invBonus(inv = inventory) {
     let dmg = 0
     let red = 0
     for (const slot of INV_SLOTS) {
-        const it = invItem(slot, inventory[slot])
+        const it = invItem(slot, inv[slot])
         if (it) { dmg += it.dmg; red += it.red }
     }
     return { dmg: Math.min(INV.cap.dmg, dmg), red: Math.min(INV.cap.red, red) }
 }
 /** Texto del bono de un ítem: "+2% daño · -3% daño recibido". */
 const invBonusText = (b) => [b.dmg ? L(`+${pctOf(b.dmg)}% damage`, `+${pctOf(b.dmg)}% de daño`, `ダメージ+${pctOf(b.dmg)}%`) : '', b.red ? L(`-${pctOf(b.red)}% damage taken`, `-${pctOf(b.red)}% de daño recibido`, `受けるダメージ-${pctOf(b.red)}%`) : ''].filter(Boolean).join(' · ')
-/** Los bonos solo cuentan en Nueva partida y AFK, para el caballero del jugador. */
-const invActive = (c) => Boolean(c && c === state.player && state.waves && !state.demo)
-const invDmgK = (c) => (invActive(c) ? 1 + invBonus().dmg : 1)
-const invRed = (c) => (invActive(c) ? invBonus().red : 0)
+// v0.29 (Andres): la Demo usa de verdad lo máximo del Inventario, no el tuyo: Armadura del Sol Carmesí y Wings of
+// Paladin, con sus bonos reales (+10% de daño, -11% de daño recibido, dentro del tope) y el +8% de velocidad de las alas
+const DEMO_INV = { armor: INV.armor[INV.armor.length - 1].id, wings: INV.wings[INV.wings.length - 1].id }
+/** Los bonos cuentan en Nueva partida y AFK (tu Inventario) y en la Demo (DEMO_INV), para el caballero del jugador. */
+const invActive = (c) => Boolean(c && c === state.player && state.waves)
+const runInv = () => (state.demo ? DEMO_INV : inventory)
+const invDmgK = (c) => (invActive(c) ? 1 + invBonus(runInv()).dmg : 1)
+const invRed = (c) => (invActive(c) ? invBonus(runInv()).red : 0)
 // Vuelo de las Wings of Paladin (sin sprites nuevos): el caballero flota a 0,12 de su tamaño sobre su sombra y
 // sube y baja despacio; rodando o al morir baja al piso. También caminás un 8% más rápido.
 const FLIGHT = { lift: 0.09, bob: 0.03, hz: 0.5, speed: 0.08 } // Andres: con 0,12 no se notaba, con 0,3 subía demasiado y con 0,18 seguía alto
@@ -473,7 +478,7 @@ function flightLift(c, d, now) {
     if (!flying(c) || now < (c.rollUntil || 0)) return 0
     return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
 }
-const flightSpeedK = (c) => (invActive(c) && wingsOn() && !c.dead ? 1 + FLIGHT.speed : 1)
+const flightSpeedK = (c) => (invActive(c) && Boolean(runInv().wings) && !c.dead ? 1 + FLIGHT.speed : 1)
 // Andres v0.27: la clase por defecto del jugador queda guardada con el progreso (por ahora solo hay Paladín).
 // Cuando haya más clases, el lobby y la partida la leen de acá.
 const CLASS_KEY = 'titanhorde.class'
@@ -521,7 +526,7 @@ const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk2`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
-// Andres: la Demo automática usa siempre la mejor armadura (Armadura del Sol Carmesí), sin importar el nivel ni el Inventario
+// Andres: la Demo automática usa siempre la mejor armadura (Armadura del Sol Carmesí), sin importar el nivel ni tu Inventario (y desde v0.29 con su bono, ver DEMO_INV)
 const lookStage = (level) => (state.demo ? INV.armor[INV.armor.length - 1].stage : state.practice ? (state.waves ? equippedArmor().stage : DEMO.armor.filter((from) => level >= from).length) : stageFor(level))
 const lookWings = (level) => {
     if (!state.practice) return wingSize(level)
@@ -1397,6 +1402,7 @@ function startGame(mode = 'single', ng = null) {
     state.quake = null
     state.flash = null
     state.lowHp = null
+    state.redFoodAt = 0
     state.angel?.el?.remove()
     state.angel = null
     state.angelCall = false
@@ -1485,7 +1491,7 @@ function updateCombat(now, dt) {
         }
         if (c.foe) continue // los enemigos no disparan
         if (!state.waves) Combat.regen(c, dt, now) // en Play la vida solo se recupera comiendo
-        else if (state.demo && c === state.player) demoRegen(c, dt, now)
+        // v0.29 (Andres: "que no exista"): la Demo tampoco se cura sola, solo comiendo el pollo de rescate
         Combat.chargeUltimate(c, dt, now, arenaElement()) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         const play = c === state.player
@@ -2405,7 +2411,7 @@ function paintMinimap(view, base, x0, y0, mw, mh, k, dotK, alpha) {
     for (const e of state.enemies) if (e.foe && !e.dead && !e.boss) dot(e.x + e.size / 2, e.y + e.size / 2, r1, 'rgba(255, 80, 70, 0.9)')
     for (const f of state.food) dot(f.x, f.y, r1 + 1, '#ffd34d')
     for (const l of state.loot) dot(l.x, l.y, r1 + 1, '#46e0e6')
-    for (const m of state.magnets || []) dot(m.x, m.y, r1 + 1, '#78c8ff')
+    for (const m of state.magnets || []) dot(m.x, m.y, r1 + 1, '#ffffff') // imán: blanco, distinto de gemas y ratas
     for (const boss of state.enemies) if (boss.boss && !boss.dead) dot(boss.x + boss.size / 2, boss.y + boss.size / 2, r1 + 2, '#c27bff')
     ctx.fillStyle = '#10141c'
     ctx.fillRect(Math.round(pcx - r1 - 2), Math.round(pcy - r1 - 2), (r1 + 2) * 2, (r1 + 2) * 2)
@@ -2791,7 +2797,7 @@ function drawGems(view) {
             }
         }
     }
-    // imán: una herradura roja con las puntas plateadas, que late y brilla
+    // imán: herradura azul y roja con las puntas grises, que late y brilla blanco
     const mu = Math.max(2, Math.round((SIZE * view.world) / 14))
     for (const m of state.magnets) {
         const x = Math.round(m.x * view.world - view.camX)
@@ -2802,34 +2808,43 @@ function drawGems(view) {
         const bob = Math.round(Math.sin(view.time / 280 + m.seed) * 1.5) * mu
         const pulse = 0.35 + 0.2 * Math.sin(view.time / 160)
         const glow = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, mu * 9)
-        glow.addColorStop(0, `rgba(120, 200, 255, ${pulse})`)
-        glow.addColorStop(1, 'rgba(120, 200, 255, 0)')
+        glow.addColorStop(0, `rgba(255, 255, 255, ${pulse})`)
+        glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
         ctx.fillStyle = glow
         ctx.fillRect(x - mu * 9, y + bob - mu * 9, mu * 18, mu * 18)
         ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.fillRect(x - mu * 3, y + mu * 5, mu * 6, mu)
+        ctx.fillRect(x - mu * 5, y + mu * 6, mu * 10, mu)
         for (let r = 0; r < MAGNET_ART.length; r++) {
             for (let c = 0; c < MAGNET_ART[r].length; c++) {
                 const ch = MAGNET_ART[r][c]
                 if (ch === '.') continue
                 ctx.fillStyle = MAGNET_COLORS[ch]
-                ctx.fillRect(x + (c - 4) * mu, y + bob + (r - 4) * mu, mu, mu)
+                ctx.fillRect(x + (c - 6) * mu, y + bob + (r - 5) * mu, mu, mu)
             }
         }
     }
 }
+// v0.29 (Andres): imán propio en pixel art, herradura con un brazo azul y el otro rojo, puntas grises y borde
+// oscuro, así no se confunde con las gemas ni con la comida
 const MAGNET_ART = [
-    '.........',
-    '.112.211.',
-    '.122.221.',
-    '.122.221.',
-    '.122.221.',
-    '.1222221.',
-    '..12221..',
-    '...111...',
-    '.........',
-].map((r, i) => (i === 1 ? '.334.433.' : r))
-const MAGNET_COLORS = { 1: '#5a0d12', 2: '#e2343a', 3: '#e8eef5', 4: '#9aa7b8' }
+    '..oooooooo..',
+    '.ohhBBkRRro.',
+    'ohBBBBRRRRro',
+    'ohBbooooRRro',
+    'ohBbo..oRRro',
+    'ohBbo..oRRro',
+    'ohBbo..oRRro',
+    'ooooo..ooooo',
+    'owGgo..owGgo',
+    'oGGgo..oGGgo',
+    'ooooo..ooooo',
+]
+const MAGNET_COLORS = {
+    o: '#24161c', // borde
+    B: '#2f7fd6', b: '#1d4f9a', h: '#8fd0ff', // brazo azul
+    R: '#e2343a', r: '#9c1d24', k: '#ff9a9a', // brazo rojo
+    G: '#b4bcc6', g: '#7c8591', w: '#eef2f6', // puntas grises
+}
 
 /** Enemigos pegados a vos: te sacan vida cada FOE.tickMs mientras te tocan (el doble los del elemento del escenario). */
 function contactRules(now) {
@@ -2851,7 +2866,7 @@ function contactRules(now) {
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
             : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
-        p.hp = Math.max(demoGuard(now), p.hp - dmg)
+        p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0
         if (killed) p.dead = true
@@ -2900,6 +2915,7 @@ function demoGodRules(now) {
     if (!g || !p || p.dead || state.over) return
     const gap = () => DEMO.god.everyMs[0] + Math.random() * (DEMO.god.everyMs[1] - DEMO.god.everyMs[0])
     if (!g.nextAt) g.nextAt = now + gap()
+    if (g.pickAt && now >= g.pickAt && !state.choice) { g.pickAt = 0; openGodPick() }
     if (now < g.nextAt) return
     g.lv++
     g.at = now
@@ -2907,6 +2923,70 @@ function demoGodRules(now) {
     sound?.levelUp?.()
     p.ringAt = now // el anillo de luz vuelve a abrirse con su destello, como al subir de nivel
     state.godIntro = { at: performance.now(), name: `${L('GOD LEVEL', 'NIVEL DIOS')} ${roman(g.lv)}`, cfg: MAP_INTRO.GOD }
+    g.pickAt = now + MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs // v0.29: al terminar el cartel, la elección
+}
+
+// v0.29 (Andres): al subir de Nivel Dios la partida se pausa y hay que elegir una de 3 mejoras. Por ahora es solo
+// visual: cada una lleva su propio Nivel Dios y se anuncia, pero no cambia nada del juego. En la Demo el bot espera
+// unos segundos (DEMO.god.pickMs) y elige una al azar.
+const GOD_UPS = [
+    { id: 'guardian', icon: '✨', name: () => L(`Divine guardian`, `Guardián divino`, `聖なる守護者`) },
+    { id: 'thrust', icon: '⚔️', name: () => L(`Light thrust`, `Estocada`, `光の突き`) },
+    { id: 'roll', icon: '🌀', name: () => L(`Roll`, `Rodada`, `ローリング`) },
+]
+const demoAuto = () => Boolean(state.demo && !state.demo.manual)
+
+/** Abre la elección de Nivel Dios (usa la misma ventana que la elección de equipo, que pausa la partida). */
+function openGodPick() {
+    const g = state.demo?.god
+    if (!g || !dom.gearPick) return
+    clearInput()
+    g.ups ??= {}
+    state.choice = GOD_UPS.map((u) => ({ god: u.id }))
+    state.choice.god = true
+    dom.gearCards.textContent = ''
+    GOD_UPS.forEach((u, i) => {
+        const now = g.ups[u.id] || 0
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'gear-card gear-card--god'
+        btn.style.setProperty('--el-rgb', '255, 190, 70')
+        btn.innerHTML = `<span class="gear-key">${i + 1}</span>`
+            + `<span class="gear-icon">${u.icon}</span>`
+            + `<span class="gear-name">${u.name()}</span>`
+            + `<span class="gear-note">${L(`Up to god level ${now + 1}`, `Sube a Nivel Dios ${now + 1}`, `神レベル${now + 1}へ`)}</span>`
+        btn.addEventListener('click', () => { if (!demoAuto()) pickGod(i) }) // en la Demo elige el bot
+        dom.gearCards.appendChild(btn)
+    })
+    const title = dom.gearPick.querySelector('.gear-pick-title')
+    if (title) title.textContent = L(`God level ${roman(g.lv)}! Pick an upgrade`, `¡Nivel Dios ${roman(g.lv)}! Elegí una mejora`, `神レベル${roman(g.lv)}！強化を1つ選んでください`)
+    dom.gearPick.classList.add('is-god')
+    dom.gearPick.hidden = false
+    if (!demoAuto()) dom.gearCards.firstChild?.focus?.()
+}
+
+/** Elige una mejora de Nivel Dios (solo visual por ahora) y sigue la partida. */
+function pickGod(i) {
+    const g = state.demo?.god
+    const opt = state.choice?.[i]
+    if (!g || !opt?.god) return
+    const u = GOD_UPS.find((x) => x.id === opt.god)
+    g.ups[u.id] = (g.ups[u.id] || 0) + 1
+    const card = dom.gearCards.children[i]
+    card?.classList.add('is-picked')
+    sound?.upgrade?.()
+    closeGearPick()
+    showMapMessage(L(`${u.icon} ${u.name()}: god level ${g.ups[u.id]}`, `${u.icon} ${u.name()}: Nivel Dios ${g.ups[u.id]}`, `${u.icon} ${u.name()}：神レベル${g.ups[u.id]}`), 3000)
+}
+
+/** Demo: con la elección de Nivel Dios abierta, el bot tarda unos segundos y elige una al azar (ts: hora real). */
+function demoGodPick(ts) {
+    const g = state.demo?.god
+    if (!g) return
+    if (!g.choiceAt) g.choiceAt = ts + DEMO.god.pickMs[0] + Math.random() * (DEMO.god.pickMs[1] - DEMO.god.pickMs[0])
+    if (ts < g.choiceAt) return
+    g.choiceAt = 0
+    pickGod(Math.floor(Math.random() * GOD_UPS.length))
 }
 
 /**
@@ -3166,9 +3246,6 @@ function drawShadowKnight(view) {
     drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
 
-/** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */
-const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo.bot.clumsyAt ? 1 : 0)
-
 /** Demo automática: cuando el caballero cae, un momento después la derrota (sin cofre) y luego vuelve a empezar sola. */
 function demoDeathRules(now) {
     const d = state.demo
@@ -3208,38 +3285,48 @@ function demoCountdown(ts) {
     if (ts >= d.restartAt) startGame(d.manual ? 'demoplay' : 'demo')
 }
 
-/** Demo: deja un pollo a unos pasos del caballero (no debajo de él), uno solo a la vez. */
-function demoRescueFood(p, now, force = false) {
-    const cfg = DEMO.rescue
+// v0.29 (Andres): con la vida en rojo hay una chance chica de que aparezca un pollo cerca del caballero.
+// La misma regla en la partida normal y en la Demo (reemplaza al pollo seguro de la Demo cada 15 s).
+const RED_FOOD = {
+    rollMs: 2000, // mientras la vida esté en rojo, una tirada cada 2 s...
+    chance: 0.12, // ...con 12% de que aparezca el pollo
+    cooldownMs: 20000, // después de que aparece uno, 20 s sin tiradas
+    near: [0.1, 0.16], // a unos pasos del caballero, no encima
+}
+
+/** Vida en rojo: cada RED_FOOD.rollMs, una chance chica de dejar un pollo a unos pasos del caballero (uno a la vez). */
+function redFoodRules(now) {
+    const p = state.player
+    if (!p || p.dead || state.over || !state.lowHp?.on) return
     if (state.food.some((f) => f.rescue)) return
-    if (!force && now < (state.demo.rescueAt || 0)) return
+    if (now < (state.redFoodAt || 0)) return
+    state.redFoodAt = now + RED_FOOD.rollMs
+    if (Math.random() >= RED_FOOD.chance) return
     const cx = p.x + p.size / 2
     const cy = p.y + p.size / 2
     const a0 = Math.random() * Math.PI * 2
     for (let i = 0; i < 16; i++) {
         const a = a0 + i * 2.4
-        const r = cfg.near[0] + Math.random() * (cfg.near[1] - cfg.near[0])
+        const r = RED_FOOD.near[0] + Math.random() * (RED_FOOD.near[1] - RED_FOOD.near[0])
         const x = cx + Math.cos(a) * r
         const y = cy + Math.sin(a) * r
         if (!Terrain.canStand(x - SIZE / 2, y - SIZE / 2, SIZE) && i < 15) continue
         state.food.push({ x, y, at: now, seed: Math.random() * 10, rescue: true })
-        state.demo.rescueAt = now + cfg.cooldownMs
-        state.demo.foods = (state.demo.foods || 0) + 1
+        state.redFoodAt = now + RED_FOOD.cooldownMs
         return
     }
 }
 
-/** Demo: con la barra en rojo aparece comida cerca; el caballero va a buscarla y se cura al comerla. */
-function demoRescueRules(now) {
+/** Demo: el caballero va a buscar el pollo y se cura al comerlo, igual que en la partida normal. */
+function demoFoodRules(now) {
     const p = state.player
     if (!p || p.dead) return
-    if (state.lowHp?.on) demoRescueFood(p, now)
     const cx = p.x + p.size / 2
     const cy = p.y + p.size / 2
     const got = state.food.find((f) => Math.hypot(f.x - cx, f.y - cy) < FOOD.pick)
     if (!got) return
     state.food = state.food.filter((f) => f !== got)
-    eatFood(now, DEMO.rescue.heal)
+    eatFood(now)
 }
 
 /** Demo: cuánto aprieta la horda después de una invasión, de 0 (nada) a 1 (DEMO.pressure al máximo). */
@@ -3247,15 +3334,6 @@ function demoPressure(now) {
     const inv = state.invasion
     if (!state.demo || !inv || inv.active || !(now < (inv.pressureUntil || 0))) return 0
     return clamp((now - inv.pressureAt) / DEMO.pressure.rampMs, 0, 1)
-}
-
-/** Demo: tras un rato sin recibir golpes, el caballero se va curando solo. */
-function demoRegen(p, dt, now) {
-    // en la invasión no se cura solo: los titanes lo van gastando hasta la zona roja, donde aparece comida (DEMO.rescue)
-    if (state.invasion?.active) return
-    if (p.dead || p.hp >= p.maxHp || now - (p.lastHitAt ?? -Infinity) < DEMO.hurt.regenDelayMs) return
-    const slow = 1 - (1 - DEMO.pressure.regen) * demoPressure(now) // después de una invasión se cura más lento
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * slow * dt)
 }
 
 // ================= EFECTOS DE LAS RATAS ESPECIALES =================
@@ -3371,26 +3449,23 @@ const DEMO = {
     foeHp: 2,
     colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo sus mordidas no congelan ni queman)
     // aunque esté al máximo, el caballero recibe daño de verdad: la barra baja cuando lo rodean y mucho con los
-    // titanes. Se cura comiendo la comida que aparece cerca con la barra en rojo, y de a poco cuando no le pegan.
+    // titanes. Solo se cura comiendo la comida que aparece cerca con la barra en rojo.
     // Andres: ahora puede morir (ver DEMO.bot), sin segundo aire ni vida mínima
     hurt: {
         bite: 0.03, // cada mordida saca 3% de su vida máxima (1,8% con el escudo al máximo)
         titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
-        regenDelayMs: 2500, // tras 2,5 s sin recibir golpes...
-        regen: 0.025, // ...se cura 2,5% de su vida por segundo
-        // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
-        // solo, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
-        // rojos) hasta que come la comida que aparece cerca (DEMO.rescue).
-        // from/floor: con más de 12%, un golpe lo deja en 6% como mucho
-        tense: { titan: 2.7, from: 0.12, floor: 0.06 },
+        // v0.29 (Andres: "que no exista"): sacada la curación sola de 2,5% por segundo tras 2,5 s sin golpes
+        // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
+        // rojos) hasta que come la comida que puede aparecer cerca (RED_FOOD).
+        // v0.29 (Andres: "no salves al personaje"): ya no hay vida mínima. Antes un golpe de titán lo dejaba en 6%
+        // como mucho (1611 de 26.857) y antes de ponerse torpe no bajaba de 1; ahora el daño entra entero y si llega a 0 muere
+        tense: { titan: 2.7 },
     },
     // Andres: que después de cada guerra de titanes se complique. Durante un rato las manadas salen más seguido,
-    // las mordidas pegan más y se cura más lento, así la barra baja a amarilla y a veces a roja; después afloja y se
+    // las mordidas pegan más, así la barra baja a amarilla y a veces a roja; después afloja y se
     // recupera. La presión sube de a poco (rampMs) y termina de golpe al cumplirse ms.
-    // comida de rescate (Andres: en vez de subirle la vida de la nada): con la barra en rojo aparece un pollo a unos pasos
-    // y va a buscarlo. Uno a la vez y cada 15 s como mucho
-    rescue: { near: [0.1, 0.16], heal: 0.35, cooldownMs: 15000 },
-    pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200, regen: 0.6 },
+    // comida con la barra en rojo: ahora es la misma regla de la partida normal, con chance (RED_FOOD)
+    pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200 },
     // Andres: que la Demo automática pueda morir. Juega con la IA del AFK Experto, pero a partir de un momento
     // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
@@ -3403,7 +3478,7 @@ const DEMO = {
     // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
-    god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
+    god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6, pickMs: [1800, 3200] }, // pickMs (v0.29): lo que tarda el bot en elegir la mejora
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -3668,7 +3743,9 @@ const FOOD = {
     lifeMs: 25000, // si no la juntás, desaparece
     near: [0.16, 0.34],
     pick: 0.045,
-    heal: 0.3, // cura el 30% de la vida máxima
+    heal: 0.25, // cura el 25% de la vida máxima al instante...
+    tail: 0.05, // ...y otro 5% de a poco (v0.29, Andres: "para dar impresión"), en total 30% como antes
+    tailMs: 2000, // el 5% entra parejo en 2 s
     drop: 0.0015, // chance de que una rata común la suelte
     dropSpecial: 0.03,
     dropBig: 0.008,
@@ -4221,9 +4298,8 @@ function titanHit(b, p, frac, now) {
     if (!Combat.canBeHit(p, now)) return false
     const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? (state.invasion?.active ? DEMO.hurt.tense.titan : DEMO.hurt.titan) : 1)
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
-    // demo en invasión: un golpe solo no lo tira de golpe a cero si estaba bien (queda con poca vida, momento tenso)
-    const floor = state.demo && state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.from ? Math.round(p.maxHp * DEMO.hurt.tense.floor) : 0
-    p.hp = Math.max(Math.min(floor, p.hp), demoGuard(now), p.hp - dmg)
+    // v0.29 (Andres: que la Demo sea justa): sin piso de vida, el golpe entra entero también en la Demo
+    p.hp = Math.max(0, p.hp - dmg)
     p.lastHitAt = now
     p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
     const killed = p.hp === 0
@@ -4420,20 +4496,20 @@ function drawDarkWarning(width, height, now) {
     const c = topCtx()
     c.save()
     const big = Math.round(Math.min(width * 0.055, height * 0.08))
-    const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
-    c.font = `bold ${big}px Oswald, sans-serif`
+    // v0.29: la misma letra pixel que los avisos de titanes, en violeta, con las señales de peligro
+    const text = L('A DARK COPY HAS INVADED YOU', '¡TE HA INVADIDO UNA COPIA OSCURA!')
+    const px = pixelFit(c, text, Math.round(big * 0.55), width * 0.7)
+    c.font = PIXEL_FONT(px)
+    const tw = c.measureText(text).width
+    const u = Math.max(2, Math.round(px / 6.5))
+    const half = tw / 2 + px * 0.4 + u * 9 + px * 0.5
     // debajo del minimapa y la tira de equipo si el texto les pasa por debajo
-    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    const y = Math.max(height * 0.26, topClear(width, height, half) + px * 1.2 + Math.max(8, px * 0.3))
     c.globalAlpha = 0.55 + 0.45 * beat
-    c.fillStyle = 'rgba(0, 0, 0, .55)'
-    c.fillRect(0, y - big * 0.8, width, big * 1.6)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.lineWidth = Math.max(2, big * 0.08)
-    c.strokeStyle = '#1a0026'
-    c.fillStyle = '#c77dff'
-    c.strokeText(text, width / 2, y)
-    c.fillText(text, width / 2, y)
+    const cfg = ALERT_TITLE.DARK
+    drawAlertBand(c, width, y - px * 1.2, px * 2.4, cfg.glow, px)
+    drawPixelTitle(c, text, width / 2, y, px, cfg, warnArt)
+    for (const side of [-1, 1]) drawWarnSign(c, width / 2 + side * (tw / 2 + px * 0.4 + u * 4.5 + px * 0.5), y, u)
     c.restore()
 }
 
@@ -4569,14 +4645,14 @@ function drawMapIntro(key = 'mapIntro') {
 
 // lienzo aparte para el nombre del mapa: degradé en franjas, borde y un brillo que lo cruza una vez
 const introArt = { canvas: null, shadow: null }
-function mapIntroArt(name, px, tw, pad, cfg, t) {
+function mapIntroArt(name, px, tw, pad, cfg, t, store = introArt) {
     const w = tw + pad * 2
     const h = Math.ceil(px * 1.3) + pad * 2
     for (const k of ['canvas', 'shadow']) {
-        if (!introArt[k]) introArt[k] = document.createElement('canvas')
-        if (introArt[k].width !== w || introArt[k].height !== h) { introArt[k].width = w; introArt[k].height = h }
+        if (!store[k]) store[k] = document.createElement('canvas')
+        if (store[k].width !== w || store[k].height !== h) { store[k].width = w; store[k].height = h }
     }
-    const c = introArt.canvas.getContext('2d')
+    const c = store.canvas.getContext('2d')
     const cx = w / 2
     const cy = h / 2
     const top = cy - px / 2
@@ -4616,14 +4692,86 @@ function mapIntroArt(name, px, tw, pad, cfg, t) {
     c.strokeText(name, cx, cy)
     c.globalCompositeOperation = 'source-over'
     // sombra: la misma silueta, toda del color del borde
-    const s = introArt.shadow.getContext('2d')
+    const s = store.shadow.getContext('2d')
     s.clearRect(0, 0, w, h)
-    s.drawImage(introArt.canvas, 0, 0)
+    s.drawImage(store.canvas, 0, 0)
     s.globalCompositeOperation = 'source-in'
     s.fillStyle = cfg.edge
     s.fillRect(0, 0, w, h)
     s.globalCompositeOperation = 'source-over'
-    return { canvas: introArt.canvas, shadow: introArt.shadow, width: w, height: h }
+    return { canvas: store.canvas, shadow: store.shadow, width: w, height: h }
+}
+
+// v0.29 (Andres: "que sigan con la estética del juego"): los avisos de titanes usan la misma letra pixel que el cartel
+// del mapa, con sus franjas de color, borde y sombra dura (antes Oswald liso). Colores propios de cada aviso.
+const PIXEL_FONT = (px) => `${px}px "Press Start 2P", "TH Japanese", monospace`
+const ALERT_TITLE = {
+    WARN: { top: '#ffe2d6', mid: '#ff4636', low: '#b0101c', edge: '#2a0006', glow: '200, 20, 30' }, // ¡Vienen titanes!
+    INVASION: { top: '#f7efff', mid: '#c89bf6', low: '#7a45c4', edge: '#1c0730', glow: '120, 64, 200', subColor: '#ff6a55', subEdge: '#2a0006' }, // entrada de titanes
+    DARK: { top: '#f3e2ff', mid: '#c77dff', low: '#7d2fc0', edge: '#1a0026', glow: '120, 30, 170' }, // copia oscura
+}
+const warnArt = { canvas: null, shadow: null }
+const bossArt = { canvas: null, shadow: null }
+/** Un título en letra pixel con franjas, borde y sombra dura, centrado en (cx, cy). Devuelve su ancho. */
+function drawPixelTitle(c, text, cx, cy, px, cfg, store) {
+    c.font = PIXEL_FONT(px)
+    const tw = Math.ceil(c.measureText(text).width)
+    const art = mapIntroArt(text, px, tw, Math.ceil(px * 0.3), cfg, -1, store)
+    const x0 = Math.round(cx - art.width / 2)
+    const y0 = Math.round(cy - art.height / 2)
+    const sh = Math.max(3, Math.round(px * 0.08))
+    c.save()
+    c.globalAlpha *= 0.85
+    c.drawImage(art.shadow, x0 + sh, y0 + sh)
+    c.restore()
+    c.drawImage(art.canvas, x0, y0)
+    return art.width
+}
+/** Tamaño de letra pixel para que el texto entre en maxW (la Press Start 2P es ancha: ~1 px de ancho por px por letra). */
+const pixelFit = (c, text, want, maxW) => {
+    c.font = PIXEL_FONT(want)
+    const w = c.measureText(text).width
+    return Math.max(8, Math.floor(w > maxW ? want * maxW / w : want))
+}
+// señal de peligro en pixel art (diseño propio): triángulo amarillo con borde oscuro y el signo de exclamación
+const WARN_SIGN = [
+    '....o....',
+    '...oYo...',
+    '...oYo...',
+    '..oYkYo..',
+    '..oYkYo..',
+    '.oYYkYYo.',
+    '.oYYYYYo.',
+    'oYYYkYYYo',
+    'ooooooooo',
+]
+const WARN_SIGN_COLORS = { o: '#2a0006', Y: '#ffcf3a', k: '#2a0006' }
+function drawWarnSign(c, cx, cy, u) {
+    for (let r = 0; r < WARN_SIGN.length; r++) {
+        for (let col = 0; col < WARN_SIGN[r].length; col++) {
+            const ch = WARN_SIGN[r][col]
+            if (ch === '.') continue
+            c.fillStyle = WARN_SIGN_COLORS[ch]
+            c.fillRect(Math.round(cx + (col - 4.5) * u), Math.round(cy + (r - 4.5) * u), u, u)
+        }
+    }
+}
+/** Franja de fondo de un aviso: oscura en el medio, teñida a los costados, con filos finos del color del aviso. */
+function drawAlertBand(c, width, top, h, glow, px) {
+    const band = c.createLinearGradient(0, 0, width, 0)
+    band.addColorStop(0, `rgba(${glow}, .25)`)
+    band.addColorStop(0.5, 'rgba(0, 0, 0, .6)')
+    band.addColorStop(1, `rgba(${glow}, .25)`)
+    c.fillStyle = band
+    c.fillRect(0, top, width, h)
+    const edge = c.createLinearGradient(0, 0, width, 0)
+    edge.addColorStop(0, `rgba(${glow}, 0)`)
+    edge.addColorStop(0.5, `rgba(${glow}, .95)`)
+    edge.addColorStop(1, `rgba(${glow}, 0)`)
+    c.fillStyle = edge
+    const hair = Math.max(2, Math.round(px * 0.06))
+    c.fillRect(0, top, width, hair)
+    c.fillRect(0, top + h - hair, width, hair)
 }
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
@@ -4639,20 +4787,27 @@ function drawBossIntro() {
     const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
     const big = Math.round(Math.min(width * 0.09, height * 0.12))
     c.globalAlpha = a
-    c.fillStyle = 'rgba(0,0,0,.55)'
-    c.fillRect(0, height * 0.34, width, big * 2.1)
+    const cfg = ALERT_TITLE.INVASION
+    const intro = state.bossIntro || BOSS
+    const name = intro.name.toUpperCase()
+    const title = intro.title.toUpperCase()
+    // v0.29: letra pixel con franjas violetas, borde y sombra, como el cartel del mapa
+    const px = pixelFit(c, name, Math.round(big * 0.62), width * 0.86)
+    const small = pixelFit(c, title, Math.max(9, Math.round(big * 0.24)), width * 0.8)
+    const top = height * 0.34
+    const bandH = px * 1.5 + small * 2.4
+    drawAlertBand(c, width, top, bandH, cfg.glow, px)
+    drawPixelTitle(c, name, width / 2, top + px * 1.0, px, cfg, bossArt)
+    c.font = PIXEL_FONT(small)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = `bold ${big}px Oswald, sans-serif`
-    c.fillStyle = '#f2e6ff'
-    c.strokeStyle = '#3a0d5c'
-    c.lineWidth = Math.max(2, big * 0.08)
-    const intro = state.bossIntro || BOSS
-    c.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-    c.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-    c.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
-    c.fillStyle = '#e0473a'
-    c.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
+    c.lineJoin = 'miter'
+    c.lineWidth = Math.max(3, small * 0.3)
+    c.strokeStyle = cfg.subEdge
+    c.fillStyle = cfg.subColor
+    const sy = top + px * 1.55 + small * 1.0
+    c.strokeText(title, width / 2, sy)
+    c.fillText(title, width / 2, sy)
     c.restore()
 }
 
@@ -5424,8 +5579,11 @@ function waveRules(now, dt) {
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
     hordeNoise(now, crowd)
+    // comida: si no la juntás, desaparece; con la vida en rojo puede aparecer un pollo cerca (Play y Demo)
+    state.food = state.food.filter((f) => now - f.at < FOOD.lifeMs)
+    redFoodRules(now)
     if (state.demo) {
-        demoRescueRules(now)
+        demoFoodRules(now)
         return demoHorde(now, w, crowd)
     }
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
@@ -5446,7 +5604,6 @@ function waveRules(now, dt) {
         Object.assign(e, spotNear(spawnRange(), []))
     }
     // comida: muy de vez en cuando aparece en el campo; se junta pasando por encima y cura
-    state.food = state.food.filter((f) => now - f.at < FOOD.lifeMs)
     if (now >= w.foodAt) {
         w.foodAt = now + FOOD.everyMs
         if (state.food.length < FOOD.max) {
@@ -5701,21 +5858,21 @@ function drawInvasionWarning(width, height, now) {
     const c = topCtx()
     c.save()
     const big = Math.round(Math.min(width * 0.07, height * 0.09))
-    const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
-    c.font = `bold ${big}px Oswald, sans-serif`
+    // v0.29 (Andres): letra pixel roja con franjas, borde y sombra, y dos señales de peligro en pixel art a los costados
+    const text = L('TITANS INCOMING', '¡VIENEN TITANES!')
+    const px = pixelFit(c, text, Math.round(big * 0.62), width * 0.72)
+    c.font = PIXEL_FONT(px)
+    const tw = c.measureText(text).width
+    const u = Math.max(2, Math.round(px / 6.5))
+    const half = tw / 2 + px * 0.4 + u * 9 + px * 0.5
     // Andres: el cartel DEMO de arriba no tiene que tapar el aviso: la franja va siempre debajo del cartel
     // (y del minimapa o la tira de equipo si el texto les pasa por debajo)
-    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    const y = Math.max(height * 0.26, topClear(width, height, half) + px * 1.2 + Math.max(8, px * 0.3))
     c.globalAlpha = 0.55 + 0.45 * beat
-    c.fillStyle = 'rgba(0, 0, 0, .55)'
-    c.fillRect(0, y - big * 0.8, width, big * 1.6)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.lineWidth = Math.max(2, big * 0.08)
-    c.strokeStyle = '#2a0006'
-    c.fillStyle = '#ff3b30'
-    c.strokeText(text, width / 2, y)
-    c.fillText(text, width / 2, y)
+    const cfg = ALERT_TITLE.WARN
+    drawAlertBand(c, width, y - px * 1.2, px * 2.4, cfg.glow, px)
+    drawPixelTitle(c, text, width / 2, y, px, cfg, warnArt)
+    for (const side of [-1, 1]) drawWarnSign(c, width / 2 + side * (tw / 2 + px * 0.4 + u * 4.5 + px * 0.5), y, u)
     c.restore()
 }
 
@@ -5745,16 +5902,40 @@ function maybeDropFood(victim, now) {
     if (Math.random() < chance) addFood(victim.x + victim.size / 2, victim.y + victim.size / 2, now)
 }
 
-/** Comida juntada: cura FOOD.heal de la vida máxima (sin pasarse). */
+/** Comida juntada: cura FOOD.heal de la vida máxima al instante y FOOD.tail de a poco (healTailRules), sin pasarse. */
 function eatFood(now, heal = FOOD.heal) {
     const p = state.player
     if (!p) return
     const before = p.hp
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * heal)
     const healed = Math.round(p.hp - before)
+    // lo que queda entra de a poco; si comés otro pollo mientras tanto, se suma al resto que faltaba
+    const tail = Math.max(0, Math.min(p.maxHp - p.hp, p.maxHp * FOOD.tail))
+    if (tail > 0) {
+        const t = p.healTail || { left: 0, total: 0 }
+        t.left += tail
+        t.total += tail
+        t.perS = t.left / (FOOD.tailMs / 1000)
+        p.healTail = t
+    }
     sound?.pickup()
     if (healed > 0) addHealNumber(p, healed, now)
-    showMapMessage(L(`🍗 Chicken: +${healed} HP`, `🍗 Pollo: +${healed} de vida`, `🍗 チキン：HP+${healed}`), 1800)
+    const all = healed + Math.round(tail)
+    showMapMessage(L(`🍗 Chicken: +${all} HP`, `🍗 Pollo: +${all} de vida`, `🍗 チキン：HP+${all}`), 1800)
+}
+
+/** La parte de la curación del pollo que entra de a poco (FOOD.tail en FOOD.tailMs); se corta si morís o termina la partida. */
+function healTailRules(now, dt) {
+    const p = state.player
+    const t = p?.healTail
+    if (!t) return
+    if (p.dead || state.over) { p.healTail = null; return }
+    const step = Math.min(t.left, t.perS * dt, p.maxHp - p.hp)
+    p.hp += Math.max(0, step)
+    t.left -= Math.max(0, step)
+    if (t.left > 0.5 && p.hp < p.maxHp) return
+    if (t.total >= 1) addHealNumber(p, Math.round(t.total), now)
+    p.healTail = null
 }
 
 /** Elemento de las bolas del caballero: luz (no tiene elemento). */
@@ -5840,13 +6021,14 @@ function openGearPick() {
 
 function closeGearPick() {
     state.choice = null
-    if (dom.gearPick) dom.gearPick.hidden = true
+    if (dom.gearPick) { dom.gearPick.hidden = true; dom.gearPick.classList.remove('is-god') }
 }
 
 /** Equipa la pieza elegida y sigue la partida (o abre la próxima elección). */
 function pickGear(i) {
     const p = state.player
     const opt = state.choice?.[i]
+    if (opt?.god) return demoAuto() ? undefined : pickGod(i) // elección de Nivel Dios (en la Demo elige el bot)
     if (!opt || !p) return
     p.gear[opt.slot] = gearLv(p, opt.slot) + 1
     fitGearHp(p)
@@ -6198,7 +6380,8 @@ function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
     if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
-        if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
+        if (state.choice?.god && !state.options && demoAuto()) demoGodPick(ts) // Demo: el bot elige la mejora de Nivel Dios
+        else if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
         if (state.over && state.revive && ts >= state.revive.at) {
             const r = state.revive
             state.revive = null
@@ -6262,6 +6445,7 @@ function gameLoop(ts) {
 
     wrapWorld()
     waveRules(now, dt)
+    healTailRules(now, dt)
     gemRules(now, dt)
     matchRules(now)
     updateCombat(now, dt)
@@ -8875,9 +9059,9 @@ const WIKI = [
                     ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
                         'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
                         '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
-                    ['🥾', 'Boots Lv 5: +100% move speed.',
-                        'Botas Lv 5: +100% de velocidad al caminar.',
-                        'ブーツ Lv 5：移動速度+100%。'],
+                    ['🥾', 'Boots Lv 5: +125% move speed.',
+                        'Botas Lv 5: +125% de velocidad al caminar.',
+                        'ブーツ Lv 5：移動速度+125%。'],
                     ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
                         'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
                         '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
