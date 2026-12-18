@@ -2798,6 +2798,26 @@ const shade = (hex, k) => {
     return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`
 }
 const GEM_COLORS = Object.fromEntries(Object.entries(GEM.tiers).map(([t, hex]) => [t, { 1: '#ffffff', 2: hex, 3: shade(hex, 0.55) }]))
+/** v0.31: un dibujo de píxeles (filas de letras, '.' vacío) en un lienzo chico, guardado por nombre y tamaño. */
+const PIXEL_SPRITES = new Map()
+function pixelSprite(art, colors, u, name) {
+    const key = `${name}@${u}`
+    let cv = PIXEL_SPRITES.get(key)
+    if (cv) return cv
+    cv = document.createElement('canvas')
+    cv.width = Math.max(...art.map((row) => row.length)) * u
+    cv.height = art.length * u
+    const g = cv.getContext('2d')
+    for (let r = 0; r < art.length; r++)
+        for (let c = 0; c < art[r].length; c++) {
+            const ch = art[r][c]
+            if (ch === '.') continue
+            g.fillStyle = colors[ch]
+            g.fillRect(c * u, r * u, u, u)
+        }
+    PIXEL_SPRITES.set(key, cv)
+    return cv
+}
 function drawGems(view) {
     if (!state.gems?.length && !state.magnets?.length) return
     const u = Math.max(1, Math.round((SIZE * view.world) / 22))
@@ -2809,16 +2829,9 @@ function drawGems(view) {
         if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue
         const big = g.tier === 'big' ? 2 : 1
         const bob = g.fly ? 0 : Math.round(Math.sin(view.time / 260 + g.seed) * 1.2) * u
-        const colors = GEM_COLORS[g.tier]
         const uu = u * big
-        for (let r = 0; r < 5; r++) {
-            for (let c = 0; c < 5; c++) {
-                const ch = GEM_ART[r][c]
-                if (ch === '.') continue
-                ctx.fillStyle = colors[ch]
-                ctx.fillRect(x + (c - 2) * uu, y + bob + (r - 2) * uu, uu, uu)
-            }
-        }
+        // v0.31: la gema se dibuja una vez por color y tamaño y después se pega (antes, hasta 13 cuadraditos cada una)
+        ctx.drawImage(pixelSprite(GEM_ART, GEM_COLORS[g.tier], uu, `gem:${g.tier}`), x - 2 * uu, y + bob - 2 * uu)
     }
     // imán: herradura azul y roja con las puntas grises, que late y brilla blanco
     const mu = Math.max(2, Math.round((SIZE * view.world) / 14))
@@ -2837,14 +2850,7 @@ function drawGems(view) {
         ctx.fillRect(x - mu * 9, y + bob - mu * 9, mu * 18, mu * 18)
         ctx.fillStyle = 'rgba(0,0,0,.35)'
         ctx.fillRect(x - mu * 5, y + mu * 6, mu * 10, mu)
-        for (let r = 0; r < MAGNET_ART.length; r++) {
-            for (let c = 0; c < MAGNET_ART[r].length; c++) {
-                const ch = MAGNET_ART[r][c]
-                if (ch === '.') continue
-                ctx.fillStyle = MAGNET_COLORS[ch]
-                ctx.fillRect(x + (c - 6) * mu, y + bob + (r - 5) * mu, mu, mu)
-            }
-        }
+        ctx.drawImage(pixelSprite(MAGNET_ART, MAGNET_COLORS, mu, 'magnet'), x - 6 * mu, y + bob - 5 * mu)
     }
 }
 // v0.29 (Andres): imán propio en pixel art, herradura con un brazo azul y el otro rojo, puntas grises y borde
@@ -3908,7 +3914,7 @@ class Foe {
             }
         }
         // separación: cada vecino muy pegado lo empuja un poco para afuera
-        for (const o of crowd) {
+        for (const o of crowdNear(crowd, cx, cy)) {
             if (o === this || o.dead) continue
             const ox = cx - (o.x + o.size / 2)
             const oy = cy - (o.y + o.size / 2)
@@ -5597,10 +5603,44 @@ function hordeNoise(now, crowd) {
 }
 
 /** Oleadas y comida (solo en Play). */
+/**
+ * v0.31 (rendimiento): grilla de los bichos para la separación. Antes cada bicho se comparaba con todos los demás
+ * (con 120 en pantalla, unas 14.000 comparaciones por cuadro); ahora solo con los de su celda y las 8 de al lado.
+ * La celda mide lo que el bicho más grande, así nadie que lo pueda empujar queda afuera: se mueven igual que antes.
+ */
+function crowdGrid(crowd) {
+    let cell = 0
+    for (const e of crowd) cell = Math.max(cell, e.size)
+    if (!cell || crowd.length < 24) return null // pocos: más rápido compararlos a todos
+    const map = new Map()
+    for (const e of crowd) {
+        const k = Math.floor((e.x + e.size / 2) / cell) * 65536 + Math.floor((e.y + e.size / 2) / cell)
+        const list = map.get(k)
+        if (list) list.push(e)
+        else map.set(k, [e])
+    }
+    return { cell, map, out: [] }
+}
+function crowdNear(crowd, cx, cy) {
+    const g = crowd.grid
+    if (!g) return crowd
+    const ix = Math.floor(cx / g.cell)
+    const iy = Math.floor(cy / g.cell)
+    const out = g.out
+    out.length = 0
+    for (let x = ix - 1; x <= ix + 1; x++)
+        for (let y = iy - 1; y <= iy + 1; y++) {
+            const list = g.map.get(x * 65536 + y)
+            if (list) for (const e of list) out.push(e)
+        }
+    return out
+}
+
 function waveRules(now, dt) {
     const w = state.waves
     if (!w || (!state.match && !state.demo)) return
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
+    crowd.grid = crowdGrid(crowd) // v0.31: cada bicho solo mira a los de su zona para separarse (antes, a todos)
     for (const e of crowd) e.think(now, dt, crowd)
     hordeNoise(now, crowd)
     // comida: si no la juntás, desaparece; con la vida en rojo puede aparecer un pollo cerca (Play y Demo)
