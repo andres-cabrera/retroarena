@@ -3133,7 +3133,7 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     }
     #gear-pick .gear-card .gear-icon { grid-area: icon; font-size: 24px; }
     #gear-pick .gear-card .gear-name { grid-area: name; }
-    #gear-pick .gear-card .gear-note { grid-area: note; }
+    #gear-pick .gear-card .gear-note { grid-area: note; justify-self: start; text-align: left; position: static; }
 }
 @media (prefers-reduced-motion: reduce) {
     #gear-pick, #gear-pick::before, #gear-pick::after,
