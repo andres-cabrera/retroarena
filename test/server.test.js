@@ -1584,9 +1584,12 @@ test('al abrir: pantalla "Conectando al servidor" con barra que sigue la carga r
   assert.match(css, /\.boot-screen \{[^}]*z-index: 200/, 'queda por encima de todo');
 });
 
-test('espadas radiantes: sin el aro amarillo, solo las espadas (Andres)', () => {
+test('espadas radiantes: aro trabajado, no un círculo simple (Andres)', () => {
   const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
   const body = js.slice(js.indexOf('function drawBlades('), js.indexOf('// ================= MINIMAPA'));
-  assert.doesNotMatch(body, /ctx\.arc\(cx, cy, r,/, 'no se dibuja el círculo');
+  assert.match(body, /setLineDash\(\[seg \* 0\.7, seg \* 0\.3\]\)/, 'anillo de segmentos');
+  assert.match(body, /lineDashOffset = base \* r \* 0\.6/, 'que gira');
+  assert.match(body, /runa en rombo/, 'runas entre las espadas');
+  assert.match(body, /setLineDash\(\[\]\)/, 'no deja el trazo cortado para lo que sigue');
   assert.match(body, /\/\/ hoja/, 'las espadas siguen');
 });

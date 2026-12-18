@@ -1878,7 +1878,43 @@ function drawBlades(view) {
     const r = BLADES.radius(lv) * world
     const n = BLADES.count(lv)
     const base = (time / 1000) * BLADES.spin
-    // sin aro: Andres pidió sacar el círculo amarillo que unía las espadas; solo quedan ellas
+    // aro propio (Andres: que vuelva, pero que no sea un círculo simple): anillo de segmentos dorados que gira al revés
+    // que las espadas, un hilo fino por dentro, un destello blanco que lo recorre y una runa en rombo entre cada espada
+    ctx.save()
+    const seg = (Math.PI * 2 * r) / (n * 6)
+    ctx.lineWidth = u
+    ctx.strokeStyle = 'rgba(255, 214, 120, 0.32)'
+    ctx.setLineDash([seg * 0.7, seg * 0.3])
+    ctx.lineDashOffset = base * r * 0.6
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.lineWidth = Math.max(1, u / 2)
+    ctx.strokeStyle = 'rgba(255, 228, 160, 0.14)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, r - 3 * u, 0, Math.PI * 2)
+    ctx.stroke()
+    const sh = -base * 0.6
+    ctx.lineWidth = u
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, sh, sh + 0.45)
+    ctx.stroke()
+    const pulse = 0.55 + 0.35 * Math.sin(time / 260)
+    for (let i = 0; i < n; i++) {
+        const a = base + ((i + 0.5) * Math.PI * 2) / n
+        const x = Math.round(cx + Math.cos(a) * r)
+        const y = Math.round(cy + Math.sin(a) * r)
+        ctx.globalAlpha = pulse
+        ctx.fillStyle = '#f0b43c'
+        ctx.fillRect(x - u, y - 2 * u, 2 * u, 4 * u) // runa en rombo: borde dorado
+        ctx.fillRect(x - 2 * u, y - u, 4 * u, 2 * u)
+        ctx.fillStyle = '#fff4cf'
+        ctx.fillRect(x - u / 2, y - u, u, 2 * u) // centro claro
+        ctx.fillRect(x - u, y - u / 2, 2 * u, u)
+    }
+    ctx.restore()
     for (let i = 0; i < n; i++) {
         const a = base + (i * Math.PI * 2) / n
         const x = cx + Math.cos(a) * r
