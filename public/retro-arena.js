@@ -3147,7 +3147,7 @@ const FOE = {
     spawn: [0.34 / CAMERA_ZOOM, 0.46 / CAMERA_ZOOM], // aparecen lejos, fuera de la pantalla (más lejos si la cámara se aleja)
     hpFactor: 0.42, // vida relativa a un campeón de su nivel: las primeras ratas (42) caen de dos espadazos de 22, no de uno
     demoHpFactor: 0.22, // en la demo, como antes (el caballero al máximo las barre de un golpe)
-    touch: 0.25, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 3 en nivel 1 (Andres eligió bajarla de 6 a 3 en la v0.23 para que se pueda terminar Praderas; la vida no se cura sola)...
+    touch: 0.35, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 4 en nivel 1 (v0.23: Andres la bajó de 6 a 3 para que se pueda terminar Praderas y después eligió 4; la vida no se cura sola)...
     bossTouch: 0.13, // ...el contacto con el titán y la copia oscura, como antes
     xpK: 2, // cada bicho da el doble de experiencia: caen la mitad de rápido (dos golpes), así subís de nivel al mismo ritmo
     tickMs: 500, // ...cada medio segundo mientras te toca
