@@ -68,7 +68,7 @@
         'level.volcano.name': { es: '🌋 Volcán', en: '🌋 Volcano' },
         'level.volcano.desc': { es: 'Lava que quema y enemigos de fuego.', en: 'Burning lava and fire enemies.' },
         'level.final.num': { es: 'Nivel final', en: 'Final level' },
-        'level.final.name': { es: '🌑 Oscuridad', en: '🌑 Darkness' },
+        'level.final.name': { es: '🌑 Abismo', en: '🌑 Abyss' },
         'level.final.desc': { es: 'El final: donde juega la demo, con todo al máximo.', en: 'The finale: where the demo plays, with everything maxed out.' },
         'level.soon': { es: '🔒 Próximamente', en: '🔒 Coming soon' },
         'level.back': { es: '← Volver', en: '← Back' },

@@ -791,7 +791,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
-  assert.equal(I18n.t('level.final.name'), '🌑 Darkness');
+  assert.equal(I18n.t('level.final.name'), '🌑 Abyss');
   assert.equal(I18n.t('level.volcano.name'), '🌋 Volcano');
   I18n.set('es');
   assert.equal(I18n.t('level.final.num'), 'Nivel final');
@@ -1976,9 +1976,26 @@ test('demo automática: Nivel Dios de mentira cada 60 a 90 s, solo visual (Andre
   assert.match(js, /god: \{ everyMs: \[60000, 90000\], glow: 0\.15, maxGlow: 6 \}/);
   assert.match(js, /name: `\$\{L\('GOD LEVEL', 'NIVEL DIOS'\)\} \$\{roman\(g\.lv\)\}`, cfg: MAP_INTRO\.GOD/);
   assert.match(js, /const godGlow = \(\) => \(state\.demo\?\.god \?/, 'only in the demo');
-  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/** Demo automática: cuando el caballero cae'));
+  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/**\n * Alma gemela iluminada'));
   assert.doesNotMatch(rules, /maxHp|levelUp\(p|Combat\.|dmg|power/, 'no stat changes');
   assert.match(js, /drawMapIntro\('godIntro'\)/);
-  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \} \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
+  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \}, shadow: null \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
   assert.match(js, /const introHold = \(\) => Boolean\(state\.mapIntro\)/, 'the God banner does not freeze the game');
+});
+
+test('titanes y ratas rodean los pozos y arbustos en vez de quedarse en el borde (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /function navField\(tag, size, tx, ty, now\)/);
+  assert.match(js, /const nav = this\.flies \? null : navSteer\(this, 'foe'/, 'walking foes path around obstacles');
+  assert.match(js, /now - b\.prog\.at > NAV\.bossStuckMs/, 'titans have an unstuck fallback');
+  assert.match(js, /navSteer\(a, 'bot', p\.size/, 'the demo bot goes around obstacles to reach titans');
+});
+
+test('demo automática: alma gemela iluminada en la invasión, solo contra titanes (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /shadow: \{ at: 2,/);
+  const rules = js.slice(js.indexOf('function demoShadowRules('), js.indexOf('/** El alma gemela:'));
+  assert.match(rules, /if \(!d \|\| d\.manual \|\| !p\) return/, 'only in Demo automática');
+  assert.match(rules, /inv\.titans\.filter/, 'only titans');
+  assert.doesNotMatch(rules, /state\.enemies/, 'never hits rats');
 });

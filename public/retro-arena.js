@@ -53,7 +53,7 @@ const ARENAS = {
     NEUTRAL: { icon: '🏛️', get label() { return L('Neutral', 'Neutral') } },
     ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon }]) => [k, { icon, get label() { return ELEMENTS[k].label } }])),
     MEADOW: { icon: '🌳', get label() { return L('Meadows', 'Praderas') } }, // nivel 1 de New Game: pradera grande con árboles que da la vuelta
-    DARK: { icon: '🌑', get label() { return L('Dark', 'Oscuridad') } }, // la oscuridad grande que da la vuelta (la demo)
+    DARK: { icon: '🌑', get label() { return L('Abyss', 'Abismo') } }, // el Abismo (antes Oscuridad; Andres): el mapa grande de pozos que da la vuelta (la demo)
 }
 /** Tema de dibujo de una arena (cada mapa puede tener el suyo; si no, el de su nombre). */
 const themeOf = (mapId) => Terrain.MAPS[mapId]?.theme || mapId
@@ -1301,7 +1301,7 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity } } : null
+    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity }, shadow: null } : null
     state.godIntro = null
     state.player.team = 'hero'
     state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
@@ -2075,13 +2075,13 @@ function setMinimapVar(px) {
 /** Tajo de la espada: una media luna blanca y dorada que barre el arco, del tamaño de lo que alcanza el golpe
  * (antes quedaba escondida detrás del caballero). Crece con la espada del equipo, igual que el alcance. */
 function drawMelee(view) {
-    const sl = state.slash
-    if (!sl) return
+    if (state.slash && drawSlashArc(view, state.slash)) state.slash = null
+}
+
+/** Un tajo en media luna; devuelve true cuando ya terminó. pale: el tajo de luz blanca del alma gemela. */
+function drawSlashArc(view, sl, pale = false) {
     const t = (view.time - sl.at) / MELEE.fxMs
-    if (t < 0 || t >= 1) {
-        if (t >= 1) state.slash = null
-        return
-    }
+    if (t < 0 || t >= 1) return t >= 1
     const x = sl.x * view.world - view.camX
     const y = sl.y * view.world - view.camY
     const r = MELEE.reach * (sl.k || 1) * MELEE.fxR * view.world
@@ -2090,12 +2090,12 @@ function drawMelee(view) {
     const fade = 1 - t
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    const god = godGlow() // Nivel Dios: la espada brilla más (resplandor dorado alrededor del tajo)
+    const god = pale ? 0 : godGlow() // Nivel Dios: la espada brilla más (resplandor dorado alrededor del tajo)
     if (god) { ctx.shadowColor = `rgba(255, 210, 90, ${Math.min(1, 0.5 + god) * fade})`; ctx.shadowBlur = Math.min(40, r * 0.4 * god) }
     // media luna rellena: más ancha en el medio, afinada en las puntas
     const inner = r * 0.5
     const steps = 18
-    ctx.fillStyle = `rgba(255, 214, 120, ${0.32 * fade})`
+    ctx.fillStyle = pale ? `rgba(255, 245, 215, ${0.3 * fade})` : `rgba(255, 214, 120, ${0.32 * fade})`
     ctx.beginPath()
     for (let i = 0; i <= steps; i++) {
         const a = a0 + (sweep * i) / steps
@@ -2115,13 +2115,14 @@ function drawMelee(view) {
     ctx.beginPath()
     ctx.arc(x, y, r * 0.92, a0, a0 + sweep)
     ctx.stroke()
-    ctx.strokeStyle = `rgba(255, 190, 80, ${0.7 * fade})`
+    ctx.strokeStyle = pale ? `rgba(255, 225, 150, ${0.7 * fade})` : `rgba(255, 190, 80, ${0.7 * fade})`
     ctx.lineWidth = Math.max(2, r * 0.07)
     ctx.beginPath()
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
     if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
     ctx.restore()
+    return false
 }
 
 /**
@@ -2499,7 +2500,7 @@ function contactRules(now) {
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
             : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
-        p.hp = Math.max(0, p.hp - dmg)
+        p.hp = Math.max(demoGuard(now), p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0
         if (killed) p.dead = true
@@ -2555,6 +2556,187 @@ function demoGodRules(now) {
     p.ringAt = now // el anillo de luz vuelve a abrirse con su destello, como al subir de nivel
     state.godIntro = { at: performance.now(), name: `${L('GOD LEVEL', 'NIVEL DIOS')} ${roman(g.lv)}`, cfg: MAP_INTRO.GOD }
 }
+
+/**
+ * Alma gemela iluminada (solo en la Demo automática): en la invasión, con `DEMO.shadow.at` titanes vivos, el caballero
+ * se divide y una copia suya hecha de luz sale de él y pelea contra los titanes (nada más). Al caer el último se va.
+ */
+function demoShadowRules(now) {
+    const d = state.demo
+    const p = state.player
+    const inv = state.invasion
+    const cfg = DEMO.shadow
+    if (!d || d.manual || !p) return
+    const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
+    const alive = inv?.active ? inv.titans.filter((t) => !t.dead) : []
+    let sh = d.shadow
+    if (!sh) {
+        if (p.dead || state.over || !inv?.active || inv.spawned < DEMO.invasion.count || alive.length > cfg.at || !alive.length) return
+        // la división: destello de luz, el anillo que se abre y el sonido de desenvainar
+        const side = Math.random() < 0.5 ? -1 : 1
+        sh = d.shadow = { at: now, x: pc.x, y: pc.y, fromX: pc.x, fromY: pc.y, side, dir: p.dir, face: p.face || 0, nextAt: now + cfg.splitMs, swingAt: -Infinity, movingUntil: 0, endAt: null, slash: null }
+        state.flash = { at: now, ms: 600, rgb: '255, 246, 220' }
+        p.ringAt = now
+        sound?.unsheath?.()
+        sound?.levelUp?.()
+        showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200)
+        return
+    }
+    if (sh.endAt != null) {
+        if (now - sh.endAt > cfg.fadeMs) d.shadow = null
+        return
+    }
+    if (!alive.length || p.dead || state.over) {
+        sh.endAt = now // se va con un destello (ver drawShadowKnight)
+        sound?.pickup?.()
+        return
+    }
+    // va hacia el titán vivo más cercano, por el costado contrario al caballero
+    const t = alive.reduce((a, b) => (Math.hypot(b.x - sh.x, b.y - sh.y) < Math.hypot(a.x - sh.x, a.y - sh.y) ? b : a))
+    const tc = { x: t.x + t.size / 2, y: t.y + t.size / 2 }
+    const toT = Math.atan2(tc.y - pc.y, tc.x - pc.x)
+    const reach = MELEE.reach * slashK(p) + t.size * 0.35
+    const goal = { x: tc.x - Math.cos(toT + sh.side * 1.1) * reach * 0.7, y: tc.y - Math.sin(toT + sh.side * 1.1) * reach * 0.7 }
+    if (now - sh.at < cfg.splitMs) {
+        // sale del caballero hacia su costado
+        const k = (now - sh.at) / cfg.splitMs
+        const ease = 1 - (1 - k) ** 3
+        const sideA = (p.face || 0) + sh.side * Math.PI / 2
+        sh.x = sh.fromX + Math.cos(sideA) * cfg.side * ease
+        sh.y = sh.fromY + Math.sin(sideA) * cfg.side * ease
+        return
+    }
+    const dx = goal.x - sh.x
+    const dy = goal.y - sh.y
+    const dist = Math.hypot(dx, dy)
+    const step = cfg.speed * (1000 / 60) / 1000
+    if (dist > 0.004) {
+        const m = Math.min(dist, step)
+        sh.x += (dx / dist) * m
+        sh.y += (dy / dist) * m
+        sh.movingUntil = now + 120
+        sh.dir = dirRow(Math.atan2(dy, dx))
+    }
+    const dT = Math.hypot(tc.x - sh.x, tc.y - sh.y)
+    if (dT > reach || now < sh.nextAt || !Combat.canBeHit(t, now)) return
+    // tajo de luz: una parte del daño del espadazo del caballero, solo al titán
+    const angle = Math.atan2(tc.y - sh.y, tc.x - sh.x)
+    sh.nextAt = now + cfg.everyMs
+    sh.swingAt = now
+    sh.dir = dirRow(angle)
+    sh.slash = { at: now, angle, x: sh.x, y: sh.y, k: slashK(p), max: false }
+    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power
+    const dmg = Combat.damage(p.element, t.element, p.level, power * powerScale(p.level))
+    t.hp = Math.max(0, t.hp - dmg)
+    t.lastHitAt = now
+    const killed = t.hp === 0
+    if (killed) t.dead = true
+    sound?.slash?.(true)
+    landHit(t, dmg, killed, p.id, 1, now)
+}
+
+/** El alma gemela: la misma figura del caballero (alas, armadura y espada) hecha de luz blanca y dorada, translúcida. */
+function drawShadowKnight(view) {
+    const sh = state.demo?.shadow
+    const p = state.player
+    if (!sh || !p) return
+    const cfg = DEMO.shadow
+    const t = view.time
+    const s = p.size * view.world
+    const vs = p.scale * SPRITE_ZOOM
+    const cx = sh.x * view.world - view.camX
+    const feet = (sh.y - p.size / 2) * view.world - view.camY + s * 0.95
+    const born = clamp((t - sh.at) / cfg.splitMs, 0, 1)
+    const gone = sh.endAt != null ? clamp((t - sh.endAt) / cfg.fadeMs, 0, 1) : 0
+    const alpha = born * (1 - gone)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    // luz en el piso
+    const g = ctx.createRadialGradient(cx, feet, 0, cx, feet, s * 0.7)
+    g.addColorStop(0, `rgba(255, 236, 180, ${0.4 * alpha})`)
+    g.addColorStop(1, 'rgba(255, 236, 180, 0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.ellipse(cx, feet, s * 0.7, s * 0.2, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // división: un anillo de luz que se abre desde el caballero; al irse, otro anillo y chispas que suben
+    const ring = (x, y, k, a) => {
+        ctx.strokeStyle = `rgba(255, 250, 235, ${a})`
+        ctx.lineWidth = Math.max(2, s * 0.06 * (1 - k))
+        ctx.beginPath()
+        ctx.ellipse(x, y, s * (0.2 + 1.1 * k), s * (0.07 + 0.38 * k), 0, 0, Math.PI * 2)
+        ctx.stroke()
+    }
+    if (t - sh.at < cfg.splitMs) {
+        const k = (t - sh.at) / cfg.splitMs
+        const px = (p.x + p.size / 2) * view.world - view.camX
+        const pf = p.y * view.world - view.camY + s * 0.95
+        ring(px, pf, k, 0.9 * (1 - k))
+    }
+    if (gone > 0) {
+        ring(cx, feet, gone, 0.9 * (1 - gone))
+        for (let i = 0; i < 14; i++) {
+            const a = i * 2.4 + sh.at
+            const r = s * (0.15 + 0.5 * gone) * (0.6 + 0.4 * Math.sin(i * 1.7))
+            const up = s * vs * 1.2 * gone * (0.5 + (i % 4) / 6)
+            const sz = Math.max(2, s * 0.05 * (1 - gone))
+            ctx.fillStyle = `rgba(255, ${235 + (i % 3) * 8}, 210, ${1 - gone})`
+            ctx.fillRect(Math.round(cx + Math.cos(a) * r - sz / 2), Math.round(feet - s * 0.4 + Math.sin(a) * r * 0.4 - up), sz, sz)
+        }
+    }
+    ctx.restore()
+    if (sh.slash) {
+        if (drawSlashArc(view, sh.slash, true)) sh.slash = null
+    }
+    if (alpha <= 0.01) return
+    // flota como el caballero y lleva sus mismas alas, de luz
+    const lift = flightLift(p, s * vs, t)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.6 * alpha
+    drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
+    // un halo suave detrás del cuerpo
+    const halo = ctx.createRadialGradient(cx, feet - lift - s * vs * 0.5, 0, cx, feet - lift - s * vs * 0.5, s * vs * 0.9)
+    halo.addColorStop(0, 'rgba(255, 245, 215, 0.45)')
+    halo.addColorStop(1, 'rgba(255, 220, 140, 0)')
+    ctx.fillStyle = halo
+    ctx.fillRect(cx - s * vs, feet - lift - s * vs * 1.5, s * vs * 2, s * vs * 2)
+    ctx.restore()
+    // el cuerpo: la misma hoja del caballero en el DOM, aclarada, dorada y translúcida, con un resplandor alrededor
+    if (!sh.el) {
+        sh.el = document.createElement('div')
+        sh.el.className = 'map-sprite twin-knight'
+        sh.el.appendChild(document.createElement('div')).className = 'map-knight'
+    }
+    if (!sh.el.isConnected) dom.sprites.appendChild(sh.el)
+    sh.el.dataset.frame = view.frame
+    const img = sh.el.firstChild
+    const sheet = sheetOf(lookStage(p.level))
+    if (img.dataset.sheet !== sheet) { img.dataset.sheet = sheet; img.style.backgroundImage = `url(${sheet})` }
+    const name = t - sh.swingAt < animMs('melee') ? 'melee' : t < sh.movingUntil ? 'run' : 'idle'
+    const anim = SHEET.anims[name]
+    const n = Math.floor((t - (name === 'melee' ? sh.swingAt : 0)) / anim.ms)
+    const frame = anim.loop ? n % SHEET.frames : Math.min(n, SHEET.frames - 1)
+    const row = anim.row * 8 + sh.dir
+    const k = view.cssScale
+    const d = s * vs
+    const h = d * SHEET.hK
+    const w = h * (SHEET.frameW / SHEET.frameH)
+    const z = h / SHEET.frameH
+    const grow = 1 + 0.25 * gone // al irse se agranda un poco mientras se apaga
+    img.style.width = `${w * k}px`
+    img.style.height = `${h * k}px`
+    img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
+    img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
+    img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
+    img.style.transformOrigin = '50% 81%'
+    const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
+    if (img.style.filter !== glow) img.style.filter = glow
+    img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+}
+
+/** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */
+const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo.bot.clumsyAt ? 1 : 0)
 
 /** Demo automática: cuando el caballero cae, un momento después la derrota (sin cofre) y luego vuelve a empezar sola. */
 function demoDeathRules(now) {
@@ -2785,6 +2967,11 @@ const DEMO = {
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
     god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
+    // Alma gemela iluminada (idea de Andres; diseño propio): en la invasión de titanes, cuando quedan `at` titanes vivos
+    // (de los 5), el caballero se divide en dos: él y una copia exacta suya (armadura, alas y espada) hecha de luz,
+    // translúcida como un espíritu, blanca y dorada. Pelea a su lado, solo contra los titanes, y se desvanece con un
+    // destello al caer el último.
+    shadow: { at: 2, splitMs: 650, fadeMs: 900, everyMs: 700, power: 0.45, speed: SPEED * 1.3, side: 0.07 },
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -2816,7 +3003,8 @@ function afkThink(now, a = state.afk, cfg = afkCfg()) {
     const cy = p.y + p.size / 2
     const foes = state.enemies.filter((e) => !e.dead)
     const near = foes.filter((e) => Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) < 0.18).length
-    const boss = foes.find((e) => e.boss)
+    // el jefe más cercano (con varios titanes, va por el que tiene más a mano)
+    const boss = foes.filter((e) => e.boss).reduce((a, e) => (!a || Math.hypot(e.x - p.x, e.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? e : a), null)
     // el ultimate: se da cuenta tarde de que lo rodean
     if (near >= cfg.ultNear || (boss && near >= 1)) {
         if (!a.ultAt) a.ultAt = now + cfg.ultLateMs
@@ -2843,6 +3031,11 @@ function afkThink(now, a = state.afk, cfg = afkCfg()) {
         const away = Math.atan2(cy - by, cx - bx)
         const d = Math.hypot(bx - cx, by - cy)
         go = p.hp < p.maxHp * 0.25 ? away : d > 0.12 ? away + Math.PI : away + Math.PI / 2
+        // si un pozo o un arbusto lo tapa, lo va a buscar rodeándolo (Andres: el titán quedaba trabado y el caballero no iba)
+        if (p.hp >= p.maxHp * 0.25 && d > 0.12) {
+            const nav = navSteer(a, 'bot', p.size, cx, p.y + p.size * 0.92, bx, boss.y + boss.size * 0.92, now)
+            if (nav !== null) go = nav
+        }
         // Demo automática: con poca vida, aunque estén los titanes, va a buscar la comida que apareció cerca
         const meal = cfg.bossFood && p.hp < p.maxHp * cfg.bossFood ? (state.food || []).find((o) => Math.hypot(o.x - cx, o.y - cy) < 0.4) : null
         if (meal) go = Math.atan2(meal.y - cy, meal.x - cx)
@@ -3140,6 +3333,13 @@ class Foe {
             if (dist > touchDist(this, p) * 0.85) {
                 vx = dx / dist
                 vy = dy / dist
+                // un pozo o un arbusto en el medio: lo rodea siguiendo el mapa de distancias (antes se quedaba en el borde)
+                const nav = this.flies ? null : navSteer(this, 'foe', this.size, cx, this.y + this.size * 0.92, p.x + p.size / 2, p.y + p.size * 0.92, now)
+                if (nav !== null) {
+                    vx = Math.cos(nav)
+                    vy = Math.sin(nav)
+                    this.navAt = now
+                }
             }
         }
         // separación: cada vecino muy pegado lo empuja un poco para afuera
@@ -3170,7 +3370,11 @@ class Foe {
         const moved = Math.hypot(next.x - this.x, next.y - this.y)
         this.x = next.x
         this.y = next.y
-        if (moved < Math.hypot(sx, sy) * 0.3 && k > 0.6 && now >= this.dodgeUntil && now >= (this.lungeUntil || 0)) {
+        if (this.navAt === now && moved < Math.hypot(sx, sy) * 0.3) {
+            // rodeando un pozo pero trabado contra una esquina: se acomoda al centro de su celda del mapa de caminos
+            this.navStuck = (this.navStuck || 0) + 1
+            if (this.navStuck > 6) { this.navCheckAt = 0; this.navStuck = 0; navCenter(this) }
+        } else if (moved < Math.hypot(sx, sy) * 0.3 && k > 0.6 && now >= this.dodgeUntil && now >= (this.lungeUntil || 0)) {
             // trabado contra lava o roca: da un rodeo
             const side = Math.random() < 0.5 ? 1 : -1
             this.dodge = Math.atan2(vy, vx) + side * (Math.PI / 2 + Math.random() * 0.6)
@@ -3555,7 +3759,7 @@ function titanHit(b, p, frac, now) {
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
     // demo en invasión: un golpe solo no lo tira de golpe a cero si estaba bien (queda con poca vida, momento tenso)
     const floor = state.demo && state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.from ? Math.round(p.maxHp * DEMO.hurt.tense.floor) : 0
-    p.hp = Math.max(Math.min(floor, p.hp), p.hp - dmg)
+    p.hp = Math.max(Math.min(floor, p.hp), demoGuard(now), p.hp - dmg)
     p.lastHitAt = now
     p.mercyUntil = now + FOE.mercyMs
     const killed = p.hp === 0
@@ -3578,6 +3782,21 @@ function titanRules(b, now) {
     const dist = Math.hypot(to.x - from.x, to.y - from.y)
     const toward = Math.atan2(to.y - from.y, to.x - from.x)
     const rk = b.reachK || 1 // la copia oscura pega con el alcance de un caballero, no de un titán
+    // salida de emergencia: si con un pozo o un arbusto en el medio no se acercó nada en NAV.bossStuckMs, reaparece
+    // en otro lado cerca del caballero (como cuando llegan los titanes)
+    if (!b.prog || dist < b.prog.d - NAV.bossGain || dist < touchDist(b, p) * 2.5 || !b.navBlocked) b.prog = { d: dist, at: now }
+    else if (now - b.prog.at > NAV.bossStuckMs && !b.attack && !(now < (b.lungeUntil || 0))) {
+        for (let i = 0; i < 40; i++) {
+            const sp = spotNear([0.3, 0.42], state.enemies.filter((e) => e !== b))
+            if (Terrain.canStand(sp.x, sp.y, b.size)) { b.x = sp.x; b.y = sp.y; break }
+        }
+        b.prog = null
+        b.navCheckAt = 0
+        b.unstuck = (b.unstuck || 0) + 1
+        state.quake = { at: now, ms: 500, px: 5 }
+        sound?.titan?.('cry')
+        return
+    }
     if (!b.attack && !(now < (b.lungeUntil || 0))) b.face = toward
     // con la mitad de la vida se enfurece
     if (!b.enraged && b.hp <= b.maxHp * BOSS.rageAt) {
@@ -4494,6 +4713,183 @@ function spawnRing(now) {
 const nearCopy = (v, ref, L) => v - Math.round((v - ref) / L) * L
 
 /**
+ * Navegación (Andres vio titanes trabados minutos rodeando un pozo de la Oscuridad): un mapa de distancias por la grilla
+ * del mapa (búsqueda en anchura desde el objetivo) por cada tamaño de cuerpo. Cuando entre alguien y su objetivo hay un
+ * pozo o un arbusto, en vez de ir en línea recta (y quedarse rodeando el borde) sigue las distancias y lo rodea.
+ */
+const NAV = { range: 0.9, refreshMs: 600, losEveryMs: 350, holdMs: 900, look: 3, bossStuckMs: 8000, bossGain: 0.03 }
+const navCache = { pass: new Map(), fields: new Map(), last: new Map() }
+function navGrid() {
+    const m = Terrain.MAPS[Terrain.currentMap()]
+    const rows = m.grid.length
+    const cols = m.grid[0].length
+    return { rows, cols, cw: m.w / cols, ch: m.h / rows, W: m.w, H: m.h, wrap: Boolean(m.wrap) }
+}
+const navKey = (size) => (Math.ceil(size / 0.01) * 0.01).toFixed(2) // por tamaños de a 0,01 (redondeando para arriba: nunca cree que pasa por donde no entra)
+/** Qué celdas puede pisar un cuerpo de este tamaño (con los pies en el centro de la celda). */
+function navPass(size) {
+    const b = Terrain.bounds()
+    const map = Terrain.currentMap()
+    const sk = Math.ceil(size / 0.01)
+    const hit = navCache.last.get(sk)
+    if (hit && hit.map === map && hit.x0 === b.x0 && hit.y0 === b.y0 && hit.x1 === b.x1 && hit.y1 === b.y1) return hit.res
+    const g = navGrid()
+    const key = `${map}|${navKey(size)}|${b.x0},${b.y0},${b.x1},${b.y1}`
+    let pass = navCache.pass.get(key)
+    if (!pass) {
+        pass = new Uint8Array(g.rows * g.cols)
+        const big = Math.min(Math.ceil(size / 0.01) * 0.01, size <= Terrain.BODY.maxSize ? Terrain.BODY.maxSize : Infinity) // sin pasarse al cuerpo alto de los titanes
+        for (let r = 0; r < g.rows; r++)
+            for (let c = 0; c < g.cols; c++) {
+                const fx = (c + 0.5) * g.cw
+                const fy = (r + 0.5) * g.ch
+                pass[r * g.cols + c] = Terrain.canStand(fx - big / 2, fy - big * 0.92, big) ? 1 : 0
+            }
+        if (navCache.pass.size > 16) navCache.pass.delete(navCache.pass.keys().next().value)
+        navCache.pass.set(key, pass)
+    }
+    const res = { g, pass }
+    navCache.last.set(sk, { map, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, res })
+    return res
+}
+const navMod = (v, n) => ((v % n) + n) % n
+function navCell(g, x, y) {
+    let c = Math.floor(x / g.cw)
+    let r = Math.floor(y / g.ch)
+    if (g.wrap) return [navMod(c, g.cols), navMod(r, g.rows)]
+    return [clamp(c, 0, g.cols - 1), clamp(r, 0, g.rows - 1)]
+}
+/** ¿Se ve el objetivo en línea recta sin pozos ni arbustos en el medio, para ese tamaño? (pies a pies) */
+function navClear(size, x0, y0, x1, y1) {
+    const { g, pass } = navPass(size)
+    const d = Math.hypot(x1 - x0, y1 - y0)
+    const n = Math.ceil(d / (Math.min(g.cw, g.ch) * 0.5))
+    for (let i = 1; i < n; i++) {
+        const [c, r] = navCell(g, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n)
+        if (!pass[r * g.cols + c]) return false
+    }
+    return true
+}
+/** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs). */
+function navField(tag, size, tx, ty, now) {
+    const { g, pass } = navPass(size)
+    const key = `${tag}|${navKey(size)}`
+    const [tc, tr] = navCell(g, tx, ty)
+    let f = navCache.fields.get(key)
+    if (f && f.pass === pass && ((f.tc === tc && f.tr === tr) || now - f.at < NAV.refreshMs)) return f
+    const n = g.rows * g.cols
+    const dist = f?.dist?.length === n ? f.dist : new Int32Array(n)
+    dist.fill(-1)
+    const q = new Int32Array(n)
+    let head = 0
+    let tail = 0
+    // el objetivo puede estar en una celda que este cuerpo no pisa (al lado de un pozo): arranca de las pisables de al lado
+    for (let rad = 0; rad <= 3 && tail === 0; rad++)
+        for (let dr = -rad; dr <= rad; dr++)
+            for (let dc = -rad; dc <= rad; dc++) {
+                let c = tc + dc
+                let r = tr + dr
+                if (g.wrap) { c = navMod(c, g.cols); r = navMod(r, g.rows) } else if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) continue
+                const i = r * g.cols + c
+                if (pass[i] && dist[i] < 0) { dist[i] = 0; q[tail++] = i }
+            }
+    while (head < tail) {
+        const i = q[head++]
+        const c = i % g.cols
+        const r = (i - c) / g.cols
+        for (let dr = -1; dr <= 1; dr++)
+            for (let dc = -1; dc <= 1; dc++) {
+                if (!dc && !dr) continue
+                let nc = c + dc
+                let nr = r + dr
+                if (g.wrap) { nc = navMod(nc, g.cols); nr = navMod(nr, g.rows) } else if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) continue
+                const j = nr * g.cols + nc
+                if (!pass[j] || dist[j] >= 0) continue
+                if (dc && dr && !(pass[r * g.cols + nc] && pass[nr * g.cols + c])) continue // en diagonal, sin cortar la esquina
+                dist[j] = dist[i] + 1
+                q[tail++] = j
+            }
+    }
+    f = { pass, dist, tc, tr, at: now, g }
+    navCache.fields.set(key, f)
+    return f
+}
+/** Hacia dónde ir (ángulo) para rodear lo que tapa el camino, siguiendo el mapa de distancias; null si no hay camino. */
+function navAngle(f, x, y) {
+    const { g, dist, pass } = f
+    const [c0, r0] = navCell(g, x, y)
+    let c = c0
+    let r = r0
+    let ac = 0
+    let ar = 0
+    let cur = dist[r * g.cols + c]
+    for (let step = 0; step < NAV.look; step++) {
+        if (cur === 0) break
+        let best = null
+        for (let dr = -1; dr <= 1; dr++)
+            for (let dc = -1; dc <= 1; dc++) {
+                if (!dc && !dr) continue
+                let nc = c + dc
+                let nr = r + dr
+                if (g.wrap) { nc = navMod(nc, g.cols); nr = navMod(nr, g.rows) } else if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) continue
+                const d = dist[nr * g.cols + nc]
+                if (d < 0) continue
+                if (dc && dr && !(pass[r * g.cols + nc] && pass[nr * g.cols + c])) continue
+                if ((cur < 0 || d < cur) && (!best || d < best.d)) best = { d, dc, dr, nc, nr }
+            }
+        if (!best) break
+        ac += best.dc
+        ar += best.dr
+        c = best.nc
+        r = best.nr
+        cur = best.d
+    }
+    if (!ac && !ar) return null
+    const xm = g.wrap ? navMod(x, g.W) : x
+    const ym = g.wrap ? navMod(y, g.H) : y
+    return Math.atan2((r0 + ar + 0.5) * g.ch - ym, (c0 + ac + 0.5) * g.cw - xm)
+}
+/** Lleva los pies de alguien trabado contra una esquina al centro de su celda pisable más cercana (un paso chico). */
+function navCenter(who) {
+    const { g, pass } = navPass(who.size)
+    const fx = who.x + who.size / 2
+    const fy = who.y + who.size * 0.92
+    const [c, r] = navCell(g, fx, fy)
+    let best = null
+    for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+            const nc = g.wrap ? navMod(c + dc, g.cols) : c + dc
+            const nr = g.wrap ? navMod(r + dr, g.rows) : r + dr
+            if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows || !pass[nr * g.cols + nc]) continue
+            const xm = g.wrap ? navMod(fx, g.W) : fx
+            const ym = g.wrap ? navMod(fy, g.H) : fy
+            const ox = (c + dc + 0.5) * g.cw - xm
+            const oy = (r + dr + 0.5) * g.ch - ym
+            if (!best || Math.hypot(ox, oy) < Math.hypot(best.ox, best.oy)) best = { ox, oy }
+        }
+    if (!best) return
+    const m = Math.min(1, (Math.min(g.cw, g.ch) * 0.35) / (Math.hypot(best.ox, best.oy) || 1))
+    const next = Terrain.slide(who.x, who.y, who.x + best.ox * m, who.y + best.oy * m, who.size)
+    who.x = next.x
+    who.y = next.y
+}
+
+/**
+ * Para alguien de tamaño `size` con los pies en (x, y) que quiere ir a los pies (tx, ty): null si el camino recto está
+ * libre (que siga como siempre); si un pozo o un arbusto lo tapa, el ángulo para rodearlo. `who` recuerda el último
+ * vistazo (se mira cada NAV.losEveryMs, no en cada cuadro).
+ */
+function navSteer(who, tag, size, x, y, tx, ty, now) {
+    if (now >= (who.navCheckAt || 0)) {
+        who.navCheckAt = now + NAV.losEveryMs * (0.8 + Math.random() * 0.4)
+        // lejos (fuera de la pantalla) va derecho como siempre: solo rodea cuando ya está cerca
+        who.navBlocked = Math.hypot(tx - x, ty - y) < NAV.range && !navClear(size, x, y, tx, ty)
+    }
+    if (!who.navBlocked) return null
+    return navAngle(navField(tag, size, tx, ty, now), x, y)
+}
+
+/**
  * Pradera sin bordes, como Pac-Man: si cruzás un borde aparecés del otro lado. El caballero siempre queda dentro
  * del mapa, y todo lo demás (ratas, disparos, comida, piezas, rayos, números) se lleva a la copia más cercana a él,
  * así las ratas te persiguen por el camino más corto aunque estén del otro lado del borde.
@@ -4522,6 +4918,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
+    if (state.demo?.shadow) { fit(state.demo.shadow); if (state.demo.shadow.slash) fit(state.demo.shadow.slash) }
     ;(state.stabs || []).forEach(fit)
 }
 
@@ -5330,6 +5727,7 @@ function gameLoop(ts) {
     lowHpRules(now)
     demoDeathRules(now)
     demoGodRules(now)
+    demoShadowRules(now)
 
     draw()
     updateMapStatus()
@@ -5886,6 +6284,7 @@ function draw() {
     drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     drawBlades(view)
+    drawShadowKnight(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
     drawStrikes(view)
