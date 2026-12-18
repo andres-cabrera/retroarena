@@ -1596,3 +1596,13 @@ test('espadas radiantes: aro trabajado, no un círculo simple (Andres)', () => {
   assert.match(body, /setLineDash\(\[\]\)/, 'no deja el trazo cortado para lo que sigue');
   assert.match(body, /\/\/ hoja/, 'las espadas siguen');
 });
+
+test('menú: el botón Inventario se destaca (dorado, brillo y pulso) porque ahí va a estar lo que se compra (Andres)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /id="inv-button" class="[^"]*\binv-cta\b/);
+  assert.match(css, /\.menu-settings \.inv-cta \{[^}]*border: 2px solid var\(--gold\)/);
+  assert.match(css, /animation: inv-cta-shine 3\.5s/);
+  assert.match(css, /animation: inv-cta-pulse 2\.4s/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s*\.menu-settings \.inv-cta, \.menu-settings \.inv-cta::after \{ animation: none; \}/);
+});

@@ -2128,3 +2128,45 @@ body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
     .boot-dots::after, .boot-fill::after { animation: none; }
     .boot-screen { transition: none; }
 }
+
+/* Botón Inventario destacado (Andres: ahí van a estar las cosas que se podrán comprar): dorado sobre rojo oscuro,
+   con un brillo que lo cruza cada tanto y un pulso suave de luz; diseño propio */
+.menu-settings .inv-cta {
+    position: relative;
+    overflow: hidden;
+    color: #ffe08a;
+    text-shadow: 2px 2px 0 #4a1a08, 0 0 8px rgba(255, 196, 77, 0.55);
+    background: linear-gradient(180deg, #5a1d14 0%, #3a0f10 55%, #2a080c 100%);
+    border: 2px solid var(--gold);
+    box-shadow: inset 0 0 0 2px rgba(255, 224, 138, 0.18), 0 0 10px rgba(255, 196, 77, 0.35), 0 3px 0 var(--gold-dark);
+    animation: inv-cta-pulse 2.4s ease-in-out infinite;
+}
+.menu-settings .inv-cta:hover {
+    filter: brightness(1.15);
+    border-color: #ffe08a;
+}
+/* el brillo: una franja clara inclinada que cruza el botón cada 3,5 s */
+.menu-settings .inv-cta::after {
+    content: "";
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 30%;
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 246, 210, 0.55) 50%, transparent 100%);
+    transform: translateX(-160%) skewX(-18deg);
+    animation: inv-cta-shine 3.5s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes inv-cta-pulse {
+    0%, 100% { box-shadow: inset 0 0 0 2px rgba(255, 224, 138, 0.18), 0 0 8px rgba(255, 196, 77, 0.3), 0 3px 0 var(--gold-dark); }
+    50% { box-shadow: inset 0 0 0 2px rgba(255, 224, 138, 0.3), 0 0 18px rgba(255, 196, 77, 0.65), 0 3px 0 var(--gold-dark); }
+}
+@keyframes inv-cta-shine {
+    0%, 55% { transform: translateX(-160%) skewX(-18deg); }
+    85%, 100% { transform: translateX(420%) skewX(-18deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .menu-settings .inv-cta, .menu-settings .inv-cta::after { animation: none; }
+    .menu-settings .inv-cta::after { display: none; }
+}
