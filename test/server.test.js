@@ -941,15 +941,15 @@ test('trial: the normal match has no level cap, the floor aura comes at 15 and b
   assert.match(js, /const n = ENABLE_FULL_MODE \? ngUnlocked\(\) : 0/);
   assert.match(js, /btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\)/);
   assert.match(js, /const ngLockedCard = noticeCard\(\(\) => I18n\.t\('mode\.ng\.locked'\)\)/);
-  // Comprar juego: avisa que el juego está en desarrollo
+  // Comprar juego: cuesta 1000 TC y avisa saldo insuficiente
   assert.match(html, /data-mode="buy"/);
   assert.match(js, /btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\)/);
   I18n.set('es');
   assert.equal(I18n.t('mode.buy.name'), 'Comprar juego');
-  assert.equal(I18n.t('mode.buy.soon'), 'El juego está en desarrollo y todavía no está a la venta.');
+  assert.equal(I18n.t('tc.poor'), 'Saldo insuficiente');
   I18n.set('en');
   assert.equal(I18n.t('mode.buy.name'), 'Buy game');
-  assert.equal(I18n.t('mode.buy.soon'), 'The game is in development and not for sale yet.');
+  assert.equal(I18n.t('tc.poor'), 'Insufficient balance');
   I18n.set('es');
 });
 
@@ -1826,4 +1826,38 @@ test('cartel DEMO: dice que es una prueba de personaje con todo al máximo, en u
   assert.match(CLIENT, /'Full-build character test with maxed stats'/);
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(css, /\.demo-badge-sub \{[^}]*white-space: nowrap/);
+});
+
+test('Titan Coins: 0 TC always, top-up disabled, game costs 1000 TC, no real payments', () => {
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(js, /const TC = Object\.freeze\(\{ balance: 0, gamePrice: 1000 \}\)/);
+  assert.match(js, /const buyCard = \{ tap: \(\) => tcDialog\.open\('buy'\) \}/);
+  const tcBlock = js.slice(js.indexOf('const TC = Object.freeze'), js.indexOf('function setupLanguage('));
+  assert.ok(tcBlock.length > 200);
+  assert.doesNotMatch(tcBlock, /localStorage|fetch\(/, 'balance is never saved or sent');
+  assert.match(html, /class="tc-pill"[^>]*data-tc-open="topup"/);
+  assert.match(html, /id="tc-dialog"/);
+  assert.match(html, /id="tc-button"[^>]*data-tc-open="topup"/);
+  assert.match(html, /class="mode-price"><span class="tc-coin"[^>]*><\/span>1000 TC/);
+  assert.doesNotMatch(html, /https?:\/\/[^"]*(pay|checkout|stripe)/i);
+  assert.match(css, /url\('\.\/tc-coin\.svg'\)/);
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/tc-coin.svg')));
+  I18n.set('es');
+  assert.equal(I18n.t('tc.off'), '🔒 Recarga de Titan Coins deshabilitada momentáneamente');
+  assert.equal(I18n.t('tc.title.topup'), 'Recarga de Titan Coins');
+  assert.equal(I18n.t('tc.button'), 'Recargar TC');
+  I18n.set('en');
+  assert.equal(I18n.t('tc.off'), '🔒 Titan Coins top-up temporarily disabled');
+  I18n.set('es');
+});
+
+test('village: some villagers wave own pixel-art flags, Uruguay most often', () => {
+  const V = require('../public/village-art.js');
+  const flags = V.FOLKS.filter((f) => f.flag).map((f) => f.flag);
+  assert.ok(flags.length >= 6);
+  assert.ok(flags.filter((f) => f === 'uy').length >= 2);
+  for (const f of flags) { assert.ok(V.FLAGS[f]); assert.equal(V.FLAGS[f].length, 8); V.FLAGS[f].forEach((r) => assert.equal(r.length, 12)) }
 });

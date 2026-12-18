@@ -59,8 +59,25 @@
         { x: 290, y: 206, body: [170, 70, 80], hair: [210, 170, 90] },
         { x: 236, y: 226, body: [90, 140, 80], hair: [30, 24, 20] },
         { x: 380, y: 200, body: [150, 110, 60], hair: [120, 70, 40] },
-        { x: 150, y: 172, body: [120, 80, 150], hair: [80, 50, 30] },
+        { x: 150, y: 172, body: [120, 80, 150], hair: [80, 50, 30], flag: 'cl' },
+        // Andres: algunos vecinos con banderas, donde pasa la cámara (plaza, pozo, puestos); Uruguay la más vista
+        { x: 302, y: 164, body: [60, 120, 120], hair: [40, 28, 20], flag: 'mx' },
+        { x: 198, y: 226, body: [200, 160, 70], hair: [90, 56, 30], flag: 'uy' },
+        { x: 322, y: 186, body: [90, 90, 150], hair: [150, 100, 50], flag: 'co' },
+        { x: 262, y: 240, body: [200, 90, 60], hair: [50, 34, 24], flag: 'uy' },
     ]
+    FOLKS[0].flag = 'uy'; FOLKS[1].flag = 'ar'; FOLKS[2].flag = 'br'; FOLKS[3].flag = 'py'
+    // banderas de 12x8, las mismas que dibuja la tarjeta del ranking (pixel art propio): una letra por color
+    const FLAG_C = { w: [244, 244, 244], b: [43, 95, 189], s: [116, 172, 223], y: [247, 197, 20], r: [213, 43, 30], g: [31, 154, 74], k: [122, 74, 30], n: [11, 58, 140] }
+    const FLAGS = {
+        uy: ['wwwwwwwwwwww', 'wyywbbbbbbbb', 'wyywwwwwwwww', 'wwwwbbbbbbbb', 'wwwwwwwwwwww', 'bbbbbbbbbbbb', 'wwwwwwwwwwww', 'bbbbbbbbbbbb'],
+        ar: ['ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'wwwwwyywwwww', 'wwwwwyywwwww', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss'],
+        br: ['gggggggggggg', 'gggggyyggggg', 'gggyyyyyyggg', 'gyyyynnyyyyg', 'gyyyynnyyyyg', 'gggyyyyyyggg', 'gggggyyggggg', 'gggggggggggg'],
+        cl: ['nnnnwwwwwwww', 'nwwnwwwwwwww', 'nwwnwwwwwwww', 'nnnnwwwwwwww', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr'],
+        mx: ['ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwkkwrrrr', 'ggggwkkwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr'],
+        co: ['yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr'],
+        py: ['rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'wwwwwyywwwww', 'wwwwwyywwwww', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn'],
+    }
 
     function draw(c, phase = 0, opts = {}) {
         const img = c.createImageData(W, H)
@@ -299,9 +316,23 @@
             rect(x, y - 1, 4, 1, f.hair); set(x, y, f.hair); set(x + 3, y, f.hair)
             set(x + 1, y + 1, [40, 30, 26]); set(x + 2, y + 1, [40, 30, 26])
             if (opts.lights && n % 2 === 0) { rect(x, y - 2, 4, 1, [220, 40, 40]); set(x + 3, y - 3, [250, 250, 250]) } // gorrito
+            if (f.flag && FLAGS[f.flag]) {
+                // mástil en la mano derecha y la bandera flameando (con movimiento reducido queda quieta: phase 0)
+                const px = x + 5, top = y - 12
+                rect(px - 1, y + 3, 1, 2, [236, 196, 160]) // brazo
+                rect(px, top, 1, 18, [92, 64, 40])
+                set(px, top - 1, [230, 200, 90])
+                FLAGS[f.flag].forEach((line, fy) => {
+                    for (let fx = 0; fx < line.length; fx++) {
+                        const wave = Math.round(Math.sin((phase + n) * Math.PI / 2 + fx * 0.6) * (fx / 11) * 1.4)
+                        const shade = 1 - 0.12 * Math.max(0, Math.sin((phase + n) * Math.PI / 2 + fx * 0.6))
+                        set(px + 1 + fx, top + fy + wave, FLAG_C[line[fx]].map((v) => Math.round(v * shade)))
+                    }
+                })
+            }
         }
         c.putImageData(img, 0, 0)
     }
 
-    return { W, H, PLAZA, ROAD_H, ROAD_V, HOUSES, draw }
+    return { W, H, PLAZA, ROAD_H, ROAD_V, HOUSES, FOLKS, FLAGS, draw }
 })

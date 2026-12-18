@@ -2542,3 +2542,113 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
     .skills-tree { grid-template-columns: 1fr; }
     .skill-pair { gap: 10px; }
 }
+
+/* ---------- Titan Coins (v0.23, Andres): moneda del juego, solo para mostrar (saldo 0, recarga deshabilitada) ---------- */
+.tc-coin {
+    display: inline-block;
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    vertical-align: -0.2em;
+    background: url('./tc-coin.svg') center / contain no-repeat;
+    image-rendering: pixelated;
+}
+/* saldo arriba a la izquierda, solo en el menú principal (como el ranking): 🪙 0 TC [+] */
+.tc-pill { display: none; }
+body:not(.in-game):has(#select-mode.is-active) .tc-pill {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 4px 0 8px;
+    font-family: var(--font);
+    font-size: 11px;
+    color: #ffe07a;
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(59, 29, 36, 0.9), rgba(34, 9, 15, 0.9));
+    border: 2px solid rgba(255, 196, 77, 0.55);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    animation: screenIn 0.45s ease-out;
+}
+.tc-pill .tc-coin { width: 18px; height: 18px; }
+.tc-pill .tc-unit { color: #ffd23f; }
+.tc-pill .tc-plus {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-left: 2px;
+    font-size: 13px;
+    line-height: 1;
+    color: #2a1406;
+    background: linear-gradient(180deg, #ffe27a, #e09a1c);
+    border-radius: 5px;
+}
+.tc-pill:hover, .tc-pill:focus-visible { border-color: var(--gold, #ffd23f); outline: none; }
+/* botón del menú */
+.menu-settings {
+    grid-template-areas:
+        "nick nick nick knight knight knight skills skills skills tc tc tc"
+        "options options options howto howto howto credits credits credits lang lang lang";
+}
+.menu-settings .knight-switch.tc-btn { grid-area: tc; margin: 0; }
+.menu-settings .tc-btn .btn-ico.tc-coin { width: 21px; height: 21px; font-size: 21px; }
+@media (max-width: 640px) {
+    .menu-settings {
+        grid-template-areas:
+            "nick tc"
+            "knight skills"
+            "options howto"
+            "credits lang";
+    }
+}
+/* precio en la tarjeta Comprar juego */
+.mode-price {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin-top: 6px;
+    color: #ffe07a;
+    white-space: nowrap;
+}
+.mode-price .tc-coin { width: 13px; height: 13px; }
+@media (max-width: 640px) {
+    .mode-price { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
+}
+/* ventana: recarga deshabilitada o saldo insuficiente */
+.tc-box { width: min(420px, 94vw); text-align: center; }
+.tc-coin--big { display: block; width: 64px; height: 64px; margin: 0 auto 12px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.5)); }
+.tc-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 8px;
+    padding: 8px 12px;
+    font-size: 10px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+}
+.tc-line[hidden] { display: none; }
+.tc-price { display: inline-flex; align-items: center; gap: 6px; color: #ffe07a; white-space: nowrap; }
+.tc-price .tc-coin { width: 14px; height: 14px; }
+.tc-alert {
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    font-size: 10px;
+    line-height: 1.6;
+    color: #ffe9a8;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px dashed rgba(255, 196, 77, 0.5);
+    border-radius: 6px;
+}
+.tc-alert.is-poor { color: #ff8a7a; border-color: rgba(255, 90, 70, 0.6); }
+.tc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.tc-actions [hidden] { display: none; }

@@ -5915,8 +5915,8 @@ const noticeCard = (message) => (() => {
         },
     }
 })()
-// Comprar juego: por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta.
-const buyCard = noticeCard(() => I18n.t('mode.buy.soon'))
+// Comprar juego: cuesta 1000 Titan Coins y el saldo es 0, así que abre la ventana con "Saldo insuficiente".
+const buyCard = { tap: () => tcDialog.open('buy') }
 // Nueva partida+: se ve en el menú, con candado, para dar ganas; al tocarla recuerda cómo se desbloquea.
 const ngLockedCard = noticeCard(() => I18n.t('mode.ng.locked'))
 
@@ -7521,6 +7521,48 @@ const skillsDialog = (() => {
     return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
 })()
 
+// Titan Coins (TC, v0.23; Andres): la moneda del juego, por ahora solo para mostrar. El saldo es siempre 0 y no se
+// guarda en ningún lado; la recarga está deshabilitada y Comprar juego (1000 TC) avisa saldo insuficiente.
+// Sin precios en plata, sin paquetes y sin pagos.
+const TC = Object.freeze({ balance: 0, gamePrice: 1000 })
+const tcDialog = (() => {
+    let wrap
+    let mode = 'topup'
+    function render() {
+        if (!wrap) return
+        const buy = mode === 'buy'
+        wrap.querySelector('[data-tc-title]').textContent = I18n.t(buy ? 'tc.title.buy' : 'tc.title.topup')
+        wrap.querySelector('[data-tc-buy]').hidden = !buy
+        wrap.querySelector('[data-tc-topup]').hidden = !buy
+        const alert = wrap.querySelector('[data-tc-alert]')
+        alert.textContent = I18n.t(buy ? 'tc.poor' : 'tc.off')
+        alert.classList.toggle('is-poor', buy)
+        document.querySelectorAll('[data-tc-balance]').forEach((el) => { el.textContent = String(TC.balance) })
+    }
+    function open(m) {
+        if (!wrap) return
+        mode = m === 'buy' ? 'buy' : 'topup'
+        render()
+        wrap.hidden = false
+        wrap.querySelector(mode === 'buy' ? '[data-tc-topup]' : '[data-tc-close]')?.focus?.({ preventScroll: true })
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('tc-dialog')
+        document.querySelectorAll('[data-tc-open]').forEach((b) => b.addEventListener('click', () => open(b.dataset.tcOpen)))
+        if (!wrap) return
+        wrap.querySelector('[data-tc-close]')?.addEventListener('click', close)
+        wrap.querySelector('[data-tc-topup]')?.addEventListener('click', () => open('topup'))
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+        render()
+    }
+    function refresh() { render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
 function setupLanguage(refresh) {
     const i18n = globalThis.I18n
     if (!i18n) {
@@ -7798,6 +7840,7 @@ function init() {
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
     try { skillsDialog.init() } catch (_) { /* es solo de muestra: si falla, el menú sigue igual */ }
+    try { tcDialog.init() } catch (_) { /* Titan Coins es solo de muestra: si falla, el menú sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
     dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
@@ -7818,6 +7861,7 @@ function init() {
         updateNgCard()
         invDialog.refresh()
         skillsDialog.refresh()
+        tcDialog.refresh()
         nickDialog.refresh()
         if (state.player) updateGearBar()
         state.message = null
