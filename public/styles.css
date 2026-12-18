@@ -2590,8 +2590,9 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     border-radius: 5px;
 }
 .tc-pill:hover, .tc-pill:focus-visible { border-color: var(--gold, #ffd23f); outline: none; }
-/* botón del menú */
+/* botón del menú: con cuatro botones arriba la fila se ensancha un poco para que el apodo no se corte */
 .menu-settings {
+    width: min(880px, 100%);
     grid-template-areas:
         "nick nick nick knight knight knight skills skills skills tc tc tc"
         "options options options howto howto howto credits credits credits lang lang lang";
