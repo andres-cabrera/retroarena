@@ -7062,7 +7062,7 @@ const heroKnight = (() => {
         // Andres: arriba de la cabeza solo el nickname (sube y baja con él); la corona y el master level, quietos
         // debajo de los pies, junto a la sombra
         if (NICK && d >= 45) nickTag(cx, feet - lift - d * 1.2, d)
-        if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d)
+        if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d, W)
     }
     function mlBadgeSize(d) {
         // Andres: más grande (1,6 veces lo de antes)
@@ -7085,17 +7085,23 @@ const heroKnight = (() => {
         c.restore()
     }
     /** Corona en pixel art (la misma que tenía el botón) con el master level, en una cajita oscura. */
-    function mlBadge(cx, top, d) {
-        const { fs2, k, h } = mlBadgeSize(d)
-        const ml = String(master.lv)
+    function mlBadge(cx, top, d, W = Infinity) {
+        const { k, h } = mlBadgeSize(d)
+        let { fs2 } = mlBadgeSize(d)
+        // Andres: que diga "Master Lv.7" (igual en los dos idiomas), no solo el número
+        const ml = `Master Lv.${master.lv}`
         c.save()
         c.textBaseline = 'alphabetic'
         c.lineJoin = 'round'
-        c.font = `${fs2}px "Press Start 2P", ui-monospace, monospace`
-        const tw = c.measureText(ml).width
         const cw = 9 * k
-        const gap = Math.round(fs2 * 0.5)
         const padX = 2 * k
+        const font = () => { c.font = `${fs2}px "Press Start 2P", ui-monospace, monospace` }
+        font()
+        let tw = c.measureText(ml).width
+        // con Master Lv.1000 o en un celular angosto, la letra achica para que la cajita entre entera
+        const room = W - 8 - (padX * 2 + cw + Math.round(fs2 * 0.5))
+        if (tw > room && room > 0) { fs2 = Math.max(7, Math.floor(fs2 * room / tw)); font(); tw = c.measureText(ml).width }
+        const gap = Math.round(fs2 * 0.5)
         const boxW = Math.round(padX + cw + gap + tw + padX)
         const x0 = Math.round(cx - boxW / 2)
         c.fillStyle = 'rgba(12, 4, 8, 0.82)'
