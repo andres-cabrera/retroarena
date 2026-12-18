@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.29'
+const GAME_VERSION = '0.30'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -150,7 +150,8 @@ const GEAR_SLOTS = {
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
         : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    // v0.29 (Andres: "botas a 125% mejor"): +25% por nivel, +125% al máximo (antes +20%, +100%)
+    // v0.29 (Andres: "botas a 125% mejor"): +125% al máximo. v0.30 (Andres: "exagerado" ganar tanto con las
+    // primeras botas): ese máximo se alcanza recién en el nivel 60 del personaje, como la Demo; ver BOOTS
     boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.25, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
@@ -184,7 +185,15 @@ const BLADES = {
 }
 const GEAR_MAX = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
-const gearBonus = (c, slot) => gearLv(c, slot) * GEAR_SLOTS[slot].per
+// Botas (v0.30, Andres: que el máximo llegue recién al nivel 60, como el personaje de la Demo): la velocidad depende
+// de las botas (lv de 5) y del nivel del personaje. Con las 5 botas: +50% al nivel 15, +68% al 26, +87% al 37,
+// +105% al 48 y +125% al 60. Las primeras botas al nivel 2 dan +6%.
+const BOOTS = { max: 1.25, floor: 0.2, fullLv: 60 }
+const bootsBonus = (c, lv = gearLv(c, 'boots')) =>
+    (lv / GEAR_MAX) * BOOTS.max * (BOOTS.floor + (1 - BOOTS.floor) * clamp((c?.level || 1) / BOOTS.fullLv, 0, 1))
+// lo que da una pieza en el nivel lv (para los textos); las botas además según el nivel del personaje
+const gearValue = (c, slot, lv) => (slot === 'boots' ? bootsBonus(c, lv) : lv * GEAR_SLOTS[slot].per)
+const gearBonus = (c, slot) => (slot === 'boots' ? bootsBonus(c) : gearLv(c, slot) * GEAR_SLOTS[slot].per)
 const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // escala de la estocada de luz con la espada del equipo
 // tajo en arco: más chico sin espada (un cuarto menos que antes; a la mitad, Nueva partida se volvía el doble de difícil) y crece en cada nivel de la espada hasta el tamaño del máximo,
 // que queda igual (Andres). El alcance del daño es el mismo que se ve.
@@ -295,13 +304,19 @@ const AFK = {
 // Novato es el AFK de siempre; los otros se desbloquean con el master level. El Experto juega casi como una persona
 // que sabe (rueda cuando lo rodean, esquiva los golpes del titán, usa la habilidad de clase a tiempo, junta gemas e imanes),
 // pero no perfecto. En todos, el master level sube al 33%: jugar vos siempre rinde más.
+// tapMs (v0.30, Andres): cada cuánto toca el cofre al caer (10 toques). El Experto, como antes (220 ms, ~2 s en
+// total); Veterano 400 (~4 s), Aprendiz 650 (~6,5 s), Novato 950 (~9,5 s). El cofre no se cierra solo: todos llegan.
 const AFK_RANKS = [
-    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, ai: {} },
-    { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') },
-        ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
-    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') },
+    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, tapMs: 950,
+        // v0.30 (Andres: "no ataca", "mejorá un poco la inteligencia de novato"): antes huía de toda rata a menos de
+        // 0,3 del mapa y la espada nunca llegaba; ahora se arrima a pelear como los demás, pero peor: se deja morder más
+        // (dangerR bajo), pelea poco (hunt 3) y no se aparta de los montones
+        ai: { hunt: 3, dangerR: 0.8, crowd: 1 } },
+    { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') }, tapMs: 650,
+        ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2, hunt: 5, dangerR: 1, gemK: 1.2 } }, // hunt (v0.30): también se arrima a pelear
+    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') }, tapMs: 400,
         ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
-    { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') },
+    { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') }, tapMs: 220,
         ai: { thinkMs: [70, 140], wrong: 0, danger: 3, look: 0.34, ultNear: 3, ultLateMs: 120, roll: 0.9, panic: 0.85, panicHp: 0.7, pickRandom: 0, gemK: 2, hunt: 12, crowd: 12, dangerR: 1.35, brave: 0.8, wander: 0.4, heal: 5 } },
 ]
 const AFK_RANK_KEY = 'titanhorde.afkRank'
@@ -646,7 +661,7 @@ function getArenaFrames(mapId = state.mapId) {
     if (!arenaFrames) {
         arenaFrames = arenaFramesCache[key] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
-            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId), { lights })
+            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId), { lights, wrap: Terrain.wraps(mapId) })
             const canvas = document.createElement('canvas')
             canvas.width = art.width
             canvas.height = art.height
@@ -2962,6 +2977,7 @@ function openGodPick() {
     if (title) title.textContent = L(`God level ${roman(g.lv)}! Pick an upgrade`, `¡Nivel Dios ${roman(g.lv)}! Elegí una mejora`, `神レベル${roman(g.lv)}！強化を1つ選んでください`)
     dom.gearPick.classList.add('is-god')
     dom.gearPick.hidden = false
+    unrollPick()
     if (!demoAuto()) dom.gearCards.firstChild?.focus?.()
 }
 
@@ -5174,7 +5190,7 @@ function endMatch(now, won) {
 // las dos primeras caídas de la partida; la tercera es derrota de verdad (sin cofre, con Reintentar). Volvés con la vida llena, 3 s sin que te toquen (parpadeando)
 // y una onda que espanta a las ratas de alrededor (caen sin dar experiencia). En AFK el caballero toca el cofre
 // solo (juega por vos); en la demo no hay cofre (tiene su segundo aire).
-const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, afkTapMs: 220 }
+const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, tapJitter: 0.15 } // tapJitter: los toques del AFK no son de reloj (±15%)
 
 function reviveOffer(won) {
     if (!dom.revive) return
@@ -6009,14 +6025,22 @@ function openGearPick() {
         btn.innerHTML = `<span class="gear-key">${i + 1}</span>`
             + `<span class="gear-icon">${slot.icon}</span>`
             + `<span class="gear-name">${slot.label} ${lv > 1 ? `Lv ${lv}` : ''}</span>`
-            + `<span class="gear-note">${slot.text(lv * slot.per, lv)}${lv > 1 ? L(' (upgrade)', ' (mejora)') : L(' (new)', ' (nueva)')}</span>`
+            + `<span class="gear-note">${slot.text(gearValue(p, opt.slot, lv), lv)}${lv > 1 ? L(' (upgrade)', ' (mejora)') : L(' (new)', ' (nueva)')}</span>`
         btn.addEventListener('click', () => { if (!afkOn()) pickGear(i) }) // en AFK elige el caballero
         dom.gearCards.appendChild(btn)
     })
     const title = dom.gearPick.querySelector('.gear-pick-title')
     if (title) title.textContent = L(`Level ${p.level}! Pick one${state.picks > 1 ? ` (${state.picks} to pick)` : ''}`, `¡Nivel ${p.level}! Elegí una${state.picks > 1 ? ` (te quedan ${state.picks})` : ''}`, `レベル${p.level}！1つ選んでください${state.picks > 1 ? `（残り${state.picks}回）` : ''}`)
     dom.gearPick.hidden = false
+    unrollPick()
     dom.gearCards.firstChild?.focus?.()
+}
+
+// v0.30 (Andres: animación más fluida): al abrir, las varillas del pergamino salen desde el medio; el CSS necesita
+// saber la mitad del alto del papel para arrancarlas juntas
+function unrollPick() {
+    const box = dom.gearPick?.querySelector('.gear-pick-box')
+    if (box) box.style.setProperty('--half', `${Math.round(box.offsetHeight / 2)}px`)
 }
 
 function closeGearPick() {
@@ -6038,7 +6062,7 @@ function pickGear(i) {
     updateGearBar()
     const slot = GEAR_SLOTS[opt.slot]
     const lv = p.gear[opt.slot]
-    showMapMessage(`${slot.text_icon ?? slot.icon} ${slot.label}${lv > 1 ? ` Lv ${lv}` : ''}: ${slot.text(lv * slot.per, lv)}`, 3000)
+    showMapMessage(`${slot.text_icon ?? slot.icon} ${slot.label}${lv > 1 ? ` Lv ${lv}` : ''}: ${slot.text(gearValue(p, opt.slot, lv), lv)}`, 3000)
     if (state.picks) openGearPick()
 }
 
@@ -6062,7 +6086,7 @@ function updateGearBar() {
     bar.innerHTML = Object.entries(GEAR_SLOTS).filter(([id, slot]) => !slot.late || gearLv(p, id)).map(([id, slot]) => {
         const lv = gearLv(p, id)
         return lv
-            ? `<span class="gear-slot" title="${slot.label} Lv ${lv}: ${slot.text(lv * slot.per, lv)}">${slot.icon}<b>${lv}</b></span>`
+            ? `<span class="gear-slot" title="${slot.label} Lv ${lv}: ${slot.text(gearValue(p, id, lv), lv)}">${slot.icon}<b>${lv}</b></span>`
             : `<span class="gear-slot is-empty" title="${slot.label}">${slot.icon}</span>`
     }).join('') + excBadge(p)
 }
@@ -6389,7 +6413,8 @@ function gameLoop(ts) {
         }
         if (state.over && state.demo?.restartAt) demoCountdown(ts)
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
-            state.afkTapAt = ts + REVIVE.afkTapMs
+            // v0.30 (Andres): más rápido cuanto más pericia (tapMs de cada rango), con un poco de desparejo
+            state.afkTapAt = ts + afkRankOf(state.afk?.rank).tapMs * (1 + (Math.random() * 2 - 1) * REVIVE.tapJitter)
             reviveTap()
         }
         state.pausedMs += ts - state.lastFrame
@@ -6614,6 +6639,9 @@ function addHurtNumber(target, damage) {
 
 function drawHurtNumbers({ world, camX, camY, time }) {
     if (!damageFont.ready || !state.floaters?.some((f) => f.hurt)) return
+    // v0.30 (Andres: un "-1" quedaba quieto encima del pergamino): esta capa va por encima de todo, así que con la
+    // elección de mejoras (o de Nivel Dios) u Opciones abiertas no se dibuja; al seguir la partida sigue de donde estaba
+    if (state.choice || state.options) return
     const c = introCtx || ctx
     introShown = true
     const base = Math.max(9, world * 0.0166 * HURT.size)
@@ -9059,9 +9087,9 @@ const WIKI = [
                     ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
                         'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
                         '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
-                    ['🥾', 'Boots Lv 5: +125% move speed.',
-                        'Botas Lv 5: +125% de velocidad al caminar.',
-                        'ブーツ Lv 5：移動速度+125%。'],
+                    ['🥾', 'Boots: up to +125% move speed with Lv 5 boots at character level 60.',
+                        'Botas: hasta +125% de velocidad al caminar, con las botas Lv 5 en el nivel 60.',
+                        'ブーツ：ブーツLv 5・キャラレベル60で移動速度最大+125%。'],
                     ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
                         'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
                         '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
@@ -9724,8 +9752,9 @@ function init() {
     })
     dom.menuButton?.addEventListener('click', () => { markToLobby(); location.reload() })
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
-    // ?demo=1 en la URL arranca la demo directo, sin tocar nada
-    if (new URLSearchParams(location.search).has('demo')) startGame('demo')
+    // ?demo=1 en la URL arranca la demo directo, sin tocar nada; recién cuando se va la pantalla de "Conectando al
+    // servidor" (v0.30, Andres), así la música, el cartel del mapa y el reloj no empiezan detrás de la barra
+    if (new URLSearchParams(location.search).has('demo')) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
     // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
     else if (NICK && !playerClass.chosen) classSelect.open()
 }
