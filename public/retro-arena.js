@@ -210,7 +210,7 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // Con el pantalón al máximo (Lv 5) la rodada pasa a ser un salto de rayo: el caballero se teletransporta hacia
 // donde mira, deja una estela eléctrica y lastima a todas las ratas que estaban en el camino.
 // salto de rayo: recorre dist en travelMs (se ve el viaje, no es instantáneo) y lastima a las ratas por las que pasa
-const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28, demoEveryMs: 2600, demoClose: 4 }
+const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -300,7 +300,7 @@ const AFK_RANK_KEY = 'titanhorde.afkRank'
 const afkRankOf = (id) => AFK_RANKS.find((r) => r.id === id) || AFK_RANKS[0]
 let afkRankChoice = (() => { try { return afkRankOf(localStorage.getItem(AFK_RANK_KEY)).id } catch (e) { return 'novice' } })()
 /** Los números del AFK con la pericia de esta partida encima. */
-const afkCfg = () => ({ ...AFK, panic: 0, panicHp: 0.4, pickRandom: 0.5, gemK: 1, hunt: 0, brave: 0.45, dangerR: 0.75, crowd: 0, wander: 1, heal: 0, ...afkRankOf(state.afk?.rank).ai })
+const afkCfg = (rank = state.afk?.rank) => ({ ...AFK, panic: 0, panicHp: 0.4, pickRandom: 0.5, gemK: 1, hunt: 0, brave: 0.45, dangerR: 0.75, crowd: 0, wander: 1, heal: 0, ...afkRankOf(rank).ai })
 const afkOn = () => Boolean(state.afk)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
@@ -1299,7 +1299,7 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
+    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 } } : null
     state.player.team = 'hero'
     state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
     clearInput()
@@ -2496,7 +2496,7 @@ function contactRules(now) {
             : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
-        const killed = p.hp === 0 && !demoSecondWind(p, now)
+        const killed = p.hp === 0
         if (killed) p.dead = true
         if (!e.boss) sound?.bite?.() // crujido de dientes
         landHit(p, dmg, killed, e.id, e.elite ? Combat.ADVANTAGE : 1, now) // la mordida de una élite se marca como golpe fuerte
@@ -2505,17 +2505,63 @@ function contactRules(now) {
     }
 }
 
-/**
- * Demo: el caballero no muere, pero tampoco se cura de la nada (Andres). Si un golpe lo dejaría en cero, queda con 1 de
- * vida (no se ve ningún salto en la barra) y aparece comida cerca para que vaya a comerla (ver demoRescueRules).
- * @returns {boolean} true si se salvó
- */
-function demoSecondWind(p, now) {
-    if (!state.demo || p.hp > 0) return false
-    p.hp = 1
-    state.demo.saves = (state.demo.saves || 0) + 1
-    demoRescueFood(p, now, true)
-    return true
+/** Demo automática: los números del AFK Experto, cada vez más torpes desde bot.clumsyAt (0 = Experto, 1 = muy torpe). */
+function demoBotCfg(now) {
+    const b = state.demo.bot
+    const cfg = afkCfg(DEMO.bot.rank)
+    const c = clamp((now - b.clumsyAt) / DEMO.bot.rampMs, 0, 1)
+    b.clumsy = c
+    cfg.bossFood = 0.5 * (1 - c) // con los titanes encima también va a comer (el AFK no; se olvida cuando se pone torpe)
+    if (c <= 0) return cfg
+    const less = 1 - c
+    return {
+        ...cfg,
+        thinkMs: [cfg.thinkMs[0] + 330 * c, cfg.thinkMs[1] + 660 * c], // reacciona cada vez más tarde
+        wrong: 0.45 * c, // se distrae y va para cualquier lado
+        danger: cfg.danger * less, // deja de esquivar los mordiscos…
+        crowd: cfg.crowd * less - 8 * c, // …y se mete en los montones
+        heal: cfg.heal * less, // se olvida de comer
+        roll: cfg.roll * less,
+        panic: cfg.panic * less,
+        ultNear: cfg.ultNear + 30 * c, // tira el ultimate muy tarde
+        ultLateMs: cfg.ultLateMs + 2500 * c,
+    }
+}
+
+/** Demo automática: cuando el caballero cae, un momento después la derrota (sin cofre) y luego vuelve a empezar sola. */
+function demoDeathRules(now) {
+    const d = state.demo
+    const p = state.player
+    if (!d || !p?.dead || state.over) return
+    if (!d.lostAt) { d.lostAt = now + DEMO.death.showAfterMs; d.diedAt = now; return }
+    if (now >= d.lostAt) demoDefeat()
+}
+
+function demoDefeat() {
+    const d = state.demo
+    state.bigMap = false
+    state.over = true
+    d.restartAt = performance.now() + DEMO.death.restartMs // reloj real: la partida queda quieta
+    dom.endTitle.textContent = L('The paladin fell', 'El paladín cayó')
+    const lasted = Object.assign(document.createElement('p'), { textContent: L(`He held out ${fmtTime(d.diedAt - d.startAt)} against the horde`, `Aguantó ${fmtTime(d.diedAt - d.startAt)} contra la horda`) })
+    d.countEl = document.createElement('p')
+    dom.endText.replaceChildren(lasted, d.countEl)
+    demoCountdown(performance.now())
+    if (dom.revive) dom.revive.hidden = true // en la demo no hay cofre
+    dom.againButton.disabled = false
+    dom.againButton.dataset.revive = ''
+    dom.againButton.textContent = L('Watch again', 'Ver de nuevo')
+    dom.matchEnd.hidden = false
+}
+
+/** Demo: la cuenta regresiva del cartel de derrota y, al llegar a cero, la demo de nuevo (ts: reloj real). */
+function demoCountdown(ts) {
+    const d = state.demo
+    if (!d?.restartAt) return
+    const left = Math.max(0, Math.ceil((d.restartAt - ts) / 1000))
+    const txt = L(`The demo starts again in ${left} s`, `La demo vuelve a empezar en ${left} s`)
+    if (d.countEl && d.countEl.textContent !== txt) d.countEl.textContent = txt
+    if (ts >= d.restartAt) startGame(d.manual ? 'demoplay' : 'demo')
 }
 
 /** Demo: deja un pollo a unos pasos del caballero (no debajo de él), uno solo a la vez. */
@@ -2681,8 +2727,8 @@ const DEMO = {
     foeHp: 2,
     colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo sus mordidas no congelan ni queman)
     // aunque esté al máximo, el caballero recibe daño de verdad: la barra baja cuando lo rodean y mucho con los
-    // titanes. No muere (demoSecondWind lo deja en 1) y se cura comiendo la comida que aparece cerca con la barra en rojo,
-    // y de a poco cuando no le pegan
+    // titanes. Se cura comiendo la comida que aparece cerca con la barra en rojo, y de a poco cuando no le pegan.
+    // Andres: ahora puede morir (ver DEMO.bot), sin segundo aire ni vida mínima
     hurt: {
         bite: 0.03, // cada mordida saca 3% de su vida máxima (1,8% con el escudo al máximo)
         titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
@@ -2690,7 +2736,7 @@ const DEMO = {
         regen: 0.025, // ...se cura 2,5% de su vida por segundo
         // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
         // solo, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
-        // rojos) hasta que come la comida que aparece cerca (DEMO.rescue). Nunca muere.
+        // rojos) hasta que come la comida que aparece cerca (DEMO.rescue).
         // from/floor: con más de 12%, un golpe lo deja en 6% como mucho
         tense: { titan: 2.7, from: 0.12, floor: 0.06 },
     },
@@ -2698,10 +2744,15 @@ const DEMO = {
     // las mordidas pegan más y se cura más lento, así la barra baja a amarilla y a veces a roja; después afloja y se
     // recupera. La presión sube de a poco (rampMs) y termina de golpe al cumplirse ms.
     // comida de rescate (Andres: en vez de subirle la vida de la nada): con la barra en rojo aparece un pollo a unos pasos
-    // y va a buscarlo. Uno a la vez y cada 15 s como mucho; si un golpe lo dejaría en cero, aparece al toque
+    // y va a buscarlo. Uno a la vez y cada 15 s como mucho
     rescue: { near: [0.1, 0.16], heal: 0.35, cooldownMs: 15000 },
     pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200, regen: 0.6 },
-    ultClose: 4, // usa el ultimate cuando tiene al menos 4 ratas cerca
+    // Andres: que la Demo automática pueda morir. Juega con la IA del AFK Experto, pero a partir de un momento
+    // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
+    // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
+    // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
+    bot: { rank: 'expert', clumsyAt: [100000, 200000], rampMs: 90000 },
+    death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -2724,31 +2775,8 @@ const demoStageText = (level) => {
     return msg[level] || L('Level up!', '¡Subiste de nivel!')
 }
 
-/** El caballero de la demo chocó contra un borde o un pozo: elige otra dirección para rodearlo. */
-function demoBlocked(now) {
-    const ai = state.demo
-    const p = state.player
-    // prueba direcciones empezando de costado respecto de adonde iba, y se queda con la primera que lo deja avanzar
-    const heading = Math.atan2(p.vy, p.vx)
-    const side = Math.random() < 0.5 ? 1 : -1
-    const step = 0.03
-    ai.dodge = heading + Math.PI // si nada sirve, para atrás
-    for (let i = 0; i < 16; i++) {
-        const a = heading + side * (Math.PI / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 8))
-        const nx = clampX(p.x + Math.cos(a) * step, p.size)
-        const ny = clampY(p.y + Math.sin(a) * step, p.size)
-        const next = Terrain.slide(p.x, p.y, nx, ny, p.size)
-        if (Math.hypot(next.x - p.x, next.y - p.y) > step * 0.7) { ai.dodge = a; break }
-    }
-    ai.stuckUntil = now + 450 + Math.random() * 400
-    ai.wander = -ai.wander
-}
-
-/** La "IA" de la demo: va a la rata más cercana, pelea dando vueltas a su alrededor y usa el ultimate. */
 /** AFK: el caballero torpe. Decide cada tanto apretando las mismas teclas que vos, así valen todas las reglas. */
-function afkThink(now) {
-    const a = state.afk
-    const cfg = afkCfg()
+function afkThink(now, a = state.afk, cfg = afkCfg()) {
     const p = state.player
     if (!p || p.dead || state.over || state.options) return
     if (state.choice) return
@@ -2777,6 +2805,9 @@ function afkThink(now) {
         const away = Math.atan2(cy - by, cx - bx)
         const d = Math.hypot(bx - cx, by - cy)
         go = p.hp < p.maxHp * 0.25 ? away : d > 0.12 ? away + Math.PI : away + Math.PI / 2
+        // Demo automática: con poca vida, aunque estén los titanes, va a buscar la comida que apareció cerca
+        const meal = cfg.bossFood && p.hp < p.maxHp * cfg.bossFood ? (state.food || []).find((o) => Math.hypot(o.x - cx, o.y - cy) < 0.4) : null
+        if (meal) go = Math.atan2(meal.y - cy, meal.x - cx)
     } else {
         const B = Terrain.bounds()
         const W = Math.min(0.28, (B.x1 - B.x0) * 0.3, (B.y1 - B.y0) * 0.3)
@@ -2874,79 +2905,6 @@ function updateAfkBadge() {
     } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · 33% Master Lv. XP · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · 33% XP de Master Lv. · Esc para el menú`)
 }
 
-function demoThink(now) {
-    const p = state.player
-    const ai = state.demo
-    const alive = state.enemies.filter((d) => !d.dead)
-    // vigía: si en 1,5 s casi no se movió, cambia de rata; si sigue trabado, reaparece en otro lado
-    if (now >= ai.checkAt) {
-        const moved = Math.hypot(p.x - ai.checkX, p.y - ai.checkY)
-        if (ai.checkAt && moved < 0.02) {
-            ai.stalls++
-            ai.target = alive.filter((d) => d !== ai.target)[Math.floor(Math.random() * Math.max(1, alive.length - 1))] || null
-            ai.wander = -ai.wander
-            if (ai.stalls >= 3) {
-                Object.assign(p, Terrain.randomSpot(p.size))
-                p.shieldUntil = now + Combat.SHIELD_MS
-                ai.stalls = 0
-            }
-        } else {
-            ai.stalls = 0
-        }
-        ai.checkAt = now + 1500
-        ai.checkX = p.x
-        ai.checkY = p.y
-    }
-    const magnet = state.magnets?.[0]
-    const meal = state.food.find((f) => f.rescue)
-    if (meal) ai.target = meal // con poca vida va primero a comer
-    else if (magnet && ai.target !== magnet) ai.target = magnet // va a buscar el imán para que se vea
-    if ((!magnet && ai.target?.magnet) || (ai.target?.rescue && !meal)) ai.target = null
-    if (!ai.target || ai.target.dead) {
-        ai.target = alive.reduce((best, d) => (!best || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? d : best), null)
-        ai.wander = Math.random() < 0.5 ? 1 : -1 // sentido en el que da vueltas
-    }
-    let vx = 0
-    let vy = 0
-    if (now < ai.stuckUntil) {
-        // se trabó contra algo que no se pisa: prueba de costado un ratito (ver demoBlocked)
-        vx = Math.cos(ai.dodge)
-        vy = Math.sin(ai.dodge)
-    } else if (ai.target) {
-        const eat = Boolean(ai.target.rescue) // la comida se guarda por su centro
-        const dx = ai.target.x - (eat ? p.x + p.size / 2 : p.x)
-        const dy = ai.target.y - (eat ? p.y + p.size / 2 : p.y)
-        const dist = Math.hypot(dx, dy) || 1
-        const towards = clamp((dist - (ai.target.magnet || eat ? 0 : DEMO.orbit)) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea (al imán y la comida, hasta pisarlos)
-        const circle = eat ? 0 : ai.wander * (1 - Math.abs(towards) * 0.6) // a la comida va derecho, sin dar vueltas
-        vx = (dx / dist) * towards + (-dy / dist) * circle
-        vy = (dy / dist) * towards + (dx / dist) * circle
-        // ultimate cuando tiene varias ratas cerca
-        const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
-        if (close >= DEMO.ultClose && Combat.canUltimate(p, now)) castUltimate(p, now)
-        // rodada (Shift) cuando hay varias ratas cerca: con el pantalón al máximo es el salto de rayo que
-        // atraviesa a la rata a la que va; si no, rueda escapando del montón, inmune mientras dura
-        else if (now >= (p.nextRollAt || 0) && close >= DASH.demoClose) {
-            if (hasDash(p)) {
-                lightningDash(p, Math.atan2(dy, dx), now)
-            } else {
-                const crowd = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2)
-                const cx = crowd.reduce((a, d) => a + d.x, 0) / crowd.length
-                const cy = crowd.reduce((a, d) => a + d.y, 0) / crowd.length
-                p.rollAngle = Math.atan2(p.y - cy, p.x - cx) || 0
-                p.rollUntil = now + ROLL.ms
-                p.shieldUntil = Math.max(p.shieldUntil || 0, p.rollUntil)
-                sound?.roll?.()
-            }
-            p.rollCd = DASH.demoEveryMs // la barrita de la rodada se vacía y se vuelve a llenar
-            p.nextRollAt = now + DASH.demoEveryMs
-        }
-    }
-    const len = Math.hypot(vx, vy) || 1
-    const speed = SPEED * (1 + gearBonus(p, 'boots'))
-    p.vx = (vx / len) * speed
-    p.vy = (vy / len) * speed
-}
 
 // ================= OLEADAS (modo Play) =================
 // Llegan oleadas de enemigos con elemento (2/3 del elemento de la oleada, el resto al azar). Te persiguen,
@@ -3562,7 +3520,7 @@ function titanHit(b, p, frac, now) {
     p.hp = Math.max(Math.min(floor, p.hp), p.hp - dmg)
     p.lastHitAt = now
     p.mercyUntil = now + FOE.mercyMs
-    const killed = p.hp === 0 && !demoSecondWind(p, now)
+    const killed = p.hp === 0
     if (killed) p.dead = true
     landHit(p, dmg, killed, b.id, Combat.ADVANTAGE, now)
     state.quake = { at: now, ms: 300, px: 5 }
@@ -5270,6 +5228,7 @@ function gameLoop(ts) {
             state.revive = null
             if (r.match === state.match) reviveReady()
         }
+        if (state.over && state.demo?.restartAt) demoCountdown(ts)
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
             state.afkTapAt = ts + REVIVE.afkTapMs
             reviveTap()
@@ -5286,13 +5245,9 @@ function gameLoop(ts) {
 
     const p = state.player
     if (afkOn()) afkThink(now) // AFK: aprieta las teclas por vos (después todo sigue como una partida normal)
-    if (state.demo && !state.demo.manual) {
-        demoThink(now)
-        if (now < (p.rollUntil || 0)) { // rodando: sale disparado y no cambia de rumbo hasta terminar
-            p.vx = Math.cos(p.rollAngle) * ROLL.speed
-            p.vy = Math.sin(p.rollAngle) * ROLL.speed
-        }
-    } else {
+    // Demo automática (Andres): juega con la IA del AFK Experto, pero se va poniendo torpe y cae a los pocos minutos
+    if (state.demo && !state.demo.manual) afkThink(now, state.demo.bot, demoBotCfg(now))
+    {
         let dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
         let dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
         let push = 1 // cuánto empujás el joystick táctil (1 con el teclado)
@@ -5327,7 +5282,6 @@ function gameLoop(ts) {
             p.stepAt = Math.max(p.stepAt || 0, now + 90) // al arrancar a caminar, el primer paso suena enseguida
         }
         // en la demo, si apenas avanzó (se está arrastrando contra un borde), cuenta como trabado
-        if (state.demo && !state.demo.manual && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
     }
 
     wrapWorld()
@@ -5336,6 +5290,7 @@ function gameLoop(ts) {
     matchRules(now)
     updateCombat(now, dt)
     lowHpRules(now)
+    demoDeathRules(now)
 
     draw()
     updateMapStatus()
@@ -7981,7 +7936,7 @@ const touchStick = (() => {
         if (window.matchMedia?.('(pointer: coarse)').matches) document.body.classList.add('is-touch')
         wrap.addEventListener('pointerdown', (e) => {
             if (minimapTap(e)) return // tocar el minimapa lo agranda; con el grande abierto, cualquier toque lo cierra
-            if (afkOn()) return // AFK: tocar el mapa no mueve al caballero
+            if (afkOn() || (state.demo && !state.demo.manual)) return // AFK y Demo automática: tocar el mapa no mueve al caballero
             if (e.pointerType === 'mouse') return
             document.body.classList.add('is-touch')
             if (id !== null || !inArena() || state.choice || state.options || state.over) return
@@ -8167,7 +8122,7 @@ function init() {
     try { tcDialog.init() } catch (_) { /* Titan Coins es solo de muestra: si falla, el menú sigue igual */ }
     try { wipeDialog.init() } catch (_) { /* si falla, Opciones sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
-    dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
+    dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : state.demo ? startGame(state.demo.manual ? 'demoplay' : 'demo') : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()

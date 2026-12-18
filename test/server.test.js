@@ -418,11 +418,11 @@ test('demo mode: the knight plays by itself at max level against a huge horde', 
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /data-mode="demo"/);
   assert.doesNotMatch(CLIENT, /class Dummy/, 'no practice dummies anymore');
-  assert.match(CLIENT, /function demoThink/);
+  assert.match(CLIENT, /if \(state\.demo && !state\.demo\.manual\) afkThink\(now, state\.demo\.bot, demoBotCfg\(now\)\)/, 'the demo plays with the Expert AFK AI');
   assert.match(CLIENT, /function demoHorde/);
   assert.match(CLIENT, /if \(c\.foe\) continue \/\/ los enemigos no disparan/, 'foes never shoot');
   assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
-  assert.match(CLIENT, /function demoBlocked/, 'the demo knight gets around walls and edges');
+  assert.doesNotMatch(CLIENT, /function demoThink|function demoBlocked/, 'the old demo AI is gone');
   assert.match(CLIENT, /level: demo \? DEMO\.maxLevel/, 'the demo starts at max level');
   assert.match(CLIENT, /for \(const slot of Object\.keys\(GEAR_SLOTS\)\) state\.player\.gear\[slot\] = GEAR_MAX/, 'all gear maxed');
   assert.match(CLIENT, /for \(const piece of Object\.keys\(EXC_SET\)\) state\.player\.exc\[piece\] = true/, 'full Excellent set');
@@ -626,7 +626,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   // pantalón al máximo: la rodada pasa a ser un salto de rayo que lastima en el camino (también en la demo)
   assert.match(CLIENT, /const hasDash = \(p\) => gearLv\(p, 'pants'\) >= GEAR_MAX/, 'lightning dash with maxed pants');
   assert.match(CLIENT, /if \(hasDash\(p\)\) \{\s*lightningDash\(p,/, 'the roll becomes the dash');
-  assert.match(CLIENT, /now >= \(p\.nextRollAt \|\| 0\) && close >= DASH\.demoClose\) \{\s*if \(hasDash\(p\)\)/, 'the demo bot rolls, and dashes when maxed');
+  assert.match(CLIENT, /if \(hasDash\(p\)\) \{\n\s*lightningDash\(p, p\.face/, 'the demo bot (Expert AFK AI) rolls, and dashes when maxed');
   assert.doesNotMatch(CLIENT, /rollBar\.hidden = Boolean\(state\.demo\)/, 'the roll bar shows in the demo too');
   assert.match(audio, /\bzap\(\) \{/, 'the dash has its own sound');
   // música y efectos por separado: dos niveladores en el menú y en las opciones de la partida (⚙️ o Esc)
@@ -890,7 +890,7 @@ test('a playable demo: the same demo as the automatic one, but you control the k
   assert.match(js, /const secretDemo = secretCard\('demoplay', SECRET\.taps, 'mode\.demoplay', '🎮'\)/);
   assert.match(js, /const demo = mode === 'demo' \|\| mode === 'demoplay'/, 'same setup as the demo');
   assert.match(js, /manual: mode === 'demoplay'/);
-  assert.match(js, /if \(state\.demo && !state\.demo\.manual\) \{\n\s*demoThink\(now\)/, 'no autopilot when you play');
+  assert.match(js, /if \(state\.demo && !state\.demo\.manual\) afkThink\(/, 'no autopilot when you play');
   assert.match(js, /function roll\(\) \{[\s\S]{0,80}?if \(!p \|\| p\.dead/, 'you can roll / dash, also with 🌀 in the automatic demo');
   I18n.set('en');
   assert.equal(I18n.t('mode.demoplay.name'), 'Playable demo');
@@ -1171,10 +1171,11 @@ test('demo: invasión de titanes con aviso, solo en la Demo automática', () => 
   assert.match(fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8'), /Voz del Titán:\*\* la voz .* es de Andrés Cabrera/, 'credited');
 });
 
-test('demo: el caballero recibe daño de verdad pero no muere', () => {
+test('demo: el caballero recibe daño de verdad y puede morir (Andres)', () => {
   assert.match(CLIENT, /hurt: \{\s*bite: 0\.03,/, 'bites take a share of max hp');
   assert.match(CLIENT, /\* \(state\.demo \? \(state\.invasion\?\.active \? DEMO\.hurt\.tense\.titan : DEMO\.hurt\.titan\) : 1\)/, 'titans hit the demo knight (harder during an invasion)');
-  assert.match(CLIENT, /const killed = p\.hp === 0 && !demoSecondWind\(p, now\)/, 'second wind instead of dying');
+  assert.doesNotMatch(CLIENT, /demoSecondWind/, 'no second wind: the demo knight can die');
+  assert.match(CLIENT, /const killed = p\.hp === 0\n/);
   assert.match(CLIENT, /else if \(state\.demo && c === state\.player\) demoRegen\(c, dt, now\)/, 'heals when left alone');
 });
 
@@ -1272,7 +1273,7 @@ test('modo AFK: juega torpe toda la partida, XP de partida completa y 33% de mas
   assert.match(CLIENT, /master\.xp \+= amount \* \(afkOn\(\) \? MASTER\.afk : 1\)/, '33% master XP');
   assert.ok(!/afkTakeOver|afk\.manual/.test(CLIENT), 'no way to take control');
   assert.match(CLIENT, /if \(afkOn\(\) && inArena\(\) && \(KEY_DIRS\[e\.key\] \|\| isSpace\(e\) \|\| e\.key === 'Shift' \|\| \/\^\[1-3\]\$\/\.test\(e\.key\)\)\) \{\s*e\.preventDefault\(\)\s*return/, 'game keys do nothing in AFK');
-  assert.match(CLIENT, /if \(afkOn\(\)\) return \/\/ AFK: tocar el mapa no mueve al caballero/, 'touch does nothing');
+  assert.match(CLIENT, /if \(afkOn\(\) \|\| \(state\.demo && !state\.demo\.manual\)\) return \/\/ AFK y Demo automática: tocar el mapa no mueve al caballero/, 'touch does nothing');
   assert.match(CLIENT, /if \(afkOn\(\)\) return \/\/ en AFK lo maneja el caballero/, 'ultimate button does nothing');
 });
 
@@ -1512,7 +1513,7 @@ test('Nueva partida: ratas de dos golpes que muerden 6, barras distintas con la 
   assert.match(CLIENT, /const can = !won && m && !state\.demo && \(m\.revives \|\| 0\) < REVIVE\.max/, 'solo al caer, no en la demo, las dos primeras veces');
   assert.match(CLIENT, /dom\.againButton\.textContent = L\('Continue', 'Continuar'\)\n\s+dom\.againButton\.disabled = true/, 'Continuar apagado hasta abrir el cofre');
   assert.match(CLIENT, /dom\.againButton\.disabled = false\n\s+dom\.againButton\.focus\?\.\(\)\n\s+if \(afkOn\(\)\) revivePlayer\(\)/, 'el corazón prende Continuar');
-  assert.match(CLIENT, /dataset\.revive === '1' \? revivePlayer\(\) : startGame\(/, 'Continuar revive, Reintentar empieza de nuevo');
+  assert.match(CLIENT, /dataset\.revive === '1' \? revivePlayer\(\) : state\.demo \? startGame\(state\.demo\.manual \? 'demoplay' : 'demo'\) : startGame\(/, 'Continuar revive, Reintentar empieza de nuevo');
   assert.doesNotMatch(CLIENT, /vidas extra/, 'sin vidas extra de entrada');
   assert.match(CLIENT, /dom\.reviveChest\?\.addEventListener\('click', reviveTap\)/, 'toques');
   assert.match(CLIENT, /p\.hp = p\.maxHp\n\s+p\.shieldUntil = now \+ REVIVE\.shieldMs/, 'vida llena y escudo');
@@ -1528,7 +1529,7 @@ test('AFK con pericia: Novato por defecto, Aprendiz/Veterano/Experto con master 
     assert.match(CLIENT, new RegExp(`id: '${id}', ml: ${ml},`), `${id} en ML ${ml}`);
   }
   assert.match(CLIENT, /id: 'novice', ml: 1,[^\n]*ai: \{\} \}/, 'el Novato es el AFK de siempre');
-  assert.match(CLIENT, /const afkCfg = \(\) => \(\{ \.\.\.AFK, panic: 0, panicHp: 0\.4, pickRandom: 0\.5, gemK: 1, hunt: 0, brave: 0\.45, dangerR: 0\.75, crowd: 0, wander: 1, heal: 0, \.\.\.afkRankOf\(state\.afk\?\.rank\)\.ai \}\)/);
+  assert.match(CLIENT, /const afkCfg = \(rank = state\.afk\?\.rank\) => \(\{ \.\.\.AFK, panic: 0, panicHp: 0\.4, pickRandom: 0\.5, gemK: 1, hunt: 0, brave: 0\.45, dangerR: 0\.75, crowd: 0, wander: 1, heal: 0, \.\.\.afkRankOf\(rank\)\.ai \}\)/);
   assert.doesNotMatch(CLIENT, /\bAFK\.(thinkMs|wrong|danger|look|ultNear|ultLateMs|roll|pickMs|picks)\b/, 'el AFK lee la pericia, no los números fijos');
   assert.match(CLIENT, /rank: afkRankOf\(afkRankChoice\)\.id/, 'la partida guarda la pericia elegida');
   assert.match(CLIENT, /const open = master\.lv >= r\.ml/, 'se desbloquea con el master level');
@@ -1944,12 +1945,10 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
   assert.match(js, /enter: 0\.25,[^\n]*\n\s*leave: 0\.25,/);
   assert.match(js, /if \(!lo\.on && hp <= LOW_HP\.enter\)/);
   assert.match(js, /const low = this === state\.player && state\.lowHp \? state\.lowHp\.on : ratio <= 0\.25/, 'the knight bar stays red while Crisis plays');
-  // sin salto de vida: queda en 1 y aparece comida cerca
-  assert.match(js, /function demoSecondWind\(p, now\) \{\s*if \(!state\.demo \|\| p\.hp > 0\) return false\s*p\.hp = 1\b/);
   assert.doesNotMatch(js, /gets back up|se levanta!/);
   assert.match(js, /rescue: \{ near: \[0\.1, 0\.16\], heal: 0\.35, cooldownMs: 15000 \}/);
   assert.match(js, /if \(state\.food\.some\(\(f\) => f\.rescue\)\) return/, 'one rescue food at a time');
-  assert.match(js, /if \(meal\) ai\.target = meal/, 'the demo knight goes to eat');
+  assert.match(js, /if \(meal\) go = Math\.atan2\(meal\.y - cy, meal\.x - cx\)/, 'the demo knight goes to eat, titans or not');
   // en la invasión no se cura solo
   assert.match(js, /if \(state\.invasion\?\.active\) return/);
   // presión después de cada invasión, ratas más duras
@@ -1957,4 +1956,17 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
   assert.match(js, /foeHp: 2,/);
   // BattleField4 un poco más fuerte
   assert.match(audio, /battlefield4\.mp3', vol: 0\.32 \}/);
+});
+
+test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[100000, 200000\], rampMs: 90000 \}/);
+  assert.match(js, /death: \{ showAfterMs: 1200, restartMs: 6000 \}/);
+  assert.match(js, /function afkThink\(now, a = state\.afk, cfg = afkCfg\(\)\)/, 'the AFK keeps its own AI and settings');
+  assert.match(js, /const c = clamp\(\(now - b\.clumsyAt\) \/ DEMO\.bot\.rampMs, 0, 1\)/);
+  assert.match(js, /demoDeathRules\(now\)/);
+  assert.match(js, /if \(dom\.revive\) dom\.revive\.hidden = true \/\/ en la demo no hay cofre/);
+  assert.match(js, /if \(ts >= d\.restartAt\) startGame\(d\.manual \? 'demoplay' : 'demo'\)/, 'restarts by itself');
+  assert.match(js, /if \(state\.over && state\.demo\?\.restartAt\) demoCountdown\(ts\)/);
+  assert.match(js, /if \(afkOn\(\) \|\| \(state\.demo && !state\.demo\.manual\)\) return \/\/ AFK y Demo automática/, 'touching the map does not steer the demo');
 });
