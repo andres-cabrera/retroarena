@@ -1397,6 +1397,7 @@ function startGame(mode = 'single', ng = null) {
     state.quake = null
     state.flash = null
     state.lowHp = null
+    state.redFoodAt = 0
     state.angel?.el?.remove()
     state.angel = null
     state.angelCall = false
@@ -3205,38 +3206,48 @@ function demoCountdown(ts) {
     if (ts >= d.restartAt) startGame(d.manual ? 'demoplay' : 'demo')
 }
 
-/** Demo: deja un pollo a unos pasos del caballero (no debajo de él), uno solo a la vez. */
-function demoRescueFood(p, now, force = false) {
-    const cfg = DEMO.rescue
+// v0.29 (Andres): con la vida en rojo hay una chance chica de que aparezca un pollo cerca del caballero.
+// La misma regla en la partida normal y en la Demo (reemplaza al pollo seguro de la Demo cada 15 s).
+const RED_FOOD = {
+    rollMs: 2000, // mientras la vida esté en rojo, una tirada cada 2 s...
+    chance: 0.12, // ...con 12% de que aparezca el pollo
+    cooldownMs: 20000, // después de que aparece uno, 20 s sin tiradas
+    near: [0.1, 0.16], // a unos pasos del caballero, no encima
+}
+
+/** Vida en rojo: cada RED_FOOD.rollMs, una chance chica de dejar un pollo a unos pasos del caballero (uno a la vez). */
+function redFoodRules(now) {
+    const p = state.player
+    if (!p || p.dead || state.over || !state.lowHp?.on) return
     if (state.food.some((f) => f.rescue)) return
-    if (!force && now < (state.demo.rescueAt || 0)) return
+    if (now < (state.redFoodAt || 0)) return
+    state.redFoodAt = now + RED_FOOD.rollMs
+    if (Math.random() >= RED_FOOD.chance) return
     const cx = p.x + p.size / 2
     const cy = p.y + p.size / 2
     const a0 = Math.random() * Math.PI * 2
     for (let i = 0; i < 16; i++) {
         const a = a0 + i * 2.4
-        const r = cfg.near[0] + Math.random() * (cfg.near[1] - cfg.near[0])
+        const r = RED_FOOD.near[0] + Math.random() * (RED_FOOD.near[1] - RED_FOOD.near[0])
         const x = cx + Math.cos(a) * r
         const y = cy + Math.sin(a) * r
         if (!Terrain.canStand(x - SIZE / 2, y - SIZE / 2, SIZE) && i < 15) continue
         state.food.push({ x, y, at: now, seed: Math.random() * 10, rescue: true })
-        state.demo.rescueAt = now + cfg.cooldownMs
-        state.demo.foods = (state.demo.foods || 0) + 1
+        state.redFoodAt = now + RED_FOOD.cooldownMs
         return
     }
 }
 
-/** Demo: con la barra en rojo aparece comida cerca; el caballero va a buscarla y se cura al comerla. */
-function demoRescueRules(now) {
+/** Demo: el caballero va a buscar el pollo y se cura al comerlo, igual que en la partida normal. */
+function demoFoodRules(now) {
     const p = state.player
     if (!p || p.dead) return
-    if (state.lowHp?.on) demoRescueFood(p, now)
     const cx = p.x + p.size / 2
     const cy = p.y + p.size / 2
     const got = state.food.find((f) => Math.hypot(f.x - cx, f.y - cy) < FOOD.pick)
     if (!got) return
     state.food = state.food.filter((f) => f !== got)
-    eatFood(now, DEMO.rescue.heal)
+    eatFood(now)
 }
 
 /** Demo: cuánto aprieta la horda después de una invasión, de 0 (nada) a 1 (DEMO.pressure al máximo). */
@@ -3366,7 +3377,7 @@ const DEMO = {
         titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
         // v0.29 (Andres: "que no exista"): sacada la curación sola de 2,5% por segundo tras 2,5 s sin golpes
         // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
-        // rojos) hasta que come la comida que aparece cerca (DEMO.rescue).
+        // rojos) hasta que come la comida que puede aparecer cerca (RED_FOOD).
         // v0.29 (Andres: "no salves al personaje"): ya no hay vida mínima. Antes un golpe de titán lo dejaba en 6%
         // como mucho (1611 de 26.857) y antes de ponerse torpe no bajaba de 1; ahora el daño entra entero y si llega a 0 muere
         tense: { titan: 2.7 },
@@ -3374,9 +3385,7 @@ const DEMO = {
     // Andres: que después de cada guerra de titanes se complique. Durante un rato las manadas salen más seguido,
     // las mordidas pegan más, así la barra baja a amarilla y a veces a roja; después afloja y se
     // recupera. La presión sube de a poco (rampMs) y termina de golpe al cumplirse ms.
-    // comida de rescate (Andres: en vez de subirle la vida de la nada): con la barra en rojo aparece un pollo a unos pasos
-    // y va a buscarlo. Uno a la vez y cada 15 s como mucho
-    rescue: { near: [0.1, 0.16], heal: 0.35, cooldownMs: 15000 },
+    // comida con la barra en rojo: ahora es la misma regla de la partida normal, con chance (RED_FOOD)
     pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200 },
     // Andres: que la Demo automática pueda morir. Juega con la IA del AFK Experto, pero a partir de un momento
     // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
@@ -5410,8 +5419,11 @@ function waveRules(now, dt) {
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
     hordeNoise(now, crowd)
+    // comida: si no la juntás, desaparece; con la vida en rojo puede aparecer un pollo cerca (Play y Demo)
+    state.food = state.food.filter((f) => now - f.at < FOOD.lifeMs)
+    redFoodRules(now)
     if (state.demo) {
-        demoRescueRules(now)
+        demoFoodRules(now)
         return demoHorde(now, w, crowd)
     }
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
@@ -5432,7 +5444,6 @@ function waveRules(now, dt) {
         Object.assign(e, spotNear(spawnRange(), []))
     }
     // comida: muy de vez en cuando aparece en el campo; se junta pasando por encima y cura
-    state.food = state.food.filter((f) => now - f.at < FOOD.lifeMs)
     if (now >= w.foodAt) {
         w.foodAt = now + FOOD.everyMs
         if (state.food.length < FOOD.max) {

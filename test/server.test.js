@@ -1235,7 +1235,7 @@ test('demo: el caballero recibe daño de verdad y puede morir (Andres)', () => {
   assert.doesNotMatch(CLIENT, /demoSecondWind/, 'no second wind: the demo knight can die');
   assert.match(CLIENT, /const killed = p\.hp === 0\n/);
   assert.doesNotMatch(CLIENT, /demoRegen|regenDelayMs/, 'v0.29 (Andres): no passive regen in the demo, only the rescue chicken heals');
-  assert.match(CLIENT, /rescue: \{ near: \[0\.1, 0\.16\], heal: 0\.35, cooldownMs: 15000 \}/, 'rescue chicken stays');
+  assert.match(CLIENT, /\n    redFoodRules\(now\)\n    if \(state\.demo\) \{\n        demoFoodRules\(now\)/, 'chicken in red, same rule in play and demo');
 });
 
 test('nickname: se pide al abrir, se guarda solo en el navegador y online está deshabilitado', () => {
@@ -2005,7 +2005,7 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
   assert.match(js, /if \(!lo\.on && hp <= LOW_HP\.enter\)/);
   assert.match(js, /const low = this === state\.player && state\.lowHp \? state\.lowHp\.on : ratio <= 0\.25/, 'the knight bar stays red while Crisis plays');
   assert.doesNotMatch(js, /gets back up|se levanta!/);
-  assert.match(js, /rescue: \{ near: \[0\.1, 0\.16\], heal: 0\.35, cooldownMs: 15000 \}/);
+  assert.doesNotMatch(js, /DEMO\.rescue|rescue: \{ near/, 'v0.29: no sure-fire demo chicken anymore');
   assert.match(js, /if \(state\.food\.some\(\(f\) => f\.rescue\)\) return/, 'one rescue food at a time');
   assert.match(js, /if \(meal\) go = Math\.atan2\(meal\.y - cy, meal\.x - cx\)/, 'the demo knight goes to eat, titans or not');
   // v0.29 (Andres): no se cura solo nunca, ni en la invasión ni fuera
@@ -2015,6 +2015,15 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
   assert.match(js, /foeHp: 2,/);
   // BattleField4 un poco más fuerte
   assert.match(audio, /battlefield4\.mp3', vol: 0\.32 \}/);
+});
+
+test('v0.29: con la vida en rojo, chance chica de un pollo cerca, igual en la partida y en la Demo (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /const RED_FOOD = \{\n    rollMs: 2000,[^\n]*\n    chance: 0\.12,[^\n]*\n    cooldownMs: 20000,[^\n]*\n    near: \[0\.1, 0\.16\],/);
+  assert.match(js, /if \(!p \|\| p\.dead \|\| state\.over \|\| !state\.lowHp\?\.on\) return/, 'only with the bar in red');
+  assert.match(js, /if \(Math\.random\(\) >= RED_FOOD\.chance\) return/, 'a small chance, not sure');
+  assert.match(js, /function demoFoodRules\(now\)[\s\S]*?eatFood\(now\)\n\}/, 'demo chicken heals like the normal one');
+  assert.match(js, /state\.lowHp = null\n    state\.redFoodAt = 0\n/, 'reset each match');
 });
 
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
