@@ -994,7 +994,7 @@ body.in-game #see-map {
 .tips-track { position: relative; flex: 1; min-width: 0; height: 2.2em; overflow: hidden; }
 @media (max-width: 640px), (max-height: 520px) { #see-map .tips { font-size: 10px; gap: 8px; } }
 .tips-text { position: absolute; left: 0; top: 50%; white-space: nowrap; transform: translate(-200vw, -50%); will-change: transform; }
-.tips-text kbd { font-size: 0.9em; }
+.tips-text kbd { font-family: inherit; font-size: 1em; color: #ffe08a; }
 
 /* Controles sobre el mapa: chiquitos, semitransparentes, abajo a la derecha */
 .map-wrap .dpad {
