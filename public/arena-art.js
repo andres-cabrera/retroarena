@@ -311,7 +311,7 @@
     }
 
     /** Colores principales de cada arena, para la transición y los avisos. */
-    const ACCENT = { NEUTRAL: '236, 226, 200', MEADOW: '150, 220, 110', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
+    const ACCENT = { NEUTRAL: '236, 226, 200', VILLAGE: '255, 206, 120', MEADOW: '150, 220, 110', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
 
     return { CELL, THEMES: Object.keys(THEMES), ACCENT, render }
 })

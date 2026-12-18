@@ -342,7 +342,7 @@ test('camera: the world is always bigger than the view, in portrait and landscap
   // un solo cálculo de cámara para todos los modos (demos, prueba, VIP, New Game+), también al cambiar de mapa y en el fondo
   assert.equal(src.match(/state\.world = worldScale\(/g).length >= 2, true);
   assert.match(src, /state\.mapId = Terrain\.setMap\(mapId\)\n    if \(dom\.canvas\?\.width\) state\.world = worldScale/);
-  assert.match(src, /\(Terrain\.WIDE_K \|\| 3\) \* CAMERA_ZOOM : 1/);
+  assert.match(src, /\(Terrain\.WIDE_K \|\| 3\) \* CAMERA_ZOOM : mapId === 'VILLAGE' \? VILLAGE_CROP : 1/);
   // las ratas salen más lejos en la misma proporción, así siguen naciendo fuera de la pantalla
   assert.match(src, /spawn: \[0\.34 \/ CAMERA_ZOOM, 0\.46 \/ CAMERA_ZOOM\]/);
   assert.match(src, /const r = 0\.36 \/ CAMERA_ZOOM/);
@@ -765,7 +765,7 @@ test('in a match the page background is the map being played, never the old fire
   assert.match(js, /if \(bg && inGame\(\)\) paintGame\(\)/);
   assert.match(js, /menuBackground\.refresh\(\) \/\/ el fondo de la página pasa a ser el mapa de la partida/);
   // el menú ya no pasa por las arenas viejas por elemento: solo la pradera y la oscuridad
-  assert.match(js, /const order = \['MEADOW', 'DARK'\]/);
+  assert.match(js, /const order = globalThis\.VillageArt \? \['MEADOW', 'DARK', 'VILLAGE'\] : \['MEADOW', 'DARK'\]/);
   assert.doesNotMatch(js, /order = \['NEUTRAL', 'FIRE'/);
 });
 
@@ -1727,7 +1727,7 @@ test('elegir mapa: carrusel como el de las clases, con un aura por mapa', () => 
   assert.match(CLIENT, /function cardStage\(\{ screen, box, cardSel, canvas, looks, onPick \}\)/);
   assert.match(CLIENT, /if \(i !== focusIdx\) \{ e\.stopPropagation\(\); e\.preventDefault\(\); focus\(i\); return \}/, 'first tap centers the card');
   assert.match(CLIENT, /if \(card\.getAttribute\('aria-disabled'\) === 'true'\) \{ e\.stopPropagation\(\); e\.preventDefault\(\); return \}/, 'locked stays locked when centered');
-  assert.match(CLIENT, /g\.clip\('evenodd'\)\n\s*live\.forEach/, 'aura never under a card');
+  assert.match(CLIENT, /g\.clip\('evenodd'\)[\s\S]{0,700}?live\.forEach\(\(st\) => \{[\s\S]{0,600}?g\.drawImage\(layer, 0, 0, W, H\)\n\s*\}\)\n\s*g\.restore\(\)/, 'aura never under a card');
   assert.match(css, /\.app:has\(> #select-level\.is-active\) \{ max-width: none; \}/);
   assert.match(css, /\.levels\.maps \{[^}]*padding-left: calc\(50% - var\(--cw\) \/ 2\);[^}]*overflow-x: clip;/);
   assert.match(css, /\.levels\.maps > \.level-card \{ transition: none; \}/, 'reduced motion: no slide');
@@ -1799,4 +1799,31 @@ test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqu
   assert.doesNotMatch(CLIENT.slice(CLIENT.indexOf('const SKILL_TREE'), CLIENT.indexOf('const skillsDialog')), /League|Riot|Legends/i, 'own names only');
   assert.match(css, /"nick nick nick nick knight knight knight knight skills skills skills skills"/);
   assert.match(css, /"knight skills"/, 'phones: Inventario and Habilidades side by side');
+});
+
+test('lobby: un pueblo propio se suma a Praderas y Oscuridad en el fondo animado (Andres)', () => {
+  const VillageArt = require('../public/village-art.js');
+  assert.ok(VillageArt.W > 0 && VillageArt.H > 0 && VillageArt.HOUSES.length >= 6);
+  assert.equal(typeof VillageArt.draw, 'function');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /<script src="\.\/village-art\.js\?v=\d+" defer><\/script>/);
+  assert.match(CLIENT, /\['MEADOW', 'DARK', 'VILLAGE'\]/, 'third scene in the menu background');
+  assert.match(CLIENT, /VillageArt\.draw\(/);
+  const art = fs.readFileSync(path.join(__dirname, '../public/village-art.js'), 'utf8');
+  assert.doesNotMatch(art, /\.png|\.jpg|\.gif|Image\(/, 'drawn in code, no third-party assets');
+});
+
+test('elegir mapa: tocar una tarjeta la trae al centro y el aura es redonda (Andres)', () => {
+  const stage = CLIENT.slice(CLIENT.indexOf('function cardStage('), CLIENT.indexOf('const levelSelect'));
+  assert.doesNotMatch(stage, /closest\?\.\(cardSel\)/, 'closest(":scope > …") never matched the card');
+  assert.match(stage, /findIndex\(\(c\) => c\.contains\(e\.target\)\)/);
+  assert.match(stage, /function maskFor\(/, 'each aura is cut by a soft rounded mask');
+  assert.match(stage, /destination-in/);
+});
+
+test('cartel DEMO: dice que es una prueba de personaje con todo al máximo, en una línea (Andres)', () => {
+  assert.match(CLIENT, /'Prueba de personaje con build completa y stats al máximo'/);
+  assert.match(CLIENT, /'Full-build character test with maxed stats'/);
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /\.demo-badge-sub \{[^}]*white-space: nowrap/);
 });

@@ -586,6 +586,7 @@ const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
 // la grilla de cada mapa en terrain.js. Se arman unos cuadros con la lava/agua/etc. en distintas posiciones.
 const ARENA_FRAMES = 4
 const ARENA_FRAME_MS = 220
+const VILLAGE_CROP = 1.6 // el pueblito (520 px de ancho) se ve de a ~325 px, como la pradera, y deja margen para el paseo de la cámara
 const MAP_TRANSITION_MS = 900
 const arenaFramesCache = {}
 const xmasLights = () => XMAS.lights && xmasOn()
@@ -593,6 +594,17 @@ function getArenaFrames(mapId = state.mapId) {
     const lights = xmasLights()
     const key = lights ? `${mapId}+xmas` : mapId
     let arenaFrames = arenaFramesCache[key]
+    if (!arenaFrames && mapId === 'VILLAGE') {
+        // el pueblito del fondo del menú (adelanto de los Pueblos): se dibuja con VillageArt, no sale de una grilla
+        arenaFrames = arenaFramesCache[key] = []
+        for (let phase = 0; phase < ARENA_FRAMES; phase++) {
+            const canvas = document.createElement('canvas')
+            canvas.width = VillageArt.W
+            canvas.height = VillageArt.H
+            VillageArt.draw(canvas.getContext('2d'), phase, { lights })
+            arenaFrames.push(canvas)
+        }
+    }
     if (!arenaFrames) {
         arenaFrames = arenaFramesCache[key] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
@@ -2776,7 +2788,9 @@ function updateAfkBadge() {
         big.textContent = 'DEMO'
         const small = document.createElement('span')
         small.className = 'demo-badge-sub'
-        small.textContent = L('Automatic demo · not a real match', 'Demostración automática · no es una partida real')
+        // Andres: que diga que es una prueba de personaje con todo al máximo; en una sola línea, también en el celular
+        small.textContent = L('Full-build character test with maxed stats', 'Prueba de personaje con build completa y stats al máximo')
+        small.style.setProperty('--chars', String(small.textContent.length))
         el.replaceChildren(big, small)
     } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · Master level at 33% · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · master level al 33% · Esc para el menú`)
 }
@@ -5947,7 +5961,8 @@ function setPlayerLevel(level, reason) {
 // se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" queda quieta y cambia con un fundido lento.
 const menuBackground = (() => {
     const canvas = $('bg-arena')
-    const order = ['MEADOW', 'DARK'] // solo los mapas que se juegan hoy (las arenas viejas por elemento ya no)
+    // los mapas que se juegan hoy y un pueblito (Andres: adelanto de los Pueblos que vienen); las arenas viejas por elemento ya no
+    const order = globalThis.VillageArt ? ['MEADOW', 'DARK', 'VILLAGE'] : ['MEADOW', 'DARK']
     const SHOW_MS = 6000
     const SWITCH_MS = 1200
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -5975,7 +5990,8 @@ const menuBackground = (() => {
         const frames = getArenaFrames(mapId)
         const frame = frames[phase % frames.length]
         const { width, height } = canvas
-        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) * CAMERA_ZOOM : 1 // mismo zoom de cámara que el juego
+        // mismo zoom de cámara que el juego; el pueblito se ve a la misma escala que la pradera
+        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) * CAMERA_ZOOM : mapId === 'VILLAGE' ? VILLAGE_CROP : 1
         const sw = frame.width / crop
         const sh = frame.height / crop
         const k = Math.max(width / sw, height / sh)
@@ -6135,20 +6151,62 @@ function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
         aura.box = b
         return true
     }
+    // las manchas nacen en un contorno de esquinas bien redondeadas: en las esquinas salen en diagonal, así el aura
+    // no dibuja un rectángulo (Andres: se veían bloques rectangulares)
     function edgePoint(st) {
-        const { w, h } = st, per = 2 * (w + h)
-        let d = Math.random() * per
-        if (d < w) return { x: d, y: 0, nx: 0, ny: -1 }
-        d -= w
-        if (d < h) return { x: w, y: d, nx: 1, ny: 0 }
-        d -= h
-        if (d < w) return { x: w - d, y: h, nx: 0, ny: 1 }
-        d -= w
-        return { x: 0, y: h - d, nx: -1, ny: 0 }
+        const { w, h } = st
+        const rc = Math.min(w, h) * 0.22
+        const sw = Math.max(0, w - 2 * rc), sh = Math.max(0, h - 2 * rc), arc = Math.PI * rc / 2
+        let d = Math.random() * (2 * (sw + sh) + 4 * arc)
+        const corner = (cx, cy, a0) => {
+            const t = a0 + (d / arc) * (Math.PI / 2)
+            return { x: cx + Math.cos(t) * rc, y: cy + Math.sin(t) * rc, nx: Math.cos(t), ny: Math.sin(t) }
+        }
+        if (d < sw) return { x: rc + d, y: 0, nx: 0, ny: -1 }
+        d -= sw
+        if (d < arc) return corner(w - rc, rc, -Math.PI / 2)
+        d -= arc
+        if (d < sh) return { x: w, y: rc + d, nx: 1, ny: 0 }
+        d -= sh
+        if (d < arc) return corner(w - rc, h - rc, 0)
+        d -= arc
+        if (d < sw) return { x: w - rc - d, y: h, nx: 0, ny: 1 }
+        d -= sw
+        if (d < arc) return corner(rc, h - rc, Math.PI / 2)
+        d -= arc
+        if (d < sh) return { x: 0, y: h - rc - d, nx: -1, ny: 0 }
+        d -= sh
+        return corner(rc, rc, Math.PI)
     }
+    // máscara de cada aura: un óvalo de esquinas redondas y borde difuminado alrededor de la tarjeta; lo que sale de
+    // ahí se apaga de a poco, así no quedan bordes rectos ni contra el canvas ni contra la tarjeta de al lado
+    const masks = new Map()
+    function maskFor(w, h, e, dpr) {
+        const key = `${Math.round(w)}x${Math.round(h)}x${Math.round(e)}@${dpr}`
+        if (masks.has(key)) return masks.get(key)
+        const c = document.createElement('canvas')
+        c.width = Math.ceil((w + 2 * e) * dpr); c.height = Math.ceil((h + 2 * e) * dpr)
+        const m = c.getContext('2d')
+        const grow = e * 0.2, R = Math.min(w, h) * 0.3 + grow
+        const off = c.width + 64 // la figura se dibuja afuera: solo su sombra (difuminada) cae en la máscara
+        m.shadowColor = '#000'
+        m.shadowBlur = e * 0.5 * dpr
+        m.shadowOffsetX = off
+        m.fillStyle = '#000'
+        m.setTransform(dpr, 0, 0, dpr, 0, 0)
+        m.beginPath()
+        const x = e - grow - off / dpr, y = e - grow
+        if (m.roundRect) m.roundRect(x, y, w + 2 * grow, h + 2 * grow, R)
+        else m.rect(x, y, w + 2 * grow, h + 2 * grow)
+        m.fill()
+        if (masks.size > 24) masks.clear()
+        masks.set(key, c)
+        return c
+    }
+    const layer = document.createElement('canvas')
     function addPuff(st, age) {
         const p = edgePoint(st)
-        const sp = 6 + Math.random() * 10
+        const sp = 8 + Math.random() * 12
         st.puffs.push({
             x: p.x + p.nx * Math.random() * 3, y: p.y + p.ny * Math.random() * 3,
             vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4,
@@ -6224,7 +6282,22 @@ function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
             live.push(st)
         })
         g.clip('evenodd')
-        live.forEach((st) => paintOne(g, st, now, dt, W, H))
+        // cada aura se pinta aparte, se recorta con su máscara redonda y recién ahí va al canvas
+        if (layer.width !== canvas.width || layer.height !== canvas.height) { layer.width = canvas.width; layer.height = canvas.height }
+        const lg = layer.getContext('2d')
+        const gap = list.length > 1 ? list[1].getBoundingClientRect().left - list[0].getBoundingClientRect().right : PAD
+        const e = Math.max(18, Math.min(PAD, gap > 0 ? gap : PAD))
+        live.forEach((st) => {
+            lg.setTransform(1, 0, 0, 1, 0, 0)
+            lg.globalCompositeOperation = 'source-over'
+            lg.clearRect(0, 0, layer.width, layer.height)
+            lg.setTransform(aura.dpr, 0, 0, aura.dpr, 0, 0)
+            paintOne(lg, st, now, dt, W, H)
+            lg.globalCompositeOperation = 'destination-in'
+            lg.drawImage(maskFor(st.w, st.h, e, aura.dpr), st.x - e, st.y - e, st.w + 2 * e, st.h + 2 * e)
+            lg.globalCompositeOperation = 'source-over'
+            g.drawImage(layer, 0, 0, W, H)
+        })
         g.restore()
         // el borde del canvas se desvanece del todo antes del límite, sin cortes rectos
         const F = PAD * 0.85
@@ -6272,9 +6345,11 @@ function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
     // primero la trae al centro; ya centrada, si se puede jugar la elige (si está bloqueada, no pasa nada)
     box.addEventListener('click', (e) => {
         if (swallowClick) { e.stopPropagation(); e.preventDefault(); return }
-        const card = e.target.closest?.(cardSel)
-        if (!card) return
-        const i = cards().indexOf(card)
+        // no se usa closest(cardSel): con ':scope >' el :scope sería la propia tarjeta y nunca coincide
+        const list = cards()
+        const i = list.findIndex((c) => c.contains(e.target))
+        if (i < 0) return
+        const card = list[i]
         if (i !== focusIdx) { e.stopPropagation(); e.preventDefault(); focus(i); return }
         if (card.getAttribute('aria-disabled') === 'true') { e.stopPropagation(); e.preventDefault(); return }
         onPick?.(card)

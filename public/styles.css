@@ -1893,8 +1893,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
 }
 .afk-badge--demo[hidden] { display: none; }
 .demo-badge-title { font-size: 14px; letter-spacing: 4px; color: #ffd23f; text-shadow: 2px 2px 0 #3a1d00; }
-.demo-badge-sub { font-size: 7px; color: #ffe9a8; opacity: .9; }
-@media (max-width: 420px) { .demo-badge-title { font-size: 12px; } .demo-badge-sub { font-size: 6px; } }
+.demo-badge-sub { font-size: min(7px, calc((92vw - 40px) / var(--chars, 48))); white-space: nowrap; color: #ffe9a8; opacity: .9; }
+@media (max-width: 420px) { .demo-badge-title { font-size: 12px; } .demo-badge-sub { font-size: min(6px, calc((92vw - 40px) / var(--chars, 48))); } }
 
 /* versión del juego: chiquita y tenue en el menú, casi transparente en la partida (no se toca, no tapa nada) */
 .game-version {
