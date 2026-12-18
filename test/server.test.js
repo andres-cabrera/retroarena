@@ -2458,3 +2458,20 @@ test('v0.31: con el link de la Demo no se pide el nickname encima; al volver al 
   assert.match(js, /if \(first && !playerClass\.chosen && screens\.mode\.classList\.contains\('is-active'\)\) classSelect\.open\(\)/, 'después del nickname, la clase');
   assert.match(js, /else if \(NICK && !playerClass\.chosen\) classSelect\.open\(\)/, 'la clase solo con el nickname puesto');
 });
+
+test('v0.31 rendimiento: arenas en segundo plano, precarga durante la barra, números y gemas como imagen, grilla de bichos, calidad automática solo táctil', () => {
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const worker = fs.readFileSync(path.join(__dirname, '../public/arena-worker.js'), 'utf8');
+  assert.match(worker, /importScripts\('\.\/arena-art\.js/, 'el worker usa el mismo dibujo de arenas');
+  assert.match(worker, /postMessage\(\{ phase, width: art\.width, height: art\.height, data: buf \}, \[buf\]\)/, 'devuelve los píxeles sin copiarlos');
+  assert.match(js, /const ready = warmUp\(\)|ready = warmUp\(\)/, 'init arranca la precarga primero');
+  assert.match(js, /return ready \/\/ la barra/, 'y la devuelve a la barra de carga');
+  assert.match(js, /arenaPrep\('MEADOW'\), arenaPrep\('DARK'\)/, 'Praderas y Abismo se arman antes');
+  assert.match(html, /if \(r && typeof r\.then === 'function'\) r\.then\(ready, ready\); else ready\(\)/, 'la barra espera la promesa');
+  assert.match(js, /f\.bmp = damageBitmap\(f, style, size\)/, 'cada número se dibuja una vez');
+  assert.match(js, /pixelSprite\(GEM_ART/, 'gemas pegadas como imagen');
+  assert.match(js, /for \(const o of crowdNear\(crowd, cx, cy\)\)/, 'separación solo con los vecinos');
+  assert.match(js, /const touch = \(\) => Boolean\(window\.matchMedia\?\.\('\(pointer: coarse\)'\)\.matches\)/, 'la calidad automática es solo para pantallas táctiles');
+  assert.match(js, /quality\.frame\(ts - state\.lastFrame\)/);
+});
