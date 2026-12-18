@@ -6434,6 +6434,7 @@ function gameLoop(ts) {
     const now = ts - state.pausedMs
     const dt = Math.min((ts - state.lastFrame) / 1000, 0.05)
     state.lastFrame = ts
+    const t0 = PERF.on ? performance.now() : 0
 
     const p = state.player
     if (afkOn()) afkThink(now) // AFK: aprieta las teclas por vos (después todo sigue como una partida normal)
@@ -6486,6 +6487,7 @@ function gameLoop(ts) {
     angelRules(now)
     demoDeathRules(now)
     demoGodRules(now)
+    if (PERF.on) PERF.add('update', performance.now() - t0)
 
     draw()
     updateMapStatus()
@@ -7047,39 +7049,71 @@ function draw() {
         frame: ++state.frame,
         cssScale: dom.canvas.clientWidth / width || 1,
     }
+    const pm = PERF.on ? PERF.mark : null // ?perf=1: cuánto tarda cada parte del dibujo
+    pm?.()
     drawOutside(view)
+    pm?.('drawOutside')
     drawArena(view)
+    pm?.('drawArena')
     drawArenaEdge(view)
+    pm?.('drawArenaEdge')
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
+    pm?.('bridges')
     drawFood(view)
+    pm?.('drawFood')
     drawGems(view)
+    pm?.('drawGems')
     drawLoot(view)
+    pm?.('drawLoot')
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
+    pm?.('enemies')
     drawBlades(view)
+    pm?.('drawBlades')
     p.draw('#ffd34d', view)
+    pm?.('player')
     drawProjectiles(view)
+    pm?.('drawProjectiles')
     drawStrikes(view)
+    pm?.('drawStrikes')
     drawShadowKnight(view)
+    pm?.('drawShadowKnight')
     drawDashes(view)
+    pm?.('drawDashes')
     drawMelee(view)
+    pm?.('drawMelee')
     drawStab(view)
+    pm?.('drawStab')
     drawBursts(view)
+    pm?.('drawBursts')
     drawWingFx(view)
+    pm?.('drawWingFx')
     drawBlind(view)
+    pm?.('drawBlind')
     drawDamageNumbers(view)
+    pm?.('drawDamageNumbers')
     drawLowHp(view) // debajo del minimapa, los carteles y los textos de arriba
+    pm?.('drawLowHp')
     drawMinimap(view)
+    pm?.('drawMinimap')
     placeTopBadge(view.time)
+    pm?.('placeTopBadge')
     overlayBegin() // antes de los avisos: sus textos van en la capa de arriba
+    pm?.('overlayBegin')
     drawBossBar()
+    pm?.('drawBossBar')
     drawBossIntro()
+    pm?.('drawBossIntro')
     drawHurtNumbers(view)
+    pm?.('drawHurtNumbers')
     drawMapIntro()
+    pm?.('drawMapIntro')
     drawMapIntro('godIntro') // Nivel Dios: el mismo cartel, en dorado, sin frenar la partida
+    pm?.('godIntro')
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()
     }
+    pm?.('sweep')
 }
 
 // Controles
@@ -9541,6 +9575,34 @@ function clearInput() {
     touchStick.release()
 }
 
+// ?perf=1 (para medir, no se ve en el juego normal): cuánto tarda en promedio por cuadro la lógica de la partida
+// (update) y cada parte del dibujo; el contador de FPS muestra el total y las 4 partes que más pesan.
+const PERF = (() => {
+    const on = typeof location !== 'undefined' && /[?&]perf=1\b/.test(location.search)
+    const sum = new Map()
+    let last = 0
+    const add = (name, ms) => sum.set(name, (sum.get(name) || 0) + ms)
+    const mark = (name) => {
+        const t = performance.now()
+        if (name) add(name, t - last)
+        last = t
+    }
+    /** Promedios por cuadro de los últimos `frames` cuadros, y vuelve a cero. */
+    function report(frames) {
+        if (!frames) return ''
+        let draw = 0
+        const parts = []
+        for (const [k, v] of sum) { if (k !== 'update') { draw += v; parts.push([k, v]) } }
+        parts.sort((a, b) => b[1] - a[1])
+        const f = (v) => (v / frames).toFixed(2)
+        const txt = `upd ${f(sum.get('update') || 0)} · draw ${f(draw)} ms | ` + parts.slice(0, 4).map(([k, v]) => `${k} ${f(v)}`).join(' · ')
+            + ` | ${state.enemies?.length || 0} bichos · ${dom.sprites?.children.length || 0} DOM`
+        sum.clear()
+        return txt
+    }
+    return { on, add, mark, report }
+})()
+
 const fpsMeter = (() => {
     let on = false
     let raf = null
@@ -9560,7 +9622,7 @@ const fpsMeter = (() => {
         const fps = Math.round((frames * 1000) / dt)
         const el = meter()
         if (el) {
-            el.textContent = `${fps} FPS · ${Math.round(worst)} ms`
+            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + (PERF.on ? ` · ${PERF.report(frames)}` : '')
             el.classList.toggle('is-mid', fps >= 30 && fps < 50)
             el.classList.toggle('is-low', fps < 30)
         }
@@ -9590,7 +9652,7 @@ const fpsMeter = (() => {
     function init() {
         let saved = false
         try { saved = localStorage.getItem(FPS_KEY) === 'on' } catch (e) { /* sin localStorage */ }
-        const fromUrl = new URLSearchParams(location.search).get('fps') === '1'
+        const fromUrl = new URLSearchParams(location.search).get('fps') === '1' || PERF.on
         document.querySelectorAll('[data-fps-toggle]').forEach((box) => box.addEventListener('change', () => set(box.checked)))
         set(saved || fromUrl, false)
     }
