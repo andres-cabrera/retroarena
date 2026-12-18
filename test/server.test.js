@@ -1698,5 +1698,5 @@ test('menu shows a country DPS ranking card, all at 0 while online is off', () =
   assert.equal(I18N.TEXT['rank.off'].en, '🔒 Online disabled for now');
   assert.match(css, /\.rank-card \{ display: none; \}/, 'hidden by default (phones, small screens, in game)');
   assert.match(css, /@media \(min-width: 1300px\) and \(min-height: 560px\) \{\s*body:not\(\.in-game\):has\(#select-mode\.is-active\) \.rank-card/);
-  assert.match(CLIENT, /    rankCard\.init\(\)/);
+  assert.match(CLIENT, /try \{ rankCard\.init\(\) \}/, "a failing card never breaks the menu");
 });

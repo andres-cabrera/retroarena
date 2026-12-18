@@ -7367,7 +7367,7 @@ function init() {
     adminMode.init()
     xmasDecor()
     xmasBurst.init()
-    rankCard.init()
+    try { rankCard.init() } catch (_) { /* la tarjeta es un adorno: si falla, el menú sigue igual */ }
     I18n.onChange?.(xmasDecor)
     nickDialog.init()
     menuSizes.init()
