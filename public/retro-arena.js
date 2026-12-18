@@ -6707,44 +6707,76 @@ try {
     } else damageFont.ready = true
 } catch { damageFont.ready = true }
 
+// v0.31 (rendimiento en el celular): cada número se dibuja una sola vez en un lienzo chico (borde, degradé y el
+// cartelito EXCELENTE) y después, cuadro a cuadro, solo se pega esa imagen. Antes cada número escribía su texto con
+// borde y degradé en todos los cuadros de su vida (unos 60): con cientos de números en pantalla era lo que más pesaba
+// del dibujo. Los lienzos se reusan (DMG_POOL). Se ve igual: mismo tamaño, color, subida y desvanecido.
+const DMG_POOL = []
+const dmgCanvas = () => DMG_POOL.pop() || document.createElement('canvas')
+function damageBitmap(f, style, size) {
+    const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
+    const lw = Math.max(2, size * 0.15) // borde negro fino
+    const small = Math.max(8, Math.round(size * 0.42))
+    const label = f.excellent ? L('EXCELLENT', 'EXCELENTE') : ''
+    const cv = dmgCanvas()
+    const g = cv.getContext('2d')
+    g.font = `700 ${size}px ${DAMAGE_FONT}`
+    let w = g.measureText(text).width + lw * 2
+    if (label) { g.font = `700 ${small}px ${DAMAGE_FONT}`; w = Math.max(w, g.measureText(label).width + small * 0.5) }
+    const pad = Math.ceil(lw) + 2
+    const top = label ? Math.ceil(size * 0.95 + small) : 0 // lugar para el cartelito arriba
+    cv.width = Math.ceil(w + pad * 2)
+    cv.height = Math.ceil(size * 1.25 + top + pad * 2)
+    const x = cv.width / 2
+    const y = cv.height - pad // la base del número (textBaseline bottom), como antes
+    g.textAlign = 'center'
+    g.textBaseline = 'bottom'
+    g.lineJoin = 'round'
+    g.font = `700 ${size}px ${DAMAGE_FONT}`
+    g.lineWidth = lw
+    g.strokeStyle = 'rgba(0, 0, 0, 0.9)'
+    g.strokeText(text, x, y)
+    if (f.heal) g.fillStyle = '#7fe6ff' // curación: celeste
+    else {
+        const gr = g.createLinearGradient(0, y - size, 0, y)
+        gr.addColorStop(0, style.top)
+        gr.addColorStop(1, style.bottom)
+        g.fillStyle = gr
+    }
+    g.fillText(text, x, y)
+    if (label) { // cartelito chico arriba del número
+        g.font = `700 ${small}px ${DAMAGE_FONT}`
+        g.lineWidth = Math.max(2, small * 0.25)
+        g.strokeText(label, x, y - size * 0.95)
+        g.fillStyle = '#9dff7a'
+        g.fillText(label, x, y - size * 0.95)
+    }
+    return { cv, size, ax: x, ay: y }
+}
 function drawDamageNumbers({ world, camX, camY, time }) {
-    state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
+    const keep = []
+    for (const f of state.floaters) {
+        if (time - f.at < FLOAT_MS) keep.push(f)
+        else if (f.bmp) { DMG_POOL.length < 400 && DMG_POOL.push(f.bmp.cv); f.bmp = null }
+    }
+    state.floaters = keep
     if (!state.floaters.length || !damageFont.ready) return
     const base = Math.max(10, world * 0.0166) // Oswald es angosta y alta; un 17% más chicos que antes (Andres: "solo un poco"), el excelente sigue más grande
     ctx.save()
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'bottom'
-    ctx.lineJoin = 'round'
+    ctx.imageSmoothingEnabled = true
     for (const f of state.floaters) {
         if (f.hurt) continue // el daño recibido va aparte, chiquito y arriba del sprite (ver drawHurtNumbers)
         const t = (time - f.at) / FLOAT_MS
         const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
-        const size = Math.round(base * style.size * pop)
+        const size = Math.round(base * style.size)
+        if (!f.bmp || f.bmp.size !== size) { if (f.bmp) DMG_POOL.push(f.bmp.cv); f.bmp = damageBitmap(f, style, size) }
+        const b = f.bmp
         const x = Math.round(f.x * world - camX)
         const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
         ctx.globalAlpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45
-        ctx.font = `700 ${size}px ${DAMAGE_FONT}`
-        const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
-        ctx.lineWidth = Math.max(2, size * 0.15) // borde negro fino
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
-        ctx.strokeText(text, x, y)
-        if (f.heal) ctx.fillStyle = '#7fe6ff' // curación: celeste
-        else {
-            const g = ctx.createLinearGradient(0, y - size, 0, y)
-            g.addColorStop(0, style.top)
-            g.addColorStop(1, style.bottom)
-            ctx.fillStyle = g
-        }
-        ctx.fillText(text, x, y)
-        if (f.excellent) { // cartelito chico arriba del número
-            const small = Math.max(8, Math.round(size * 0.42))
-            ctx.font = `700 ${small}px ${DAMAGE_FONT}`
-            ctx.lineWidth = Math.max(2, small * 0.25)
-            ctx.strokeText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
-            ctx.fillStyle = '#9dff7a'
-            ctx.fillText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
-        }
+        if (pop === 1) ctx.drawImage(b.cv, x - b.ax, y - b.ay)
+        else ctx.drawImage(b.cv, x - b.ax * pop, y - b.ay * pop, b.cv.width * pop, b.cv.height * pop) // crece desde la base del número
     }
     ctx.restore()
 }
@@ -9567,7 +9599,10 @@ const PERF = (() => {
         const names = ['drawOutside', 'drawArena', 'drawArenaEdge', 'drawBridge', 'drawFood', 'drawGems', 'drawLoot', 'drawBlades',
             'drawProjectiles', 'drawStrikes', 'drawShadowKnight', 'drawDashes', 'drawMelee', 'drawStab', 'drawBursts', 'drawWingFx',
             'drawBlind', 'drawDamageNumbers', 'drawLowHp', 'drawMinimap', 'placeTopBadge', 'overlayBegin', 'drawBossBar',
-            'drawBossIntro', 'drawHurtNumbers', 'drawMapIntro', 'draw']
+            'drawBossIntro', 'drawHurtNumbers', 'drawMapIntro', 'draw',
+            // la lógica de la partida, por partes (van adentro de upd)
+            'afkThink', 'wrapWorld', 'waveRules', 'healTailRules', 'gemRules', 'matchRules', 'updateCombat', 'lowHpRules', 'angelRules',
+            'demoDeathRules', 'demoGodRules', 'updateMapStatus', 'updateUltimateButton', 'updateXpBar', 'updateRollButton']
         for (const name of names) {
             const fn = globalThis[name]
             if (typeof fn !== 'function') continue

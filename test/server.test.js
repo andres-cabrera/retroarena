@@ -711,7 +711,7 @@ test('excellent damage: a small base chance, raised by the Excellent set that dr
   assert.match(CLIENT, /chance: 0\.04, \/\/ 4% de base/);
   assert.match(CLIENT, /const excellent = Math\.random\(\) < excChance\(p\)/, 'every sword hit rolls for excellent damage');
   assert.match(CLIENT, /excellent: \{ size: 1\.3, top: '#6dff45', bottom: '#14cc1e' \}/, 'excellent damage is green');
-  assert.match(CLIENT, /if \(f\.heal\) ctx\.fillStyle = '#7fe6ff'/, 'healing is light blue so it does not look like excellent damage');
+  assert.match(CLIENT, /if \(f\.heal\) g\.fillStyle = '#7fe6ff'/, 'healing is light blue so it does not look like excellent damage');
   for (const name of ['Excellent Helm', 'Excellent Armor', 'Excellent Gloves', 'Excellent Pants', 'Excellent Boots']) assert.match(CLIENT, new RegExp(`'${name}'`));
   assert.match(CLIENT, /cooldownMs: 90000,/, 'never two pieces back to back');
   assert.match(CLIENT, /filter\(\(k\) => !owned\.has\(k\)\)/, 'never a piece you already have');
