@@ -9217,6 +9217,66 @@ function registerApp() {
     } catch (e) { /* nada */ }
 }
 
+/**
+ * Consejos (Andres v0.27: "quitá ese texto largo, poné un texto que se vaya desplazando con consejos"): abajo del mapa,
+ * un consejo por vez entra por la derecha, se queda a la vista (si no entra en la pantalla, se corre despacio para
+ * leerlo entero) y sale por la izquierda; después viene el siguiente. Cubren lo que decía la línea de controles.
+ */
+const TIPS = [
+    () => L('Move with the arrows or WASD. On a phone, drag your finger on the map.', 'Movete con las flechas o WASD. En el celular, arrastrá el dedo por el mapa.', '矢印キーかWASDで移動。スマホではマップの上を指でドラッグ。'),
+    () => L('The sword hits the nearest rat by itself: you just move.', 'La espada le pega sola a la rata más cercana: vos solo movete.', '剣は一番近いネズミを自動で攻撃。あなたは動くだけ。'),
+    () => L('<kbd>Space</kbd> or ⚡: class skill when its bar is full. It calls the divine guardian.', '<kbd>Espacio</kbd> o ⚡: habilidad de clase cuando su barra está llena. Llama al guardián divino.', '<kbd>Space</kbd> か ⚡：ゲージが満タンでクラススキル。聖なる守護者を呼ぶ。'),
+    () => L('<kbd>Shift</kbd> or 🌀: roll to get out of a pile of rats.', '<kbd>Shift</kbd> o 🌀: rodá para salir de un montón de ratas.', '<kbd>Shift</kbd> か 🌀：ローリングでネズミの群れから離れる。'),
+    () => L('When you level up, pick a gear piece with <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>.', 'Al subir de nivel elegís una pieza de equipo con <kbd>1</kbd>, <kbd>2</kbd> o <kbd>3</kbd>.', 'レベルアップしたら <kbd>1</kbd>・<kbd>2</kbd>・<kbd>3</kbd> で装備を選ぶ。'),
+    () => L('🍗 Only chicken legs heal you.', '🍗 Solo los muslos de pollo te curan.', '🍗 回復できるのは骨付きチキンだけ。'),
+    () => L('Colored rats leave effects: ice freezes you and fire burns you.', 'Las ratas de color dejan efectos: el hielo te congela y el fuego te quema.', '色付きのネズミは効果を残す：氷は凍らせ、炎は燃やす。'),
+    () => L('Walk near the gems to collect experience.', 'Pasá cerca de las gemas para juntar experiencia.', '宝石の近くを通って経験値を集める。'),
+    () => L('At 15:00 the boss arrives: keep some health for the end.', 'A los 15:00 llega el jefe: guardá vida para el final.', '15:00 でボスが来る：最後のために体力を残そう。'),
+    () => L('<kbd>Tab</kbd> opens the big minimap.', '<kbd>Tab</kbd> abre el minimapa grande.', '<kbd>Tab</kbd> で大きなミニマップ。'),
+    () => L('<kbd>M</kbd> or 🔊 turns the sound on or off. <kbd>Esc</kbd> opens Options.', '<kbd>M</kbd> o 🔊 prende o apaga el sonido. <kbd>Esc</kbd> abre las Opciones.', '<kbd>M</kbd> か 🔊 でサウンドのオン・オフ。<kbd>Esc</kbd> でオプション。'),
+    () => L('Every match adds Master Lv. XP, which unlocks items in the Inventory.', 'Cada partida suma XP de Master Lv., que desbloquea cosas del Inventario.', '毎試合 Master Lv. の経験値が増え、インベントリのアイテムが解放される。'),
+]
+const TIP = { inMs: 700, holdMs: 4200, readPxS: 55, outMs: 700, gapMs: 400 }
+function startTips() {
+    const el = document.getElementById('tips-text')
+    const track = el?.parentElement
+    if (!el || !track || !el.animate) return
+    let i = 0
+    let timer = 0
+    const calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const next = () => {
+        clearTimeout(timer)
+        const w = track.clientWidth
+        if (!w) { timer = setTimeout(next, 1000); return } // la partida no está a la vista: espera
+        el.innerHTML = TIPS[i % TIPS.length]()
+        i++
+        const tw = el.scrollWidth
+        const rest = tw <= w ? Math.round((w - tw) / 2) : 0 // si entra, queda centrado
+        const end = tw <= w ? rest : w - tw // si no entra, se corre hasta mostrar el final
+        const tx = (x) => ({ transform: `translate(${x}px, -50%)` })
+        el.getAnimations?.().forEach((a) => a.cancel())
+        if (calm()) { // sin movimiento: cambia de consejo y listo
+            el.style.transform = `translate(${rest}px, -50%)`
+            timer = setTimeout(next, TIP.holdMs + 2500)
+            return
+        }
+        const read = (Math.abs(end - rest) / TIP.readPxS) * 1000
+        const total = TIP.inMs + TIP.holdMs + read + TIP.outMs
+        let t = 0
+        const at = (ms) => (t += ms) / total
+        const anim = el.animate([
+            { ...tx(w), offset: 0, easing: 'ease-out' },
+            { ...tx(rest), offset: at(TIP.inMs) },
+            { ...tx(rest), offset: at(TIP.holdMs * 0.4) },
+            { ...tx(end), offset: at(read) },
+            { ...tx(end), offset: at(TIP.holdMs * 0.6), easing: 'ease-in' },
+            { ...tx(-tw - 20), offset: 1 },
+        ], { duration: total, fill: 'forwards' })
+        anim.onfinish = () => { timer = setTimeout(next, TIP.gapMs) }
+    }
+    next()
+}
+
 function init() {
     setupHowto()
     setupSoundButton()
@@ -9269,6 +9329,7 @@ function init() {
         if (inArena()) updateMapStatus()
     })
     dom.menuButton?.addEventListener('click', () => location.reload())
+    startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada
     if (new URLSearchParams(location.search).has('demo')) startGame('demo')
 }

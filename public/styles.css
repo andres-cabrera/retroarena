@@ -983,6 +983,12 @@ body.in-game #see-map {
     text-overflow: ellipsis;
     max-width: 100%;
 }
+/* consejos que se desplazan (v0.27): uno por vez, entra por la derecha, se queda a la vista y sale por la izquierda */
+#see-map .tips { display: flex; align-items: center; gap: 8px; text-overflow: clip; }
+.tips-icon { flex: none; }
+.tips-track { position: relative; flex: 1; min-width: 0; height: 1.7em; overflow: hidden; }
+.tips-text { position: absolute; left: 0; top: 50%; white-space: nowrap; transform: translate(-200vw, -50%); will-change: transform; }
+.tips-text kbd { font-size: 0.9em; }
 
 /* Controles sobre el mapa: chiquitos, semitransparentes, abajo a la derecha */
 .map-wrap .dpad {

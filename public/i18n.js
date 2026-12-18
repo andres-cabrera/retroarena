@@ -245,10 +245,7 @@
         'dpad.ult': { es: 'Habilidad de clase (Espacio)', en: 'Class skill (Space)' },
         'dpad.roll': { es: 'Rodada (Shift)', en: 'Roll (Shift)' },
         'xp.aria': { es: 'Experiencia', en: 'Experience' },
-        'hint': {
-            es: 'Flechas / WASD (en el celular, arrastrá el dedo) para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ habilidad de clase · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
-            en: 'Arrows / WASD (on a phone, drag your finger) to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ class skill · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
-        },
+        'tips.aria': { es: 'Consejos', en: 'Tips' },
         'footer': { es: 'Hecho por Andresoft Games', en: 'Made by Andresoft Games' }, // Andres v0.27: firma de estudio
     }
 

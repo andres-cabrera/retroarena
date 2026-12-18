@@ -666,8 +666,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
 test('controls: Space is the ultimate and there is no parry anymore', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.doesNotMatch(html, /id="parry-button"/);
-  assert.match(html, /<kbd>Espacio<\/kbd> o ⚡ habilidad de clase/);
-  assert.match(EN, /<kbd>Space<\/kbd> or ⚡ class skill/);
+  // v0.27: la línea larga de controles pasó a los consejos que se desplazan
+  assert.match(CLIENT, /'<kbd>Space<\/kbd> or ⚡: class skill when its bar is full\. It calls the divine guardian\.', '<kbd>Espacio<\/kbd> o ⚡: habilidad de clase/);
   assert.match(CLIENT, /if \(isSpace\(e\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
   assert.doesNotMatch(CLIENT, /const PARRY = /);
 });
@@ -2161,4 +2161,20 @@ test('firma de estudio: Andresoft Games en el pie y en los créditos, en los tre
   assert.match(i18n, /Titan Horde, a game by<\/b> Andresoft Games/)
   // la voz del Titán sigue siendo de Andrés (es un crédito de persona)
   assert.match(i18n, /Voz de los titanes:<\/b> Andrés Cabrera/)
+})
+
+test('consejos que se desplazan en vez de la línea larga de controles, en los tres idiomas (Andres, v0.27)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+  assert.doesNotMatch(html, /data-i18n-html="hint"/, 'the long line is gone')
+  assert.doesNotMatch(html, /Flechas \/ WASD \(en el celular/)
+  assert.match(html, /<p id="tips" class="hint tips"[^>]*><span class="tips-icon" aria-hidden="true">💡<\/span><span class="tips-track"><span id="tips-text" class="tips-text"><\/span><\/span><\/p>/)
+  const list = CLIENT.slice(CLIENT.indexOf('const TIPS = ['), CLIENT.indexOf('\n]\n', CLIENT.indexOf('const TIPS = [')))
+  const tips = [...list.matchAll(/\(\) => L\('/g)]
+  assert.ok(tips.length >= 10, 'at least 10 tips')
+  // cada consejo trae inglés, español y japonés
+  for (const line of list.split('\n').filter((l) => l.includes('() => L('))) assert.match(line, /L\('[^']+', '[^']+', '[^']+'\),$/, line)
+  // lo que decía la línea vieja sigue estando: mover, espada sola, habilidad de clase, rodada, sonido, equipo, pollo y ratas de color
+  for (const words of ['WASD', 'La espada le pega sola', 'habilidad de clase', 'rodá', 'sonido', 'pieza de equipo', 'muslos de pollo', 'ratas de color']) assert.ok(list.includes(words), words)
+  assert.match(CLIENT, /startTips\(\) \/\/ consejos que se desplazan/)
+  assert.match(CLIENT, /prefers-reduced-motion: reduce/)
 })
