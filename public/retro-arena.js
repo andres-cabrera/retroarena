@@ -6187,10 +6187,10 @@ function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
         const c = document.createElement('canvas')
         c.width = Math.ceil((w + 2 * e) * dpr); c.height = Math.ceil((h + 2 * e) * dpr)
         const m = c.getContext('2d')
-        const grow = e * 0.2, R = Math.min(w, h) * 0.3 + grow
+        const grow = e * 0.5, R = Math.min(w, h) * 0.2 + grow
         const off = c.width + 64 // la figura se dibuja afuera: solo su sombra (difuminada) cae en la máscara
         m.shadowColor = '#000'
-        m.shadowBlur = e * 0.5 * dpr
+        m.shadowBlur = e * 0.6 * dpr
         m.shadowOffsetX = off
         m.fillStyle = '#000'
         m.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -6206,7 +6206,7 @@ function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
     const layer = document.createElement('canvas')
     function addPuff(st, age) {
         const p = edgePoint(st)
-        const sp = 8 + Math.random() * 12
+        const sp = 6 + Math.random() * 10
         st.puffs.push({
             x: p.x + p.nx * Math.random() * 3, y: p.y + p.ny * Math.random() * 3,
             vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4,
