@@ -1952,7 +1952,7 @@ test('lobby knight: nickname alone above the head, crown + master level under th
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(js, /const WIDE_HERO = window\.matchMedia\?\.\('\(min-width: 1600px\) and \(min-height: 600px\)'\)/);
-  assert.match(js, /if \(NICK && d >= 45\) nickTag\(cx, feet - lift - d \* 1\.2, d\)/);
+  assert.match(js, /if \(NICK && d >= 45\) nickTag\(cx, feet - lift - d \* \(wings \? 1\.2 : 0\.9\), d\)/);
   assert.match(js, /if \(showMl\) mlBadge\(cx, Math\.round\(feet \+ d \* 0\.07 \+ 4\), d, W\)/);
   assert.match(js, /const ml = `Master Lv\.\$\{master\.lv\}`/, 'the badge reads Master Lv.N');
   assert.match(js, /if \(tw > room && room > 0\) \{ fs2 = Math\.max\(7/, 'long levels shrink to fit');
