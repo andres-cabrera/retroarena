@@ -184,6 +184,13 @@
             rim: [[40, 86, 34], [46, 96, 38]], // pasto oscuro junto al árbol
             cliff: [[34, 74, 30], [40, 86, 34]],
             shade: [[30, 66, 28], [36, 78, 32]], // sombra del árbol sobre el pasto
+            // luces de Navidad (diseño propio): foquitos de colores en una vuelta por dentro del borde de cada copa.
+            // Cada foco titila distinto en cada cuadro; prendido lleva un halo suave alrededor.
+            lights: {
+                colors: [[255, 70, 70], [80, 150, 255], [255, 250, 235], [255, 206, 80]], // rojo, azul, blanco y dorado
+                every: 0.32, // qué parte de la vuelta lleva foco
+                on: 0.72, // probabilidad de que esté prendido en un cuadro
+            },
         },
         SHADOW: {
             ground: (x, y) => slabs([[30, 24, 40], [40, 32, 54], [52, 42, 68], [64, 52, 82], [78, 64, 98], [96, 80, 118]], x, y, 12),
@@ -207,7 +214,7 @@
      * phase (0, 1, 2…) anima la lava, el agua, los rayos o el vacío. theme: el elemento de la arena.
      * @returns {{ width: number, height: number, data: Uint8ClampedArray }}
      */
-    function render(grid, phase = 0, theme = 'FIRE') {
+    function render(grid, phase = 0, theme = 'FIRE', opts = {}) {
         if (grid && grid.GRID) grid = grid.GRID // también acepta el módulo Terrain (arena de fuego)
         const th = THEMES[theme] || THEMES.FIRE
         const rows = grid.length
@@ -282,11 +289,29 @@
                 data[i + 3] = 255
             }
         }
+        const lt = opts.lights && th.lights
+        if (lt) {
+            // foquitos en la vuelta de adentro de la copa (a 2 píxeles del borde), uno cada tanto y nunca pegados
+            const mix = (i, c, k) => { for (let j = 0; j < 3; j++) data[i + j] = Math.round(data[i + j] + (c[j] - data[i + j]) * k) }
+            for (let y = 1; y < height - 1; y++)
+                for (let x = 1; x < width - 1; x++) {
+                    if (solid(x, y) || solidNear(x, y, 1) || !solidNear(x, y, 2)) continue
+                    if ((x + y) % 3 !== 0 || hash(x, y, 91) > lt.every) continue
+                    const c = lt.colors[Math.floor(hash(x, y, 92) * lt.colors.length)]
+                    const lit = hash(x, y, 93 + phase) < lt.on
+                    const i = (y * width + x) * 4
+                    if (!lit) { mix(i, c, 0.35); continue } // apagado: apenas se ve el color del foco
+                    mix(i, [255, 255, 255], 0.25)
+                    mix(i, c, 0.85)
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+                        if (!solid(x + dx, y + dy)) mix(((y + dy) * width + x + dx) * 4, c, 0.4) // halo
+                }
+        }
         return { width, height, data }
     }
 
     /** Colores principales de cada arena, para la transición y los avisos. */
-    const ACCENT = { NEUTRAL: '236, 226, 200', MEADOW: '150, 220, 110', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
+    const ACCENT = { NEUTRAL: '236, 226, 200', VILLAGE: '255, 206, 120', MEADOW: '150, 220, 110', FIRE: '255, 120, 40', WATER: '90, 180, 255', NATURE: '110, 220, 90', LIGHTNING: '255, 228, 80', SHADOW: '178, 107, 255' }
 
     return { CELL, THEMES: Object.keys(THEMES), ACCENT, render }
 })

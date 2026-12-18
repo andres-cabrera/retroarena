@@ -24,11 +24,20 @@
     } catch (e) { /* sin localStorage: nada que pasar */ }
     const KEY = 'titanhorde.lang'
     const LANGS = ['es', 'en']
-    let lang = 'en' // Andres: inglés por defecto; la elección guardada manda
+    /** Idioma del navegador (Andres): el primero que tiene puesto la persona, por ejemplo en Chrome. Cualquier
+     *  español (es, es-UY, es-AR…) abre en español; cualquier otro idioma, en inglés. */
+    function browserLang() {
+        try {
+            const nav = root.navigator || {}
+            const first = (nav.languages && nav.languages[0]) || nav.language || ''
+            return /^es\b/i.test(String(first)) ? 'es' : 'en'
+        } catch (e) { return 'en' }
+    }
+    let lang = browserLang() // primera visita: el idioma del navegador; si eligió ES/EN, manda su elección
     try {
         const saved = root.localStorage && root.localStorage.getItem(KEY)
         if (LANGS.includes(saved)) lang = saved
-    } catch (e) { /* sin localStorage: queda en inglés */ }
+    } catch (e) { /* sin localStorage: queda el del navegador */ }
 
     const TEXT = {
         'meta.description': { es: 'Titan Horde: juego de combate en tiempo real contra la horda', en: 'Titan Horde: real-time battle game against the horde' },
@@ -42,10 +51,9 @@
         'class.title': { es: 'Elegí tu clase', en: 'Choose your class' },
         'class.knight.name': { es: '🛡️ Paladín', en: '🛡️ Paladin' },
         'class.knight.desc': { es: 'Espada, escudo y rayo de luz. Aguanta los golpes de cerca.', en: 'Sword, shield and light bolt. Takes hits up close.' },
-        'class.sorcerer.name': { es: '🔮 Hechicero', en: '🔮 Sorcerer' },
-        'class.sorcerer.desc': { es: 'Hechizos de lejos.', en: 'Spells from afar.' },
         'class.necro.name': { es: '💀 Nigromante', en: '💀 Necromancer' },
         'class.necro.desc': { es: 'Levanta a los muertos para que peleen por él.', en: 'Raises the dead to fight for him.' },
+        'class.mystery.name': { es: '???', en: '???' },
         'level.title': { es: 'Elegí el nivel', en: 'Choose a level' },
         'level.1.num': { es: 'Nivel 1', en: 'Level 1' },
         'level.1.name': { es: '🌳 Praderas', en: '🌳 Meadows' },
@@ -60,23 +68,41 @@
         'level.volcano.name': { es: '🌋 Volcán', en: '🌋 Volcano' },
         'level.volcano.desc': { es: 'Lava que quema y enemigos de fuego.', en: 'Burning lava and fire enemies.' },
         'level.final.num': { es: 'Nivel final', en: 'Final level' },
-        'level.final.name': { es: '🌑 Oscuridad', en: '🌑 Darkness' },
+        'level.final.name': { es: '🌑 Abismo', en: '🌑 Abyss' },
         'level.final.desc': { es: 'El final: donde juega la demo, con todo al máximo.', en: 'The finale: where the demo plays, with everything maxed out.' },
         'level.soon': { es: '🔒 Próximamente', en: '🔒 Coming soon' },
         'level.back': { es: '← Volver', en: '← Back' },
         'afk.title': { es: 'Pericia del caballero', en: 'Knight skill' },
-        'afk.sub': { es: 'Qué tan bien juega solo. El master level sube al 33% con cualquiera.', en: 'How well it plays on its own. Master level rises at 33% with any of them.' },
+        'afk.sub': { es: 'Qué tan bien juega solo. Con cualquiera gana el 33% de la XP de Master Lv.', en: 'How well it plays on its own. Any of them earns 33% of Master Lv. XP.' },
         'mode.demo.name': { es: 'Demo automática', en: 'Auto demo' },
         'mode.demo.desc': { es: 'Mirá al paladín jugar solo con su build máxima', en: 'Watch the paladin play solo with a maxed-out build' },
         'mode.afk.name': { es: 'Modo AFK', en: 'AFK mode' },
-        'mode.afk.desc': { es: 'Tu personaje juega por vos · gana el 33% de la XP de master', en: 'Your character plays for you · earns 33% of master XP' },
+        'mode.afk.desc': { es: 'Tu personaje juega por vos · gana el 33% de la XP de Master Lv.', en: 'Your character plays for you · earns 33% of Master Lv. XP' },
         'mode.demoplay.name': { es: 'Demo jugable', en: 'Playable demo' },
         'mode.demoplay.desc': { es: 'Bloqueada', en: 'Locked' },
         'mode.demoplay.buy': { es: 'Para jugar con el paladín al máximo, primero tenés que comprarle el juego a Andrés.', en: 'To play the fully powered paladin, you have to buy the game from Andrés first.' },
         'mode.demoplay.open': { es: '¡Demo jugable desbloqueada!', en: 'Playable demo unlocked!' },
         'mode.buy.name': { es: 'Comprar juego', en: 'Buy game' },
         'mode.buy.desc': { es: 'El juego completo', en: 'The full game' },
-        'mode.buy.soon': { es: 'El juego está en desarrollo y todavía no está a la venta.', en: 'The game is in development and not for sale yet.' },
+        'tc.button': { es: 'Recargar TC', en: 'Top up TC' },
+        'tc.pill.aria': { es: 'Titan Coins: tenés 0 TC. Tocá para recargar', en: 'Titan Coins: you have 0 TC. Tap to top up' },
+        'tc.title.topup': { es: 'Recarga de Titan Coins', en: 'Titan Coins top-up' },
+        'tc.title.buy': { es: '🛒 Comprar juego', en: '🛒 Buy game' },
+        'tc.off': { es: '🔒 Recarga de Titan Coins deshabilitada momentáneamente', en: '🔒 Titan Coins top-up temporarily disabled' },
+        'tc.poor': { es: 'Saldo insuficiente', en: 'Insufficient balance' },
+        'tc.balance': { es: 'Tu saldo', en: 'Your balance' },
+        'tc.buy.item': { es: 'Juego completo', en: 'Full game' },
+        'tc.note': { es: 'Titan Coins (TC) es la moneda del juego.', en: "Titan Coins (TC) is the game's currency." },
+        'tc.back': { es: '← Volver', en: '← Back' },
+        // Borrar progreso (Opciones; Andres): todo lo guardado en este navegador, con nickname y botón mantenido
+        'wipe.button': { es: '🗑️ Borrar progreso', en: '🗑️ Delete progress' },
+        'wipe.title': { es: '🗑️ Borrar progreso', en: '🗑️ Delete progress' },
+        'wipe.desc': { es: 'Borra tu nickname, Master Level, inventario y opciones guardadas en este navegador. No se puede deshacer.', en: 'Deletes your nickname, Master Level, inventory and saved options in this browser. This cannot be undone.' },
+        'wipe.ask': { es: 'Escribí tu nickname para confirmar', en: 'Type your nickname to confirm' },
+        'wipe.askWord': { es: 'Escribí BORRAR para confirmar', en: 'Type DELETE to confirm' },
+        'wipe.word': { es: 'BORRAR', en: 'DELETE' },
+        'wipe.hold': { es: 'Mantené apretado 3 s para borrar', en: 'Hold for 3 s to delete' },
+        'wipe.cancel': { es: '← Volver', en: '← Back' },
         // modo completo: apagado por ahora (ENABLE_FULL_MODE en retro-arena.js); no se muestra en el juego
         'mode.full.name': { es: 'Modo completo (VIP)', en: 'Full game (VIP)' },
         'mode.full.desc': { es: 'Solo para jugadores que compraron el juego', en: 'Only for players who bought the game' },
@@ -137,7 +163,7 @@
                 '<li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li>',
                 '<li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li>',
                 '<li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
-                '<li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li>',
+                '<li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li>',
                 '<li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li>',
                 '<li><b>Voz de los titanes:</b> Andrés Cabrera.</li>',
                 '<li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li>',
@@ -147,7 +173,7 @@
                 '<li><b>Titan Horde, a game by</b> Andrés Cabrera.</li>',
                 '<li><b>Paladin and Titan:</b> sprites from the "2D HD Character Knight" pack by Small Scale Interactive (commercial license), modified and recolored for the game.</li>',
                 '<li><b>Creatures:</b> rats, bats, slimes and mimics from the "Monsters Creatures Fantasy 2" pack by <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
-                '<li><b>Music:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" by PeriTune, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (converted to 128 kbps). "Epic", "Epic Battle", "Crisis" and "Gothic Dark" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, from the "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>" pack.</li>',
+                '<li><b>Music:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" by PeriTune, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (converted to 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" and "Gothic Dark" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, from the "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>" pack.</li>',
                 '<li><b>Sounds:</b> sword, weapon, hit, material and XP gem sounds from the "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" by ci (CC0). "Level Up 08" by Universfield, on <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (Pixabay Content License).</li>',
                 '<li><b>Titan voice:</b> Andrés Cabrera.</li>',
                 '<li><b>Damage numbers:</b> <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a> font by The Oswald Project Authors (SIL Open Font License 1.1).</li>',
@@ -173,12 +199,21 @@
         'nick.aria': { es: 'Nickname', en: 'Nickname' },
         'nick.local': { es: '💾 Jugar local', en: '💾 Play locally' },
         'nick.online': { es: '☁️ Jugar online', en: '☁️ Play online' },
-        'nick.online.desc': { es: 'Tu progreso guardado en la nube, para seguir desde cualquier dispositivo.', en: 'Your progress saved in the cloud, to keep playing on any device.' },
+        'nick.online.desc': { es: 'Tu progreso guardado en la nube, con acceso a pueblos donde podés comunicarte con personas reales e intercambiar objetos. Proyecto pensado a futuro.', en: 'Your progress saved in the cloud, with access to towns where you can talk to real people and trade items. A project planned for the future.' },
         'nick.soon': { es: '🔒 Próximamente', en: '🔒 Coming soon' },
+        'rank.title': { es: 'Ranking por país', en: 'Country ranking' },
+        'rank.col': { es: 'DPS', en: 'DPS' },
+        'rank.off': { es: 'Online deshabilitado por el momento', en: 'Online disabled for now' },
+        'rank.aria': { es: 'Ranking de países por DPS', en: 'Country ranking by DPS' },
         'nick.save': { es: 'Listo', en: 'Done' },
         'nick.cancel': { es: 'Cancelar', en: 'Cancel' },
         'nick.note': { es: 'Se guarda solo en este navegador.', en: 'It is only saved in this browser.' },
         'inv.button': { es: '🎒 Inventario', en: '🎒 Inventory' },
+        'skills.button': { es: '🌳 Habilidades', en: '🌳 Skills' },
+        'skills.title': { es: '🌳 Árbol de habilidades', en: '🌳 Skill tree' },
+        'skills.soon': { es: 'Próximamente', en: 'Coming soon' },
+        'skills.note': { es: 'Todavía no está habilitado: nada de esto cambia el juego por ahora.', en: 'Not enabled yet: none of this changes the game for now.' },
+        'skills.close': { es: '✕ Cerrar', en: '✕ Close' },
         'inv.title': { es: '🎒 Inventario', en: '🎒 Inventory' },
         'inv.note': { es: 'Se desbloquea con el master level. El bono es chico: lo que más pesa es lo que mejorás en el mapa.', en: 'Unlocked with Master level. The bonus is small: what matters most is what you upgrade on the map.' },
         'inv.close': { es: '✕ Cerrar', en: '✕ Close' },
@@ -239,6 +274,7 @@
         L,
         apply,
         set,
+        browserLang,
         onChange: (fn) => listeners.push(fn),
     }
 })(typeof globalThis !== 'undefined' ? globalThis : this)

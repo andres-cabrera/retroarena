@@ -17,15 +17,79 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
-    <link rel="stylesheet" href="./styles.css?v=1799400900" />
-    <script src="./i18n.js?v=1799400900" defer></script>
-    <script src="./terrain.js?v=1799400900" defer></script>
-    <script src="./arena-art.js?v=1799400900" defer></script>
-    <script src="./audio.js?v=1799400900" defer></script>
-    <script src="./combat.js?v=1799400900" defer></script>
-    <script src="./retro-arena.js?v=1799400900" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=1799432100" />
+    <script src="./i18n.js?v=1799432100" defer></script>
+    <script src="./terrain.js?v=1799432100" defer></script>
+    <script src="./arena-art.js?v=1799432100" defer></script>
+    <script src="./village-art.js?v=1799432100" defer></script>
+    <script src="./audio.js?v=1799432100" defer></script>
+    <script src="./combat.js?v=1799432100" defer></script>
+    <script src="./retro-arena.js?v=1799432100" defer></script>
 </head>
 <body>
+    <!-- Al abrir: pantalla "Conectando al servidor" (Andres: que parezca un juego online conectándose). La barra sigue la
+         carga real de la página (scripts del juego, letra, imágenes), con un mínimo de 1,5 s y un tope de 8 s; después se
+         desvanece y queda el menú. El texto sale en el idioma guardado (inglés por defecto, como el resto del juego). -->
+    <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
+        <div class="boot-box">
+            <div class="game-title game-logo boot-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"></span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8" width="48" height="8" aria-hidden="true" focusable="false"><path d="M0 0h10v1h-10zM0 1h10v1h-10zM4 2h2v1h-2zM4 3h2v1h-2zM4 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 7h2v1h-2zM12 0h6v1h-6zM12 1h6v1h-6zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2zM12 6h6v1h-6zM12 7h6v1h-6zM20 0h10v1h-10zM20 1h10v1h-10zM24 2h2v1h-2zM24 3h2v1h-2zM24 4h2v1h-2zM24 5h2v1h-2zM24 6h2v1h-2zM24 7h2v1h-2zM34 0h3v1h-3zM33 1h5v1h-5zM32 2h2v1h-2zM37 2h2v1h-2zM32 3h2v1h-2zM37 3h2v1h-2zM32 4h7v1h-7zM32 5h7v1h-7zM32 6h2v1h-2zM37 6h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM41 0h2v1h-2zM46 0h2v1h-2zM41 1h3v1h-3zM46 1h2v1h-2zM41 2h4v1h-4zM46 2h2v1h-2zM41 3h7v1h-7zM41 4h2v1h-2zM44 4h4v1h-4zM41 5h2v1h-2zM45 5h3v1h-3zM41 6h2v1h-2zM46 6h2v1h-2zM41 7h2v1h-2zM46 7h2v1h-2z"/></svg><svg class="logo-word logo-horde" viewBox="0 0 43 8" width="43" height="8" aria-hidden="true" focusable="false"><path d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM10 0h5v1h-5zM9 1h7v1h-7zM9 2h2v1h-2zM14 2h2v1h-2zM9 3h2v1h-2zM14 3h2v1h-2zM9 4h2v1h-2zM14 4h2v1h-2zM9 5h2v1h-2zM14 5h2v1h-2zM9 6h7v1h-7zM10 7h5v1h-5zM18 0h6v1h-6zM18 1h7v1h-7zM18 2h2v1h-2zM23 2h2v1h-2zM18 3h7v1h-7zM18 4h6v1h-6zM18 5h2v1h-2zM21 5h3v1h-3zM18 6h2v1h-2zM22 6h3v1h-3zM18 7h2v1h-2zM23 7h2v1h-2zM27 0h6v1h-6zM27 1h7v1h-7zM27 2h2v1h-2zM32 2h2v1h-2zM27 3h2v1h-2zM32 3h2v1h-2zM27 4h2v1h-2zM32 4h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM27 6h7v1h-7zM27 7h6v1h-6zM36 0h7v1h-7zM36 1h7v1h-7zM36 2h2v1h-2zM36 3h6v1h-6zM36 4h6v1h-6zM36 5h2v1h-2zM36 6h7v1h-7zM36 7h7v1h-7z"/></svg></span><span class="logo-wing logo-wing--right" aria-hidden="true"></span></div>
+            <p class="boot-title"><span data-boot-title>CONNECTING TO SERVER</span><span class="boot-dots" aria-hidden="true"></span></p>
+            <div class="boot-bar" aria-hidden="true"><div class="boot-fill" data-boot-fill></div></div>
+            <p class="boot-info"><span data-boot-step></span><span data-boot-pct>0%</span></p>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var box = document.getElementById('boot-screen')
+        if (!box) return
+        // mismo idioma que el juego: la elección guardada (ES/EN) y, si no eligió nunca, el idioma del navegador
+        var first = (navigator.languages && navigator.languages[0]) || navigator.language || ''
+        var es = /^es\b/i.test(String(first))
+        try { var saved = localStorage.getItem('titanhorde.lang') || localStorage.getItem('retroarena.lang'); if (saved === 'es' || saved === 'en') es = saved === 'es' } catch (e) { /* sin localStorage: el del navegador */ }
+        var T = es
+            ? { title: 'CONECTANDO AL SERVIDOR', done: 'CONECTADO', steps: ['Descargando el juego', 'Cargando la letra', 'Cargando imágenes'], ready: 'Listo' }
+            : { title: 'CONNECTING TO SERVER', done: 'CONNECTED', steps: ['Downloading the game', 'Loading the font', 'Loading images'], ready: 'Ready' }
+        var q = function (k) { return box.querySelector('[data-boot-' + k + ']') }
+        var title = q('title'), fill = q('fill'), step = q('step'), pct = q('pct')
+        title.textContent = T.title
+        var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
+        var MIN = reduce ? 600 : 1500, MAX = 8000, t0 = Date.now()
+        // lo que falta cargar, en orden, con su parte de la barra
+        var parts = [{ w: 0.5, ok: false }, { w: 0.2, ok: false }, { w: 0.3, ok: false }]
+        var mark = function (i) { return function () { parts[i].ok = true } }
+        if (document.readyState !== 'loading') parts[0].ok = true
+        else document.addEventListener('DOMContentLoaded', mark(0))
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(mark(1), mark(1)); else parts[1].ok = true
+        if (document.readyState === 'complete') parts[2].ok = true
+        else window.addEventListener('load', mark(2))
+        var shown = 0, finished = false
+        var tick = function () {
+            var t = Date.now() - t0, got = 0, next = -1
+            for (var i = 0; i < parts.length; i++) { if (parts[i].ok) got += parts[i].w; else if (next < 0) next = i }
+            // la parte que se está cargando avanza de a poco, sin llegar a llenarse hasta que termina de verdad
+            if (next >= 0) got += parts[next].w * 0.7 * (1 - Math.exp(-t / 900))
+            var all = next < 0 || t >= MAX
+            var target = Math.min(all ? 1 : 0.97, got, Math.max(0.05, t / MIN))
+            shown += (target - shown) * 0.18
+            if (target - shown < 0.004) shown = target
+            fill.style.width = (shown * 100).toFixed(1) + '%'
+            pct.textContent = Math.floor(shown * 100) + '%'
+            step.textContent = next >= 0 && !all ? T.steps[next] : T.ready
+            if (shown >= 1 && !finished) {
+                finished = true
+                title.textContent = T.done
+                box.classList.add('is-done')
+                setTimeout(function () {
+                    box.classList.add('is-out')
+                    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box) }, reduce ? 50 : 500)
+                }, reduce ? 100 : 380)
+                return
+            }
+            setTimeout(tick, 40)
+        }
+        tick()
+    })()
+    </script>
     <!-- Fondo: las 5 arenas del juego, dibujadas con código, pasando una tras otra -->
     <canvas id="bg-arena" class="bg-arena" aria-hidden="true"></canvas>
     <div class="bg-overlay" aria-hidden="true"></div>
@@ -34,6 +98,37 @@
 
     <!-- sonido sí / no (tecla M); se recuerda entre visitas -->
     <button id="sound-button" class="sound-button" type="button" aria-label="Sonido sí o no (M)" data-i18n-aria="sound.aria" aria-pressed="true">🔊</button>
+
+    <!-- Titan Coins (v0.23, Andres): la moneda del juego, solo para mostrar. Saldo siempre 0, no se guarda en ningún lado;
+         la recarga está deshabilitada y Comprar juego (1000 TC) avisa saldo insuficiente. Sin precios reales ni pagos. -->
+    <button class="tc-pill" type="button" data-tc-open="topup" aria-label="Titan Coins: tenés 0 TC. Tocá para recargar" data-i18n-aria="tc.pill.aria">
+        <span class="tc-coin" aria-hidden="true"></span><span class="tc-amount" data-tc-balance>0</span><span class="tc-unit">TC</span><span class="tc-plus" aria-hidden="true">+</span>
+    </button>
+    <div id="tc-dialog" class="nick-dialog tc-dialog" role="dialog" aria-modal="true" aria-labelledby="tc-title" hidden>
+        <div class="nick-box tc-box">
+        <p id="tc-title" class="nick-title" data-tc-title>Recarga de Titan Coins</p>
+        <span class="tc-coin tc-coin--big" aria-hidden="true"></span>
+        <p class="tc-line" data-tc-buy hidden><span data-i18n="tc.buy.item">Juego completo</span><span class="tc-price"><span class="tc-coin" aria-hidden="true"></span>1000 TC</span></p>
+        <p class="tc-line"><span data-i18n="tc.balance">Tu saldo</span><span class="tc-price"><span class="tc-coin" aria-hidden="true"></span><span data-tc-balance>0</span> TC</span></p>
+        <p class="tc-alert" role="status" data-tc-alert></p>
+        <p class="nick-note" data-i18n="tc.note">Titan Coins (TC) es la moneda del juego.</p>
+        <div class="tc-actions">
+            <button class="btn btn-sm" type="button" data-tc-topup hidden data-i18n="tc.button">Recargar TC</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-tc-close data-i18n="tc.back">← Volver</button>
+        </div>
+        </div>
+    </div>
+
+    <!-- árbol de habilidades (v0.23): solo para mostrar, todo bloqueado con "Próximamente"; no cambia el juego ni guarda nada -->
+    <div id="skills-dialog" class="nick-dialog skills-dialog" role="dialog" aria-modal="true" aria-labelledby="skills-title" hidden>
+        <div class="nick-box skills-box">
+        <p id="skills-title" class="nick-title" data-i18n="skills.title">🌳 Árbol de habilidades</p>
+        <p class="skills-soon"><span class="skills-lock" aria-hidden="true">🔒</span><span data-i18n="skills.soon">Próximamente</span></p>
+        <div class="skills-tree" data-skills-tree></div>
+        <p class="nick-note" data-i18n="skills.note">Todavía no está habilitado: nada de esto cambia el juego por ahora.</p>
+        <button class="btn btn-sm" type="button" data-skills-close data-i18n="skills.close">✕ Cerrar</button>
+        </div>
+    </div>
 
     <!-- inventario: lo arma el juego (ver INV en retro-arena.js). Esc, Cerrar o tocar afuera lo cierran -->
     <div id="inv-dialog" class="nick-dialog inv-dialog" role="dialog" aria-modal="true" aria-labelledby="inv-title" hidden>
@@ -48,6 +143,19 @@
     </div>
 
     <!-- nickname: lo primero que se pide al abrir el juego (una sola vez; se guarda solo en este navegador) -->
+    <!-- Borrar progreso (Opciones): escribir el nickname y mantener apretado el botón rojo 3 s; después borra lo guardado
+         en este navegador (solo las claves del juego) y recarga como una primera visita -->
+    <div id="wipe-dialog" class="nick-dialog wipe-dialog" role="dialog" aria-modal="true" aria-labelledby="wipe-title" hidden>
+        <div class="nick-box wipe-box">
+        <p id="wipe-title" class="nick-title" data-i18n="wipe.title">🗑️ Borrar progreso</p>
+        <p class="wipe-desc" data-i18n="wipe.desc">Borra tu nickname, Master Level, inventario y opciones guardadas en este navegador. No se puede deshacer.</p>
+        <label class="wipe-label"><span data-wipe-ask>Escribí tu nickname para confirmar</span>
+            <input class="nick-input" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" data-wipe-input />
+        </label>
+        <button class="btn wipe-hold" type="button" data-wipe-hold disabled><span class="wipe-fill" aria-hidden="true"></span><span class="wipe-hold-txt" data-i18n="wipe.hold">Mantené apretado 3 s para borrar</span></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-wipe-cancel data-i18n="wipe.cancel">← Volver</button>
+        </div>
+    </div>
     <div id="nick-dialog" class="nick-dialog" role="dialog" aria-modal="true" aria-labelledby="nick-title" hidden>
         <div class="nick-box">
         <p id="nick-title" class="nick-title" data-i18n="nick.title">¿Cómo te llamás?</p>
@@ -67,7 +175,7 @@
         <!-- derecha: online con el progreso en la nube. Todavía no existe: solo se muestra como próximamente -->
         <div class="nick-card is-soon" aria-disabled="true">
             <p class="nick-card-title" data-i18n="nick.online">☁️ Jugar online</p>
-            <p class="nick-hint" data-i18n="nick.online.desc">Tu progreso guardado en la nube, para seguir desde cualquier dispositivo.</p>
+            <p class="nick-hint" data-i18n="nick.online.desc">Tu progreso guardado en la nube, con acceso a pueblos donde podés comunicarte con personas reales e intercambiar objetos. Proyecto pensado a futuro.</p>
             <button class="btn btn-ghost btn-sm" type="button" disabled data-i18n="nick.soon">🔒 Próximamente</button>
         </div>
         </div>
@@ -77,13 +185,12 @@
     <main class="app">
         <!-- 0. Modo de juego -->
         <section id="select-mode" class="screen is-active menu-screen" aria-labelledby="title-mode">
-            <!-- versión del juego, chiquita y tenue abajo a la derecha (ver GAME_VERSION) -->
-            <span class="game-version game-version--menu" data-version>v0.17 alpha</span>
             <!-- logo dibujado en pixel art propio (Andres: las dos palabras centradas, las T con las puntas más largas y
                  alas a los costados como las del paladín pero estiradas hacia afuera, la izquierda dorada como TITAN y la derecha roja como HORDE; aletean como las del paladín; scripts/build-logo-wing.py) -->
-            <h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"></span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8" width="48" height="8" aria-hidden="true" focusable="false"><path d="M0 0h10v1h-10zM0 1h10v1h-10zM4 2h2v1h-2zM4 3h2v1h-2zM4 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 7h2v1h-2zM12 0h6v1h-6zM12 1h6v1h-6zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2zM12 6h6v1h-6zM12 7h6v1h-6zM20 0h10v1h-10zM20 1h10v1h-10zM24 2h2v1h-2zM24 3h2v1h-2zM24 4h2v1h-2zM24 5h2v1h-2zM24 6h2v1h-2zM24 7h2v1h-2zM34 0h3v1h-3zM33 1h5v1h-5zM32 2h2v1h-2zM37 2h2v1h-2zM32 3h2v1h-2zM37 3h2v1h-2zM32 4h7v1h-7zM32 5h7v1h-7zM32 6h2v1h-2zM37 6h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM41 0h2v1h-2zM46 0h2v1h-2zM41 1h3v1h-3zM46 1h2v1h-2zM41 2h4v1h-4zM46 2h2v1h-2zM41 3h7v1h-7zM41 4h2v1h-2zM44 4h4v1h-4zM41 5h2v1h-2zM45 5h3v1h-3zM41 6h2v1h-2zM46 6h2v1h-2zM41 7h2v1h-2zM46 7h2v1h-2z"/></svg><svg class="logo-word logo-horde" viewBox="0 0 43 8" width="43" height="8" aria-hidden="true" focusable="false"><path d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM10 0h5v1h-5zM9 1h7v1h-7zM9 2h2v1h-2zM14 2h2v1h-2zM9 3h2v1h-2zM14 3h2v1h-2zM9 4h2v1h-2zM14 4h2v1h-2zM9 5h2v1h-2zM14 5h2v1h-2zM9 6h7v1h-7zM10 7h5v1h-5zM18 0h6v1h-6zM18 1h7v1h-7zM18 2h2v1h-2zM23 2h2v1h-2zM18 3h7v1h-7zM18 4h6v1h-6zM18 5h2v1h-2zM21 5h3v1h-3zM18 6h2v1h-2zM22 6h3v1h-3zM18 7h2v1h-2zM23 7h2v1h-2zM27 0h6v1h-6zM27 1h7v1h-7zM27 2h2v1h-2zM32 2h2v1h-2zM27 3h2v1h-2zM32 3h2v1h-2zM27 4h2v1h-2zM32 4h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM27 6h7v1h-7zM27 7h6v1h-6zM36 0h7v1h-7zM36 1h7v1h-7zM36 2h2v1h-2zM36 3h6v1h-6zM36 4h6v1h-6zM36 5h2v1h-2zM36 6h7v1h-7zM36 7h7v1h-7z"/></svg></span><span class="logo-wing logo-wing--right" aria-hidden="true"></span></h1>
+            <!-- versión del juego (Andres): etiqueta chica y tenue pegada abajo a la derecha de HORDE; 15 toques = modo admin -->
+            <h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"></span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8" width="48" height="8" aria-hidden="true" focusable="false"><path d="M0 0h10v1h-10zM0 1h10v1h-10zM4 2h2v1h-2zM4 3h2v1h-2zM4 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM4 7h2v1h-2zM12 0h6v1h-6zM12 1h6v1h-6zM14 2h2v1h-2zM14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2zM12 6h6v1h-6zM12 7h6v1h-6zM20 0h10v1h-10zM20 1h10v1h-10zM24 2h2v1h-2zM24 3h2v1h-2zM24 4h2v1h-2zM24 5h2v1h-2zM24 6h2v1h-2zM24 7h2v1h-2zM34 0h3v1h-3zM33 1h5v1h-5zM32 2h2v1h-2zM37 2h2v1h-2zM32 3h2v1h-2zM37 3h2v1h-2zM32 4h7v1h-7zM32 5h7v1h-7zM32 6h2v1h-2zM37 6h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM41 0h2v1h-2zM46 0h2v1h-2zM41 1h3v1h-3zM46 1h2v1h-2zM41 2h4v1h-4zM46 2h2v1h-2zM41 3h7v1h-7zM41 4h2v1h-2zM44 4h4v1h-4zM41 5h2v1h-2zM45 5h3v1h-3zM41 6h2v1h-2zM46 6h2v1h-2zM41 7h2v1h-2zM46 7h2v1h-2z"/></svg><svg class="logo-word logo-horde" viewBox="0 0 43 8" width="43" height="8" aria-hidden="true" focusable="false"><path d="M0 0h2v1h-2zM5 0h2v1h-2zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h2v1h-2zM5 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM5 7h2v1h-2zM10 0h5v1h-5zM9 1h7v1h-7zM9 2h2v1h-2zM14 2h2v1h-2zM9 3h2v1h-2zM14 3h2v1h-2zM9 4h2v1h-2zM14 4h2v1h-2zM9 5h2v1h-2zM14 5h2v1h-2zM9 6h7v1h-7zM10 7h5v1h-5zM18 0h6v1h-6zM18 1h7v1h-7zM18 2h2v1h-2zM23 2h2v1h-2zM18 3h7v1h-7zM18 4h6v1h-6zM18 5h2v1h-2zM21 5h3v1h-3zM18 6h2v1h-2zM22 6h3v1h-3zM18 7h2v1h-2zM23 7h2v1h-2zM27 0h6v1h-6zM27 1h7v1h-7zM27 2h2v1h-2zM32 2h2v1h-2zM27 3h2v1h-2zM32 3h2v1h-2zM27 4h2v1h-2zM32 4h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM27 6h7v1h-7zM27 7h6v1h-6zM36 0h7v1h-7zM36 1h7v1h-7zM36 2h2v1h-2zM36 3h6v1h-6zM36 4h6v1h-6zM36 5h2v1h-2zM36 6h7v1h-7zM36 7h7v1h-7z"/></svg><span class="game-version game-version--logo" data-version>v0.17 alpha</span></span><span class="logo-wing logo-wing--right" aria-hidden="true"></span></h1>
             <!-- Navidad: cartel chico bajo el título y nieve suave en el menú; se ve solo en fecha (ver XMAS) -->
-            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799400900"><span><small data-xmas-sub>Prueba especial por fiestas</small><strong data-xmas-title>¡Feliz Navidad!</strong></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799400900"></p>
+            <p class="xmas-banner" data-xmas hidden><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799432100"><span><small data-xmas-sub>Prueba especial por fiestas</small><strong data-xmas-title>¡Feliz Navidad!</strong></span><img class="pix-icon" alt="" src="./assets/icons/xmas-tree.svg?v=1799432100"></p>
             <!-- el caballero en su evolución completa: armadura dorada y alas -->
             <canvas id="hero-knight" class="hero-knight" aria-label="El paladín en su evolución completa" data-i18n-aria="hero.aria"></canvas>
             <div class="modes">
@@ -99,7 +206,7 @@
                     <span class="mode-desc">Se desbloquea al terminar una Nueva partida</span>
                 </button>
                 <button class="mode-card" data-mode="demo" type="button">
-                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799400900"></span>
+                    <span class="mode-icon" aria-hidden="true"><img class="pix-icon" alt="" src="./assets/icons/demo.svg?v=1799432100"></span>
                     <span class="mode-name" data-i18n="mode.demo.name">Demo automática</span>
                     <span class="mode-desc" data-i18n="mode.demo.desc">Mirá al paladín jugar solo con su build máxima</span>
                 </button>
@@ -107,7 +214,7 @@
                 <button class="mode-card" data-mode="afk" type="button">
                     <span class="mode-icon" aria-hidden="true">💤</span>
                     <span class="mode-name" data-i18n="mode.afk.name">Modo AFK</span>
-                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu personaje juega por vos · gana el 33% de la XP de master</span>
+                    <span class="mode-desc" data-i18n="mode.afk.desc">Tu personaje juega por vos · gana el 33% de la XP de Master Lv.</span>
                 </button>
                 <!-- la misma demo, pero el caballero lo manejás vos (apagada por ahora: ENABLE_DEMO_PLAY) -->
                 <button class="mode-card is-locked" data-mode="demoplay" type="button" aria-disabled="true" hidden>
@@ -115,11 +222,11 @@
                     <span class="mode-name" data-i18n="mode.demoplay.name">Demo jugable</span>
                     <span class="mode-desc" data-i18n="mode.demoplay.desc">Bloqueada</span>
                 </button>
-                <!-- por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta -->
+                <!-- cuesta 1000 Titan Coins; al tocarlo avisa saldo insuficiente (el saldo es siempre 0) -->
                 <button class="mode-card mode-buy" data-mode="buy" type="button">
                     <span class="mode-icon" aria-hidden="true">🛒</span>
                     <span class="mode-name" data-i18n="mode.buy.name">Comprar juego</span>
-                    <span class="mode-desc" data-i18n="mode.buy.desc">El juego completo</span>
+                    <span class="mode-desc"><span data-i18n="mode.buy.desc">El juego completo</span><span class="mode-price"><span class="tc-coin" aria-hidden="true"></span>1000 TC</span></span>
                 </button>
             </div>
             <!-- ajustes del menú (sin scroll): botones en dos filas con el idioma; volumen, pantalla completa y FPS adentro de ⚙️ Opciones -->
@@ -127,7 +234,9 @@
             <!-- tu nickname: tocalo para cambiarlo -->
             <button class="btn btn-ghost btn-sm nick-switch" type="button" data-nick-edit>👤 —</button>
             <!-- inventario: armaduras y alas que se desbloquean con el master level (espadas y escudos apagados: INV_GEAR) -->
-            <button id="inv-button" class="btn btn-ghost btn-sm knight-switch" type="button" data-i18n="inv.button">🎒 Inventario</button>
+            <button id="inv-button" class="btn btn-ghost btn-sm knight-switch inv-cta" type="button" data-i18n="inv.button">🎒 Inventario</button>
+            <!-- árbol de habilidades: se abre para mirar, todavía deshabilitado (Próximamente) -->
+            <button id="skills-button" class="btn btn-ghost btn-sm knight-switch skills-btn" type="button" data-i18n="skills.button">🌳 Habilidades</button>
             <!-- idioma: lo único de los ajustes que queda a la vista en el menú (Andres) -->
             <div class="lang-switch menu-lang" role="group" aria-label="Idioma" data-i18n-aria="lang.aria">
                 <span data-i18n="lang.label">🌐 Idioma</span>
@@ -145,6 +254,8 @@
                 <label class="volume-row"><span data-i18n="volume.sfx">💥 Efectos</span><input type="range" min="0" max="100" step="5" data-level="sfx" aria-label="Volumen de los efectos" data-i18n-aria="volume.sfx.aria" /><output data-level-out="sfx">100%</output></label>
                 </div>
                 <div class="screen-extras"><button class="btn btn-ghost btn-sm" type="button" data-fullscreen hidden data-i18n="fullscreen.enter">⛶ Pantalla completa</button><label class="fps-switch"><input type="checkbox" data-fps-toggle /><span data-i18n="fps.label">📈 Mostrar FPS</span></label></div>
+                <!-- borrar todo lo guardado en este navegador: pide el nickname y mantener apretado (Andres) -->
+                <button class="btn btn-sm wipe-open" type="button" data-wipe-open data-i18n="wipe.button">🗑️ Borrar progreso</button>
                 <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
                 </div>
                 </div>
@@ -169,7 +280,7 @@
                 <div class="credits-roll">
                 <div class="credits-track">
                 <p id="credits-heading" class="howto-heading" data-i18n="credits.title">🎖️ Créditos</p>
-                <ul data-i18n-html="credits.list"><li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li><li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li><li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li><li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li><li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li><li><b>Voz de los titanes:</b> Andrés Cabrera.</li><li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li><li>¡Gracias a todos por compartir su trabajo!</li></ul>
+                <ul data-i18n-html="credits.list"><li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li><li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li><li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li><li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li><li><b>Sonidos:</b> espada, armas, golpes, materiales y gemas de experiencia del "<a href="https://ci.itch.io/400-sounds-pack" target="_blank" rel="noopener">400 Sounds Pack</a>" de ci (CC0). "Level Up 08" de Universfield, en <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a> (licencia de contenido de Pixabay).</li><li><b>Voz de los titanes:</b> Andrés Cabrera.</li><li><b>Números de daño:</b> fuente <a href="https://fonts.google.com/specimen/Oswald" target="_blank" rel="noopener">Oswald</a>, de The Oswald Project Authors (SIL Open Font License 1.1).</li><li>¡Gracias a todos por compartir su trabajo!</li></ul>
                 </div>
                 </div>
                 <button class="btn btn-sm howto-close" type="button" data-i18n="howto.close">✕ Cerrar</button>
@@ -183,22 +294,23 @@
         <!-- después de Nueva partida: elegir la clase (por ahora solo el caballero) y después el nivel -->
         <section id="select-class" class="screen menu-screen level-screen class-screen" aria-labelledby="title-class">
             <h2 id="title-class" class="game-title game-title--sm" data-i18n="class.title">Elegí tu clase</h2>
+            <!-- auras (Andres): luz alrededor del Paladín, esencia oscura alrededor del Nigromante; un canvas detrás de las tarjetas -->
             <div class="levels classes">
-                <button class="level-card class-card" type="button" data-class-start="knight">
+                <canvas class="class-aura" data-class-aura aria-hidden="true"></canvas>
+                <button class="level-card class-card" type="button" data-class-start="knight" data-aura="light">
                     <canvas class="level-thumb class-thumb" data-class-thumb="knight" aria-hidden="true"></canvas>
                     <span class="level-name" data-i18n="class.knight.name">🛡️ Paladín</span>
                     <span class="level-desc" data-i18n="class.knight.desc">Espada, escudo y rayo de luz. Aguanta los golpes de cerca.</span>
                 </button>
-                <button class="level-card class-card is-locked" type="button" disabled aria-disabled="true">
-                    <canvas class="level-thumb class-thumb" data-class-thumb="sorcerer" aria-hidden="true"></canvas>
-                    <span class="level-name" data-i18n="class.sorcerer.name">🔮 Hechicero</span>
-                    <span class="level-desc" data-i18n="class.sorcerer.desc">Hechizos de lejos.</span>
-                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
-                </button>
-                <button class="level-card class-card is-locked" type="button" disabled aria-disabled="true">
+                <button class="level-card class-card is-locked" type="button" aria-disabled="true" data-class-locked data-aura="dark">
                     <canvas class="level-thumb class-thumb" data-class-thumb="necro" aria-hidden="true"></canvas>
                     <span class="level-name" data-i18n="class.necro.name">💀 Nigromante</span>
                     <span class="level-desc" data-i18n="class.necro.desc">Levanta a los muertos para que peleen por él.</span>
+                    <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
+                </button>
+                <button class="level-card class-card is-locked" type="button" aria-disabled="true" data-class-locked>
+                    <canvas class="level-thumb class-thumb" data-class-thumb="mystery" aria-hidden="true"></canvas>
+                    <span class="level-name" data-i18n="class.mystery.name">???</span>
                     <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
                 </button>
             </div>
@@ -207,28 +319,31 @@
 
         <section id="select-level" class="screen menu-screen level-screen" aria-labelledby="title-level">
             <h2 id="title-level" class="game-title game-title--sm" data-i18n="level.title">Elegí el nivel</h2>
-            <div class="levels">
-                <button class="level-card" type="button" data-level-start="1">
+            <!-- carrusel como el de las clases (Andres): el mapa que se juega al centro, los que vienen a la derecha; cada
+                 tarjeta con un aura del color de su mapa, en un canvas detrás de ellas -->
+            <div class="levels maps">
+                <canvas class="map-aura" data-map-aura aria-hidden="true"></canvas>
+                <button class="level-card" type="button" data-level-start="1" data-aura="meadow">
                     <canvas class="level-thumb" data-level-thumb="MEADOW" aria-hidden="true"></canvas>
                     <span class="level-num" data-i18n="level.1.num">Nivel 1</span>
                     <span class="level-name" data-i18n="level.1.name">🌳 Praderas</span>
                     <span class="level-desc" data-i18n="level.1.desc">Ratas comunes y alguna especial. Sobreviví 15 minutos y vencé al Paladín Titán.</span>
                 </button>
-                <button class="level-card level-card--forest is-locked" type="button" disabled aria-disabled="true">
+                <button class="level-card level-card--forest is-locked" type="button" aria-disabled="true" data-level-locked data-aura="forest">
                     <span class="level-thumb level-thumb--tease" aria-hidden="true">🌲🕷️</span>
                     <span class="level-num" data-i18n="level.2.num">Nivel 2</span>
                     <span class="level-name" data-i18n="level.forest.name">🌲 Bosque</span>
                     <span class="level-desc" data-i18n="level.forest.desc">Árboles que tapan la vista y arañas.</span>
                     <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
                 </button>
-                <button class="level-card level-card--ruins is-locked" type="button" disabled aria-disabled="true">
+                <button class="level-card level-card--ruins is-locked" type="button" aria-disabled="true" data-level-locked data-aura="ruins">
                     <span class="level-thumb level-thumb--tease" aria-hidden="true">🏜️🦂</span>
                     <span class="level-num" data-i18n="level.3.num">Nivel 3</span>
                     <span class="level-name" data-i18n="level.ruins.name">🏜️ Ruinas del desierto</span>
                     <span class="level-desc" data-i18n="level.ruins.desc">Escorpiones y trampas en el piso.</span>
                     <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
                 </button>
-                <button class="level-card level-card--volcano is-locked" type="button" disabled aria-disabled="true">
+                <button class="level-card level-card--volcano is-locked" type="button" aria-disabled="true" data-level-locked data-aura="volcano">
                     <span class="level-thumb level-thumb--tease" aria-hidden="true">🌋🔥</span>
                     <span class="level-num" data-i18n="level.4.num">Nivel 4</span>
                     <span class="level-name" data-i18n="level.volcano.name">🌋 Volcán</span>
@@ -236,10 +351,10 @@
                     <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
                 </button>
                 <!-- la oscuridad es el nivel final: ahí juega la demo, con todo al máximo -->
-                <button class="level-card level-card--final is-locked" type="button" disabled aria-disabled="true">
+                <button class="level-card level-card--final is-locked" type="button" aria-disabled="true" data-level-locked data-aura="dark">
                     <canvas class="level-thumb" data-level-thumb="DARK" aria-hidden="true"></canvas>
                     <span class="level-num" data-i18n="level.final.num">Nivel final</span>
-                    <span class="level-name" data-i18n="level.final.name">🌑 Oscuridad</span>
+                    <span class="level-name" data-i18n="level.final.name">🌑 Abismo</span>
                     <span class="level-desc" data-i18n="level.final.desc">El final: donde juega la demo, con todo al máximo.</span>
                     <span class="level-soon" data-i18n="level.soon">🔒 Próximamente</span>
                 </button>
@@ -250,7 +365,7 @@
         <!-- AFK: la pericia del caballero (las tarjetas las arma retro-arena.js con AFK_RANKS) -->
         <section id="select-afk" class="screen menu-screen level-screen" aria-labelledby="title-afk">
             <h2 id="title-afk" class="game-title game-title--sm" data-i18n="afk.title">Pericia del caballero</h2>
-            <p class="afk-sub" data-i18n="afk.sub">Qué tan bien juega solo. El master level sube al 33% con cualquiera.</p>
+            <p class="afk-sub" data-i18n="afk.sub">Qué tan bien juega solo. Con cualquiera gana el 33% de la XP de Master Lv.</p>
             <div class="levels afk-ranks" data-afk-ranks></div>
             <button class="btn btn-ghost btn-sm level-back" type="button" data-afk-back data-i18n="level.back">← Volver</button>
         </section>
@@ -376,6 +491,12 @@
         </section>
 
     </main>
+    <!-- ranking de países por DPS (Andres): a la derecha del menú, solo en pantallas anchas; todo en 0 y el online deshabilitado por ahora -->
+    <aside class="rank-card" aria-label="Ranking de países por DPS" data-i18n-aria="rank.aria">
+        <p class="rank-head"><span class="rank-title"><span class="rank-ico" aria-hidden="true">🏆</span><span data-i18n="rank.title">Ranking por país</span></span><span class="rank-col" data-i18n="rank.col">DPS</span></p>
+        <ol class="rank-list" data-rank-list></ol>
+        <p class="rank-off"><span class="rank-ico rank-ico--lock" aria-hidden="true">🔒</span><span data-i18n="rank.off">Online deshabilitado por el momento</span></p>
+    </aside>
 
     <footer class="footer" data-i18n="footer">Hecho por andres-cabrera</footer>
 </body>

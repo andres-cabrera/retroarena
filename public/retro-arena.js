@@ -53,7 +53,7 @@ const ARENAS = {
     NEUTRAL: { icon: '🏛️', get label() { return L('Neutral', 'Neutral') } },
     ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, { icon }]) => [k, { icon, get label() { return ELEMENTS[k].label } }])),
     MEADOW: { icon: '🌳', get label() { return L('Meadows', 'Praderas') } }, // nivel 1 de New Game: pradera grande con árboles que da la vuelta
-    DARK: { icon: '🌑', get label() { return L('Dark', 'Oscuridad') } }, // la oscuridad grande que da la vuelta (la demo)
+    DARK: { icon: '🌑', get label() { return L('Abyss', 'Abismo') } }, // el Abismo (antes Oscuridad; Andres): el mapa grande de pozos que da la vuelta (la demo)
 }
 /** Tema de dibujo de una arena (cada mapa puede tener el suyo; si no, el de su nombre). */
 const themeOf = (mapId) => Terrain.MAPS[mapId]?.theme || mapId
@@ -78,10 +78,12 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.22'
+const GAME_VERSION = '0.23'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
-const XMAS = { enabled: true, from: [12, 1], to: [1, 6] }
+// lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
+// con lights: false se ocultan y el código queda)
+const XMAS = { enabled: true, lights: true, from: [12, 1], to: [1, 6] }
 const xmasOn = (d = new Date()) => {
     if (!XMAS.enabled) return false
     const md = (d.getMonth() + 1) * 100 + d.getDate()
@@ -98,14 +100,24 @@ const adminOn = () => {
 const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // Cartel al entrar a un mapa: el nombre en grande y, abajo, qué mapa es. Aparece, queda unos segundos y se va.
 // Para un mapa nuevo alcanza con sumarlo acá (el nombre sale de ARENAS).
+// Andres: el nombre va con los colores de su mapa (hojas para Praderas, violeta para la oscuridad): letras con
+// degradé en franjas (pixel art), borde oscuro del mismo tono, sombra dura, un brillo que las cruza una vez y una
+// banda de fondo teñida. top/mid/low: franjas de la letra de arriba abajo; edge: borde; glow: tono de la banda y del
+// brillo (r, g, b); sub: color del texto chico.
 const MAP_INTRO = {
-    MEADOW: { get sub() { return L('Map 1', 'Mapa 1') } },
-    DARK: { get sub() { return L('Auto demo', 'Demo automática') } },
+    MEADOW: { get sub() { return L('Map 1', 'Mapa 1') }, top: '#e9ffb0', mid: '#a6e05a', low: '#4f9a2c', edge: '#0d2610', glow: '64, 150, 52', subColor: '#e4f6cc' },
+    DARK: { get sub() { return L('Auto demo', 'Demo automática') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
+    // Nivel Dios (Demo automática): dorado
+    GOD: { get sub() { return L('Beyond level 60', 'Más allá del nivel 60') }, top: '#fff7cf', mid: '#ffd23f', low: '#d8861a', edge: '#2a1400', glow: '255, 190, 70', subColor: '#fff0c4' },
     inMs: 600,
     holdMs: 2400,
     outMs: 900,
     delayMs: 300,
 }
+// Andres: la partida arranca cuando termina el cartel del mapa. Mientras se ve, todo queda quieto (el reloj del juego no
+// avanza: ni el tiempo de la partida, ni las ratas, ni la demo o el AFK) y las teclas no hacen nada. El cartel se mide
+// con el reloj real, porque el del juego está parado.
+const introHold = () => Boolean(state.mapIntro) && performance.now() < state.mapIntro.at + MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
 const PLAIN = 'PLAIN' // la rata común no tiene elemento
 // Ratas especiales: la primera a los firstMs y después una cada every(m) ms (m: minuto), cada vez más seguido.
 // Tienen un poco más de vida y dan más experiencia.
@@ -200,7 +212,7 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // Con el pantalón al máximo (Lv 5) la rodada pasa a ser un salto de rayo: el caballero se teletransporta hacia
 // donde mira, deja una estela eléctrica y lastima a todas las ratas que estaban en el camino.
 // salto de rayo: recorre dist en travelMs (se ve el viaje, no es instantáneo) y lastima a las ratas por las que pasa
-const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28, demoEveryMs: 2600, demoClose: 4 }
+const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -290,7 +302,7 @@ const AFK_RANK_KEY = 'titanhorde.afkRank'
 const afkRankOf = (id) => AFK_RANKS.find((r) => r.id === id) || AFK_RANKS[0]
 let afkRankChoice = (() => { try { return afkRankOf(localStorage.getItem(AFK_RANK_KEY)).id } catch (e) { return 'novice' } })()
 /** Los números del AFK con la pericia de esta partida encima. */
-const afkCfg = () => ({ ...AFK, panic: 0, panicHp: 0.4, pickRandom: 0.5, gemK: 1, hunt: 0, brave: 0.45, dangerR: 0.75, crowd: 0, wander: 1, heal: 0, ...afkRankOf(state.afk?.rank).ai })
+const afkCfg = (rank = state.afk?.rank) => ({ ...AFK, panic: 0, panicHp: 0.4, pickRandom: 0.5, gemK: 1, hunt: 0, brave: 0.45, dangerR: 0.75, crowd: 0, wander: 1, heal: 0, ...afkRankOf(rank).ai })
 const afkOn = () => Boolean(state.afk)
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)]
 const shuffled = (list) => {
@@ -580,14 +592,29 @@ const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
 // la grilla de cada mapa en terrain.js. Se arman unos cuadros con la lava/agua/etc. en distintas posiciones.
 const ARENA_FRAMES = 4
 const ARENA_FRAME_MS = 220
+const VILLAGE_CROP = 1.6 // el pueblito (520 px de ancho) se ve de a ~325 px, como la pradera, y deja margen para el paseo de la cámara
 const MAP_TRANSITION_MS = 900
 const arenaFramesCache = {}
+const xmasLights = () => XMAS.lights && xmasOn()
 function getArenaFrames(mapId = state.mapId) {
-    let arenaFrames = arenaFramesCache[mapId]
-    if (!arenaFrames) {
-        arenaFrames = arenaFramesCache[mapId] = []
+    const lights = xmasLights()
+    const key = lights ? `${mapId}+xmas` : mapId
+    let arenaFrames = arenaFramesCache[key]
+    if (!arenaFrames && mapId === 'VILLAGE') {
+        // el pueblito del fondo del menú (adelanto de los Pueblos): se dibuja con VillageArt, no sale de una grilla
+        arenaFrames = arenaFramesCache[key] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
-            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId))
+            const canvas = document.createElement('canvas')
+            canvas.width = VillageArt.W
+            canvas.height = VillageArt.H
+            VillageArt.draw(canvas.getContext('2d'), phase, { lights })
+            arenaFrames.push(canvas)
+        }
+    }
+    if (!arenaFrames) {
+        arenaFrames = arenaFramesCache[key] = []
+        for (let phase = 0; phase < ARENA_FRAMES; phase++) {
+            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId), { lights })
             const canvas = document.createElement('canvas')
             canvas.width = art.width
             canvas.height = art.height
@@ -605,6 +632,7 @@ function showScreen(name) {
     document.documentElement.classList.toggle('in-game', name === 'map')
     document.body.classList.toggle('in-game', name === 'map')
     menuBackground.refresh() // durante la partida el fondo se queda quieto
+    if (name === 'mode') try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ } // medidas fijas en los dos idiomas
 }
 
 // ================= ENTIDADES =================
@@ -1108,12 +1136,12 @@ class Champion {
             if (this.level < from) this.ringAt = null
             else if (this.ringAt == null) this.ringAt = this.ringSeenLow ? view.time : -Infinity
             if (this.level < from) this.ringSeenLow = true
-            const boost = curseGlow(this, view.time) // con la maldición activa el anillo está aunque todavía no sea nivel 20
+            const boost = Math.max(curseGlow(this, view.time), godGlow()) // con la maldición activa el anillo está aunque todavía no sea nivel 20; Nivel Dios: brilla más
             if (!this.dead && (this.ringAt != null || boost > 0)) drawHeroRing(cx, feet - lift, s, view.time, this.ringAt != null ? clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1) : 1, boost)
         }
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
-        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level)
+        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level) * (this === state.player ? 1 + godGlow() : 1) // Nivel Dios: más grande
         if (aura) drawEnergyAura(cx, feet - lift, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         // rodando: estela de polvo en cuadraditos detrás de los pies
@@ -1223,7 +1251,10 @@ class Champion {
         // barra de vida debajo del nombre: verde, amarilla bajo la mitad, roja bajo un cuarto
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
-        bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
+        // la del caballero se queda roja mientras dura la zona de poca vida (los 4 s mínimos de LOW_HP), así la barra,
+        // la música de Crisis y el borde rojo cambian siempre juntos
+        const low = this === state.player && state.lowHp ? state.lowHp.on : ratio <= 0.25
+        bar.dataset.level = low ? 'low' : ratio > 0.5 ? 'high' : 'mid'
         const hpNow = hpNum(this.dead ? 0 : Math.ceil(this.hp))
         if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
@@ -1270,7 +1301,8 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { manual: mode === 'demoplay', target: null, wander: 1, stuckUntil: 0, dodge: null, maxedAt: null, checkAt: 0, checkX: 0, checkY: 0, stalls: 0 } : null
+    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity }, shadow: null } : null
+    state.godIntro = null
     state.player.team = 'hero'
     state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
     clearInput()
@@ -1287,6 +1319,8 @@ function startGame(mode = 'single', ng = null) {
     state.shakeAt = -1e9
     state.quake = null
     state.flash = null
+    state.lowHp = null
+    state.hurtFlashAt = null
     state.bossIntroAt = null
     state.bossIntro = null // nombre y título de la entrada en grande (si no, los del Titán del mapa 1)
     state.invasion = demo && mode !== 'demoplay' ? { nextAt: clock() + DEMO.invasion.firstMs, warnAt: null, active: false, spawned: 0, titans: [], n: 0 } : null
@@ -1325,9 +1359,9 @@ function startGame(mode = 'single', ng = null) {
     updateMapStatus()
     enterMap()
     updateAfkBadge()
-    state.mapIntro = { at: now + MAP_INTRO.delayMs, map: state.mapId }
+    state.mapIntro = { at: performance.now() + MAP_INTRO.delayMs, map: state.mapId } // reloj real (ver introHold)
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
-    else if (afk) showMapMessage(L('AFK mode: your knight plays alone the whole match (Master level at 33%). Esc for the menu', 'Modo AFK: tu caballero juega solo toda la partida (master level al 33%). Esc para el menú'), 5000)
+    else if (afk) showMapMessage(L('AFK mode: your knight plays alone the whole match (33% of Master Lv. XP). Esc for the menu', 'Modo AFK: tu caballero juega solo toda la partida (33% de la XP de Master Lv.). Esc para el menú'), 5000)
     else {
         const at = `${MATCH.bossAt / 60000}:00`
         showMapMessage(state.ng
@@ -1869,11 +1903,43 @@ function drawBlades(view) {
     const r = BLADES.radius(lv) * world
     const n = BLADES.count(lv)
     const base = (time / 1000) * BLADES.spin
-    ctx.strokeStyle = 'rgba(255, 228, 150, 0.14)'
+    // aro propio (Andres: que vuelva, pero que no sea un círculo simple): anillo de segmentos dorados que gira al revés
+    // que las espadas, un hilo fino por dentro, un destello blanco que lo recorre y una runa en rombo entre cada espada
+    ctx.save()
+    const seg = (Math.PI * 2 * r) / (n * 6)
     ctx.lineWidth = u
+    ctx.strokeStyle = 'rgba(255, 214, 120, 0.32)'
+    ctx.setLineDash([seg * 0.7, seg * 0.3])
+    ctx.lineDashOffset = base * r * 0.6
     ctx.beginPath()
     ctx.arc(cx, cy, r, 0, Math.PI * 2)
     ctx.stroke()
+    ctx.setLineDash([])
+    ctx.lineWidth = Math.max(1, u / 2)
+    ctx.strokeStyle = 'rgba(255, 228, 160, 0.14)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, r - 3 * u, 0, Math.PI * 2)
+    ctx.stroke()
+    const sh = -base * 0.6
+    ctx.lineWidth = u
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, sh, sh + 0.45)
+    ctx.stroke()
+    const pulse = 0.55 + 0.35 * Math.sin(time / 260)
+    for (let i = 0; i < n; i++) {
+        const a = base + ((i + 0.5) * Math.PI * 2) / n
+        const x = Math.round(cx + Math.cos(a) * r)
+        const y = Math.round(cy + Math.sin(a) * r)
+        ctx.globalAlpha = pulse
+        ctx.fillStyle = '#f0b43c'
+        ctx.fillRect(x - u, y - 2 * u, 2 * u, 4 * u) // runa en rombo: borde dorado
+        ctx.fillRect(x - 2 * u, y - u, 4 * u, 2 * u)
+        ctx.fillStyle = '#fff4cf'
+        ctx.fillRect(x - u / 2, y - u, u, 2 * u) // centro claro
+        ctx.fillRect(x - u, y - u / 2, 2 * u, u)
+    }
+    ctx.restore()
     for (let i = 0; i < n; i++) {
         const a = base + (i * Math.PI * 2) / n
         const x = cx + Math.cos(a) * r
@@ -1905,7 +1971,7 @@ function drawBlades(view) {
 // Arriba a la derecha, solo en la pradera que da la vuelta: el mapa entero chiquito (pasto y árboles), un recuadro
 // con lo que se ve en pantalla, las ratas en rojo, el jefe en violeta, la comida en amarillo, las piezas Excellent
 // en celeste y vos en blanco.
-const MINIMAP = { css: 240, maxFrac: 0.34, maxH: 0.4, margin: 8 } // 240 px de ancho (Andres: más grande), sin pasar del 34% de la pantalla (celulares)
+const MINIMAP = { css: 240, maxFrac: 0.34, maxH: 0.4, margin: 8, bigFrac: 0.72, bigAlpha: 0.72 } // 240 px de ancho (Andres: más grande), sin pasar del 34% de la pantalla (celulares)
 let minimapArt = null // { mapId, canvas }
 function minimapBase(mapId) {
     if (minimapArt && minimapArt.mapId === mapId) return minimapArt.canvas
@@ -1948,10 +2014,23 @@ function drawMinimap(view) {
     const y0 = Math.round(MINIMAP.margin * k)
     state.minimapBox = { x: x0, y: y0, w: mw, h: mh } // para que los avisos y la vida de los titanes no lo pisen
     setMinimapVar(Math.round(mw / k + MINIMAP.margin))
+    // Andres: manteniendo Tab (o tocando el minimapa en el celular) se agranda en el centro, semitransparente; el juego sigue
+    if (state.bigMap) {
+        const bw = Math.round(Math.min(dom.canvas.width * MINIMAP.bigFrac, dom.canvas.height * MINIMAP.bigFrac * (W / H)))
+        const bh = Math.round(bw * (H / W))
+        return paintMinimap(view, base, (dom.canvas.width - bw) / 2, (dom.canvas.height - bh) / 2, bw, bh, k, Math.max(2, Math.round((bw / mw) * 0.6)), MINIMAP.bigAlpha)
+    }
+    paintMinimap(view, base, x0, y0, mw, mh, k, 1, 0.85)
+}
+
+/** Dibuja el minimapa en el recuadro (x0, y0, mw, mh): el terreno, lo que se ve, los bichos y el caballero. */
+function paintMinimap(view, base, x0, y0, mw, mh, k, dotK, alpha) {
+    const W = Terrain.width()
+    const H = Terrain.height()
     const mx = (x) => x0 + ((((x % W) + W) % W) / W) * mw
     const my = (y) => y0 + ((((y % H) + H) % H) / H) * mh
     ctx.save()
-    ctx.globalAlpha = 0.85
+    ctx.globalAlpha = alpha
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(base, x0, y0, mw, mh)
     ctx.imageSmoothingEnabled = true
@@ -1971,7 +2050,8 @@ function drawMinimap(view) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
     for (const dx of [-mw, 0, mw]) for (const dy of [-mh, 0, mh]) ctx.strokeRect(pcx - vw / 2 + dx, pcy - vh / 2 + dy, vw, vh)
     const dot = (x, y, r, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(mx(x) - r), Math.round(my(y) - r), r * 2, r * 2) }
-    const r1 = Math.max(1, Math.round(k))
+    const r1 = Math.max(1, Math.round(k * dotK))
+    if (alpha < 0.85) ctx.globalAlpha = 0.9 // agrandado: los puntos un poco transparentes también
     for (const e of state.enemies) if (e.foe && !e.dead && !e.boss) dot(e.x + e.size / 2, e.y + e.size / 2, r1, 'rgba(255, 80, 70, 0.9)')
     for (const f of state.food) dot(f.x, f.y, r1 + 1, '#ffd34d')
     for (const l of state.loot) dot(l.x, l.y, r1 + 1, '#46e0e6')
@@ -1995,13 +2075,13 @@ function setMinimapVar(px) {
 /** Tajo de la espada: una media luna blanca y dorada que barre el arco, del tamaño de lo que alcanza el golpe
  * (antes quedaba escondida detrás del caballero). Crece con la espada del equipo, igual que el alcance. */
 function drawMelee(view) {
-    const sl = state.slash
-    if (!sl) return
+    if (state.slash && drawSlashArc(view, state.slash)) state.slash = null
+}
+
+/** Un tajo en media luna; devuelve true cuando ya terminó. pale: el tajo de luz blanca del alma gemela. */
+function drawSlashArc(view, sl, pale = false) {
     const t = (view.time - sl.at) / MELEE.fxMs
-    if (t < 0 || t >= 1) {
-        if (t >= 1) state.slash = null
-        return
-    }
+    if (t < 0 || t >= 1) return t >= 1
     const x = sl.x * view.world - view.camX
     const y = sl.y * view.world - view.camY
     const r = MELEE.reach * (sl.k || 1) * MELEE.fxR * view.world
@@ -2010,10 +2090,12 @@ function drawMelee(view) {
     const fade = 1 - t
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
+    const god = pale ? 0 : godGlow() // Nivel Dios: la espada brilla más (resplandor dorado alrededor del tajo)
+    if (god) { ctx.shadowColor = `rgba(255, 210, 90, ${Math.min(1, 0.5 + god) * fade})`; ctx.shadowBlur = Math.min(40, r * 0.4 * god) }
     // media luna rellena: más ancha en el medio, afinada en las puntas
     const inner = r * 0.5
     const steps = 18
-    ctx.fillStyle = `rgba(255, 214, 120, ${0.32 * fade})`
+    ctx.fillStyle = pale ? `rgba(255, 245, 215, ${0.3 * fade})` : `rgba(255, 214, 120, ${0.32 * fade})`
     ctx.beginPath()
     for (let i = 0; i <= steps; i++) {
         const a = a0 + (sweep * i) / steps
@@ -2033,13 +2115,14 @@ function drawMelee(view) {
     ctx.beginPath()
     ctx.arc(x, y, r * 0.92, a0, a0 + sweep)
     ctx.stroke()
-    ctx.strokeStyle = `rgba(255, 190, 80, ${0.7 * fade})`
+    ctx.strokeStyle = pale ? `rgba(255, 225, 150, ${0.7 * fade})` : `rgba(255, 190, 80, ${0.7 * fade})`
     ctx.lineWidth = Math.max(2, r * 0.07)
     ctx.beginPath()
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
     if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
     ctx.restore()
+    return false
 }
 
 /**
@@ -2409,17 +2492,17 @@ function contactRules(now) {
         if (now < (p.mercyUntil || 0)) continue // recién mordido: un instante en que no te vuelven a morder
         e.biteAt = now + FOE.tickMs
         if (!Combat.canBeHit(p, now)) continue // rodando o recién reaparecido: no te toca
-        p.mercyUntil = now + FOE.mercyMs
+        p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
         // el daño extra de las grandes y las élites ya viene en e.dmg (RAT_TIER)
         const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p))
         // en la demo el caballero está al máximo y las ratas son de nivel bajo: cada mordida saca una parte fija
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
-            ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
+            ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
             : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
-        p.hp = Math.max(0, p.hp - dmg)
+        p.hp = Math.max(demoGuard(now), p.hp - dmg)
         p.lastHitAt = now
-        const killed = p.hp === 0 && !demoSecondWind(p, now)
+        const killed = p.hp === 0
         if (killed) p.dead = true
         if (!e.boss) sound?.bite?.() // crujido de dientes
         landHit(p, dmg, killed, e.id, e.elite ? Combat.ADVANTAGE : 1, now) // la mordida de una élite se marca como golpe fuerte
@@ -2428,25 +2511,317 @@ function contactRules(now) {
     }
 }
 
+/** Demo automática: los números del AFK Experto, cada vez más torpes desde bot.clumsyAt (0 = Experto, 1 = muy torpe). */
+function demoBotCfg(now) {
+    const b = state.demo.bot
+    const cfg = afkCfg(DEMO.bot.rank)
+    const c = clamp((now - b.clumsyAt) / DEMO.bot.rampMs, 0, 1)
+    b.clumsy = c
+    cfg.bossFood = 0.5 * (1 - c) // con los titanes encima también va a comer (el AFK no; se olvida cuando se pone torpe)
+    if (c <= 0) return cfg
+    const less = 1 - c
+    return {
+        ...cfg,
+        thinkMs: [cfg.thinkMs[0] + 330 * c, cfg.thinkMs[1] + 660 * c], // reacciona cada vez más tarde
+        wrong: 0.45 * c, // se distrae y va para cualquier lado
+        danger: cfg.danger * less, // deja de esquivar los mordiscos…
+        crowd: cfg.crowd * less - 8 * c, // …y se mete en los montones
+        heal: cfg.heal * less, // se olvida de comer
+        roll: cfg.roll * less,
+        panic: cfg.panic * less,
+        ultNear: cfg.ultNear + 30 * c, // tira el ultimate muy tarde
+        ultLateMs: cfg.ultLateMs + 2500 * c,
+        idle: 0.18 * c, // se queda quieto, tildado, en medio de la horda
+        idleMs: 900 + 900 * c,
+    }
+}
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+const roman = (n) => (n > 10 ? 'X'.repeat(Math.floor(n / 10)) : '') + (ROMAN[(n % 10) - 1] || (n >= 10 && n % 10 === 0 ? '' : String(n)))
+/** Nivel Dios: cuánto más brilla el caballero de la Demo automática (0 sin Nivel Dios). Solo visual. */
+const godGlow = () => (state.demo?.god ? DEMO.god.glow * Math.min(state.demo.god.lv, DEMO.god.maxGlow) : 0)
+
+/** Demo automática: cada 60 a 90 s, un level up de mentira al Nivel Dios siguiente (cartel y sonido; no cambia stats). */
+function demoGodRules(now) {
+    const g = state.demo?.god
+    const p = state.player
+    if (!g || !p || p.dead || state.over) return
+    const gap = () => DEMO.god.everyMs[0] + Math.random() * (DEMO.god.everyMs[1] - DEMO.god.everyMs[0])
+    if (!g.nextAt) g.nextAt = now + gap()
+    if (now < g.nextAt) return
+    g.lv++
+    g.at = now
+    g.nextAt = now + gap()
+    sound?.levelUp?.()
+    p.ringAt = now // el anillo de luz vuelve a abrirse con su destello, como al subir de nivel
+    state.godIntro = { at: performance.now(), name: `${L('GOD LEVEL', 'NIVEL DIOS')} ${roman(g.lv)}`, cfg: MAP_INTRO.GOD }
+}
+
 /**
- * Demo: el caballero no muere. Cuando un golpe lo dejaría en cero, se levanta con parte de su vida y un
- * momento de escudo (así se ve que la pasó mal, pero la demo sigue sola).
- * @returns {boolean} true si se levantó
+ * Alma gemela iluminada (solo en la Demo automática): en la invasión, con `DEMO.shadow.at` titanes vivos, el caballero
+ * se divide y una copia suya hecha de luz sale de él y pelea contra los titanes (nada más). Al caer el último se va.
  */
-function demoSecondWind(p, now) {
-    if (!state.demo || p.hp > 0) return false
-    p.hp = Math.round(p.maxHp * DEMO.hurt.rise)
-    p.shieldUntil = now + DEMO.hurt.riseShieldMs
-    state.demo.rises = (state.demo.rises || 0) + 1
-    state.flash = { at: now, ms: 400, rgb: '255, 230, 150' }
-    showMapMessage(L('✨ The knight gets back up!', '✨ ¡El caballero se levanta!'), 2200)
-    return true
+function demoShadowRules(now) {
+    const d = state.demo
+    const p = state.player
+    const inv = state.invasion
+    const cfg = DEMO.shadow
+    if (!d || d.manual || !p) return
+    const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
+    const alive = inv?.active ? inv.titans.filter((t) => !t.dead) : []
+    let sh = d.shadow
+    if (!sh) {
+        if (p.dead || state.over || !inv?.active || inv.spawned < DEMO.invasion.count || alive.length > cfg.at || !alive.length) return
+        // la división: destello de luz, el anillo que se abre y el sonido de desenvainar
+        const side = Math.random() < 0.5 ? -1 : 1
+        sh = d.shadow = { at: now, x: pc.x, y: pc.y, fromX: pc.x, fromY: pc.y, side, dir: p.dir, face: p.face || 0, nextAt: now + cfg.splitMs, swingAt: -Infinity, movingUntil: 0, endAt: null, slash: null }
+        state.flash = { at: now, ms: 600, rgb: '255, 246, 220' }
+        p.ringAt = now
+        sound?.unsheath?.()
+        sound?.levelUp?.()
+        showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200)
+        return
+    }
+    if (sh.endAt != null) {
+        if (now - sh.endAt > cfg.fadeMs) d.shadow = null
+        return
+    }
+    if (!alive.length || p.dead || state.over) {
+        sh.endAt = now // se va con un destello (ver drawShadowKnight)
+        sound?.pickup?.()
+        return
+    }
+    // va hacia el titán vivo más cercano, por el costado contrario al caballero
+    const t = alive.reduce((a, b) => (Math.hypot(b.x - sh.x, b.y - sh.y) < Math.hypot(a.x - sh.x, a.y - sh.y) ? b : a))
+    const tc = { x: t.x + t.size / 2, y: t.y + t.size / 2 }
+    const toT = Math.atan2(tc.y - pc.y, tc.x - pc.x)
+    const reach = MELEE.reach * slashK(p) + t.size * 0.35
+    const goal = { x: tc.x - Math.cos(toT + sh.side * 1.1) * reach * 0.7, y: tc.y - Math.sin(toT + sh.side * 1.1) * reach * 0.7 }
+    if (now - sh.at < cfg.splitMs) {
+        // sale del caballero hacia su costado
+        const k = (now - sh.at) / cfg.splitMs
+        const ease = 1 - (1 - k) ** 3
+        const sideA = (p.face || 0) + sh.side * Math.PI / 2
+        sh.x = sh.fromX + Math.cos(sideA) * cfg.side * ease
+        sh.y = sh.fromY + Math.sin(sideA) * cfg.side * ease
+        return
+    }
+    const dx = goal.x - sh.x
+    const dy = goal.y - sh.y
+    const dist = Math.hypot(dx, dy)
+    const step = cfg.speed * (1000 / 60) / 1000
+    if (dist > 0.004) {
+        const m = Math.min(dist, step)
+        sh.x += (dx / dist) * m
+        sh.y += (dy / dist) * m
+        sh.movingUntil = now + 120
+        sh.dir = dirRow(Math.atan2(dy, dx))
+    }
+    const dT = Math.hypot(tc.x - sh.x, tc.y - sh.y)
+    if (dT > reach || now < sh.nextAt || !Combat.canBeHit(t, now)) return
+    // tajo de luz: una parte del daño del espadazo del caballero, solo al titán
+    const angle = Math.atan2(tc.y - sh.y, tc.x - sh.x)
+    sh.nextAt = now + cfg.everyMs
+    sh.swingAt = now
+    sh.dir = dirRow(angle)
+    sh.slash = { at: now, angle, x: sh.x, y: sh.y, k: slashK(p), max: false }
+    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power
+    const dmg = Combat.damage(p.element, t.element, p.level, power * powerScale(p.level))
+    t.hp = Math.max(0, t.hp - dmg)
+    t.lastHitAt = now
+    const killed = t.hp === 0
+    if (killed) t.dead = true
+    sound?.slash?.(true)
+    landHit(t, dmg, killed, p.id, 1, now)
+}
+
+/** El alma gemela: la misma figura del caballero (alas, armadura y espada) hecha de luz blanca y dorada, translúcida. */
+function drawShadowKnight(view) {
+    const sh = state.demo?.shadow
+    const p = state.player
+    if (!sh || !p) return
+    const cfg = DEMO.shadow
+    const t = view.time
+    const s = p.size * view.world
+    const vs = p.scale * SPRITE_ZOOM
+    const cx = sh.x * view.world - view.camX
+    const feet = (sh.y - p.size / 2) * view.world - view.camY + s * 0.95
+    const born = clamp((t - sh.at) / cfg.splitMs, 0, 1)
+    const gone = sh.endAt != null ? clamp((t - sh.endAt) / cfg.fadeMs, 0, 1) : 0
+    const alpha = born * (1 - gone)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    // luz en el piso
+    const g = ctx.createRadialGradient(cx, feet, 0, cx, feet, s * 0.7)
+    g.addColorStop(0, `rgba(255, 236, 180, ${0.4 * alpha})`)
+    g.addColorStop(1, 'rgba(255, 236, 180, 0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.ellipse(cx, feet, s * 0.7, s * 0.2, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // división: un anillo de luz que se abre desde el caballero; al irse, otro anillo y chispas que suben
+    const ring = (x, y, k, a) => {
+        ctx.strokeStyle = `rgba(255, 250, 235, ${a})`
+        ctx.lineWidth = Math.max(2, s * 0.06 * (1 - k))
+        ctx.beginPath()
+        ctx.ellipse(x, y, s * (0.2 + 1.1 * k), s * (0.07 + 0.38 * k), 0, 0, Math.PI * 2)
+        ctx.stroke()
+    }
+    if (t - sh.at < cfg.splitMs) {
+        const k = (t - sh.at) / cfg.splitMs
+        const px = (p.x + p.size / 2) * view.world - view.camX
+        const pf = p.y * view.world - view.camY + s * 0.95
+        ring(px, pf, k, 0.9 * (1 - k))
+    }
+    if (gone > 0) {
+        ring(cx, feet, gone, 0.9 * (1 - gone))
+        for (let i = 0; i < 14; i++) {
+            const a = i * 2.4 + sh.at
+            const r = s * (0.15 + 0.5 * gone) * (0.6 + 0.4 * Math.sin(i * 1.7))
+            const up = s * vs * 1.2 * gone * (0.5 + (i % 4) / 6)
+            const sz = Math.max(2, s * 0.05 * (1 - gone))
+            ctx.fillStyle = `rgba(255, ${235 + (i % 3) * 8}, 210, ${1 - gone})`
+            ctx.fillRect(Math.round(cx + Math.cos(a) * r - sz / 2), Math.round(feet - s * 0.4 + Math.sin(a) * r * 0.4 - up), sz, sz)
+        }
+    }
+    ctx.restore()
+    if (sh.slash) {
+        if (drawSlashArc(view, sh.slash, true)) sh.slash = null
+    }
+    if (alpha <= 0.01) return
+    // flota como el caballero y lleva sus mismas alas, de luz
+    const lift = flightLift(p, s * vs, t)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.6 * alpha
+    drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
+    // un halo suave detrás del cuerpo
+    const halo = ctx.createRadialGradient(cx, feet - lift - s * vs * 0.5, 0, cx, feet - lift - s * vs * 0.5, s * vs * 0.9)
+    halo.addColorStop(0, 'rgba(255, 245, 215, 0.45)')
+    halo.addColorStop(1, 'rgba(255, 220, 140, 0)')
+    ctx.fillStyle = halo
+    ctx.fillRect(cx - s * vs, feet - lift - s * vs * 1.5, s * vs * 2, s * vs * 2)
+    ctx.restore()
+    // el cuerpo: la misma hoja del caballero en el DOM, aclarada, dorada y translúcida, con un resplandor alrededor
+    if (!sh.el) {
+        sh.el = document.createElement('div')
+        sh.el.className = 'map-sprite twin-knight'
+        sh.el.appendChild(document.createElement('div')).className = 'map-knight'
+    }
+    if (!sh.el.isConnected) dom.sprites.appendChild(sh.el)
+    sh.el.dataset.frame = view.frame
+    const img = sh.el.firstChild
+    const sheet = sheetOf(lookStage(p.level))
+    if (img.dataset.sheet !== sheet) { img.dataset.sheet = sheet; img.style.backgroundImage = `url(${sheet})` }
+    const name = t - sh.swingAt < animMs('melee') ? 'melee' : t < sh.movingUntil ? 'run' : 'idle'
+    const anim = SHEET.anims[name]
+    const n = Math.floor((t - (name === 'melee' ? sh.swingAt : 0)) / anim.ms)
+    const frame = anim.loop ? n % SHEET.frames : Math.min(n, SHEET.frames - 1)
+    const row = anim.row * 8 + sh.dir
+    const k = view.cssScale
+    const d = s * vs
+    const h = d * SHEET.hK
+    const w = h * (SHEET.frameW / SHEET.frameH)
+    const z = h / SHEET.frameH
+    const grow = 1 + 0.25 * gone // al irse se agranda un poco mientras se apaga
+    img.style.width = `${w * k}px`
+    img.style.height = `${h * k}px`
+    img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
+    img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
+    img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
+    img.style.transformOrigin = '50% 81%'
+    const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
+    if (img.style.filter !== glow) img.style.filter = glow
+    img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+}
+
+/** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */
+const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo.bot.clumsyAt ? 1 : 0)
+
+/** Demo automática: cuando el caballero cae, un momento después la derrota (sin cofre) y luego vuelve a empezar sola. */
+function demoDeathRules(now) {
+    const d = state.demo
+    const p = state.player
+    if (!d || !p?.dead || state.over) return
+    if (!d.lostAt) { d.lostAt = now + DEMO.death.showAfterMs; d.diedAt = now; return }
+    if (now >= d.lostAt) demoDefeat()
+}
+
+function demoDefeat() {
+    const d = state.demo
+    state.bigMap = false
+    state.over = true
+    d.restartAt = performance.now() + DEMO.death.restartMs // reloj real: la partida queda quieta
+    dom.endTitle.textContent = L('The paladin fell', 'El paladín cayó')
+    const lasted = Object.assign(document.createElement('p'), { textContent: L(`He held out ${fmtTime(d.diedAt - d.startAt)} against the horde`, `Aguantó ${fmtTime(d.diedAt - d.startAt)} contra la horda`) })
+    d.countEl = document.createElement('p')
+    dom.endText.replaceChildren(lasted, d.countEl)
+    demoCountdown(performance.now())
+    if (dom.revive) dom.revive.hidden = true // en la demo no hay cofre
+    dom.againButton.disabled = false
+    dom.againButton.dataset.revive = ''
+    dom.againButton.textContent = L('Watch again', 'Ver de nuevo')
+    dom.matchEnd.hidden = false
+}
+
+/** Demo: la cuenta regresiva del cartel de derrota y, al llegar a cero, la demo de nuevo (ts: reloj real). */
+function demoCountdown(ts) {
+    const d = state.demo
+    if (!d?.restartAt) return
+    const left = Math.max(0, Math.ceil((d.restartAt - ts) / 1000))
+    const txt = L(`The demo starts again in ${left} s`, `La demo vuelve a empezar en ${left} s`)
+    if (d.countEl && d.countEl.textContent !== txt) d.countEl.textContent = txt
+    if (ts >= d.restartAt) startGame(d.manual ? 'demoplay' : 'demo')
+}
+
+/** Demo: deja un pollo a unos pasos del caballero (no debajo de él), uno solo a la vez. */
+function demoRescueFood(p, now, force = false) {
+    const cfg = DEMO.rescue
+    if (state.food.some((f) => f.rescue)) return
+    if (!force && now < (state.demo.rescueAt || 0)) return
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const a0 = Math.random() * Math.PI * 2
+    for (let i = 0; i < 16; i++) {
+        const a = a0 + i * 2.4
+        const r = cfg.near[0] + Math.random() * (cfg.near[1] - cfg.near[0])
+        const x = cx + Math.cos(a) * r
+        const y = cy + Math.sin(a) * r
+        if (!Terrain.canStand(x - SIZE / 2, y - SIZE / 2, SIZE) && i < 15) continue
+        state.food.push({ x, y, at: now, seed: Math.random() * 10, rescue: true })
+        state.demo.rescueAt = now + cfg.cooldownMs
+        state.demo.foods = (state.demo.foods || 0) + 1
+        return
+    }
+}
+
+/** Demo: con la barra en rojo aparece comida cerca; el caballero va a buscarla y se cura al comerla. */
+function demoRescueRules(now) {
+    const p = state.player
+    if (!p || p.dead) return
+    if (state.lowHp?.on) demoRescueFood(p, now)
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const got = state.food.find((f) => Math.hypot(f.x - cx, f.y - cy) < FOOD.pick)
+    if (!got) return
+    state.food = state.food.filter((f) => f !== got)
+    eatFood(now, DEMO.rescue.heal)
+}
+
+/** Demo: cuánto aprieta la horda después de una invasión, de 0 (nada) a 1 (DEMO.pressure al máximo). */
+function demoPressure(now) {
+    const inv = state.invasion
+    if (!state.demo || !inv || inv.active || !(now < (inv.pressureUntil || 0))) return 0
+    return clamp((now - inv.pressureAt) / DEMO.pressure.rampMs, 0, 1)
 }
 
 /** Demo: tras un rato sin recibir golpes, el caballero se va curando solo. */
 function demoRegen(p, dt, now) {
+    // en la invasión no se cura solo: los titanes lo van gastando hasta la zona roja, donde aparece comida (DEMO.rescue)
+    if (state.invasion?.active) return
     if (p.dead || p.hp >= p.maxHp || now - (p.lastHitAt ?? -Infinity) < DEMO.hurt.regenDelayMs) return
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * dt)
+    const slow = 1 - (1 - DEMO.pressure.regen) * demoPressure(now) // después de una invasión se cura más lento
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * slow * dt)
 }
 
 // ================= EFECTOS DE LAS RATAS ESPECIALES =================
@@ -2557,24 +2932,52 @@ const DEMO = {
     ring: 28,
     foeLevel: 20, // nivel de las ratas: caen en pocos golpes, pero aguantan lo justo para que algunas lleguen a morder
     foeMinute: 8, // corren como en el minuto 8 de una partida
+    // Andres: que también le cuesten los bichos comunes. Con la vida de antes caían antes de llegar a morderlo y la
+    // barra solo se movía con los titanes; con más vida algunas llegan y la barra baja también fuera de las invasiones
+    foeHp: 2,
     colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo sus mordidas no congelan ni queman)
     // aunque esté al máximo, el caballero recibe daño de verdad: la barra baja cuando lo rodean y mucho con los
-    // titanes. No muere: si llega a cero se levanta (demoSecondWind) y se cura solo cuando no le pegan
+    // titanes. Se cura comiendo la comida que aparece cerca con la barra en rojo, y de a poco cuando no le pegan.
+    // Andres: ahora puede morir (ver DEMO.bot), sin segundo aire ni vida mínima
     hurt: {
         bite: 0.03, // cada mordida saca 3% de su vida máxima (1,8% con el escudo al máximo)
         titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
         regenDelayMs: 2500, // tras 2,5 s sin recibir golpes...
         regen: 0.025, // ...se cura 2,5% de su vida por segundo
-        rise: 0.5, // si llega a cero, se levanta con la mitad de la vida
-        riseShieldMs: 2500, // y un momento de escudo
+        // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
+        // solo, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
+        // rojos) hasta que come la comida que aparece cerca (DEMO.rescue).
+        // from/floor: con más de 12%, un golpe lo deja en 6% como mucho
+        tense: { titan: 2.7, from: 0.12, floor: 0.06 },
     },
-    ultClose: 4, // usa el ultimate cuando tiene al menos 4 ratas cerca
+    // Andres: que después de cada guerra de titanes se complique. Durante un rato las manadas salen más seguido,
+    // las mordidas pegan más y se cura más lento, así la barra baja a amarilla y a veces a roja; después afloja y se
+    // recupera. La presión sube de a poco (rampMs) y termina de golpe al cumplirse ms.
+    // comida de rescate (Andres: en vez de subirle la vida de la nada): con la barra en rojo aparece un pollo a unos pasos
+    // y va a buscarlo. Uno a la vez y cada 15 s como mucho
+    rescue: { near: [0.1, 0.16], heal: 0.35, cooldownMs: 15000 },
+    pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200, regen: 0.6 },
+    // Andres: que la Demo automática pueda morir. Juega con la IA del AFK Experto, pero a partir de un momento
+    // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
+    // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
+    // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
+    bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000 },
+    death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
+    // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
+    // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
+    // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
+    god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
+    // Alma gemela iluminada (idea de Andres; diseño propio): en la invasión de titanes, cuando quedan `at` titanes vivos
+    // (de los 5), el caballero se divide en dos: él y una copia exacta suya (armadura, alas y espada) hecha de luz,
+    // translúcida como un espíritu, blanca y dorada. Pelea a su lado, solo contra los titanes, y se desvanece con un
+    // destello al caer el último.
+    shadow: { at: 2, splitMs: 650, fadeMs: 900, everyMs: 700, power: 0.45, speed: SPEED * 1.3, side: 0.07 },
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
     invasion: {
-        firstMs: 45000, // la primera, a los 45 s de demo
-        everyMs: 150000, // después, una cada 2 min 30 s (contando desde que termina la anterior)
+        firstMs: 25000, // la primera, a los 25 s de demo (Andres: que lleguen antes)
+        everyMs: 90000, // después, una cada 90 s (contando desde que termina la anterior; Andres: más seguido)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
         voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
         count: 5, // titanes por invasión
@@ -2591,31 +2994,8 @@ const demoStageText = (level) => {
     return msg[level] || L('Level up!', '¡Subiste de nivel!')
 }
 
-/** El caballero de la demo chocó contra un borde o un pozo: elige otra dirección para rodearlo. */
-function demoBlocked(now) {
-    const ai = state.demo
-    const p = state.player
-    // prueba direcciones empezando de costado respecto de adonde iba, y se queda con la primera que lo deja avanzar
-    const heading = Math.atan2(p.vy, p.vx)
-    const side = Math.random() < 0.5 ? 1 : -1
-    const step = 0.03
-    ai.dodge = heading + Math.PI // si nada sirve, para atrás
-    for (let i = 0; i < 16; i++) {
-        const a = heading + side * (Math.PI / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 8))
-        const nx = clampX(p.x + Math.cos(a) * step, p.size)
-        const ny = clampY(p.y + Math.sin(a) * step, p.size)
-        const next = Terrain.slide(p.x, p.y, nx, ny, p.size)
-        if (Math.hypot(next.x - p.x, next.y - p.y) > step * 0.7) { ai.dodge = a; break }
-    }
-    ai.stuckUntil = now + 450 + Math.random() * 400
-    ai.wander = -ai.wander
-}
-
-/** La "IA" de la demo: va a la rata más cercana, pelea dando vueltas a su alrededor y usa el ultimate. */
 /** AFK: el caballero torpe. Decide cada tanto apretando las mismas teclas que vos, así valen todas las reglas. */
-function afkThink(now) {
-    const a = state.afk
-    const cfg = afkCfg()
+function afkThink(now, a = state.afk, cfg = afkCfg()) {
     const p = state.player
     if (!p || p.dead || state.over || state.options) return
     if (state.choice) return
@@ -2623,7 +3003,8 @@ function afkThink(now) {
     const cy = p.y + p.size / 2
     const foes = state.enemies.filter((e) => !e.dead)
     const near = foes.filter((e) => Math.hypot(e.x + e.size / 2 - cx, e.y + e.size / 2 - cy) < 0.18).length
-    const boss = foes.find((e) => e.boss)
+    // el jefe más cercano (con varios titanes, va por el que tiene más a mano)
+    const boss = foes.filter((e) => e.boss).reduce((a, e) => (!a || Math.hypot(e.x - p.x, e.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? e : a), null)
     // el ultimate: se da cuenta tarde de que lo rodean
     if (near >= cfg.ultNear || (boss && near >= 1)) {
         if (!a.ultAt) a.ultAt = now + cfg.ultLateMs
@@ -2636,6 +3017,12 @@ function afkThink(now) {
     }
     if (now < a.nextAt) return
     a.nextAt = now + cfg.thinkMs[0] + Math.random() * (cfg.thinkMs[1] - cfg.thinkMs[0])
+    // Demo automática torpe: a veces se queda quieto un rato, como un bot que se tildó
+    if (cfg.idle && Math.random() < cfg.idle) {
+        for (const k of ['left', 'right', 'up', 'down']) state.pressed.delete(k)
+        a.nextAt += cfg.idleMs
+        return
+    }
     let go = null
     if (Math.random() < cfg.wrong) go = Math.random() * Math.PI * 2 // se distrae
     else if (boss) { // con el jefe: se acerca a pegarle y se aleja cuando le queda poca vida, sin mirar mucho los avisos
@@ -2644,6 +3031,14 @@ function afkThink(now) {
         const away = Math.atan2(cy - by, cx - bx)
         const d = Math.hypot(bx - cx, by - cy)
         go = p.hp < p.maxHp * 0.25 ? away : d > 0.12 ? away + Math.PI : away + Math.PI / 2
+        // si un pozo o un arbusto lo tapa, lo va a buscar rodeándolo (Andres: el titán quedaba trabado y el caballero no iba)
+        if (p.hp >= p.maxHp * 0.25 && d > 0.12) {
+            const nav = navSteer(a, 'bot', p.size, cx, p.y + p.size * 0.92, bx, boss.y + boss.size * 0.92, now)
+            if (nav !== null) go = nav
+        }
+        // Demo automática: con poca vida, aunque estén los titanes, va a buscar la comida que apareció cerca
+        const meal = cfg.bossFood && p.hp < p.maxHp * cfg.bossFood ? (state.food || []).find((o) => Math.hypot(o.x - cx, o.y - cy) < 0.4) : null
+        if (meal) go = Math.atan2(meal.y - cy, meal.x - cx)
     } else {
         const B = Terrain.bounds()
         const W = Math.min(0.28, (B.x1 - B.x0) * 0.3, (B.y1 - B.y0) * 0.3)
@@ -2734,80 +3129,13 @@ function updateAfkBadge() {
         big.textContent = 'DEMO'
         const small = document.createElement('span')
         small.className = 'demo-badge-sub'
-        small.textContent = L('Automatic demo · not a real match', 'Demostración automática · no es una partida real')
+        // Andres: que diga que es una prueba de personaje con todo al máximo; en una sola línea, también en el celular
+        small.textContent = L('Full-build character test with maxed stats', 'Prueba de personaje con build completa y stats al máximo')
+        small.style.setProperty('--chars', String(small.textContent.length))
         el.replaceChildren(big, small)
-    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · Master level at 33% · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · master level al 33% · Esc para el menú`)
+    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · 33% Master Lv. XP · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · 33% XP de Master Lv. · Esc para el menú`)
 }
 
-function demoThink(now) {
-    const p = state.player
-    const ai = state.demo
-    const alive = state.enemies.filter((d) => !d.dead)
-    // vigía: si en 1,5 s casi no se movió, cambia de rata; si sigue trabado, reaparece en otro lado
-    if (now >= ai.checkAt) {
-        const moved = Math.hypot(p.x - ai.checkX, p.y - ai.checkY)
-        if (ai.checkAt && moved < 0.02) {
-            ai.stalls++
-            ai.target = alive.filter((d) => d !== ai.target)[Math.floor(Math.random() * Math.max(1, alive.length - 1))] || null
-            ai.wander = -ai.wander
-            if (ai.stalls >= 3) {
-                Object.assign(p, Terrain.randomSpot(p.size))
-                p.shieldUntil = now + Combat.SHIELD_MS
-                ai.stalls = 0
-            }
-        } else {
-            ai.stalls = 0
-        }
-        ai.checkAt = now + 1500
-        ai.checkX = p.x
-        ai.checkY = p.y
-    }
-    const magnet = state.magnets?.[0]
-    if (magnet && ai.target !== magnet) ai.target = magnet // va a buscar el imán para que se vea
-    if (!magnet && ai.target?.magnet) ai.target = null
-    if (!ai.target || ai.target.dead) {
-        ai.target = alive.reduce((best, d) => (!best || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? d : best), null)
-        ai.wander = Math.random() < 0.5 ? 1 : -1 // sentido en el que da vueltas
-    }
-    let vx = 0
-    let vy = 0
-    if (now < ai.stuckUntil) {
-        // se trabó contra algo que no se pisa: prueba de costado un ratito (ver demoBlocked)
-        vx = Math.cos(ai.dodge)
-        vy = Math.sin(ai.dodge)
-    } else if (ai.target) {
-        const dx = ai.target.x - p.x
-        const dy = ai.target.y - p.y
-        const dist = Math.hypot(dx, dy) || 1
-        const towards = clamp((dist - (ai.target.magnet ? 0 : DEMO.orbit)) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea (al imán, hasta pisarlo)
-        vx = (dx / dist) * towards + (-dy / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
-        vy = (dy / dist) * towards + (dx / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
-        // ultimate cuando tiene varias ratas cerca
-        const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
-        if (close >= DEMO.ultClose && Combat.canUltimate(p, now)) castUltimate(p, now)
-        // rodada (Shift) cuando hay varias ratas cerca: con el pantalón al máximo es el salto de rayo que
-        // atraviesa a la rata a la que va; si no, rueda escapando del montón, inmune mientras dura
-        else if (now >= (p.nextRollAt || 0) && close >= DASH.demoClose) {
-            if (hasDash(p)) {
-                lightningDash(p, Math.atan2(dy, dx), now)
-            } else {
-                const crowd = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2)
-                const cx = crowd.reduce((a, d) => a + d.x, 0) / crowd.length
-                const cy = crowd.reduce((a, d) => a + d.y, 0) / crowd.length
-                p.rollAngle = Math.atan2(p.y - cy, p.x - cx) || 0
-                p.rollUntil = now + ROLL.ms
-                p.shieldUntil = Math.max(p.shieldUntil || 0, p.rollUntil)
-                sound?.roll?.()
-            }
-            p.rollCd = DASH.demoEveryMs // la barrita de la rodada se vacía y se vuelve a llenar
-            p.nextRollAt = now + DASH.demoEveryMs
-        }
-    }
-    const len = Math.hypot(vx, vy) || 1
-    const speed = SPEED * (1 + gearBonus(p, 'boots'))
-    p.vx = (vx / len) * speed
-    p.vy = (vy / len) * speed
-}
 
 // ================= OLEADAS (modo Play) =================
 // Llegan oleadas de enemigos con elemento (2/3 del elemento de la oleada, el resto al azar). Te persiguen,
@@ -2819,11 +3147,12 @@ const FOE = {
     spawn: [0.34 / CAMERA_ZOOM, 0.46 / CAMERA_ZOOM], // aparecen lejos, fuera de la pantalla (más lejos si la cámara se aleja)
     hpFactor: 0.42, // vida relativa a un campeón de su nivel: las primeras ratas (42) caen de dos espadazos de 22, no de uno
     demoHpFactor: 0.22, // en la demo, como antes (el caballero al máximo las barre de un golpe)
-    touch: 0.5, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 6 en nivel 1 (Andres; la vida no se cura sola)...
+    touch: 0.35, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 4 en nivel 1 (v0.23: Andres la bajó de 6 a 3 para que se pueda terminar Praderas y después eligió 4; la vida no se cura sola)...
     bossTouch: 0.13, // ...el contacto con el titán y la copia oscura, como antes
     xpK: 2, // cada bicho da el doble de experiencia: caen la mitad de rápido (dos golpes), así subís de nivel al mismo ritmo
     tickMs: 500, // ...cada medio segundo mientras te toca
-    mercyMs: 500, // y después de una mordida hay 0,5 s en que ninguna otra rata te muerde
+    mercyMs: 900, // y después de una mordida hay 0,9 s en que ninguna otra rata te muerde (era 0,5 s; v0.23, Andres)
+    demoMercyMs: 500, // en la Demo automática queda como antes, así su muerte no cambia de minuto
     puffMs: 700, // animación al morir
     far: 0.75, // si quedan más lejos que esto, reaparecen del otro lado (para que no se pierdan)
 }
@@ -2961,6 +3290,7 @@ class Foe {
         const tough = toughness()
         this.pw = powerScale(state.player?.level) // nace con la escala de tu nivel (vida y mordida)
         this.maxHp = Math.round(this.pw * Combat.maxHp(level) * (state.demo ? FOE.demoHpFactor : FOE.hpFactor) * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
+        if (state.demo) this.maxHp = Math.round(this.maxHp * DEMO.foeHp * (1 + (DEMO.pressure.hp - 1) * demoPressure(clock())))
         this.hp = this.maxHp
         this.xp = t ? t.xp : special ? SPECIAL.xp : 1
         this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, curveMin(clock() - state.match.at)) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
@@ -3004,6 +3334,13 @@ class Foe {
             if (dist > touchDist(this, p) * 0.85) {
                 vx = dx / dist
                 vy = dy / dist
+                // un pozo o un arbusto en el medio: lo rodea siguiendo el mapa de distancias (antes se quedaba en el borde)
+                const nav = this.flies ? null : navSteer(this, 'foe', this.size, cx, this.y + this.size * 0.92, p.x + p.size / 2, p.y + p.size * 0.92, now)
+                if (nav !== null) {
+                    vx = Math.cos(nav)
+                    vy = Math.sin(nav)
+                    this.navAt = now
+                }
             }
         }
         // separación: cada vecino muy pegado lo empuja un poco para afuera
@@ -3034,7 +3371,11 @@ class Foe {
         const moved = Math.hypot(next.x - this.x, next.y - this.y)
         this.x = next.x
         this.y = next.y
-        if (moved < Math.hypot(sx, sy) * 0.3 && k > 0.6 && now >= this.dodgeUntil && now >= (this.lungeUntil || 0)) {
+        if (this.navAt === now && moved < Math.hypot(sx, sy) * 0.3) {
+            // rodeando un pozo pero trabado contra una esquina: se acomoda al centro de su celda del mapa de caminos
+            this.navStuck = (this.navStuck || 0) + 1
+            if (this.navStuck > 6) { this.navCheckAt = 0; this.navStuck = 0; navCenter(this) }
+        } else if (moved < Math.hypot(sx, sy) * 0.3 && k > 0.6 && now >= this.dodgeUntil && now >= (this.lungeUntil || 0)) {
             // trabado contra lava o roca: da un rodeo
             const side = Math.random() < 0.5 ? 1 : -1
             this.dodge = Math.atan2(vy, vx) + side * (Math.PI / 2 + Math.random() * 0.6)
@@ -3415,12 +3756,14 @@ function spawnBoss(now) {
 /** Golpe de un ataque del titán: saca una parte de tu vida máxima (la rodada lo esquiva). */
 function titanHit(b, p, frac, now) {
     if (!Combat.canBeHit(p, now)) return false
-    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? DEMO.hurt.titan : 1)
+    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? (state.invasion?.active ? DEMO.hurt.tense.titan : DEMO.hurt.titan) : 1)
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
-    p.hp = Math.max(0, p.hp - dmg)
+    // demo en invasión: un golpe solo no lo tira de golpe a cero si estaba bien (queda con poca vida, momento tenso)
+    const floor = state.demo && state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.from ? Math.round(p.maxHp * DEMO.hurt.tense.floor) : 0
+    p.hp = Math.max(Math.min(floor, p.hp), demoGuard(now), p.hp - dmg)
     p.lastHitAt = now
-    p.mercyUntil = now + FOE.mercyMs
-    const killed = p.hp === 0 && !demoSecondWind(p, now)
+    p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
+    const killed = p.hp === 0
     if (killed) p.dead = true
     landHit(p, dmg, killed, b.id, Combat.ADVANTAGE, now)
     state.quake = { at: now, ms: 300, px: 5 }
@@ -3440,6 +3783,21 @@ function titanRules(b, now) {
     const dist = Math.hypot(to.x - from.x, to.y - from.y)
     const toward = Math.atan2(to.y - from.y, to.x - from.x)
     const rk = b.reachK || 1 // la copia oscura pega con el alcance de un caballero, no de un titán
+    // salida de emergencia: si con un pozo o un arbusto en el medio no se acercó nada en NAV.bossStuckMs, reaparece
+    // en otro lado cerca del caballero (como cuando llegan los titanes)
+    if (!b.prog || dist < b.prog.d - NAV.bossGain || dist < touchDist(b, p) * 2.5 || !b.navBlocked) b.prog = { d: dist, at: now }
+    else if (now - b.prog.at > NAV.bossStuckMs && !b.attack && !(now < (b.lungeUntil || 0))) {
+        for (let i = 0; i < 40; i++) {
+            const sp = spotNear([0.3, 0.42], state.enemies.filter((e) => e !== b))
+            if (Terrain.canStand(sp.x, sp.y, b.size)) { b.x = sp.x; b.y = sp.y; break }
+        }
+        b.prog = null
+        b.navCheckAt = 0
+        b.unstuck = (b.unstuck || 0) + 1
+        state.quake = { at: now, ms: 500, px: 5 }
+        sound?.titan?.('cry')
+        return
+    }
     if (!b.attack && !(now < (b.lungeUntil || 0))) b.face = toward
     // con la mitad de la vida se enfurece
     if (!b.enraged && b.hp <= b.maxHp * BOSS.rageAt) {
@@ -3594,22 +3952,26 @@ function drawDarkWarning(width, height, now) {
     g.addColorStop(1, `rgba(90, 10, 140, ${a})`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
+    ctx.restore()
+    // el texto va en la capa de arriba (Andres: que no lo tapen el caballero, su nombre, su vida ni los números de daño)
+    const c = topCtx()
+    c.save()
     const big = Math.round(Math.min(width * 0.055, height * 0.08))
     const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
-    ctx.font = `bold ${big}px Oswald, sans-serif`
+    c.font = `bold ${big}px Oswald, sans-serif`
     // debajo del minimapa y la tira de equipo si el texto les pasa por debajo
-    const y = Math.max(height * 0.26, topClear(width, height, ctx.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
-    ctx.globalAlpha = 0.55 + 0.45 * beat
-    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
-    ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.lineWidth = Math.max(2, big * 0.08)
-    ctx.strokeStyle = '#1a0026'
-    ctx.fillStyle = '#c77dff'
-    ctx.strokeText(text, width / 2, y)
-    ctx.fillText(text, width / 2, y)
-    ctx.restore()
+    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    c.globalAlpha = 0.55 + 0.45 * beat
+    c.fillStyle = 'rgba(0, 0, 0, .55)'
+    c.fillRect(0, y - big * 0.8, width, big * 1.6)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineWidth = Math.max(2, big * 0.08)
+    c.strokeStyle = '#1a0026'
+    c.fillStyle = '#c77dff'
+    c.strokeText(text, width / 2, y)
+    c.fillText(text, width / 2, y)
+    c.restore()
 }
 
 /** Destello dorado al ganar las alas: un rayo de luz que sube y plumas que caen. */
@@ -3643,6 +4005,12 @@ function drawWingFx({ world, camX, camY, time }) {
  * los nombres y las barras de vida (que son del DOM, arriba del mapa), para que tape todo mientras está (Andres).
  */
 const introCtx = dom.intro?.getContext?.('2d') || null
+/** La capa de arriba del mapa (sobre los sprites, nombres, barras de vida y números de daño); si no está, el mapa. */
+function topCtx() {
+    if (!introCtx) return ctx
+    introShown = true
+    return introCtx
+}
 let introShown = false
 /** Deja listo el lienzo de arriba (cartel del mapa y daño recibido): mismo tamaño que el mapa y limpio si se usó. */
 function overlayBegin() {
@@ -3651,48 +4019,177 @@ function overlayBegin() {
     if (dom.intro.width !== w || dom.intro.height !== h) { dom.intro.width = w; dom.intro.height = h; introShown = true }
     if (introShown) { introCtx.clearRect(0, 0, w, h); introShown = false }
 }
-function drawMapIntro() {
+function drawMapIntro(key = 'mapIntro') {
     const ic = introCtx || ctx
-    const it = state.mapIntro
+    const it = state[key]
     if (!it) return
-    const cfg = MAP_INTRO[it.map]
-    const name = ARENAS[it.map]?.label
+    const cfg = it.cfg || MAP_INTRO[it.map] // el cartel del Nivel Dios trae su nombre y sus colores
+    const name = it.name || ARENAS[it.map]?.label
     if (!cfg || !name) return
-    const t = clock() - it.at
+    const t = performance.now() - it.at
     const total = MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
     if (t < 0) return
-    if (t > total) { state.mapIntro = null; return }
+    if (t > total) { state[key] = null; return }
     introShown = true
     const a = t < MAP_INTRO.inMs ? t / MAP_INTRO.inMs : t > MAP_INTRO.inMs + MAP_INTRO.holdMs ? 1 - (t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs : 1
     const { width, height } = dom.canvas
     const big = Math.round(Math.min(width * 0.075, height * 0.1))
-    const y = height * 0.36 - (1 - a) * big * 0.25 // sube un poquito al aparecer
+    const inK = clamp(t / MAP_INTRO.inMs, 0, 1)
+    const outK = clamp((t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs, 0, 1)
+    const pop = 1
+    const y = height * 0.36
+    // Andres: entra deslizándose desde la izquierda (frena al llegar al centro) y se va hacia la derecha; el texto
+    // chico llega un poquito después que el nombre
+    const slide = (k) => -((1 - k) ** 3) * width * 0.6 + outK ** 2 * width * 0.35
+    const subIn = clamp((t - MAP_INTRO.inMs * 0.25) / MAP_INTRO.inMs, 0, 1)
+    const font = (px) => `${px}px "Press Start 2P", monospace`
     ic.save()
     ic.globalAlpha = clamp(a, 0, 1)
+    // banda de fondo teñida con el color del mapa, con filos finos arriba y abajo
     const band = ic.createLinearGradient(0, 0, width, 0)
-    band.addColorStop(0, 'rgba(0,0,0,0)')
-    band.addColorStop(0.5, 'rgba(0,0,0,.5)')
-    band.addColorStop(1, 'rgba(0,0,0,0)')
+    band.addColorStop(0, `rgba(${cfg.glow}, 0)`)
+    band.addColorStop(0.5, 'rgba(0, 0, 0, .55)')
+    band.addColorStop(1, `rgba(${cfg.glow}, 0)`)
     ic.fillStyle = band
-    ic.fillRect(0, y - big * 1.05, width, big * 2.2)
+    const bandTop = y - big * 1.05
+    const bandH = big * 2.2
+    ic.fillRect(0, bandTop, width, bandH)
+    const edgeLine = ic.createLinearGradient(0, 0, width, 0)
+    edgeLine.addColorStop(0, `rgba(${cfg.glow}, 0)`)
+    edgeLine.addColorStop(0.5, `rgba(${cfg.glow}, .9)`)
+    edgeLine.addColorStop(1, `rgba(${cfg.glow}, 0)`)
+    ic.fillStyle = edgeLine
+    const hair = Math.max(2, Math.round(big * 0.05))
+    ic.fillRect(0, bandTop, width, hair)
+    ic.fillRect(0, bandTop + bandH - hair, width, hair)
+    // el nombre se arma aparte (degradé, brillo) y se pega con su borde y su sombra
+    const px = Math.round(big * pop)
+    ic.font = font(px)
+    const tw = Math.ceil(ic.measureText(name).width)
+    const pad = Math.ceil(px * 0.3)
+    const art = mapIntroArt(name, px, tw, pad, cfg, t)
+    const x0 = Math.round(width / 2 - art.width / 2 + slide(inK))
+    const y0 = Math.round(y - art.height / 2)
+    const sh = Math.max(3, Math.round(px * 0.08)) // sombra dura, abajo a la derecha
+    ic.save()
+    ic.globalAlpha *= 0.85
+    ic.drawImage(art.shadow, x0 + sh, y0 + sh)
+    ic.restore()
+    ic.drawImage(art.canvas, x0, y0)
+    // texto chico con rayitas a los costados, en el tono del mapa
+    const small = Math.max(10, Math.round(big * 0.32))
+    const sy = y + big * 0.95
+    ic.translate(Math.round(slide(subIn)), 0)
+    ic.font = font(small)
     ic.textAlign = 'center'
     ic.textBaseline = 'middle'
-    ic.font = `${big}px "Press Start 2P", monospace`
-    ic.lineWidth = Math.max(3, big * 0.14)
-    ic.strokeStyle = '#1b1206'
-    ic.fillStyle = '#ffd96a'
-    ic.strokeText(name, width / 2, y)
-    ic.fillText(name, width / 2, y)
-    const small = Math.max(10, Math.round(big * 0.32))
-    ic.font = `${small}px "Press Start 2P", monospace`
+    const sw = ic.measureText(cfg.sub).width
     ic.lineWidth = Math.max(2, small * 0.2)
-    ic.fillStyle = '#f3ead2'
-    ic.strokeText(cfg.sub, width / 2, y + big * 0.95)
-    ic.fillText(cfg.sub, width / 2, y + big * 0.95)
+    ic.strokeStyle = cfg.edge
+    ic.fillStyle = cfg.subColor
+    ic.strokeText(cfg.sub, width / 2, sy)
+    ic.fillText(cfg.sub, width / 2, sy)
+    const dash = Math.round(small * 2.2 * subIn)
+    const gap = Math.round(small * 0.8)
+    const lh = Math.max(2, Math.round(small * 0.22))
+    ic.fillStyle = cfg.mid
+    for (const side of [-1, 1]) {
+        const xEdge = width / 2 + side * (sw / 2 + gap)
+        ic.fillRect(side < 0 ? xEdge - dash : xEdge, Math.round(sy - lh / 2), dash, lh)
+        ic.fillRect(side < 0 ? xEdge - dash - lh * 3 : xEdge + dash + lh * 2, Math.round(sy - lh / 2), lh, lh) // puntito
+    }
     ic.restore()
 }
 
+// lienzo aparte para el nombre del mapa: degradé en franjas, borde y un brillo que lo cruza una vez
+const introArt = { canvas: null, shadow: null }
+function mapIntroArt(name, px, tw, pad, cfg, t) {
+    const w = tw + pad * 2
+    const h = Math.ceil(px * 1.3) + pad * 2
+    for (const k of ['canvas', 'shadow']) {
+        if (!introArt[k]) introArt[k] = document.createElement('canvas')
+        if (introArt[k].width !== w || introArt[k].height !== h) { introArt[k].width = w; introArt[k].height = h }
+    }
+    const c = introArt.canvas.getContext('2d')
+    const cx = w / 2
+    const cy = h / 2
+    const top = cy - px / 2
+    c.clearRect(0, 0, w, h)
+    c.font = `${px}px "Press Start 2P", monospace`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    // letra: tres franjas duras de arriba abajo (claro, medio, oscuro), como el pixel art
+    const fill = c.createLinearGradient(0, top, 0, top + px)
+    fill.addColorStop(0, cfg.top)
+    fill.addColorStop(0.34, cfg.top)
+    fill.addColorStop(0.34, cfg.mid)
+    fill.addColorStop(0.68, cfg.mid)
+    fill.addColorStop(0.68, cfg.low)
+    fill.addColorStop(1, cfg.low)
+    c.fillStyle = fill
+    c.fillText(name, cx, cy)
+    // brillo: una franja clara en diagonal cruza las letras una vez, apenas terminan de entrar
+    const sweepMs = 900
+    const st = (t - MAP_INTRO.inMs * 0.6) / sweepMs
+    if (st > 0 && st < 1) {
+        const bx = -w * 0.3 + st * w * 1.6
+        const shine = c.createLinearGradient(bx - px, 0, bx + px, px * 0.6)
+        shine.addColorStop(0, 'rgba(255,255,255,0)')
+        shine.addColorStop(0.5, 'rgba(255,255,255,.85)')
+        shine.addColorStop(1, 'rgba(255,255,255,0)')
+        c.globalCompositeOperation = 'source-atop'
+        c.fillStyle = shine
+        c.fillRect(0, 0, w, h)
+        c.globalCompositeOperation = 'source-over'
+    }
+    // borde: uno oscuro del tono del mapa por detrás de la letra
+    c.globalCompositeOperation = 'destination-over'
+    c.lineJoin = 'miter'
+    c.lineWidth = Math.max(4, px * 0.2)
+    c.strokeStyle = cfg.edge
+    c.strokeText(name, cx, cy)
+    c.globalCompositeOperation = 'source-over'
+    // sombra: la misma silueta, toda del color del borde
+    const s = introArt.shadow.getContext('2d')
+    s.clearRect(0, 0, w, h)
+    s.drawImage(introArt.canvas, 0, 0)
+    s.globalCompositeOperation = 'source-in'
+    s.fillStyle = cfg.edge
+    s.fillRect(0, 0, w, h)
+    s.globalCompositeOperation = 'source-over'
+    return { canvas: introArt.canvas, shadow: introArt.shadow, width: w, height: h }
+}
+
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
+/** Entrada del jefe o de la invasión: su nombre en grande en el medio de la pantalla, en la capa de arriba
+    (Andres: el caballero, su nombre, su vida y los números de daño no lo tienen que tapar). */
+function drawBossIntro() {
+    const now = clock()
+    const t = (now - (state.bossIntroAt ?? -1e9)) / BOSS.introMs
+    if (t < 0 || t >= 1) return
+    const { width, height } = dom.canvas
+    const c = topCtx()
+    c.save()
+    const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
+    const big = Math.round(Math.min(width * 0.09, height * 0.12))
+    c.globalAlpha = a
+    c.fillStyle = 'rgba(0,0,0,.55)'
+    c.fillRect(0, height * 0.34, width, big * 2.1)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = `bold ${big}px Oswald, sans-serif`
+    c.fillStyle = '#f2e6ff'
+    c.strokeStyle = '#3a0d5c'
+    c.lineWidth = Math.max(2, big * 0.08)
+    const intro = state.bossIntro || BOSS
+    c.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+    c.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+    c.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
+    c.fillStyle = '#e0473a'
+    c.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
+    c.restore()
+}
+
 function drawBossBar() {
     const b = state.enemies.find((e) => e.boss && !e.copy && !e.dead) || state.enemies.find((e) => e.boss && !e.dead)
     const { width, height } = dom.canvas
@@ -3753,26 +4250,6 @@ function drawBossBar() {
         ctx.fillText(`🌑 ${who} · ${L('Lv.', 'Lv.')} ${b.level}${rage}`, width / 2, y - 5)
     } else {
         ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
-    }
-    // entrada: su nombre en grande en el medio de la pantalla
-    const t = (now - (state.bossIntroAt ?? -1e9)) / BOSS.introMs
-    if (t >= 0 && t < 1) {
-        const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
-        const big = Math.round(Math.min(width * 0.09, height * 0.12))
-        ctx.globalAlpha = a
-        ctx.fillStyle = 'rgba(0,0,0,.55)'
-        ctx.fillRect(0, height * 0.34, width, big * 2.1)
-        ctx.textBaseline = 'middle'
-        ctx.font = `bold ${big}px Oswald, sans-serif`
-        ctx.fillStyle = '#f2e6ff'
-        ctx.strokeStyle = '#3a0d5c'
-        ctx.lineWidth = Math.max(2, big * 0.08)
-        const intro = state.bossIntro || BOSS
-        ctx.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-        ctx.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-        ctx.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
-        ctx.fillStyle = '#e0473a'
-        ctx.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
     }
     ctx.restore()
 }
@@ -3852,7 +4329,7 @@ const adminMode = (() => {
     return {
         init() {
             apply()
-            const el = document.querySelector('.game-version--menu')
+            const el = document.querySelector('.game-version--logo') // la etiqueta de la versión bajo el logo
             el?.addEventListener('pointerdown', () => {
                 const now = performance.now()
                 n = now - last < ADMIN.gapMs ? n + 1 : 1
@@ -3873,6 +4350,128 @@ function xmasDecor() {
     if (t) t.textContent = L('Merry Christmas!', '¡Feliz Navidad!')
     if (sub) sub.textContent = L('Special holiday test', 'Prueba especial por fiestas')
 }
+
+/**
+ * Ranking de países por DPS (Andres): una tarjeta a la derecha del menú con banderitas en pixel art propio (no emoji:
+ * Windows no dibuja los emoji de banderas). Solo Latinoamérica, Uruguay primero y Argentina segunda. Todavía no hay
+ * datos reales (el juego no tiene servidor), así que todos van en 0 y la tarjeta avisa que el online está deshabilitado.
+ * Solo se ve en pantallas anchas, donde entra al costado sin tapar el menú; en el celular no aparece.
+ */
+const rankCard = (() => {
+    // banderas de 12x8 en pixel art: cada letra es un color, una fila por línea
+    const C = { w: '#f4f4f4', b: '#2b5fbd', s: '#74acdf', y: '#f7c514', r: '#d52b1e', g: '#1f9a4a', k: '#7a4a1e', n: '#0b3a8c' }
+    const FLAGS = {
+        uy: ['wwwwwwwwwwww', 'wyywbbbbbbbb', 'wyywwwwwwwww', 'wwwwbbbbbbbb', 'wwwwwwwwwwww', 'bbbbbbbbbbbb', 'wwwwwwwwwwww', 'bbbbbbbbbbbb'],
+        ar: ['ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'wwwwwyywwwww', 'wwwwwyywwwww', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss'],
+        br: ['gggggggggggg', 'gggggyyggggg', 'gggyyyyyyggg', 'gyyyynnyyyyg', 'gyyyynnyyyyg', 'gggyyyyyyggg', 'gggggyyggggg', 'gggggggggggg'],
+        cl: ['nnnnwwwwwwww', 'nwwnwwwwwwww', 'nwwnwwwwwwww', 'nnnnwwwwwwww', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr'],
+        mx: ['ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwkkwrrrr', 'ggggwkkwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr'],
+        co: ['yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr'],
+        pe: ['rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr'],
+        py: ['rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'wwwwwyywwwww', 'wwwwwyywwwww', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn'],
+    }
+    // Andres: todos en 0 hasta que exista el online (el orden queda: Uruguay, Argentina y el resto)
+    const ROWS = [
+        { id: 'uy', es: 'Uruguay', en: 'Uruguay', dps: 0 },
+        { id: 'ar', es: 'Argentina', en: 'Argentina', dps: 0 },
+        { id: 'br', es: 'Brasil', en: 'Brazil', dps: 0 },
+        { id: 'cl', es: 'Chile', en: 'Chile', dps: 0 },
+        { id: 'mx', es: 'México', en: 'Mexico', dps: 0 },
+        { id: 'co', es: 'Colombia', en: 'Colombia', dps: 0 },
+        { id: 'pe', es: 'Perú', en: 'Peru', dps: 0 },
+        { id: 'py', es: 'Paraguay', en: 'Paraguay', dps: 0 },
+    ]
+    const NS = 'http://www.w3.org/2000/svg'
+    function flag(id) {
+        const svg = document.createElementNS(NS, 'svg')
+        svg.setAttribute('viewBox', '0 0 12 8')
+        svg.setAttribute('class', 'rank-flag')
+        svg.setAttribute('aria-hidden', 'true')
+        svg.setAttribute('shape-rendering', 'crispEdges')
+        FLAGS[id].forEach((line, y) => {
+            for (let x = 0; x < line.length; ) {
+                let w = 1
+                while (line[x + w] === line[x]) w++
+                const r = document.createElementNS(NS, 'rect')
+                r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', 1)
+                r.setAttribute('fill', C[line[x]])
+                svg.append(r)
+                x += w
+            }
+        })
+        return svg
+    }
+    function fill(list) {
+        const es = (globalThis.I18n?.lang || 'es') === 'es'
+        list.replaceChildren(...ROWS.map((row, i) => {
+            const li = document.createElement('li')
+            li.className = 'rank-row'
+            const pos = document.createElement('span'); pos.className = 'rank-pos'; pos.textContent = String(i + 1)
+            const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = es ? row.es : row.en
+            const dps = document.createElement('span'); dps.className = 'rank-dps'; dps.textContent = row.dps.toLocaleString(es ? 'es-UY' : 'en-US')
+            li.append(pos, flag(row.id), name, dps)
+            return li
+        }))
+    }
+    function init() {
+        const list = document.querySelector('[data-rank-list]')
+        if (!list) return
+        fill(list)
+        globalThis.I18n?.onChange?.(() => fill(list))
+    }
+    return { init, ROWS, FLAGS }
+})()
+
+/**
+ * Tocar el cartel de Navidad (Andres): el cartel rebota, los arbolitos se sacuden y sale una ráfaga de copos y
+ * estrellitas de pixel art que caen y se desvanecen, con cascabeles. Con límite: mientras dura no responde y después
+ * espera unos segundos; las partículas son siempre las mismas 26. Con movimiento reducido solo brilla.
+ */
+const xmasBurst = (() => {
+    const BURST = { ms: 1500, cooldownMs: 4000, flakes: 18, stars: 8 }
+    let busyUntil = 0
+    function fire(banner) {
+        const now = performance.now()
+        if (now < busyUntil || !xmasOn()) return
+        busyUntil = now + BURST.ms + BURST.cooldownMs
+        globalThis.Sound?.jingle?.()
+        banner.classList.remove('is-burst')
+        void banner.offsetWidth // reinicia la animación
+        banner.classList.add('is-burst')
+        setTimeout(() => banner.classList.remove('is-burst'), BURST.ms)
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+        const r = banner.getBoundingClientRect()
+        const layer = document.createElement('div')
+        layer.className = 'xmas-burst'
+        layer.setAttribute('aria-hidden', 'true')
+        Object.assign(layer.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px` })
+        for (let i = 0; i < BURST.flakes + BURST.stars; i++) {
+            const star = i >= BURST.flakes
+            const p = document.createElement('span')
+            p.className = star ? 'xmas-bit is-star' : 'xmas-bit'
+            const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5 // hacia arriba y a los costados
+            const dist = 50 + Math.random() * 90
+            p.style.setProperty('--dx', `${Math.cos(ang) * dist}px`)
+            p.style.setProperty('--dy', `${Math.sin(ang) * dist * 0.7}px`)
+            p.style.setProperty('--fall', `${60 + Math.random() * 70}px`)
+            p.style.setProperty('--d', `${0.9 + Math.random() * 0.6}s`)
+            p.style.setProperty('--s', star ? `${4 + Math.round(Math.random() * 2)}px` : `${2 + Math.round(Math.random() * 2)}px`)
+            if (star) p.style.background = ['#ffd23f', '#ff5a5a', '#7cf08a'][i % 3]
+            layer.appendChild(p)
+        }
+        document.body.appendChild(layer)
+        setTimeout(() => layer.remove(), BURST.ms + 200)
+    }
+    function init() {
+        const banner = document.querySelector('.xmas-banner')
+        if (!banner) return
+        banner.setAttribute('role', 'button')
+        banner.tabIndex = 0
+        banner.addEventListener('click', () => fire(banner))
+        banner.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(banner) } })
+    }
+    return { init, BURST }
+})()
 
 /** El número de la Nueva partida+: nada la primera vez, después 2, 3… */
 const ngLabel = (n) => (n > 1 ? String(n) : '')
@@ -3908,6 +4507,7 @@ function endTrial(now) {
 
 /** Fin de la partida (ganada o perdida): se congela y muestra el resultado. */
 function endMatch(now, won) {
+    state.bigMap = false
     const m = state.match
     state.over = true
     state.picks = 0
@@ -4114,6 +4714,183 @@ function spawnRing(now) {
 const nearCopy = (v, ref, L) => v - Math.round((v - ref) / L) * L
 
 /**
+ * Navegación (Andres vio titanes trabados minutos rodeando un pozo de la Oscuridad): un mapa de distancias por la grilla
+ * del mapa (búsqueda en anchura desde el objetivo) por cada tamaño de cuerpo. Cuando entre alguien y su objetivo hay un
+ * pozo o un arbusto, en vez de ir en línea recta (y quedarse rodeando el borde) sigue las distancias y lo rodea.
+ */
+const NAV = { range: 0.9, refreshMs: 600, losEveryMs: 350, holdMs: 900, look: 3, bossStuckMs: 8000, bossGain: 0.03 }
+const navCache = { pass: new Map(), fields: new Map(), last: new Map() }
+function navGrid() {
+    const m = Terrain.MAPS[Terrain.currentMap()]
+    const rows = m.grid.length
+    const cols = m.grid[0].length
+    return { rows, cols, cw: m.w / cols, ch: m.h / rows, W: m.w, H: m.h, wrap: Boolean(m.wrap) }
+}
+const navKey = (size) => (Math.ceil(size / 0.01) * 0.01).toFixed(2) // por tamaños de a 0,01 (redondeando para arriba: nunca cree que pasa por donde no entra)
+/** Qué celdas puede pisar un cuerpo de este tamaño (con los pies en el centro de la celda). */
+function navPass(size) {
+    const b = Terrain.bounds()
+    const map = Terrain.currentMap()
+    const sk = Math.ceil(size / 0.01)
+    const hit = navCache.last.get(sk)
+    if (hit && hit.map === map && hit.x0 === b.x0 && hit.y0 === b.y0 && hit.x1 === b.x1 && hit.y1 === b.y1) return hit.res
+    const g = navGrid()
+    const key = `${map}|${navKey(size)}|${b.x0},${b.y0},${b.x1},${b.y1}`
+    let pass = navCache.pass.get(key)
+    if (!pass) {
+        pass = new Uint8Array(g.rows * g.cols)
+        const big = Math.min(Math.ceil(size / 0.01) * 0.01, size <= Terrain.BODY.maxSize ? Terrain.BODY.maxSize : Infinity) // sin pasarse al cuerpo alto de los titanes
+        for (let r = 0; r < g.rows; r++)
+            for (let c = 0; c < g.cols; c++) {
+                const fx = (c + 0.5) * g.cw
+                const fy = (r + 0.5) * g.ch
+                pass[r * g.cols + c] = Terrain.canStand(fx - big / 2, fy - big * 0.92, big) ? 1 : 0
+            }
+        if (navCache.pass.size > 16) navCache.pass.delete(navCache.pass.keys().next().value)
+        navCache.pass.set(key, pass)
+    }
+    const res = { g, pass }
+    navCache.last.set(sk, { map, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, res })
+    return res
+}
+const navMod = (v, n) => ((v % n) + n) % n
+function navCell(g, x, y) {
+    let c = Math.floor(x / g.cw)
+    let r = Math.floor(y / g.ch)
+    if (g.wrap) return [navMod(c, g.cols), navMod(r, g.rows)]
+    return [clamp(c, 0, g.cols - 1), clamp(r, 0, g.rows - 1)]
+}
+/** ¿Se ve el objetivo en línea recta sin pozos ni arbustos en el medio, para ese tamaño? (pies a pies) */
+function navClear(size, x0, y0, x1, y1) {
+    const { g, pass } = navPass(size)
+    const d = Math.hypot(x1 - x0, y1 - y0)
+    const n = Math.ceil(d / (Math.min(g.cw, g.ch) * 0.5))
+    for (let i = 1; i < n; i++) {
+        const [c, r] = navCell(g, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n)
+        if (!pass[r * g.cols + c]) return false
+    }
+    return true
+}
+/** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs). */
+function navField(tag, size, tx, ty, now) {
+    const { g, pass } = navPass(size)
+    const key = `${tag}|${navKey(size)}`
+    const [tc, tr] = navCell(g, tx, ty)
+    let f = navCache.fields.get(key)
+    if (f && f.pass === pass && ((f.tc === tc && f.tr === tr) || now - f.at < NAV.refreshMs)) return f
+    const n = g.rows * g.cols
+    const dist = f?.dist?.length === n ? f.dist : new Int32Array(n)
+    dist.fill(-1)
+    const q = new Int32Array(n)
+    let head = 0
+    let tail = 0
+    // el objetivo puede estar en una celda que este cuerpo no pisa (al lado de un pozo): arranca de las pisables de al lado
+    for (let rad = 0; rad <= 3 && tail === 0; rad++)
+        for (let dr = -rad; dr <= rad; dr++)
+            for (let dc = -rad; dc <= rad; dc++) {
+                let c = tc + dc
+                let r = tr + dr
+                if (g.wrap) { c = navMod(c, g.cols); r = navMod(r, g.rows) } else if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) continue
+                const i = r * g.cols + c
+                if (pass[i] && dist[i] < 0) { dist[i] = 0; q[tail++] = i }
+            }
+    while (head < tail) {
+        const i = q[head++]
+        const c = i % g.cols
+        const r = (i - c) / g.cols
+        for (let dr = -1; dr <= 1; dr++)
+            for (let dc = -1; dc <= 1; dc++) {
+                if (!dc && !dr) continue
+                let nc = c + dc
+                let nr = r + dr
+                if (g.wrap) { nc = navMod(nc, g.cols); nr = navMod(nr, g.rows) } else if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) continue
+                const j = nr * g.cols + nc
+                if (!pass[j] || dist[j] >= 0) continue
+                if (dc && dr && !(pass[r * g.cols + nc] && pass[nr * g.cols + c])) continue // en diagonal, sin cortar la esquina
+                dist[j] = dist[i] + 1
+                q[tail++] = j
+            }
+    }
+    f = { pass, dist, tc, tr, at: now, g }
+    navCache.fields.set(key, f)
+    return f
+}
+/** Hacia dónde ir (ángulo) para rodear lo que tapa el camino, siguiendo el mapa de distancias; null si no hay camino. */
+function navAngle(f, x, y) {
+    const { g, dist, pass } = f
+    const [c0, r0] = navCell(g, x, y)
+    let c = c0
+    let r = r0
+    let ac = 0
+    let ar = 0
+    let cur = dist[r * g.cols + c]
+    for (let step = 0; step < NAV.look; step++) {
+        if (cur === 0) break
+        let best = null
+        for (let dr = -1; dr <= 1; dr++)
+            for (let dc = -1; dc <= 1; dc++) {
+                if (!dc && !dr) continue
+                let nc = c + dc
+                let nr = r + dr
+                if (g.wrap) { nc = navMod(nc, g.cols); nr = navMod(nr, g.rows) } else if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) continue
+                const d = dist[nr * g.cols + nc]
+                if (d < 0) continue
+                if (dc && dr && !(pass[r * g.cols + nc] && pass[nr * g.cols + c])) continue
+                if ((cur < 0 || d < cur) && (!best || d < best.d)) best = { d, dc, dr, nc, nr }
+            }
+        if (!best) break
+        ac += best.dc
+        ar += best.dr
+        c = best.nc
+        r = best.nr
+        cur = best.d
+    }
+    if (!ac && !ar) return null
+    const xm = g.wrap ? navMod(x, g.W) : x
+    const ym = g.wrap ? navMod(y, g.H) : y
+    return Math.atan2((r0 + ar + 0.5) * g.ch - ym, (c0 + ac + 0.5) * g.cw - xm)
+}
+/** Lleva los pies de alguien trabado contra una esquina al centro de su celda pisable más cercana (un paso chico). */
+function navCenter(who) {
+    const { g, pass } = navPass(who.size)
+    const fx = who.x + who.size / 2
+    const fy = who.y + who.size * 0.92
+    const [c, r] = navCell(g, fx, fy)
+    let best = null
+    for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+            const nc = g.wrap ? navMod(c + dc, g.cols) : c + dc
+            const nr = g.wrap ? navMod(r + dr, g.rows) : r + dr
+            if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows || !pass[nr * g.cols + nc]) continue
+            const xm = g.wrap ? navMod(fx, g.W) : fx
+            const ym = g.wrap ? navMod(fy, g.H) : fy
+            const ox = (c + dc + 0.5) * g.cw - xm
+            const oy = (r + dr + 0.5) * g.ch - ym
+            if (!best || Math.hypot(ox, oy) < Math.hypot(best.ox, best.oy)) best = { ox, oy }
+        }
+    if (!best) return
+    const m = Math.min(1, (Math.min(g.cw, g.ch) * 0.35) / (Math.hypot(best.ox, best.oy) || 1))
+    const next = Terrain.slide(who.x, who.y, who.x + best.ox * m, who.y + best.oy * m, who.size)
+    who.x = next.x
+    who.y = next.y
+}
+
+/**
+ * Para alguien de tamaño `size` con los pies en (x, y) que quiere ir a los pies (tx, ty): null si el camino recto está
+ * libre (que siga como siempre); si un pozo o un arbusto lo tapa, el ángulo para rodearlo. `who` recuerda el último
+ * vistazo (se mira cada NAV.losEveryMs, no en cada cuadro).
+ */
+function navSteer(who, tag, size, x, y, tx, ty, now) {
+    if (now >= (who.navCheckAt || 0)) {
+        who.navCheckAt = now + NAV.losEveryMs * (0.8 + Math.random() * 0.4)
+        // lejos (fuera de la pantalla) va derecho como siempre: solo rodea cuando ya está cerca
+        who.navBlocked = Math.hypot(tx - x, ty - y) < NAV.range && !navClear(size, x, y, tx, ty)
+    }
+    if (!who.navBlocked) return null
+    return navAngle(navField(tag, size, tx, ty, now), x, y)
+}
+
+/**
  * Pradera sin bordes, como Pac-Man: si cruzás un borde aparecés del otro lado. El caballero siempre queda dentro
  * del mapa, y todo lo demás (ratas, disparos, comida, piezas, rayos, números) se lleva a la copia más cercana a él,
  * así las ratas te persiguen por el camino más corto aunque estén del otro lado del borde.
@@ -4142,6 +4919,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
+    if (state.demo?.shadow) { fit(state.demo.shadow); if (state.demo.shadow.slash) fit(state.demo.shadow.slash) }
     ;(state.stabs || []).forEach(fit)
 }
 
@@ -4162,7 +4940,10 @@ function waveRules(now, dt) {
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
     hordeNoise(now, crowd)
-    if (state.demo) return demoHorde(now, w, crowd)
+    if (state.demo) {
+        demoRescueRules(now)
+        return demoHorde(now, w, crowd)
+    }
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
     const m = curveMin(now - state.match.at)
     if (now >= w.nextAt) {
@@ -4220,7 +5001,7 @@ function demoHorde(now, w, crowd) {
     }
     let room = DEMO.horde - crowd.length
     if (now >= w.nextAt && room > 0) {
-        w.nextAt = now + DEMO.packEveryMs
+        w.nextAt = now + DEMO.packEveryMs - (DEMO.packEveryMs - DEMO.pressure.packEveryMs) * demoPressure(now) // más seguido tras una invasión
         const at = spotNear(spawnRange(), [])
         const element = kind()
         for (let i = 0; i < Math.min(room, DEMO.pack); i++) {
@@ -4309,6 +5090,8 @@ function invaderDefeated(now) {
     inv.active = false
     inv.warnAt = null
     inv.nextAt = now + DEMO.invasion.everyMs
+    inv.pressureAt = now // empieza la presión de después (DEMO.pressure)
+    inv.pressureUntil = now + DEMO.pressure.ms
     sound?.music?.play?.(themeOf(DEMO.map) === 'SHADOW' ? 'dark' : 'level1') // vuelve la música de la demo
     sound?.fanfare?.()
     showMapMessage(L('⚔️ Titan invasion repelled!', '⚔️ ¡Invasión de titanes rechazada!'), 4000)
@@ -4375,23 +5158,27 @@ function drawInvasionWarning(width, height, now) {
     g.addColorStop(1, `rgba(160, 0, 20, ${a})`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
+    ctx.restore()
+    // el texto va en la capa de arriba (Andres: que no lo tapen el caballero, su nombre, su vida ni los números de daño)
+    const c = topCtx()
+    c.save()
     const big = Math.round(Math.min(width * 0.07, height * 0.09))
     const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
-    ctx.font = `bold ${big}px Oswald, sans-serif`
+    c.font = `bold ${big}px Oswald, sans-serif`
     // Andres: el cartel DEMO de arriba no tiene que tapar el aviso: la franja va siempre debajo del cartel
     // (y del minimapa o la tira de equipo si el texto les pasa por debajo)
-    const y = Math.max(height * 0.26, topClear(width, height, ctx.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
-    ctx.globalAlpha = 0.55 + 0.45 * beat
-    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
-    ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.lineWidth = Math.max(2, big * 0.08)
-    ctx.strokeStyle = '#2a0006'
-    ctx.fillStyle = '#ff3b30'
-    ctx.strokeText(text, width / 2, y)
-    ctx.fillText(text, width / 2, y)
-    ctx.restore()
+    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    c.globalAlpha = 0.55 + 0.45 * beat
+    c.fillStyle = 'rgba(0, 0, 0, .55)'
+    c.fillRect(0, y - big * 0.8, width, big * 1.6)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineWidth = Math.max(2, big * 0.08)
+    c.strokeStyle = '#2a0006'
+    c.fillStyle = '#ff3b30'
+    c.strokeText(text, width / 2, y)
+    c.fillText(text, width / 2, y)
+    c.restore()
 }
 
 /** Muy de vez en cuando, una rata muerta suelta una pieza del set Excellent que todavía no tenés. */
@@ -4421,11 +5208,11 @@ function maybeDropFood(victim, now) {
 }
 
 /** Comida juntada: cura FOOD.heal de la vida máxima (sin pasarse). */
-function eatFood(now) {
+function eatFood(now, heal = FOOD.heal) {
     const p = state.player
     if (!p) return
     const before = p.hp
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * FOOD.heal)
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * heal)
     const healed = Math.round(p.hp - before)
     sound?.pickup()
     if (healed > 0) addHealNumber(p, healed, now)
@@ -4717,9 +5504,9 @@ const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
 const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
 const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
 // Maldición (Andres): la ultimate al máximo suena con un coro épico propio (curse.mp3), el anillo del piso se agranda
-// (x1,6, crece y vuelve suave) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
+// (x2,3, crece y vuelve suave; Andres pidió que se expanda más, solo visual) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
 // la ultimate se recarga en 7,5 s, así que la maldición dura 4 s: activa algo más de la mitad del tiempo.
-const CURSE = { dmg: 0.3, ms: 4000, grow: 1.6, inMs: 350, outMs: 700 }
+const CURSE = { dmg: 0.3, ms: 4000, grow: 2.3, inMs: 350, outMs: 700 }
 const cursed = (c, now = clock()) => c === state.player && now < (c?.curseUntil || 0)
 const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg : 1)
 /** Cuánto se nota la maldición en el anillo: sube en inMs, se queda y baja en los últimos outMs (0 a 1). */
@@ -4763,7 +5550,7 @@ function castUltimate(c, now) {
  *  rueda solo, y también si tocás 🌀, igual que ⚡ tira la ultimate (Andres: que esté el botón). */
 function roll() {
     const p = state.player
-    if (!p || p.dead || !inArena() || state.choice || state.options) return
+    if (!p || p.dead || !inArena() || state.choice || state.options || introHold()) return
     const now = clock()
     if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
     if (hasDash(p)) {
@@ -4795,7 +5582,7 @@ function updateRollButton(now) {
 function useUltimate() {
     const p = state.player
     const now = clock()
-    if (!p || state.choice || state.options || !Combat.canUltimate(p, now)) return
+    if (!p || state.choice || state.options || introHold() || !Combat.canUltimate(p, now)) return
     castUltimate(p, now)
 }
 
@@ -4869,13 +5656,15 @@ function pauseMap() {
 
 function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
-    if (state.choice || state.options || state.over || ts < (state.hitstopUntil || 0)) {
+    // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
+    if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
         if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
         if (state.over && state.revive && ts >= state.revive.at) {
             const r = state.revive
             state.revive = null
             if (r.match === state.match) reviveReady()
         }
+        if (state.over && state.demo?.restartAt) demoCountdown(ts)
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
             state.afkTapAt = ts + REVIVE.afkTapMs
             reviveTap()
@@ -4892,13 +5681,9 @@ function gameLoop(ts) {
 
     const p = state.player
     if (afkOn()) afkThink(now) // AFK: aprieta las teclas por vos (después todo sigue como una partida normal)
-    if (state.demo && !state.demo.manual) {
-        demoThink(now)
-        if (now < (p.rollUntil || 0)) { // rodando: sale disparado y no cambia de rumbo hasta terminar
-            p.vx = Math.cos(p.rollAngle) * ROLL.speed
-            p.vy = Math.sin(p.rollAngle) * ROLL.speed
-        }
-    } else {
+    // Demo automática (Andres): juega con la IA del AFK Experto, pero se va poniendo torpe y cae a los pocos minutos
+    if (state.demo && !state.demo.manual) afkThink(now, state.demo.bot, demoBotCfg(now))
+    {
         let dx = (state.pressed.has('right') ? 1 : 0) - (state.pressed.has('left') ? 1 : 0)
         let dy = (state.pressed.has('down') ? 1 : 0) - (state.pressed.has('up') ? 1 : 0)
         let push = 1 // cuánto empujás el joystick táctil (1 con el teclado)
@@ -4933,7 +5718,6 @@ function gameLoop(ts) {
             p.stepAt = Math.max(p.stepAt || 0, now + 90) // al arrancar a caminar, el primer paso suena enseguida
         }
         // en la demo, si apenas avanzó (se está arrastrando contra un borde), cuenta como trabado
-        if (state.demo && !state.demo.manual && (!free || Math.hypot(p.x - x0, p.y - y0) < Math.hypot(p.vx, p.vy) * dt * 0.4)) demoBlocked(now)
     }
 
     wrapWorld()
@@ -4941,6 +5725,10 @@ function gameLoop(ts) {
     gemRules(now, dt)
     matchRules(now)
     updateCombat(now, dt)
+    lowHpRules(now)
+    demoDeathRules(now)
+    demoGodRules(now)
+    demoShadowRules(now)
 
     draw()
     updateMapStatus()
@@ -5000,12 +5788,78 @@ function addDamageNumber(target, damage, mult, excellent = false) {
 }
 
 /**
+ * Poca vida (Andres): por debajo de 25% suena "Crisis" (el tema de siempre queda en pausa y se reanuda al salir) y los
+ * bordes de la pantalla se ponen rojos y laten. Cuanta menos vida, más se cierra el rojo hacia el centro, pero siempre
+ * queda un hueco limpio alrededor del caballero. Sale cuando vuelve a más de 40% (y al menos 4 s después de entrar),
+ * para que no entre y salga a cada mordida. En todos los modos; la música no cambia con el Paladín Titán del mapa 1
+ * ni durante el aviso de una invasión.
+ */
+const LOW_HP = {
+    enter: 0.25, // la barra de vida se pone roja con 25% o menos (Andres: Crisis y el borde rojo van con el color de la barra)
+    leave: 0.25, // y deja de ser roja (amarilla) arriba de 25%
+    jump: 0.35, // si se cura de golpe (comida) por encima de 35%, sale al toque sin esperar minMs
+    minMs: 4000,
+    deep: 0.05, // con 5% de vida el rojo llega lo más adentro
+    clear: 0.34, // hueco limpio alrededor del caballero (fracción de media pantalla: ~un tercio del alto queda limpio)
+    bigHit: 0.12, // un golpe de 12% de la vida o más: destello rojo corto en los bordes
+    flashMs: 380,
+}
+function lowHpRules(now) {
+    const p = state.player
+    const lo = (state.lowHp ??= { on: false, since: 0 })
+    const hp = p && !state.over && !p.dead ? p.hp / p.maxHp : 1
+    if (!lo.on && hp <= LOW_HP.enter) { lo.on = true; lo.since = now }
+    else if (lo.on && (hp > LOW_HP.leave || state.over) && (now - lo.since >= LOW_HP.minMs || hp > LOW_HP.jump || state.over)) lo.on = false
+    const music = sound?.music
+    if (!music?.crisis) return
+    const titan = Boolean(state.match?.boss) // llegó el Paladín Titán del mapa 1 (hasta que termina la partida)
+    const warning = state.invasion && !state.invasion.active && state.invasion.warnAt !== null
+    const want = lo.on && !titan && !warning && music.track !== 'menu'
+    if (want !== music.inCrisis) music.crisis(want)
+}
+/** Bordes rojos con poca vida: más adentro cuanto menos vida, latiendo (quieto con "reducir movimiento"). */
+function drawLowHp({ time }) {
+    const p = state.player
+    const lo = state.lowHp
+    const flash = time - (state.hurtFlashAt ?? -1e9)
+    if (!p || (!lo?.on && flash > LOW_HP.flashMs)) return
+    const { width, height } = dom.canvas
+    const still = ringStill()
+    // se dibuja en un óvalo del tamaño de la pantalla (radio 1 = el borde de arriba y los de los costados), así el rojo
+    // entra parejo desde los cuatro bordes también en pantallas anchas
+    ctx.save()
+    ctx.translate(width / 2, height / 2)
+    ctx.scale(width / 2, height / 2)
+    const paint = (r0, mid, a) => {
+        const g = ctx.createRadialGradient(0, 0, r0, 0, 0, Math.SQRT2)
+        g.addColorStop(0, 'rgba(150, 0, 15, 0)')
+        g.addColorStop(clamp((mid - r0) / (Math.SQRT2 - r0), 0.02, 0.95), `rgba(150, 0, 15, ${a * 0.6})`)
+        g.addColorStop(clamp((1 - r0) / (Math.SQRT2 - r0), 0.03, 0.97), `rgba(130, 0, 12, ${a})`)
+        g.addColorStop(1, `rgba(110, 0, 10, ${Math.min(0.9, a * 1.3)})`)
+        ctx.fillStyle = g
+        ctx.fillRect(-1.5, -1.5, 3, 3)
+    }
+    if (lo?.on) {
+        const hp = clamp(p.hp / p.maxHp, 0, 1)
+        const d = clamp((LOW_HP.enter - hp) / (LOW_HP.enter - LOW_HP.deep), 0, 1) // 0 con 25% (borde fino), 1 con 5%
+        const r0 = Math.max(LOW_HP.clear, 0.82 - (0.82 - LOW_HP.clear) * d) // el rojo empieza cada vez más adentro
+        const beatMs = 900 - 420 * d // late más rápido con menos vida
+        const beat = still ? 0.6 : 0.5 + 0.5 * Math.sin((time / beatMs) * Math.PI * 2)
+        const pulse = still ? 0 : 0.04 * beat * (1 - d * 0.5) // el borde respira un poco hacia adentro
+        paint(Math.max(LOW_HP.clear, r0 - pulse), r0 + (1 - r0) * 0.5 - pulse, (0.38 + 0.3 * d) * (0.72 + 0.28 * beat))
+    }
+    if (flash <= LOW_HP.flashMs) paint(0.7, 0.9, 0.5 * (1 - flash / LOW_HP.flashMs))
+    ctx.restore()
+}
+
+/**
  * Daño que recibe el caballero (Andres): número rojo chiquito sobre su cuerpo, más chico que el daño que hace. Va en
  * el lienzo de arriba para que no lo tape el sprite. Los golpes muy seguidos se suman en el mismo número.
  */
 const HURT = { mergeMs: 260, ms: 750, size: 0.72, rise: 0.035, max: 6 }
 function addHurtNumber(target, damage) {
     const now = clock()
+    if (target === state.player && damage >= target.maxHp * LOW_HP.bigHit) state.hurtFlashAt = now // golpe fuerte: borde rojo
     const last = state.floaters.findLast?.((f) => f.hurt) || null
     if (last && now - last.at < HURT.mergeMs) {
         last.damage += damage
@@ -5431,6 +6285,7 @@ function draw() {
     drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     drawBlades(view)
+    drawShadowKnight(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
     drawStrikes(view)
@@ -5441,12 +6296,15 @@ function draw() {
     drawWingFx(view)
     drawBlind(view)
     drawDamageNumbers(view)
+    drawLowHp(view) // debajo del minimapa, los carteles y los textos de arriba
     drawMinimap(view)
     placeTopBadge(view.time)
+    overlayBegin() // antes de los avisos: sus textos van en la capa de arriba
     drawBossBar()
-    overlayBegin()
+    drawBossIntro()
     drawHurtNumbers(view)
     drawMapIntro()
+    drawMapIntro('godIntro') // Nivel Dios: el mismo cartel, en dorado, sin frenar la partida
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()
@@ -5472,6 +6330,12 @@ function setupControls() {
             e.preventDefault()
             if (state.options) closeOptions()
             else openOptions()
+            return
+        }
+        // Tab en la partida: un toque agranda el minimapa y queda; otro toque lo achica (no mueve el foco de la página)
+        if (e.key === 'Tab' && inArena() && !state.options && !state.choice) { // con las opciones abiertas, Tab recorre sus botones
+            e.preventDefault()
+            if (!e.repeat) state.bigMap = !state.bigMap // mantener Tab no lo hace parpadear
             return
         }
         // con las opciones abiertas, las teclas no mueven al caballero
@@ -5510,6 +6374,7 @@ function setupControls() {
         const dir = KEY_DIRS[e.key]
         if (!dir || !state.rafId) return
         e.preventDefault()
+        if (introHold()) return // durante el cartel del mapa no se guarda nada para después
         state.pressed.add(dir)
     })
     window.addEventListener('keyup', (e) => {
@@ -5613,8 +6478,8 @@ const noticeCard = (message) => (() => {
         },
     }
 })()
-// Comprar juego: por ahora solo avisa que el juego está en desarrollo y todavía no está a la venta.
-const buyCard = noticeCard(() => I18n.t('mode.buy.soon'))
+// Comprar juego: cuesta 1000 Titan Coins y el saldo es 0, así que abre la ventana con "Saldo insuficiente".
+const buyCard = { tap: () => tcDialog.open('buy') }
 // Nueva partida+: se ve en el menú, con candado, para dar ganas; al tocarla recuerda cómo se desbloquea.
 const ngLockedCard = noticeCard(() => I18n.t('mode.ng.locked'))
 
@@ -5659,7 +6524,9 @@ function setPlayerLevel(level, reason) {
 // se detiene con la pestaña oculta y durante la partida, y con "reducir movimiento" queda quieta y cambia con un fundido lento.
 const menuBackground = (() => {
     const canvas = $('bg-arena')
-    const order = ['MEADOW', 'DARK'] // solo los mapas que se juegan hoy (las arenas viejas por elemento ya no)
+    // los mapas que se juegan hoy y un pueblito (Andres: adelanto de los Pueblos que vienen); las arenas viejas por elemento ya no
+    // Andres: arranca por el pueblo, después Praderas (mapa 1) y después la oscuridad, y vuelve a empezar
+    const order = globalThis.VillageArt ? ['VILLAGE', 'MEADOW', 'DARK'] : ['MEADOW', 'DARK']
     const SHOW_MS = 6000
     const SWITCH_MS = 1200
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -5687,7 +6554,8 @@ const menuBackground = (() => {
         const frames = getArenaFrames(mapId)
         const frame = frames[phase % frames.length]
         const { width, height } = canvas
-        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) * CAMERA_ZOOM : 1 // mismo zoom de cámara que el juego
+        // mismo zoom de cámara que el juego; el pueblito se ve a la misma escala que la pradera
+        const crop = Terrain.MAPS[mapId]?.wrap ? (Terrain.WIDE_K || 3) * CAMERA_ZOOM : mapId === 'VILLAGE' ? VILLAGE_CROP : 1
         const sw = frame.width / crop
         const sh = frame.height / crop
         const k = Math.max(width / sw, height / sh)
@@ -5809,6 +6677,268 @@ const menuBackground = (() => {
 // Después de Nueva partida. Por ahora solo se juega el nivel 1 (la pradera); los demás quedan bloqueados
 // como "Próximamente", de verde a rojo: 2 Bosque, 3 Ruinas del desierto, 4 Volcán, y la oscuridad como nivel
 // final (donde juega la demo, con todo al máximo). Esos niveles todavía no tienen juego. Cada tarjeta lleva una miniatura del centro de su mapa.
+/**
+ * Carrusel con auras para las tarjetas de mapa (Andres: la misma lógica que "Elegí tu clase"). El mapa que se juega
+ * va al centro y los que vienen a su derecha; tocar uno lo desliza al centro y lo enfoca. Los bloqueados siguen
+ * bloqueados: centrarlos no deja jugar. También flechas y deslizar el dedo. Cada tarjeta tiene un aura propia con
+ * el color de su mapa, en un canvas detrás de las tarjetas (nunca pasa por debajo de una tarjeta ni deja bordes
+ * rectos). Con movimiento reducido no se desliza y el aura queda quieta.
+ */
+const MAP_AURA = {
+    // Praderas: luz verde suave con luciérnagas
+    meadow: { blobs: ['120, 210, 90', '210, 255, 150'], alpha: [0.38, 0.3], add: true, mote: '230, 255, 140', motes: 12, rate: 4.5 },
+    // Bosque: niebla verde oscura con chispas claras
+    forest: { blobs: ['16, 64, 26', '46, 112, 52'], alpha: [0.85, 0.55], add: false, mote: '150, 255, 160', motes: 7, rate: 2.5 },
+    // Ruinas del desierto: polvo de arena
+    ruins: { blobs: ['232, 190, 120', '196, 146, 78'], alpha: [0.34, 0.3], add: true, mote: '255, 232, 176', motes: 8, rate: 3 },
+    // Volcán: brasas que suben
+    volcano: { blobs: ['255, 104, 36', '255, 54, 20'], alpha: [0.4, 0.34], add: true, mote: '255, 206, 90', motes: 14, rate: 6 },
+    // Oscuridad: niebla violeta, como el cartel del mapa
+    dark: { blobs: ['22, 6, 40', '106, 53, 184'], alpha: [0.92, 0.55], add: false, mote: '196, 150, 255', motes: 7, rate: 2.5 },
+}
+function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
+    const still = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    const PAD = 40 // cuánto sobresale el canvas de las tarjetas (igual que en styles.css)
+    const cards = () => [...box.querySelectorAll(cardSel)]
+    const aura = { list: [], last: 0, box: null, dpr: 1 }
+    let focusIdx = 0
+    let swallowClick = false
+    let raf = 0
+    const active = () => screen.classList.contains('is-active')
+    function size() {
+        const b = box.getBoundingClientRect?.()
+        if (!b || !b.width) return false
+        const dpr = Math.min(2, window.devicePixelRatio || 1)
+        const w = Math.round((b.width + PAD * 2) * dpr), h = Math.round((b.height + PAD * 2) * dpr)
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+        aura.dpr = dpr
+        aura.box = b
+        return true
+    }
+    // las manchas nacen en un contorno de esquinas bien redondeadas: en las esquinas salen en diagonal, así el aura
+    // no dibuja un rectángulo (Andres: se veían bloques rectangulares)
+    function edgePoint(st) {
+        const { w, h } = st
+        const rc = Math.min(w, h) * 0.22
+        const sw = Math.max(0, w - 2 * rc), sh = Math.max(0, h - 2 * rc), arc = Math.PI * rc / 2
+        let d = Math.random() * (2 * (sw + sh) + 4 * arc)
+        const corner = (cx, cy, a0) => {
+            const t = a0 + (d / arc) * (Math.PI / 2)
+            return { x: cx + Math.cos(t) * rc, y: cy + Math.sin(t) * rc, nx: Math.cos(t), ny: Math.sin(t) }
+        }
+        if (d < sw) return { x: rc + d, y: 0, nx: 0, ny: -1 }
+        d -= sw
+        if (d < arc) return corner(w - rc, rc, -Math.PI / 2)
+        d -= arc
+        if (d < sh) return { x: w, y: rc + d, nx: 1, ny: 0 }
+        d -= sh
+        if (d < arc) return corner(w - rc, h - rc, 0)
+        d -= arc
+        if (d < sw) return { x: w - rc - d, y: h, nx: 0, ny: 1 }
+        d -= sw
+        if (d < arc) return corner(rc, h - rc, Math.PI / 2)
+        d -= arc
+        if (d < sh) return { x: 0, y: h - rc - d, nx: -1, ny: 0 }
+        d -= sh
+        return corner(rc, rc, Math.PI)
+    }
+    // máscara de cada aura: un óvalo de esquinas redondas y borde difuminado alrededor de la tarjeta; lo que sale de
+    // ahí se apaga de a poco, así no quedan bordes rectos ni contra el canvas ni contra la tarjeta de al lado
+    const masks = new Map()
+    function maskFor(w, h, e, dpr) {
+        const key = `${Math.round(w)}x${Math.round(h)}x${Math.round(e)}@${dpr}`
+        if (masks.has(key)) return masks.get(key)
+        const c = document.createElement('canvas')
+        c.width = Math.ceil((w + 2 * e) * dpr); c.height = Math.ceil((h + 2 * e) * dpr)
+        const m = c.getContext('2d')
+        const grow = e * 0.5, R = Math.min(w, h) * 0.2 + grow
+        const off = c.width + 64 // la figura se dibuja afuera: solo su sombra (difuminada) cae en la máscara
+        m.shadowColor = '#000'
+        m.shadowBlur = e * 0.6 * dpr
+        m.shadowOffsetX = off
+        m.fillStyle = '#000'
+        m.setTransform(dpr, 0, 0, dpr, 0, 0)
+        m.beginPath()
+        const x = e - grow - off / dpr, y = e - grow
+        if (m.roundRect) m.roundRect(x, y, w + 2 * grow, h + 2 * grow, R)
+        else m.rect(x, y, w + 2 * grow, h + 2 * grow)
+        m.fill()
+        if (masks.size > 24) masks.clear()
+        masks.set(key, c)
+        return c
+    }
+    const layer = document.createElement('canvas')
+    function addPuff(st, age) {
+        const p = edgePoint(st)
+        const sp = 6 + Math.random() * 10
+        st.puffs.push({
+            x: p.x + p.nx * Math.random() * 3, y: p.y + p.ny * Math.random() * 3,
+            vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4,
+            r: 14 + Math.random() * 14, life: 2.6 + Math.random() * 1.6, age: age || 0, alt: Math.random() < 0.35,
+        })
+    }
+    function paintOne(g, st, now, dt, W, H) {
+        const look = looks[st.kind]
+        if (!look) return
+        const moving = !still()
+        // la tarjeta enfocada tiene el aura completa; las otras, más suave
+        const dim = st.el.classList.contains('is-focus') ? 1 : 0.55
+        const target = Math.round((st.w + st.h) / 3.4)
+        if (!st.puffs.length) for (let i = 0; i < target; i++) addPuff(st, Math.random() * 3)
+        if (moving) while (st.puffs.length < target) addPuff(st, 0)
+        g.save()
+        g.translate(st.x, st.y)
+        g.globalCompositeOperation = look.add ? 'lighter' : 'source-over'
+        const pulse = moving ? 0.85 + 0.15 * Math.sin(now / 900) : 1
+        st.puffs = st.puffs.filter((p) => {
+            if (moving) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
+            const k = p.age / p.life
+            if (k >= 1) return false
+            const r = p.r * (0.7 + k * 0.9)
+            const ax = st.x + p.x, ay = st.y + p.y
+            const room = Math.min(ax, ay, W - ax, H - ay)
+            const a = Math.sin(Math.PI * k) * look.alpha[p.alt ? 1 : 0] * pulse * dim * Math.max(0, Math.min(1, room / r))
+            const col = look.blobs[p.alt ? 1 : 0]
+            const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
+            grd.addColorStop(0, `rgba(${col}, ${a})`)
+            grd.addColorStop(1, `rgba(${col}, 0)`)
+            g.fillStyle = grd
+            g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill()
+            return true
+        })
+        if (moving && st.motes.length < look.motes && Math.random() < dt * look.rate) {
+            const p = edgePoint(st)
+            st.motes.push({ x: p.x + p.nx * 6, y: p.y + p.ny * 6, vx: (Math.random() - 0.5) * 8, vy: -10 - Math.random() * 10, age: 0, life: 1.4 + Math.random() })
+        }
+        st.motes = st.motes.filter((m) => {
+            if (moving) { m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt }
+            const k = m.age / m.life
+            if (k >= 1) return false
+            g.fillStyle = `rgba(${look.mote}, ${Math.sin(Math.PI * k) * 0.9 * dim})`
+            g.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 2, 2)
+            return true
+        })
+        g.restore()
+    }
+    function paint(now) {
+        if (!size()) return
+        const dt = Math.min(0.05, aura.last ? (now - aura.last) / 1000 : 0)
+        aura.last = now
+        const g = canvas.getContext('2d')
+        g.setTransform(aura.dpr, 0, 0, aura.dpr, 0, 0)
+        g.clearRect(0, 0, canvas.width, canvas.height)
+        const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
+        const list = cards()
+        // ninguna aura se dibuja debajo de una tarjeta (las bloqueadas son semitransparentes)
+        g.save()
+        g.beginPath()
+        g.rect(0, 0, W, H)
+        const live = []
+        list.forEach((el) => {
+            const r = el.getBoundingClientRect()
+            const x = r.left - aura.box.left + PAD, y = r.top - aura.box.top + PAD
+            if (g.roundRect) g.roundRect(x + 1, y + 1, r.width - 2, r.height - 2, 13)
+            else g.rect(x, y, r.width, r.height)
+            if (!el.dataset.aura || r.width <= 0) return
+            let st = aura.list.find((a) => a.el === el)
+            if (!st) { st = { el, kind: el.dataset.aura, puffs: [], motes: [] }; aura.list.push(st) }
+            st.x = x; st.y = y; st.w = r.width; st.h = r.height
+            live.push(st)
+        })
+        g.clip('evenodd')
+        // cada aura se pinta aparte, se recorta con su máscara redonda y recién ahí va al canvas
+        if (layer.width !== canvas.width || layer.height !== canvas.height) { layer.width = canvas.width; layer.height = canvas.height }
+        const lg = layer.getContext('2d')
+        const gap = list.length > 1 ? list[1].getBoundingClientRect().left - list[0].getBoundingClientRect().right : PAD
+        const e = Math.max(18, Math.min(PAD, gap > 0 ? gap : PAD))
+        live.forEach((st) => {
+            lg.setTransform(1, 0, 0, 1, 0, 0)
+            lg.globalCompositeOperation = 'source-over'
+            lg.clearRect(0, 0, layer.width, layer.height)
+            lg.setTransform(aura.dpr, 0, 0, aura.dpr, 0, 0)
+            paintOne(lg, st, now, dt, W, H)
+            lg.globalCompositeOperation = 'destination-in'
+            lg.drawImage(maskFor(st.w, st.h, e, aura.dpr), st.x - e, st.y - e, st.w + 2 * e, st.h + 2 * e)
+            lg.globalCompositeOperation = 'source-over'
+            g.drawImage(layer, 0, 0, W, H)
+        })
+        g.restore()
+        // el borde del canvas se desvanece del todo antes del límite, sin cortes rectos
+        const F = PAD * 0.85
+        g.globalCompositeOperation = 'destination-out'
+        for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [
+            [0, 0, F, 0, 0, 0, F, H], [W, 0, W - F, 0, W - F, 0, F, H],
+            [0, 0, 0, F, 0, 0, W, F], [0, H, 0, H - F, 0, H - F, W, F],
+        ]) {
+            const grd = g.createLinearGradient(x0, y0, x1, y1)
+            grd.addColorStop(0, 'rgba(0, 0, 0, 1)')
+            grd.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            g.fillStyle = grd
+            g.fillRect(rx, ry, rw, rh)
+        }
+        g.globalCompositeOperation = 'source-over'
+    }
+    function loop() {
+        if (raf) return
+        const tick = (now) => {
+            raf = 0
+            if (!active()) { aura.last = 0; return } // fuera de la pantalla: se apaga
+            paint(now)
+            if (!still()) raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
+    }
+    function focus(i, { keyboard = false } = {}) {
+        const list = cards()
+        if (!list.length) return
+        focusIdx = Math.max(0, Math.min(list.length - 1, i))
+        const shift = list[focusIdx].offsetLeft - list[0].offsetLeft // sin contar el desplazamiento actual
+        box.style.setProperty('--shift', `${shift}px`)
+        list.forEach((el, k) => {
+            el.classList.toggle('is-focus', k === focusIdx)
+            el.setAttribute('aria-current', k === focusIdx ? 'true' : 'false')
+        })
+        if (keyboard) list[focusIdx].focus?.({ preventScroll: true })
+        loop() // el aura sigue a las tarjetas (también con movimiento reducido)
+        if (still()) setTimeout(loop, 30)
+    }
+    function open() {
+        focus(0)
+        requestAnimationFrame(loop)
+    }
+    // primero la trae al centro; ya centrada, si se puede jugar la elige (si está bloqueada, no pasa nada)
+    box.addEventListener('click', (e) => {
+        if (swallowClick) { e.stopPropagation(); e.preventDefault(); return }
+        // no se usa closest(cardSel): con ':scope >' el :scope sería la propia tarjeta y nunca coincide
+        const list = cards()
+        const i = list.findIndex((c) => c.contains(e.target))
+        if (i < 0) return
+        const card = list[i]
+        if (i !== focusIdx) { e.stopPropagation(); e.preventDefault(); focus(i); return }
+        if (card.getAttribute('aria-disabled') === 'true') { e.stopPropagation(); e.preventDefault(); return }
+        onPick?.(card)
+    }, true)
+    document.addEventListener('keydown', (e) => {
+        if (!active() || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return
+        e.preventDefault()
+        focus(focusIdx + (e.key === 'ArrowRight' ? 1 : -1), { keyboard: true })
+    })
+    let sx = null, sy = 0
+    box.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY })
+    box.addEventListener('pointerup', (e) => {
+        if (sx === null) return
+        const dx = e.clientX - sx, dy = e.clientY - sy
+        sx = null
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            focus(focusIdx + (dx < 0 ? 1 : -1))
+            swallowClick = true // que el soltar no cuente como toque en una tarjeta
+            setTimeout(() => { swallowClick = false }, 0)
+        }
+    })
+    window.addEventListener('resize', () => { if (active()) focus(focusIdx) })
+    return { open, focus }
+}
+
 const levelSelect = (() => {
     let drawn = false
 
@@ -5830,9 +6960,11 @@ const levelSelect = (() => {
         })
     }
 
+    let stage = null // carrusel con auras (cardStage)
     function open() {
         showScreen('level')
-        screens.level?.querySelector('[data-level-start]')?.focus?.()
+        try { stage?.open() } catch (_) { /* el carrusel es un adorno: si falla, las tarjetas siguen andando */ }
+        screens.level?.querySelector('[data-level-start]')?.focus?.({ preventScroll: true })
         requestAnimationFrame(drawThumbs) // primero se ve la pantalla; las miniaturas, un instante después
     }
 
@@ -5844,6 +6976,11 @@ const levelSelect = (() => {
         if (!screens.level) return
         screens.level.querySelectorAll('[data-level-start]').forEach((btn) => btn.addEventListener('click', () => startGame('single')))
         screens.level.querySelector('[data-level-back]')?.addEventListener('click', back)
+        const box = screens.level.querySelector('.levels.maps')
+        const canvas = screens.level.querySelector('[data-map-aura]')
+        try {
+            if (box && canvas) stage = cardStage({ screen: screens.level, box, cardSel: ':scope > .level-card', canvas, looks: MAP_AURA })
+        } catch (_) { stage = null }
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && screens.level.classList.contains('is-active')) {
                 e.preventDefault()
@@ -5906,21 +7043,188 @@ const afkSelect = (() => {
 })()
 
 const classSelect = (() => {
+    const still = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    // Paladín animado (Andres: que no sea estático): respira en guardia y cada tanto tira un espadazo
+    const knightImgs = new Map() // canvas -> imagen de la armadura puesta
     function drawKnight(canvas) {
         const img = new Image()
         img.onload = () => {
-            const fw = SHEET.frameW, fh = SHEET.frameH
-            canvas.width = fh * 1.4
-            canvas.height = fh
-            const g = canvas.getContext('2d')
-            g.imageSmoothingEnabled = false
-            const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo
-            g.drawImage(img, 0, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
+            canvas.width = SHEET.frameH * 1.4
+            canvas.height = SHEET.frameH
+            knightImgs.set(canvas, img)
+            paintKnight(canvas, img, performance.now())
+            loop()
         }
         img.src = sheetOf(equippedArmor().stage) // la armadura que tenés puesta en el Inventario
     }
-    /** Dibujos propios de las clases bloqueadas: libro abierto y bastón con cristal (hechicero), o grimorio con
-     *  calavera y puñal (nigromante). Se dibujan al doble para que queden nítidos. */
+    const SWING_EVERY = 3200 // ms entre espadazos
+    function paintKnight(canvas, img, now) {
+        const fw = SHEET.frameW, fh = SHEET.frameH, n = SHEET.frames
+        const g = canvas.getContext('2d')
+        g.imageSmoothingEnabled = false
+        g.clearRect(0, 0, canvas.width, canvas.height)
+        let anim = SHEET.anims.idle, frame = 0
+        if (!still()) {
+            const t = now % SWING_EVERY
+            const swingMs = SHEET.anims.melee.ms * n
+            if (t < swingMs) { anim = SHEET.anims.melee; frame = Math.floor(t / anim.ms) }
+            else frame = Math.floor(now / anim.ms) % n
+        }
+        const row = anim.row * 8 + 2 // mirando hacia abajo
+        g.drawImage(img, Math.min(frame, n - 1) * fw, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
+    }
+    // Auras propias alrededor de las tarjetas, en un canvas detrás de ellas: manchas que nacen en el borde de la
+    // tarjeta, se alejan y se desvanecen, con chispitas. Nigromante: esencia oscura (negro y violeta, chispas verdes
+    // como las del libro). Paladín (Andres: igual pero de luz): luz dorada y blanca cálida, chispas doradas.
+    // Con movimiento reducido quedan quietas.
+    const AURA = {
+        dark: { blobs: ['10, 2, 16', '58, 18, 84'], alpha: [0.92, 0.6], mote: '120, 230, 140', add: false, ring: '10, 0, 18' },
+        light: { blobs: ['255, 214, 120', '255, 246, 214'], alpha: [0.42, 0.34], mote: '255, 226, 140', add: true, ring: '255, 214, 120' },
+    }
+    const aura = { canvas: null, list: [], last: 0 }
+    const PAD = 40 // cuánto sobresale el canvas de las tarjetas (igual que en styles.css)
+    function auraSize() {
+        const c = aura.canvas
+        const box = c.parentElement.getBoundingClientRect?.()
+        if (!box || !box.width) return false
+        const dpr = Math.min(2, window.devicePixelRatio || 1)
+        const w = Math.round((box.width + PAD * 2) * dpr), h = Math.round((box.height + PAD * 2) * dpr)
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
+        aura.dpr = dpr
+        aura.box = box
+        return true
+    }
+    function auraCards() {
+        // cada tarjeta con data-aura, con su rectángulo relativo al canvas
+        const out = []
+        aura.canvas.parentElement.querySelectorAll('[data-aura]').forEach((el) => {
+            const r = el.getBoundingClientRect()
+            let st = aura.list.find((a) => a.el === el)
+            if (!st) { st = { el, kind: el.dataset.aura, puffs: [], motes: [] }; aura.list.push(st) }
+            st.x = r.left - aura.box.left + PAD; st.y = r.top - aura.box.top + PAD; st.w = r.width; st.h = r.height
+            if (st.w > 0) out.push(st)
+        })
+        return out
+    }
+    function edgePoint(st) {
+        const { w, h } = st, per = 2 * (w + h)
+        let d = Math.random() * per
+        if (d < w) return { x: d, y: 0, nx: 0, ny: -1 }
+        d -= w
+        if (d < h) return { x: w, y: d, nx: 1, ny: 0 }
+        d -= h
+        if (d < w) return { x: w - d, y: h, nx: 0, ny: 1 }
+        d -= w
+        return { x: 0, y: h - d, nx: -1, ny: 0 }
+    }
+    function addPuff(st, age) {
+        const p = edgePoint(st)
+        const sp = 6 + Math.random() * 10
+        st.puffs.push({
+            x: p.x + p.nx * Math.random() * 3, y: p.y + p.ny * Math.random() * 3, // pegada al borde
+            vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4, // sube un poco
+            r: 14 + Math.random() * 14, life: 2.6 + Math.random() * 1.6, age: age || 0,
+            alt: Math.random() < 0.35,
+        })
+    }
+    function paintAura(g, st, now, dt) {
+        const look = AURA[st.kind] || AURA.dark
+        const moving = !still()
+        const target = Math.round((st.w + st.h) / 3.4)
+        if (!st.puffs.length) for (let i = 0; i < target; i++) addPuff(st, Math.random() * 3)
+        if (moving) while (st.puffs.length < target) addPuff(st, 0)
+        g.save()
+        g.translate(st.x, st.y)
+        g.globalCompositeOperation = look.add ? 'lighter' : 'source-over'
+        // sin marcos rectos (Andres: se notaban rectángulos): solo manchas redondas que nacen pegadas al borde;
+        // el pulso lento cambia un poco su intensidad
+        const pulse = moving ? 0.85 + 0.15 * Math.sin(now / 900) : 1
+        const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
+        st.puffs = st.puffs.filter((p) => {
+            if (moving) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
+            const k = p.age / p.life
+            if (k >= 1) return false
+            const r = p.r * (0.7 + k * 0.9)
+            // cerca del borde del canvas se desvanece para que no se vea un corte recto
+            const ax = st.x + p.x, ay = st.y + p.y
+            const room = Math.min(ax, ay, W - ax, H - ay)
+            const a = Math.sin(Math.PI * k) * look.alpha[p.alt ? 1 : 0] * pulse * Math.max(0, Math.min(1, room / r))
+            const col = look.blobs[p.alt ? 1 : 0]
+            const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
+            grd.addColorStop(0, `rgba(${col}, ${a})`)
+            grd.addColorStop(1, `rgba(${col}, 0)`)
+            g.fillStyle = grd
+            g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill()
+            return true
+        })
+        // chispitas que suben
+        const maxMotes = st.kind === 'light' ? 10 : 6
+        if (moving && st.motes.length < maxMotes && Math.random() < dt * (st.kind === 'light' ? 4 : 2.5)) {
+            const p = edgePoint(st)
+            st.motes.push({ x: p.x + p.nx * 6, y: p.y + p.ny * 6, vy: -10 - Math.random() * 10, age: 0, life: 1.4 + Math.random() })
+        }
+        st.motes = st.motes.filter((m) => {
+            if (moving) { m.age += dt; m.y += m.vy * dt }
+            const k = m.age / m.life
+            if (k >= 1) return false
+            g.fillStyle = `rgba(${look.mote}, ${Math.sin(Math.PI * k) * 0.9})`
+            g.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 2, 2)
+            return true
+        })
+        g.restore()
+    }
+    function paintAuras(now) {
+        const c = aura.canvas
+        if (!c || !auraSize()) return
+        const dt = Math.min(0.05, aura.last ? (now - aura.last) / 1000 : 0)
+        aura.last = now
+        const g = c.getContext('2d')
+        g.setTransform(aura.dpr, 0, 0, aura.dpr, 0, 0)
+        g.clearRect(0, 0, c.width, c.height)
+        const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
+        // ninguna aura se dibuja debajo de una tarjeta (Andres: el humo pasaba sobre la del Paladín y se veía a
+        // través de las tarjetas bloqueadas, que son semitransparentes)
+        g.save()
+        g.beginPath()
+        g.rect(0, 0, W, H)
+        aura.canvas.parentElement.querySelectorAll('.class-card').forEach((el) => {
+            const r = el.getBoundingClientRect()
+            const x = r.left - aura.box.left + PAD, y = r.top - aura.box.top + PAD
+            if (g.roundRect) g.roundRect(x + 1, y + 1, r.width - 2, r.height - 2, 13) // las esquinas redondeadas de la tarjeta
+            else g.rect(x, y, r.width, r.height)
+        })
+        g.clip('evenodd')
+        auraCards().forEach((st) => paintAura(g, st, now, dt))
+        g.restore()
+        // borde del canvas: se desvanece del todo antes del límite, sin cortes rectos (Andres)
+        const F = PAD * 0.85
+        g.globalCompositeOperation = 'destination-out'
+        for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [
+            [0, 0, F, 0, 0, 0, F, H], [W, 0, W - F, 0, W - F, 0, F, H],
+            [0, 0, 0, F, 0, 0, W, F], [0, H, 0, H - F, 0, H - F, W, F],
+        ]) {
+            const grd = g.createLinearGradient(x0, y0, x1, y1)
+            grd.addColorStop(0, 'rgba(0, 0, 0, 1)')
+            grd.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            g.fillStyle = grd
+            g.fillRect(rx, ry, rw, rh)
+        }
+        g.globalCompositeOperation = 'source-over'
+    }
+    let raf = 0
+    function loop() {
+        if (raf) return
+        const tick = (now) => {
+            raf = 0
+            if (!screens.cls || !screens.cls.classList.contains('is-active')) { aura.last = 0; return } // fuera de la pantalla: se apaga
+            knightImgs.forEach((img, canvas) => paintKnight(canvas, img, now))
+            paintAuras(now)
+            if (!still()) raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
+    }
+    /** Dibujos propios de las clases bloqueadas: grimorio grande con calavera y una daga (nigromante), o un signo de
+     *  pregunta (la tercera clase, que todavía no se dice cuál es). Se dibujan al doble para que queden nítidos. */
     function drawSilhouette(canvas, kind) {
         canvas.width = 218
         canvas.height = 156
@@ -5935,73 +7239,79 @@ const classSelect = (() => {
             g.fillStyle = gr
             g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
         }
-        if (kind === 'sorcerer') {
-            glowDot(76, 16, 24, '150, 110, 255', 0.35)
-            // bastón de madera, inclinado detrás del libro
-            g.strokeStyle = '#3b2412'; g.lineWidth = 6
-            g.beginPath(); g.moveTo(58, 74); g.lineTo(78, 20); g.stroke()
-            g.strokeStyle = '#8a5a2b'; g.lineWidth = 3.5
-            g.beginPath(); g.moveTo(58, 74); g.lineTo(78, 20); g.stroke()
-            g.strokeStyle = '#c9a24a'; g.lineWidth = 2 // anillos dorados
-            for (const t of [0.35, 0.62]) { const x = 58 + 20 * t, y = 74 - 54 * t; g.beginPath(); g.moveTo(x - 3, y - 1); g.lineTo(x + 3, y + 1); g.stroke() }
-            // garras que sostienen el cristal
-            g.strokeStyle = '#c9a24a'; g.lineWidth = 2
-            g.beginPath(); g.moveTo(78, 20); g.quadraticCurveTo(70, 16, 72, 8); g.moveTo(78, 20); g.quadraticCurveTo(86, 16, 84, 8); g.stroke()
-            // cristal violeta que brilla
-            glowDot(78, 12, 12, '190, 150, 255', 0.8)
-            g.fillStyle = '#8f5cff'; g.strokeStyle = '#e6d8ff'; g.lineWidth = 1
-            g.beginPath(); g.moveTo(78, 3); g.lineTo(83, 11); g.lineTo(78, 19); g.lineTo(73, 11); g.closePath(); g.fill(); g.stroke()
-            g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(76, 7, 2, 3)
-            // chispitas
-            g.fillStyle = '#e6d8ff'
-            for (const [x, y] of [[66, 6], [92, 14], [88, 30], [64, 24]]) { g.fillRect(x - 0.5, y - 2, 1, 4); g.fillRect(x - 2, y - 0.5, 4, 1) }
-            // libro abierto con tapas azules
-            g.fillStyle = '#1f2f6b'
-            g.beginPath(); g.moveTo(8, 50); g.quadraticCurveTo(28, 44, 46, 52); g.quadraticCurveTo(64, 44, 84, 50)
-            g.lineTo(84, 72); g.quadraticCurveTo(64, 66, 46, 74); g.quadraticCurveTo(28, 66, 8, 72); g.closePath(); g.fill()
-            g.fillStyle = '#f3e6c4' // hojas
-            g.beginPath(); g.moveTo(11, 49); g.quadraticCurveTo(29, 42, 46, 50); g.lineTo(46, 70); g.quadraticCurveTo(29, 63, 11, 69); g.closePath(); g.fill()
-            g.beginPath(); g.moveTo(81, 49); g.quadraticCurveTo(63, 42, 46, 50); g.lineTo(46, 70); g.quadraticCurveTo(63, 63, 81, 69); g.closePath(); g.fill()
-            g.strokeStyle = '#7a5a3a'; g.lineWidth = 1
-            g.beginPath(); g.moveTo(46, 50); g.lineTo(46, 70); g.stroke()
-            g.strokeStyle = 'rgba(80, 60, 40, .55)' // renglones
-            for (let i = 0; i < 4; i++) {
-                const y = 53 + i * 4
-                g.beginPath(); g.moveTo(15, y + 1); g.quadraticCurveTo(28, y - 3, 42, y + 2); g.stroke()
+        if (kind === 'mystery') {
+            // clase misteriosa (Andres: signo de pregunta, sin decir cuál es): un ? grande en pixel art que brilla
+            glowDot(54, 40, 34, '255, 196, 77', 0.22)
+            const Q = ['.####.', '##..##', '....##', '...##.', '..##..', '..##..', '......', '..##..']
+            const px = 7, ox = 54 - (Q[0].length * px) / 2, oy = 40 - (Q.length * px) / 2
+            for (const [dx, col] of [[2, '#5a2a0a'], [0, '#ffc44d']]) { // sombra y relleno
+                g.fillStyle = col
+                Q.forEach((row, r) => [...row].forEach((c, k) => { if (c === '#') g.fillRect(ox + k * px + dx, oy + r * px + dx, px, px) }))
             }
-            // runa que brilla en la página derecha
-            glowDot(63, 58, 8, '150, 110, 255', 0.7)
-            g.strokeStyle = '#6a3cff'; g.lineWidth = 1.4
-            g.beginPath(); g.arc(63, 58, 4.5, 0, Math.PI * 2); g.moveTo(63, 53); g.lineTo(63, 63); g.moveTo(58.5, 58); g.lineTo(67.5, 58); g.stroke()
+            g.fillStyle = '#ffe9a8' // brillo arriba de cada bloque
+            Q.forEach((row, r) => [...row].forEach((c, k) => { if (c === '#') g.fillRect(ox + k * px, oy + r * px, px, 1.5) }))
+            g.fillStyle = 'rgba(255, 233, 168, 0.8)' // chispitas
+            for (const [x, y] of [[22, 16], [88, 22], [84, 62], [26, 60]]) { g.fillRect(x - 0.5, y - 2, 1, 4); g.fillRect(x - 2, y - 0.5, 4, 1) }
         } else {
-            glowDot(40, 50, 30, '120, 230, 140', 0.25)
-            // grimorio cerrado, tapa de cuero oscuro
-            g.fillStyle = '#d9cfb4'; g.fillRect(16, 33, 46, 39) // cantos de las hojas
+            // Nigromante (Andres: el libro es lo más importante de la clase, con una daga): grimorio grande y trabajado,
+            // con calavera de ojos verdes, runas en el borde, broche, cinta y humo verde; la daga cruzada adelante
+            glowDot(42, 42, 38, '120, 230, 140', 0.22)
+            // humo verde que sube del libro
+            g.strokeStyle = 'rgba(120, 230, 140, .5)'; g.lineWidth = 1.5
+            for (const x of [26, 44, 60]) { g.beginPath(); g.moveTo(x, 12); g.bezierCurveTo(x - 6, 6, x + 5, 2, x - 1, -4); g.stroke() }
+            // cantos de las hojas (abajo y a la derecha) con rayitas
+            g.fillStyle = '#d9cfb4'; g.fillRect(19, 16, 50, 58)
+            g.strokeStyle = 'rgba(120, 100, 70, .5)'; g.lineWidth = 0.6
+            for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(66 + (i % 2), 19 + i * 9); g.lineTo(66 + (i % 2), 24 + i * 9); g.stroke() }
+            // tapa de cuero oscuro con lomo
             g.fillStyle = '#2b1a22'
-            g.beginPath(); g.roundRect ? g.roundRect(12, 29, 46, 41, 3) : g.rect(12, 29, 46, 41); g.fill()
+            g.beginPath(); g.roundRect ? g.roundRect(12, 12, 54, 60, 3) : g.rect(12, 12, 54, 60); g.fill()
+            g.fillStyle = '#1d1117'; g.fillRect(12, 12, 7, 60) // lomo
+            g.fillStyle = '#4a3a2e'; for (const y of [20, 42, 64]) g.fillRect(12, y, 7, 2.5) // nervios del lomo
+            // marco grabado con runas
             g.strokeStyle = '#6b5a4a'; g.lineWidth = 1.5
-            g.strokeRect(15, 32, 40, 35)
-            g.fillStyle = '#4a3a2e' // esquineros
-            for (const [x, y] of [[12, 29], [52, 29], [12, 64], [52, 64]]) g.fillRect(x, y, 6, 6)
-            g.fillStyle = '#8c7a5a'; g.fillRect(56, 45, 6, 10) // broche
+            g.strokeRect(23, 17, 38, 50)
+            g.strokeStyle = 'rgba(120, 230, 140, .55)'; g.lineWidth = 1
+            for (let i = 0; i < 5; i++) { // runitas arriba y abajo
+                const x = 27 + i * 7
+                g.beginPath(); g.moveTo(x, 20); g.lineTo(x + 2, 23); g.lineTo(x + 4, 20); g.stroke()
+                g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 2, 61); g.lineTo(x + 4, 64); g.stroke()
+            }
+            // esquineros de metal
+            g.fillStyle = '#8c7a5a'
+            for (const [x, y, sx, sy] of [[19, 12, 1, 1], [66, 12, -1, 1], [19, 72, 1, -1], [66, 72, -1, -1]]) {
+                g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9 * sx, y); g.lineTo(x, y + 9 * sy); g.closePath(); g.fill()
+            }
+            // broche y correa
+            g.fillStyle = '#3a2a22'; g.fillRect(64, 36, 8, 12)
+            g.fillStyle = '#c9a24a'; g.fillRect(68, 39, 4, 6)
+            glowDot(70, 42, 4, '120, 230, 140', 0.9)
+            // cinta de marcapáginas que cuelga
+            g.fillStyle = '#7a1d2a'
+            g.beginPath(); g.moveTo(52, 72); g.lineTo(56, 72); g.lineTo(56, 78); g.lineTo(54, 76); g.lineTo(52, 78); g.closePath(); g.fill()
             // calavera en la tapa
-            glowDot(35, 47, 14, '120, 230, 140', 0.55)
+            glowDot(42, 40, 17, '120, 230, 140', 0.55)
             g.fillStyle = '#e8e2cf'
-            g.beginPath(); g.arc(35, 45, 8, 0, Math.PI * 2); g.fill()
-            g.fillRect(30, 50, 10, 6)
+            g.beginPath(); g.arc(42, 38, 10, 0, Math.PI * 2); g.fill()
+            g.fillRect(36, 44, 12, 7)
             g.fillStyle = '#1a1014'
-            g.beginPath(); g.arc(32, 45, 2.3, 0, Math.PI * 2); g.arc(38, 45, 2.3, 0, Math.PI * 2); g.fill()
-            g.fillStyle = '#78e68c'; g.fillRect(31.2, 44.2, 1.6, 1.6); g.fillRect(37.2, 44.2, 1.6, 1.6) // ojos verdes
+            g.beginPath(); g.arc(38.2, 38, 2.9, 0, Math.PI * 2); g.arc(45.8, 38, 2.9, 0, Math.PI * 2); g.fill()
+            g.fillStyle = '#78e68c'; g.fillRect(37.2, 37, 2, 2); g.fillRect(44.8, 37, 2, 2) // ojos verdes
             g.fillStyle = '#1a1014'
-            g.beginPath(); g.moveTo(35, 48); g.lineTo(33.5, 51); g.lineTo(36.5, 51); g.closePath(); g.fill()
-            for (let i = 0; i < 4; i++) g.fillRect(31 + i * 2.6, 54, 1, 2.5) // dientes
-            // puñal cruzado sobre el libro
+            g.beginPath(); g.moveTo(42, 42); g.lineTo(40.2, 45.5); g.lineTo(43.8, 45.5); g.closePath(); g.fill()
+            for (let i = 0; i < 5; i++) g.fillRect(36.8 + i * 2.5, 48, 1, 3) // dientes
+            g.strokeStyle = 'rgba(26, 16, 20, .6)'; g.lineWidth = 0.8 // grieta
+            g.beginPath(); g.moveTo(44, 29); g.lineTo(46, 32); g.lineTo(45, 34); g.stroke()
+            // puñal cruzado adelante del libro
             g.save()
-            g.translate(68, 44)
-            g.rotate(-0.75)
-            g.fillStyle = '#cfd8e0'; g.strokeStyle = '#5b6772'; g.lineWidth = 1 // hoja
-            g.beginPath(); g.moveTo(0, -4); g.lineTo(34, -1.5); g.lineTo(42, 0); g.lineTo(34, 1.5); g.lineTo(0, 4); g.closePath(); g.fill(); g.stroke()
-            g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(3, -1); g.lineTo(33, -0.5); g.stroke() // filo
+            g.translate(76, 52)
+            g.rotate(-0.85)
+            g.fillStyle = '#cfd8e0'; g.strokeStyle = '#5b6772'; g.lineWidth = 1 // hoja ritual con la punta doblada (Andres)
+            g.beginPath(); g.moveTo(0, -4); g.lineTo(24, -3.5); g.quadraticCurveTo(34, -3.5, 40, -11)
+            g.quadraticCurveTo(37, -2, 26, 3.5); g.lineTo(0, 4); g.closePath(); g.fill(); g.stroke()
+            g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(3, -1.5); g.lineTo(24, -1.2); g.quadraticCurveTo(31, -1.5, 36, -6); g.stroke() // filo
+            g.strokeStyle = 'rgba(120, 230, 140, .6)'; g.lineWidth = 0.8 // runa grabada en la hoja
+            g.beginPath(); g.moveTo(8, 1.5); g.lineTo(10, -1); g.lineTo(12, 1.5); g.moveTo(15, 1.5); g.lineTo(17, -1); g.lineTo(19, 1.5); g.stroke()
             g.fillStyle = '#3a4a2e'; g.fillRect(-3, -9, 4, 18) // guarda
             g.fillStyle = '#78e68c'; g.fillRect(-2.5, -10, 3, 3); g.fillRect(-2.5, 7, 3, 3)
             g.fillStyle = '#3b2412'; g.fillRect(-17, -3, 14, 6) // mango
@@ -6010,9 +7320,6 @@ const classSelect = (() => {
             glowDot(-20, 0, 6, '120, 230, 140', 0.9) // pomo con gema verde
             g.fillStyle = '#5fd27a'; g.beginPath(); g.arc(-20, 0, 3.2, 0, Math.PI * 2); g.fill()
             g.restore()
-            // humito verde
-            g.strokeStyle = 'rgba(120, 230, 140, .55)'; g.lineWidth = 1.5
-            for (const x of [22, 46]) { g.beginPath(); g.moveTo(x, 28); g.bezierCurveTo(x - 6, 20, x + 6, 14, x, 6); g.stroke() }
         }
     }
     let drawn = false
@@ -6028,12 +7335,35 @@ const classSelect = (() => {
             if (canvas.dataset.classThumb === 'knight') drawKnight(canvas)
             else drawSilhouette(canvas, canvas.dataset.classThumb)
         })
+        aura.canvas = document.querySelector('[data-class-aura]')
+    }
+    // Carrusel (Andres): tocar el Nigromante o "???" desliza esa tarjeta al centro; siguen bloqueadas (no se puede
+    // jugar con ellas). Tocar el Paladín cuando no está al centro lo vuelve a centrar; al centro, elige la clase.
+    // También flechas del teclado y deslizar el dedo.
+    let focusIdx = 0
+    let swallowClick = false
+    const cards = () => [...(screens.cls?.querySelectorAll('.classes > .class-card') || [])]
+    function focusCard(i, { keyboard = false } = {}) {
+        const list = cards()
+        if (!list.length) return
+        focusIdx = Math.max(0, Math.min(list.length - 1, i))
+        const box = screens.cls.querySelector('.classes')
+        const shift = list[focusIdx].offsetLeft - list[0].offsetLeft // sin contar el desplazamiento actual
+        box.style.setProperty('--shift', `${shift}px`)
+        list.forEach((el, k) => {
+            el.classList.toggle('is-focus', k === focusIdx)
+            el.setAttribute('aria-current', k === focusIdx ? 'true' : 'false')
+        })
+        if (keyboard) list[focusIdx].focus?.({ preventScroll: true })
+        loop() // las auras siguen a las tarjetas (también con movimiento reducido)
+        if (still()) setTimeout(loop, 30)
     }
     function open() {
         if (!screens.cls) return levelSelect.open()
         showScreen('cls')
-        screens.cls.querySelector('[data-class-start]')?.focus?.()
-        requestAnimationFrame(drawThumbs)
+        focusCard(0)
+        screens.cls.querySelector('[data-class-start]')?.focus?.({ preventScroll: true })
+        requestAnimationFrame(() => { drawThumbs(); loop() })
     }
     function back() {
         showScreen('mode')
@@ -6041,14 +7371,37 @@ const classSelect = (() => {
     }
     function setup() {
         if (!screens.cls) return
-        screens.cls.querySelectorAll('[data-class-start]').forEach((btn) => btn.addEventListener('click', () => levelSelect.open()))
+        screens.cls.querySelectorAll('.classes > .class-card').forEach((card, i) => card.addEventListener('click', (e) => {
+            if (i !== focusIdx) { e.preventDefault(); focusCard(i); return } // primero la trae al centro
+            if (card.hasAttribute('data-class-start')) levelSelect.open() // solo el Paladín se puede jugar
+        }))
         screens.cls.querySelector('[data-class-back]')?.addEventListener('click', back)
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && screens.cls.classList.contains('is-active')) {
+            if (!screens.cls.classList.contains('is-active')) return
+            if (e.key === 'Escape') {
                 e.preventDefault()
                 back()
+            } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault()
+                focusCard(focusIdx + (e.key === 'ArrowRight' ? 1 : -1), { keyboard: true })
             }
         })
+        // deslizar con el dedo (o arrastrar con el mouse) hacia un lado
+        const box = screens.cls.querySelector('.classes')
+        let sx = null, sy = 0
+        box?.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY })
+        box?.addEventListener('pointerup', (e) => {
+            if (sx === null) return
+            const dx = e.clientX - sx, dy = e.clientY - sy
+            sx = null
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                focusCard(focusIdx + (dx < 0 ? 1 : -1))
+                swallowClick = true // que el soltar no cuente como toque en una tarjeta
+                setTimeout(() => { swallowClick = false }, 0)
+            }
+        })
+        box?.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault() } }, true)
+        window.addEventListener('resize', () => { if (screens.cls.classList.contains('is-active')) focusCard(focusIdx) })
     }
     return { open, setup, redrawKnight }
 })()
@@ -6057,6 +7410,9 @@ const classSelect = (() => {
 // En la pantalla de inicio: el paladín como al máximo (Andres): la armadura más alta, las alas y volando, aunque
 // todavía no las tengas. Lo que tenés puesto se ve en el Inventario.
 const HERO_ARMOR = () => INV.armor[INV.armor.length - 1]
+// mismo corte que el CSS: desde ahí el paladín va a la izquierda con su nickname encima
+const WIDE_HERO = window.matchMedia?.('(min-width: 1600px) and (min-height: 600px)')
+const NICK_CROWN = [[0, 0], [4, 0], [8, 0], [0, 1], [3, 1], [4, 1], [5, 1], [8, 1], [0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [7, 2], [8, 2]]
 
 const heroKnight = (() => {
     const canvas = dom.hero
@@ -6075,7 +7431,10 @@ const heroKnight = (() => {
         const d = Math.min(H * 0.46, W * 0.4) // un poco más chico: volando sube
         const h = d * SHEET.hK // alto del cuadro del sprite
         const cx = W / 2
-        const feet = H * 0.96
+        // Andres: la corona con el master level va debajo de los pies, así que el caballero sube un poco para dejarle lugar
+        const showMl = H >= 90
+        const mlH = showMl ? mlBadgeSize(d).h : 0
+        const feet = showMl ? H - mlH - d * 0.07 - 6 : H * 0.96
         // aura de luz animada, las alas y el caballero volando sobre su sombra
         const wings = true
         const lift = d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
@@ -6095,6 +7454,68 @@ const heroKnight = (() => {
             c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - lift - h * SHEET.feet, w, h)
             c.filter = 'none'
         }
+        // Andres: arriba de la cabeza solo el nickname (sube y baja con él); la corona y el master level, quietos
+        // debajo de los pies, junto a la sombra
+        if (NICK && d >= 45) nickTag(cx, feet - lift - d * 1.2, d)
+        if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d, W)
+    }
+    function mlBadgeSize(d) {
+        // Andres: más grande (1,6 veces lo de antes)
+        const fs2 = Math.round(Math.max(14, Math.min(22, d * 0.104)))
+        const k = Math.max(3, Math.round(fs2 / 5))
+        return { fs2, k, h: 9 * k }
+    }
+    function nickTag(cx, y, d) {
+        const fs = Math.round(Math.max(10, Math.min(15, d * 0.07)))
+        c.save()
+        c.textAlign = 'center'
+        c.textBaseline = 'alphabetic'
+        c.lineJoin = 'round'
+        c.font = `${fs}px "Press Start 2P", ui-monospace, monospace`
+        c.lineWidth = Math.max(3, fs * 0.38)
+        c.strokeStyle = 'rgba(12, 4, 8, 0.9)'
+        c.fillStyle = '#fff6e0'
+        c.strokeText(NICK, cx, y)
+        c.fillText(NICK, cx, y)
+        c.restore()
+    }
+    /** Corona en pixel art (la misma que tenía el botón) con el master level, en una cajita oscura. */
+    function mlBadge(cx, top, d, W = Infinity) {
+        const { k, h } = mlBadgeSize(d)
+        let { fs2 } = mlBadgeSize(d)
+        // Andres: que diga "Master Lv.7" (igual en los dos idiomas), no solo el número
+        const ml = `Master Lv.${master.lv}`
+        c.save()
+        c.textBaseline = 'alphabetic'
+        c.lineJoin = 'round'
+        const cw = 9 * k
+        const padX = 2 * k
+        const font = () => { c.font = `${fs2}px "Press Start 2P", ui-monospace, monospace` }
+        font()
+        let tw = c.measureText(ml).width
+        // con Master Lv.1000 o en un celular angosto, la letra achica para que la cajita entre entera
+        const room = W - 8 - (padX * 2 + cw + Math.round(fs2 * 0.5))
+        if (tw > room && room > 0) { fs2 = Math.max(7, Math.floor(fs2 * room / tw)); font(); tw = c.measureText(ml).width }
+        const gap = Math.round(fs2 * 0.5)
+        const boxW = Math.round(padX + cw + gap + tw + padX)
+        const x0 = Math.round(cx - boxW / 2)
+        c.fillStyle = 'rgba(12, 4, 8, 0.82)'
+        c.fillRect(x0, top, boxW, h)
+        c.strokeStyle = 'rgba(255, 196, 77, 0.55)'
+        c.lineWidth = Math.max(1, Math.round(k / 2))
+        c.strokeRect(x0 + 0.5, top + 0.5, boxW - 1, h - 1)
+        const cx0 = x0 + padX
+        const cy0 = top + k
+        const px = (x, yy, ww, hh, col) => { c.fillStyle = col; c.fillRect(cx0 + x * k, cy0 + yy * k, ww * k, hh * k) }
+        NICK_CROWN.forEach(([x, yy]) => px(x, yy, 1, 1, '#ffc44d'))
+        px(0, 3, 9, 4, '#ffc44d')
+        px(0, 6, 9, 1, '#b8741a')
+        px(4, 4, 1, 1, '#e8433a')
+        px(1, 4, 1, 1, '#ffe9a8'); px(7, 4, 1, 1, '#ffe9a8')
+        c.fillStyle = '#ffd23f'
+        c.textAlign = 'left'
+        c.fillText(ml, cx0 + cw + gap, Math.round(cy0 + 7 * k - (7 * k - fs2) / 2))
+        c.restore()
     }
     function loop(now) {
         raf = requestAnimationFrame(loop)
@@ -6107,11 +7528,14 @@ const heroKnight = (() => {
             if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 still = true
                 img.addEventListener('load', () => paint(0))
+                WIDE_HERO?.addEventListener?.('change', () => paint(0))
                 paint(0)
                 return
             }
             raf = requestAnimationFrame(loop)
         },
+        /** Otro nickname o master level: con movimiento reducido hay que volver a dibujarlo. */
+        repaint() { if (still && c) paint(0) },
         /** Otra armadura: baja la hoja nueva y recién ahí la cambia, así el caballero no desaparece un instante. */
         reload() {
             const next = new Image()
@@ -6216,14 +7640,29 @@ function setupSoundButton() {
 const nickDialog = (() => {
     let wrap, form, input, error, cancel
     let canCancel = false
-    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} · ⭐ Master ${master.lv} ✎`
+    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} · Master ${master.lv}`
+    /** El botón: 👤 nickname (se corta con … si es muy largo). */
+    function fillButton(btn) {
+        btn.replaceChildren()
+        const ico = document.createElement('span')
+        ico.className = 'btn-ico'
+        ico.textContent = '👤'
+        const name = document.createElement('span')
+        name.className = 'nick-name'
+        name.textContent = NICK || L('Nickname', 'Nickname')
+        btn.append(ico, name) // Andres: acá solo el usuario; la corona con el master level está debajo del paladín
+    }
     function refresh() {
         document.querySelectorAll('[data-nick-edit]').forEach((btn) => {
-            btn.textContent = label()
+            if (btn.replaceChildren && document.createElementNS) fillButton(btn)
+            else btn.textContent = label()
+            btn.setAttribute('aria-label', label())
             const next = master.lv >= MASTER.max ? L('max level', 'nivel máximo') : `${Math.floor(master.xp)}/${masterNeed(master.lv)} XP`
             btn.title = `${L('Change your nickname', 'Cambiar tu nickname')} · Master level ${master.lv} (${next})`
         })
         updateAfkBadge() // también cambia de idioma
+        try { heroKnight.repaint() } catch (_) { /* todavía no existe al arrancar */ }
+        try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ }
     }
     function open(editing) {
         if (!wrap) return
@@ -6234,6 +7673,7 @@ const nickDialog = (() => {
         wrap.hidden = false
         input.focus?.()
         input.select?.()
+        try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ }
     }
     function close() {
         if (!wrap) return
@@ -6276,6 +7716,76 @@ const nickDialog = (() => {
         if (!NICK) open(false)
     }
     return { init, open, refresh }
+})()
+
+/**
+ * Menú con medidas fijas en los dos idiomas (Andres: al cambiar ES/EN los botones y las tarjetas cambiaban de
+ * tamaño). Cada tarjeta de modo y cada botón de abajo toma el alto que necesita el idioma más largo: se arma una
+ * copia invisible con los textos del otro idioma, se mide y se fija ese alto como mínimo. Se rehace al cambiar de
+ * idioma, de tamaño de ventana, al cargar la letra y al volver al menú. También separa el ícono del texto en los
+ * botones de abajo, para dibujarlo más grande.
+ */
+const menuSizes = (() => {
+    const GROUPS = [
+        ['.menu-screen .modes', '.mode-card'],
+        ['.menu-settings', '.nick-switch, .knight-switch, .howto > summary'],
+        ['.nick-options', '.nick-card'], // ventana del nickname: Jugar local / Jugar online
+    ]
+    const ICON = /^((?:\p{Extended_Pictographic}|[\u2600-\u27BF\u2B50])\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*(.*)$/u
+    /** "⚙️ Opciones" -> <span class="btn-ico">⚙️</span>Opciones (solo en los botones de abajo del menú). */
+    function splitIcons(root = document) {
+        root.querySelectorAll('.menu-settings .knight-switch, .menu-settings .howto > summary, .menu-settings .menu-lang > span').forEach((el) => {
+            if (!el.replaceChildren || el.querySelector('.btn-ico')) return
+            const m = (el.textContent || '').match(ICON)
+            if (!m) return
+            const ico = document.createElement('span')
+            ico.className = 'btn-ico'
+            ico.setAttribute('aria-hidden', 'true')
+            ico.textContent = m[1]
+            const txt = document.createElement('span')
+            txt.className = 'btn-txt'
+            txt.textContent = m[2]
+            el.replaceChildren(ico, txt)
+        })
+    }
+    function other() { return I18n.lang === 'es' ? 'en' : 'es' }
+    function lock() {
+        if (typeof document === 'undefined' || !document.querySelector) return
+        splitIcons()
+        for (const [boxSel, itemSel] of GROUPS) {
+            const box = document.querySelector(boxSel)
+            if (!box || !box.getBoundingClientRect || !box.offsetParent) continue // el menú no está a la vista
+            const items = [...box.querySelectorAll(itemSel)]
+            items.forEach((el) => { el.style.minHeight = '' })
+            const clone = box.cloneNode(true)
+            clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
+            clone.setAttribute('aria-hidden', 'true')
+            Object.assign(clone.style, { position: 'absolute', left: '0', top: '0', width: `${box.getBoundingClientRect().width}px`, visibility: 'hidden', pointerEvents: 'none', zIndex: '-1' })
+            const lang = other()
+            clone.querySelectorAll('[data-i18n]').forEach((el) => {
+                const e = I18n.TEXT[el.dataset.i18n]
+                if (e && e[lang] != null) el.textContent = e[lang]
+            })
+            box.parentNode.appendChild(clone)
+            splitIcons(clone)
+            const h = Math.ceil(Math.max(...items.map((el) => el.getBoundingClientRect().height), ...[...clone.querySelectorAll(itemSel)].map((el) => el.getBoundingClientRect().height)))
+            clone.remove()
+            if (h > 0) items.forEach((el) => { el.style.minHeight = `${h}px` })
+        }
+    }
+    let queued = false
+    function later() {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => { queued = false; lock() })
+    }
+    function init() {
+        I18n.onChange?.(() => { splitIcons(); later() }) // separa el ícono enseguida, sin un cuadro con el texto pegado
+        window.addEventListener?.('resize', later)
+        document.fonts?.ready?.then?.(later)
+        later()
+    }
+    return { init, lock: later }
 })()
 
 /**
@@ -6492,6 +8002,264 @@ const invDialog = (() => {
     return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
 })()
 
+/**
+ * Árbol de habilidades (botón 🌳 del menú, v0.23). Andres: un menú de muestra con bonos chicos repartidos en ramas,
+ * todo deshabilitado como "Próximamente". Diseño, nombres e íconos propios. No cambia el juego ni guarda nada: los
+ * números son lo que darían cuando se habilite. Cada rama tiene una piedra de base y tres filas de dos (se elegiría una).
+ */
+const SKILL_TREE = [
+    {
+        id: 'fury', ico: '⚔️', color: '#e0473a',
+        name: ['Fury', 'Furia'],
+        key: { ico: '🔥', name: ['Oath of Wrath', 'Juramento de Ira'], fx: ['+4% damage', '+4% de daño'] },
+        rows: [
+            [{ ico: '🗡️', name: ['Keen Edge', 'Filo Templado'], fx: ['+2% damage', '+2% de daño'] },
+                { ico: '💨', name: ['Swift Hand', 'Mano Ligera'], fx: ['+3% attack speed', '+3% vel. de ataque'] }],
+            [{ ico: '🌙', name: ['Wide Arc', 'Arco Amplio'], fx: ['+4% slash reach', '+4% alcance del tajo'] },
+                { ico: '👑', name: ['Giant Slayer', 'Cazagigantes'], fx: ['+3% damage to titans', '+3% de daño a titanes'] }],
+            [{ ico: '⚡', name: ['Bright Thrust', 'Estocada Viva'], fx: ['+5% light thrust damage', '+5% de daño de la estocada'] },
+                { ico: '💥', name: ['Last Word', 'Última Palabra'], fx: ['+3% ultimate damage', '+3% de daño del ultimate'] }],
+        ],
+    },
+    {
+        id: 'bulwark', ico: '🛡️', color: '#6fa8ff',
+        name: ['Bulwark', 'Baluarte'],
+        key: { ico: '🏰', name: ['Wall of Faith', 'Muralla de Fe'], fx: ['+4% max life', '+4% de vida máxima'] },
+        rows: [
+            [{ ico: '⛓️', name: ['Iron Skin', 'Piel de Hierro'], fx: ['+2% damage reduction', '+2% menos daño recibido'] },
+                { ico: '❤️', name: ['Deep Breath', 'Hondo Aliento'], fx: ['+3% max life', '+3% de vida máxima'] }],
+            [{ ico: '🌿', name: ['Second Wind', 'Segundo Aire'], fx: ['+10% life regen', '+10% de regeneración'] },
+                { ico: '✨', name: ['Living Shield', 'Escudo Vivo'], fx: ['+4% shield bolt size', '+4% tamaño de los rayos'] }],
+            [{ ico: '🪨', name: ['Steady Feet', 'Pie Firme'], fx: ['+2% less damage from titans', '+2% menos daño de titanes'] },
+                { ico: '🕯️', name: ['Undying', 'Inquebrantable'], fx: ['+5% life on revive', '+5% de vida al revivir'] }],
+        ],
+    },
+    {
+        id: 'path', ico: '🧭', color: '#7bd88f',
+        name: ['Pilgrim', 'Peregrino'],
+        key: { ico: '🥾', name: ["Pilgrim's Stride", 'Paso del Peregrino'], fx: ['+3% move speed', '+3% de velocidad'] },
+        rows: [
+            [{ ico: '🧲', name: ['Lodestone', 'Piedra Imán'], fx: ['+5% magnet radius', '+5% radio del imán'] },
+                { ico: '💎', name: ['Keen Eye', 'Ojo Atento'], fx: ['+5% gem pickup range', '+5% alcance de gemas'] }],
+            [{ ico: '📜', name: ['Scholar', 'Erudito'], fx: ['+3% match XP', '+3% de experiencia'] },
+                { ico: '⭐', name: ['Master Path', 'Senda Maestra'], fx: ['+2% Master Lv. XP', '+2% de XP de Master Lv.'] }],
+            [{ ico: '🍗', name: ['Hearty Meal', 'Buen Bocado'], fx: ['+5% chicken healing', '+5% de curación del pollo'] },
+                { ico: '🌀', name: ['Quick Roll', 'Rodada Ágil'], fx: ['−5% roll cooldown', '−5% de espera de la rodada'] }],
+        ],
+    },
+]
+
+const skillsDialog = (() => {
+    let wrap
+    const T = (pair) => L(pair[0], pair[1])
+    function node(n, cls) {
+        const li = document.createElement('li')
+        li.className = `skill-node ${cls}`
+        li.setAttribute('aria-disabled', 'true')
+        const orb = document.createElement('span')
+        orb.className = 'skill-orb'
+        orb.setAttribute('aria-hidden', 'true')
+        const ico = document.createElement('span')
+        ico.className = 'skill-ico'
+        ico.textContent = n.ico
+        const lock = document.createElement('span')
+        lock.className = 'skill-pad'
+        lock.textContent = '🔒'
+        orb.append(ico, lock)
+        const name = document.createElement('span')
+        name.className = 'skill-name'
+        name.textContent = T(n.name)
+        const fx = document.createElement('span')
+        fx.className = 'skill-fx'
+        fx.textContent = T(n.fx)
+        li.append(orb, name, fx)
+        return li
+    }
+    function render() {
+        const box = wrap?.querySelector('[data-skills-tree]')
+        if (!box) return
+        box.replaceChildren(...SKILL_TREE.map((b) => {
+            const col = document.createElement('section')
+            col.className = `skill-branch skill-${b.id}`
+            col.style.setProperty('--branch', b.color)
+            const head = document.createElement('p')
+            head.className = 'skill-head'
+            const hi = document.createElement('span')
+            hi.className = 'skill-head-ico'
+            hi.setAttribute('aria-hidden', 'true')
+            hi.textContent = b.ico
+            const hn = document.createElement('span')
+            hn.textContent = T(b.name)
+            head.append(hi, hn)
+            const list = document.createElement('ul')
+            list.className = 'skill-list'
+            list.append(node(b.key, 'is-key'))
+            for (const row of b.rows) {
+                const li = document.createElement('li')
+                li.className = 'skill-row'
+                const pair = document.createElement('ul')
+                pair.className = 'skill-pair'
+                for (const n of row) pair.append(node(n, 'is-minor'))
+                li.append(pair)
+                list.append(li)
+            }
+            const pts = document.createElement('p')
+            pts.className = 'skill-points'
+            pts.textContent = L('0 / 4 points', '0 / 4 puntos')
+            col.append(head, list, pts)
+            return col
+        }))
+    }
+    function open() {
+        if (!wrap) return
+        render()
+        wrap.hidden = false
+        const boxEl = wrap.querySelector('.skills-box')
+        wrap.querySelector('[data-skills-close]')?.focus?.({ preventScroll: true })
+        if (boxEl) boxEl.scrollTop = 0
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('skills-dialog')
+        $('skills-button')?.addEventListener('click', open)
+        if (!wrap) return
+        wrap.querySelector('[data-skills-close]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    function refresh() { if (wrap && !wrap.hidden) render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
+// Titan Coins (TC, v0.23; Andres): la moneda del juego, por ahora solo para mostrar. El saldo es siempre 0 y no se
+// guarda en ningún lado; la recarga está deshabilitada y Comprar juego (1000 TC) avisa saldo insuficiente.
+// Sin precios en plata, sin paquetes y sin pagos.
+const TC = Object.freeze({ balance: 0, gamePrice: 1000 })
+const tcDialog = (() => {
+    let wrap
+    let mode = 'topup'
+    function render() {
+        if (!wrap) return
+        const buy = mode === 'buy'
+        wrap.querySelector('[data-tc-title]').textContent = I18n.t(buy ? 'tc.title.buy' : 'tc.title.topup')
+        wrap.querySelector('[data-tc-buy]').hidden = !buy
+        wrap.querySelector('[data-tc-topup]').hidden = !buy
+        const alert = wrap.querySelector('[data-tc-alert]')
+        alert.textContent = I18n.t(buy ? 'tc.poor' : 'tc.off')
+        alert.classList.toggle('is-poor', buy)
+        document.querySelectorAll('[data-tc-balance]').forEach((el) => { el.textContent = String(TC.balance) })
+    }
+    function open(m) {
+        if (!wrap) return
+        mode = m === 'buy' ? 'buy' : 'topup'
+        render()
+        wrap.hidden = false
+        wrap.querySelector(mode === 'buy' ? '[data-tc-topup]' : '[data-tc-close]')?.focus?.({ preventScroll: true })
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('tc-dialog')
+        document.querySelectorAll('[data-tc-open]').forEach((b) => b.addEventListener('click', () => open(b.dataset.tcOpen)))
+        if (!wrap) return
+        wrap.querySelector('[data-tc-close]')?.addEventListener('click', close)
+        wrap.querySelector('[data-tc-topup]')?.addEventListener('click', () => open('topup'))
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+        render()
+    }
+    function refresh() { render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
+// Borrar progreso (Opciones; Andres): como abrir el juego por primera vez. No hay cuenta en un servidor: borra solo
+// lo que el juego guarda en este navegador (claves titanhorde.* y las viejas retroarena.*, que si no se volverían a
+// copiar), nada de otros sitios. Seguro: escribir el nickname exacto (o BORRAR si no tiene) y mantener apretado 3 s.
+const WIPE = { holdMs: 3000, prefixes: ['titanhorde.', 'retroarena.'] }
+function wipeSaved(ls = globalThis.localStorage) {
+    if (!ls) return 0
+    const keys = []
+    for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i)
+        if (k && WIPE.prefixes.some((p) => k.startsWith(p))) keys.push(k)
+    }
+    keys.forEach((k) => ls.removeItem(k))
+    return keys.length
+}
+const wipeDialog = (() => {
+    let wrap, input, hold, fill
+    let holding = null
+    const word = () => (NICK ? NICK : I18n.t('wipe.word'))
+    const ok = () => Boolean(input && input.value.trim() === word())
+    function render() {
+        if (!wrap) return
+        wrap.querySelector('[data-wipe-ask]').textContent = I18n.t(NICK ? 'wipe.ask' : 'wipe.askWord')
+        hold.disabled = !ok()
+    }
+    function setFill(k) { fill.style.setProperty('--fill', String(k)) }
+    function stop() {
+        if (holding) { cancelAnimationFrame(holding.raf); clearTimeout(holding.timer) }
+        holding = null
+        hold.classList.remove('is-holding')
+        setFill(0)
+    }
+    function start(e) {
+        if (!ok() || holding) return
+        e?.preventDefault?.()
+        hold.classList.add('is-holding')
+        const at = performance.now()
+        // la barra se dibuja por cuadro; el borrado lo dispara un temporizador, que no depende de que haya cuadros
+        const tick = () => {
+            if (!holding) return
+            setFill(Math.min(1, (performance.now() - at) / WIPE.holdMs))
+            holding.raf = requestAnimationFrame(tick)
+        }
+        holding = {
+            raf: requestAnimationFrame(tick),
+            timer: setTimeout(() => { if (!holding) return; cancelAnimationFrame(holding.raf); holding = null; setFill(1); done() }, WIPE.holdMs),
+        }
+    }
+    function done() {
+        try { wipeSaved() } catch (_) { /* sin localStorage: no hay nada guardado */ }
+        location.reload()
+    }
+    function open() {
+        if (!wrap) return
+        document.querySelectorAll('.howto[open]').forEach((d) => d.removeAttribute('open'))
+        input.value = ''
+        stop()
+        render()
+        wrap.hidden = false
+        input.focus?.({ preventScroll: true })
+    }
+    function close() { stop(); if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('wipe-dialog')
+        if (!wrap) return
+        input = wrap.querySelector('[data-wipe-input]')
+        hold = wrap.querySelector('[data-wipe-hold]')
+        fill = wrap.querySelector('.wipe-fill')
+        document.querySelectorAll('[data-wipe-open]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); open() }))
+        input.addEventListener('input', () => { stop(); render() })
+        hold.addEventListener('pointerdown', (e) => { hold.setPointerCapture?.(e.pointerId); start(e) })
+        for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) hold.addEventListener(ev, stop)
+        hold.addEventListener('contextmenu', (e) => e.preventDefault()) // mantener el dedo no abre el menú del celular
+        hold.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) start(e) })
+        hold.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop() })
+        hold.addEventListener('blur', stop)
+        hold.addEventListener('click', (e) => e.preventDefault()) // un clic suelto no borra: hay que mantener
+        wrap.querySelector('[data-wipe-cancel]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    return { init, refresh: render, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
 function setupLanguage(refresh) {
     const i18n = globalThis.I18n
     if (!i18n) {
@@ -6607,7 +8375,8 @@ const touchStick = (() => {
         knob = el.querySelector('.stick-knob')
         if (window.matchMedia?.('(pointer: coarse)').matches) document.body.classList.add('is-touch')
         wrap.addEventListener('pointerdown', (e) => {
-            if (afkOn()) return // AFK: tocar el mapa no mueve al caballero
+            if (minimapTap(e)) return // tocar el minimapa lo agranda; con el grande abierto, cualquier toque lo cierra
+            if (afkOn() || (state.demo && !state.demo.manual)) return // AFK y Demo automática: tocar el mapa no mueve al caballero
             if (e.pointerType === 'mouse') return
             document.body.classList.add('is-touch')
             if (id !== null || !inArena() || state.choice || state.options || state.over) return
@@ -6638,8 +8407,29 @@ function stickPush(m) {
     if (m < STICK.dead) return 0
     return Math.min(1, STICK.minPush + (1 - STICK.minPush) * ((m - STICK.dead) / (STICK.full - STICK.dead)))
 }
+/** Toque o clic: abre el minimapa grande si fue sobre el minimapa, o lo cierra si ya estaba abierto. */
+function minimapTap(e) {
+    if (!inArena() || state.options || state.choice || state.over) return false
+    if (e.target.closest?.('button, a, input, label, select, [role="dialog"]')) return false
+    if (state.bigMap) {
+        state.bigMap = false
+        e.preventDefault()
+        return true
+    }
+    const box = state.minimapBox
+    if (!box) return false
+    const r = dom.canvas.getBoundingClientRect()
+    const x = ((e.clientX - r.left) * dom.canvas.width) / (r.width || 1)
+    const y = ((e.clientY - r.top) * dom.canvas.height) / (r.height || 1)
+    if (x < box.x || x > box.x + box.w || y < box.y || y > box.y + box.h) return false
+    state.bigMap = true
+    e.preventDefault()
+    return true
+}
+
 /** Suelta todo: teclas apretadas y el joystick táctil (al pausar, elegir pieza, cambiar de pantalla). */
 function clearInput() {
+    state.bigMap = false
     state.pressed.clear()
     touchStick.release()
 }
@@ -6768,8 +8558,11 @@ function init() {
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
+    try { skillsDialog.init() } catch (_) { /* es solo de muestra: si falla, el menú sigue igual */ }
+    try { tcDialog.init() } catch (_) { /* Titan Coins es solo de muestra: si falla, el menú sigue igual */ }
+    try { wipeDialog.init() } catch (_) { /* si falla, Opciones sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
-    dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
+    dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : state.demo ? startGame(state.demo.manual ? 'demoplay' : 'demo') : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
     fpsMeter.init()
     fullscreen.init()
@@ -6777,13 +8570,19 @@ function init() {
     document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = `v${GAME_VERSION} alpha` })
     adminMode.init()
     xmasDecor()
+    xmasBurst.init()
+    try { rankCard.init() } catch (_) { /* la tarjeta es un adorno: si falla, el menú sigue igual */ }
     I18n.onChange?.(xmasDecor)
     nickDialog.init()
+    menuSizes.init()
     registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {
         updateNgCard()
         invDialog.refresh()
+        skillsDialog.refresh()
+        tcDialog.refresh()
+        wipeDialog.refresh()
         nickDialog.refresh()
         if (state.player) updateGearBar()
         state.message = null
