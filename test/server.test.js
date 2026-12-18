@@ -1285,7 +1285,7 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /const lookStage = \(level\) => \(state\.demo \? INV\.armor\[INV\.armor\.length - 1\]\.stage :/, 'demo always wears the best armor (Andres)');
   assert.match(CLIENT, /el\.hidden = !\(afkOn\(\) \|\| demo\)/, 'DEMO banner on top during the demo (Andres)');
   assert.match(CLIENT, /big\.textContent = 'DEMO'/);
-  assert.match(CLIENT, /topClear\(width, height, c\.measureText\(text\)\.width \/ 2 \+ big \* 0\.3\) \+ big \* 0\.8/, 'the DEMO banner, minimap and gear strip never cover the titan warning (Andres)');
+  assert.match(CLIENT, /topClear\(width, height, half\) \+ px \* 1\.2/, 'the DEMO banner, minimap and gear strip never cover the titan warning (Andres)');
   assert.match(CLIENT, /topClear\(width, height, w \/ 2 \+ 3\) \+ label \+ 10 \* dpr/, 'nor the titans health bar (Andres)');
   assert.match(CLIENT, /const MINIMAP = \{ css: 240, maxFrac: 0\.34, maxH: 0\.4, margin: 8, bigFrac: 0\.72, bigAlpha: 0\.72 \}/, 'bigger minimap (Andres)');
   // Andres: Tab mantenido (o tocar el minimapa) lo agranda en el centro, semitransparente; el juego no se pausa
@@ -1341,7 +1341,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \}, top: '#e9ffb0'/, 'map colors (Andres)');
   assert.match(CLIENT, /DARK: \{ sub: '', top: '#f1dcff'/, 'Abismo: only the map name (Andres v0.27)');
   assert.match(CLIENT, /const slide = \(k\) => -\(\(1 - k\) \*\* 3\) \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
-  assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t\)/);
+  assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t, store = introArt\)/);
   assert.match(CLIENT, /state\.mapIntro = \{ at: performance\.now\(\) \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
   // Andres: se juega cuando termina el cartel (reloj del juego parado, sin teclas guardadas, sin rodar ni ultimate)
   assert.match(CLIENT, /const introHold = \(\) => Boolean\(state\.mapIntro\) && performance\.now\(\) < state\.mapIntro\.at \+ MAP_INTRO\.inMs \+ MAP_INTRO\.holdMs \+ MAP_INTRO\.outMs/);
@@ -2055,6 +2055,16 @@ test('v0.29: al subir de Nivel Dios se pausa y se elige una de 3 mejoras (solo v
   assert.match(js, /if \(state\.choice\?\.god && !state\.options && demoAuto\(\)\) demoGodPick\(ts\)/);
   assert.match(js, /pickGod\(Math\.floor\(Math\.random\(\) \* GOD_UPS\.length\)\)/, 'random pick');
   assert.doesNotMatch(js.slice(js.indexOf('function pickGod'), js.indexOf('function demoGodPick')), /p\.gear|gearLv|maxHp/, 'visual only for now');
+});
+
+test('v0.29: los avisos de titanes en letra pixel con franjas, borde y sombra, como el cartel del mapa (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  for (const fn of ['drawInvasionWarning', 'drawBossIntro', 'drawDarkWarning']) {
+    const body = js.slice(js.indexOf(`function ${fn}(`), js.indexOf('\n}\n', js.indexOf(`function ${fn}(`)));
+    assert.match(body, /drawPixelTitle\(c, /, `${fn} uses the pixel title`);
+    assert.doesNotMatch(body, /Oswald/, `${fn} no longer uses Oswald`);
+  }
+  assert.match(js, /const WARN_SIGN = \[/, 'own pixel-art warning sign instead of the emoji');
 });
 
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {

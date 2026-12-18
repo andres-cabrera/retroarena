@@ -4496,20 +4496,20 @@ function drawDarkWarning(width, height, now) {
     const c = topCtx()
     c.save()
     const big = Math.round(Math.min(width * 0.055, height * 0.08))
-    const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
-    c.font = `bold ${big}px Oswald, sans-serif`
+    // v0.29: la misma letra pixel que los avisos de titanes, en violeta, con las señales de peligro
+    const text = L('A DARK COPY HAS INVADED YOU', '¡TE HA INVADIDO UNA COPIA OSCURA!')
+    const px = pixelFit(c, text, Math.round(big * 0.55), width * 0.7)
+    c.font = PIXEL_FONT(px)
+    const tw = c.measureText(text).width
+    const u = Math.max(2, Math.round(px / 6.5))
+    const half = tw / 2 + px * 0.4 + u * 9 + px * 0.5
     // debajo del minimapa y la tira de equipo si el texto les pasa por debajo
-    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    const y = Math.max(height * 0.26, topClear(width, height, half) + px * 1.2 + Math.max(8, px * 0.3))
     c.globalAlpha = 0.55 + 0.45 * beat
-    c.fillStyle = 'rgba(0, 0, 0, .55)'
-    c.fillRect(0, y - big * 0.8, width, big * 1.6)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.lineWidth = Math.max(2, big * 0.08)
-    c.strokeStyle = '#1a0026'
-    c.fillStyle = '#c77dff'
-    c.strokeText(text, width / 2, y)
-    c.fillText(text, width / 2, y)
+    const cfg = ALERT_TITLE.DARK
+    drawAlertBand(c, width, y - px * 1.2, px * 2.4, cfg.glow, px)
+    drawPixelTitle(c, text, width / 2, y, px, cfg, warnArt)
+    for (const side of [-1, 1]) drawWarnSign(c, width / 2 + side * (tw / 2 + px * 0.4 + u * 4.5 + px * 0.5), y, u)
     c.restore()
 }
 
@@ -4645,14 +4645,14 @@ function drawMapIntro(key = 'mapIntro') {
 
 // lienzo aparte para el nombre del mapa: degradé en franjas, borde y un brillo que lo cruza una vez
 const introArt = { canvas: null, shadow: null }
-function mapIntroArt(name, px, tw, pad, cfg, t) {
+function mapIntroArt(name, px, tw, pad, cfg, t, store = introArt) {
     const w = tw + pad * 2
     const h = Math.ceil(px * 1.3) + pad * 2
     for (const k of ['canvas', 'shadow']) {
-        if (!introArt[k]) introArt[k] = document.createElement('canvas')
-        if (introArt[k].width !== w || introArt[k].height !== h) { introArt[k].width = w; introArt[k].height = h }
+        if (!store[k]) store[k] = document.createElement('canvas')
+        if (store[k].width !== w || store[k].height !== h) { store[k].width = w; store[k].height = h }
     }
-    const c = introArt.canvas.getContext('2d')
+    const c = store.canvas.getContext('2d')
     const cx = w / 2
     const cy = h / 2
     const top = cy - px / 2
@@ -4692,14 +4692,86 @@ function mapIntroArt(name, px, tw, pad, cfg, t) {
     c.strokeText(name, cx, cy)
     c.globalCompositeOperation = 'source-over'
     // sombra: la misma silueta, toda del color del borde
-    const s = introArt.shadow.getContext('2d')
+    const s = store.shadow.getContext('2d')
     s.clearRect(0, 0, w, h)
-    s.drawImage(introArt.canvas, 0, 0)
+    s.drawImage(store.canvas, 0, 0)
     s.globalCompositeOperation = 'source-in'
     s.fillStyle = cfg.edge
     s.fillRect(0, 0, w, h)
     s.globalCompositeOperation = 'source-over'
-    return { canvas: introArt.canvas, shadow: introArt.shadow, width: w, height: h }
+    return { canvas: store.canvas, shadow: store.shadow, width: w, height: h }
+}
+
+// v0.29 (Andres: "que sigan con la estética del juego"): los avisos de titanes usan la misma letra pixel que el cartel
+// del mapa, con sus franjas de color, borde y sombra dura (antes Oswald liso). Colores propios de cada aviso.
+const PIXEL_FONT = (px) => `${px}px "Press Start 2P", "TH Japanese", monospace`
+const ALERT_TITLE = {
+    WARN: { top: '#ffe2d6', mid: '#ff4636', low: '#b0101c', edge: '#2a0006', glow: '200, 20, 30' }, // ¡Vienen titanes!
+    INVASION: { top: '#f7efff', mid: '#c89bf6', low: '#7a45c4', edge: '#1c0730', glow: '120, 64, 200', subColor: '#ff6a55', subEdge: '#2a0006' }, // entrada de titanes
+    DARK: { top: '#f3e2ff', mid: '#c77dff', low: '#7d2fc0', edge: '#1a0026', glow: '120, 30, 170' }, // copia oscura
+}
+const warnArt = { canvas: null, shadow: null }
+const bossArt = { canvas: null, shadow: null }
+/** Un título en letra pixel con franjas, borde y sombra dura, centrado en (cx, cy). Devuelve su ancho. */
+function drawPixelTitle(c, text, cx, cy, px, cfg, store) {
+    c.font = PIXEL_FONT(px)
+    const tw = Math.ceil(c.measureText(text).width)
+    const art = mapIntroArt(text, px, tw, Math.ceil(px * 0.3), cfg, -1, store)
+    const x0 = Math.round(cx - art.width / 2)
+    const y0 = Math.round(cy - art.height / 2)
+    const sh = Math.max(3, Math.round(px * 0.08))
+    c.save()
+    c.globalAlpha *= 0.85
+    c.drawImage(art.shadow, x0 + sh, y0 + sh)
+    c.restore()
+    c.drawImage(art.canvas, x0, y0)
+    return art.width
+}
+/** Tamaño de letra pixel para que el texto entre en maxW (la Press Start 2P es ancha: ~1 px de ancho por px por letra). */
+const pixelFit = (c, text, want, maxW) => {
+    c.font = PIXEL_FONT(want)
+    const w = c.measureText(text).width
+    return Math.max(8, Math.floor(w > maxW ? want * maxW / w : want))
+}
+// señal de peligro en pixel art (diseño propio): triángulo amarillo con borde oscuro y el signo de exclamación
+const WARN_SIGN = [
+    '....o....',
+    '...oYo...',
+    '...oYo...',
+    '..oYkYo..',
+    '..oYkYo..',
+    '.oYYkYYo.',
+    '.oYYYYYo.',
+    'oYYYkYYYo',
+    'ooooooooo',
+]
+const WARN_SIGN_COLORS = { o: '#2a0006', Y: '#ffcf3a', k: '#2a0006' }
+function drawWarnSign(c, cx, cy, u) {
+    for (let r = 0; r < WARN_SIGN.length; r++) {
+        for (let col = 0; col < WARN_SIGN[r].length; col++) {
+            const ch = WARN_SIGN[r][col]
+            if (ch === '.') continue
+            c.fillStyle = WARN_SIGN_COLORS[ch]
+            c.fillRect(Math.round(cx + (col - 4.5) * u), Math.round(cy + (r - 4.5) * u), u, u)
+        }
+    }
+}
+/** Franja de fondo de un aviso: oscura en el medio, teñida a los costados, con filos finos del color del aviso. */
+function drawAlertBand(c, width, top, h, glow, px) {
+    const band = c.createLinearGradient(0, 0, width, 0)
+    band.addColorStop(0, `rgba(${glow}, .25)`)
+    band.addColorStop(0.5, 'rgba(0, 0, 0, .6)')
+    band.addColorStop(1, `rgba(${glow}, .25)`)
+    c.fillStyle = band
+    c.fillRect(0, top, width, h)
+    const edge = c.createLinearGradient(0, 0, width, 0)
+    edge.addColorStop(0, `rgba(${glow}, 0)`)
+    edge.addColorStop(0.5, `rgba(${glow}, .95)`)
+    edge.addColorStop(1, `rgba(${glow}, 0)`)
+    c.fillStyle = edge
+    const hair = Math.max(2, Math.round(px * 0.06))
+    c.fillRect(0, top, width, hair)
+    c.fillRect(0, top + h - hair, width, hair)
 }
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
@@ -4715,20 +4787,27 @@ function drawBossIntro() {
     const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
     const big = Math.round(Math.min(width * 0.09, height * 0.12))
     c.globalAlpha = a
-    c.fillStyle = 'rgba(0,0,0,.55)'
-    c.fillRect(0, height * 0.34, width, big * 2.1)
+    const cfg = ALERT_TITLE.INVASION
+    const intro = state.bossIntro || BOSS
+    const name = intro.name.toUpperCase()
+    const title = intro.title.toUpperCase()
+    // v0.29: letra pixel con franjas violetas, borde y sombra, como el cartel del mapa
+    const px = pixelFit(c, name, Math.round(big * 0.62), width * 0.86)
+    const small = pixelFit(c, title, Math.max(9, Math.round(big * 0.24)), width * 0.8)
+    const top = height * 0.34
+    const bandH = px * 1.5 + small * 2.4
+    drawAlertBand(c, width, top, bandH, cfg.glow, px)
+    drawPixelTitle(c, name, width / 2, top + px * 1.0, px, cfg, bossArt)
+    c.font = PIXEL_FONT(small)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = `bold ${big}px Oswald, sans-serif`
-    c.fillStyle = '#f2e6ff'
-    c.strokeStyle = '#3a0d5c'
-    c.lineWidth = Math.max(2, big * 0.08)
-    const intro = state.bossIntro || BOSS
-    c.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-    c.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-    c.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
-    c.fillStyle = '#e0473a'
-    c.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
+    c.lineJoin = 'miter'
+    c.lineWidth = Math.max(3, small * 0.3)
+    c.strokeStyle = cfg.subEdge
+    c.fillStyle = cfg.subColor
+    const sy = top + px * 1.55 + small * 1.0
+    c.strokeText(title, width / 2, sy)
+    c.fillText(title, width / 2, sy)
     c.restore()
 }
 
@@ -5779,21 +5858,21 @@ function drawInvasionWarning(width, height, now) {
     const c = topCtx()
     c.save()
     const big = Math.round(Math.min(width * 0.07, height * 0.09))
-    const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
-    c.font = `bold ${big}px Oswald, sans-serif`
+    // v0.29 (Andres): letra pixel roja con franjas, borde y sombra, y dos señales de peligro en pixel art a los costados
+    const text = L('TITANS INCOMING', '¡VIENEN TITANES!')
+    const px = pixelFit(c, text, Math.round(big * 0.62), width * 0.72)
+    c.font = PIXEL_FONT(px)
+    const tw = c.measureText(text).width
+    const u = Math.max(2, Math.round(px / 6.5))
+    const half = tw / 2 + px * 0.4 + u * 9 + px * 0.5
     // Andres: el cartel DEMO de arriba no tiene que tapar el aviso: la franja va siempre debajo del cartel
     // (y del minimapa o la tira de equipo si el texto les pasa por debajo)
-    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    const y = Math.max(height * 0.26, topClear(width, height, half) + px * 1.2 + Math.max(8, px * 0.3))
     c.globalAlpha = 0.55 + 0.45 * beat
-    c.fillStyle = 'rgba(0, 0, 0, .55)'
-    c.fillRect(0, y - big * 0.8, width, big * 1.6)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.lineWidth = Math.max(2, big * 0.08)
-    c.strokeStyle = '#2a0006'
-    c.fillStyle = '#ff3b30'
-    c.strokeText(text, width / 2, y)
-    c.fillText(text, width / 2, y)
+    const cfg = ALERT_TITLE.WARN
+    drawAlertBand(c, width, y - px * 1.2, px * 2.4, cfg.glow, px)
+    drawPixelTitle(c, text, width / 2, y, px, cfg, warnArt)
+    for (const side of [-1, 1]) drawWarnSign(c, width / 2 + side * (tw / 2 + px * 0.4 + u * 4.5 + px * 0.5), y, u)
     c.restore()
 }
 
