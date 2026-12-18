@@ -2286,3 +2286,9 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
 @media (prefers-reduced-motion: reduce) {
     .levels.classes > .class-card { transition: none; }
 }
+
+/* Andres vio una línea blanca vertical a la derecha por un instante al entrar o salir de Nueva partida: era la barra
+   de scroll del menú, que aparecía mientras la pantalla nueva entra deslizándose (12 px) y el aura de las clases
+   sobresale abajo. El menú sigue pudiendo desplazarse en pantallas diminutas, pero sin barra visible. */
+body:not(.in-game) .app { overflow-x: hidden; scrollbar-width: none; }
+body:not(.in-game) .app::-webkit-scrollbar { display: none; }
