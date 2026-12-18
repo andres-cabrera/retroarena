@@ -2681,6 +2681,7 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     color: #fff;
     background: #5a1010;
     border: 2px solid #ff5a4a;
+    text-transform: none; /* la fuente pixel no tiene la É mayúscula */
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;

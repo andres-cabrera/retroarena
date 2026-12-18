@@ -7632,7 +7632,7 @@ const wipeDialog = (() => {
     }
     function setFill(k) { fill.style.setProperty('--fill', String(k)) }
     function stop() {
-        if (holding) cancelAnimationFrame(holding.raf)
+        if (holding) { cancelAnimationFrame(holding.raf); clearTimeout(holding.timer) }
         holding = null
         hold.classList.remove('is-holding')
         setFill(0)
@@ -7642,14 +7642,16 @@ const wipeDialog = (() => {
         e?.preventDefault?.()
         hold.classList.add('is-holding')
         const at = performance.now()
-        const tick = (now) => {
+        // la barra se dibuja por cuadro; el borrado lo dispara un temporizador, que no depende de que haya cuadros
+        const tick = () => {
             if (!holding) return
-            const k = Math.min(1, (now - at) / WIPE.holdMs)
-            setFill(k)
-            if (k >= 1) { holding = null; done(); return }
+            setFill(Math.min(1, (performance.now() - at) / WIPE.holdMs))
             holding.raf = requestAnimationFrame(tick)
         }
-        holding = { raf: requestAnimationFrame(tick) }
+        holding = {
+            raf: requestAnimationFrame(tick),
+            timer: setTimeout(() => { if (!holding) return; cancelAnimationFrame(holding.raf); holding = null; setFill(1); done() }, WIPE.holdMs),
+        }
     }
     function done() {
         try { wipeSaved() } catch (_) { /* sin localStorage: no hay nada guardado */ }
