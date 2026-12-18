@@ -6048,18 +6048,132 @@ const afkSelect = (() => {
 })()
 
 const classSelect = (() => {
+    const still = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    // Paladín animado (Andres: que no sea estático): respira en guardia y cada tanto tira un espadazo
+    const knightImgs = new Map() // canvas -> imagen de la armadura puesta
     function drawKnight(canvas) {
         const img = new Image()
         img.onload = () => {
-            const fw = SHEET.frameW, fh = SHEET.frameH
-            canvas.width = fh * 1.4
-            canvas.height = fh
-            const g = canvas.getContext('2d')
-            g.imageSmoothingEnabled = false
-            const row = SHEET.anims.idle.row * 8 + 2 // quieto, mirando hacia abajo
-            g.drawImage(img, 0, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
+            canvas.width = SHEET.frameH * 1.4
+            canvas.height = SHEET.frameH
+            knightImgs.set(canvas, img)
+            paintKnight(canvas, img, performance.now())
+            loop()
         }
         img.src = sheetOf(equippedArmor().stage) // la armadura que tenés puesta en el Inventario
+    }
+    const SWING_EVERY = 3200 // ms entre espadazos
+    function paintKnight(canvas, img, now) {
+        const fw = SHEET.frameW, fh = SHEET.frameH, n = SHEET.frames
+        const g = canvas.getContext('2d')
+        g.imageSmoothingEnabled = false
+        g.clearRect(0, 0, canvas.width, canvas.height)
+        let anim = SHEET.anims.idle, frame = 0
+        if (!still()) {
+            const t = now % SWING_EVERY
+            const swingMs = SHEET.anims.melee.ms * n
+            if (t < swingMs) { anim = SHEET.anims.melee; frame = Math.floor(t / anim.ms) }
+            else frame = Math.floor(now / anim.ms) % n
+        }
+        const row = anim.row * 8 + 2 // mirando hacia abajo
+        g.drawImage(img, Math.min(frame, n - 1) * fw, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
+    }
+    // Esencia oscura del nigromante: humo propio (manchas negras y violetas que nacen en el borde de la tarjeta,
+    // se alejan y se desvanecen) con alguna chispa verde como la del libro. Con movimiento reducido queda quieto.
+    const smoke = { canvas: null, puffs: [], motes: [], last: 0 }
+    const PAD = 34 // cuánto sobresale el humo de la tarjeta
+    function smokeSize() {
+        const c = smoke.canvas
+        const box = c.parentElement.getBoundingClientRect?.()
+        if (!box || !box.width) return false
+        const dpr = Math.min(2, window.devicePixelRatio || 1)
+        const w = Math.round((box.width + PAD * 2) * dpr), h = Math.round((box.height + PAD * 2) * dpr)
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
+        smoke.dpr = dpr
+        smoke.w = box.width; smoke.h = box.height
+        return true
+    }
+    function edgePoint() {
+        const { w, h } = smoke, per = 2 * (w + h)
+        let d = Math.random() * per
+        if (d < w) return { x: d, y: 0, nx: 0, ny: -1 }
+        d -= w
+        if (d < h) return { x: w, y: d, nx: 1, ny: 0 }
+        d -= h
+        if (d < w) return { x: w - d, y: h, nx: 0, ny: 1 }
+        d -= w
+        return { x: 0, y: h - d, nx: -1, ny: 0 }
+    }
+    function addPuff(age) {
+        const p = edgePoint()
+        const sp = 6 + Math.random() * 10
+        smoke.puffs.push({
+            x: p.x + p.nx * 4, y: p.y + p.ny * 4,
+            vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4, // sube un poco
+            r: 14 + Math.random() * 14, life: 2.6 + Math.random() * 1.6, age: age || 0,
+            violet: Math.random() < 0.35,
+        })
+    }
+    function paintSmoke(now) {
+        const c = smoke.canvas
+        if (!c || !smokeSize()) return
+        const dt = Math.min(0.05, smoke.last ? (now - smoke.last) / 1000 : 0)
+        smoke.last = now
+        const target = Math.round((smoke.w + smoke.h) / 3.4)
+        if (!smoke.puffs.length) for (let i = 0; i < target; i++) addPuff(Math.random() * 3)
+        if (!still()) while (smoke.puffs.length < target) addPuff(0)
+        const g = c.getContext('2d')
+        g.setTransform(smoke.dpr, 0, 0, smoke.dpr, 0, 0)
+        g.clearRect(0, 0, c.width, c.height)
+        g.translate(PAD, PAD)
+        // sombra suave que envuelve la tarjeta y late despacio
+        const pulse = still() ? 0.5 : 0.5 + 0.5 * Math.sin(now / 900)
+        for (const [lw, al] of [[18, 0.16], [11, 0.22], [5, 0.3]]) {
+            g.strokeStyle = `rgba(10, 0, 18, ${al * (0.8 + pulse * 0.4)})`
+            g.lineWidth = lw
+            g.strokeRect(-lw / 2 + 1, -lw / 2 + 1, smoke.w + lw - 2, smoke.h + lw - 2)
+        }
+        smoke.puffs = smoke.puffs.filter((p) => {
+            if (!still()) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
+            const k = p.age / p.life
+            if (k >= 1) return false
+            const r = p.r * (0.7 + k * 0.9)
+            // aparece y se va; cerca del borde del canvas se desvanece para que no se vea un corte recto
+            const room = Math.min(p.x + PAD, p.y + PAD, smoke.w + PAD - p.x, smoke.h + PAD - p.y)
+            const a = Math.sin(Math.PI * k) * (p.violet ? 0.6 : 0.92) * Math.max(0, Math.min(1, room / r))
+            const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
+            const col = p.violet ? '58, 18, 84' : '10, 2, 16'
+            grd.addColorStop(0, `rgba(${col}, ${a})`)
+            grd.addColorStop(1, `rgba(${col}, 0)`)
+            g.fillStyle = grd
+            g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill()
+            return true
+        })
+        // chispas verdes, pocas
+        if (!still() && smoke.motes.length < 6 && Math.random() < dt * 2.5) {
+            const p = edgePoint()
+            smoke.motes.push({ x: p.x + p.nx * 6, y: p.y + p.ny * 6, vy: -10 - Math.random() * 10, age: 0, life: 1.4 + Math.random() })
+        }
+        smoke.motes = smoke.motes.filter((m) => {
+            m.age += dt; m.y += m.vy * dt
+            const k = m.age / m.life
+            if (k >= 1) return false
+            g.fillStyle = `rgba(120, 230, 140, ${Math.sin(Math.PI * k) * 0.85})`
+            g.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 2, 2)
+            return true
+        })
+    }
+    let raf = 0
+    function loop() {
+        if (raf) return
+        const tick = (now) => {
+            raf = 0
+            if (!screens.cls || !screens.cls.classList.contains('is-active')) { smoke.last = 0; return } // fuera de la pantalla: se apaga
+            knightImgs.forEach((img, canvas) => paintKnight(canvas, img, now))
+            paintSmoke(now)
+            if (!still()) raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
     }
     /** Dibujos propios de las clases bloqueadas: grimorio grande con calavera y una daga (nigromante), o un signo de
      *  pregunta (la tercera clase, que todavía no se dice cuál es). Se dibujan al doble para que queden nítidos. */
@@ -6173,12 +6287,13 @@ const classSelect = (() => {
             if (canvas.dataset.classThumb === 'knight') drawKnight(canvas)
             else drawSilhouette(canvas, canvas.dataset.classThumb)
         })
+        smoke.canvas = document.querySelector('[data-necro-smoke]')
     }
     function open() {
         if (!screens.cls) return levelSelect.open()
         showScreen('cls')
         screens.cls.querySelector('[data-class-start]')?.focus?.()
-        requestAnimationFrame(drawThumbs)
+        requestAnimationFrame(() => { drawThumbs(); loop() })
     }
     function back() {
         showScreen('mode')

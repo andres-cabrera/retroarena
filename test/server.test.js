@@ -1649,3 +1649,13 @@ test('idioma: la primera visita abre en el idioma del navegador; la elección gu
     const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
     assert.match(html, /navigator\.languages/) // la pantalla de carga usa el mismo idioma
 })
+
+test('elegir clase: paladín animado y esencia oscura alrededor del nigromante', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+    assert.match(js, /function paintKnight\(/)
+    assert.match(js, /SHEET\.anims\.melee/)
+    assert.match(js, /function paintSmoke\(/)
+    assert.match(js, /prefers-reduced-motion/)
+    assert.match(html, /<div class="necro-aura">[\s\S]*data-class-thumb="necro"[\s\S]*data-necro-smoke/)
+})

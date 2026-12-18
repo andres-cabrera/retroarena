@@ -2223,3 +2223,18 @@ body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
 }
 /* Ventana del nickname: el texto de Jugar online entra entero, la tarjeta no cambia de alto con el idioma */
 .nick-card.is-soon .nick-hint { overflow-wrap: anywhere; }
+
+/* Nigromante: la tarjeta va dentro de un marco con humo oscuro (canvas encima, no recibe clics). El humo queda fuera
+   de la tarjeta bloqueada para que no se apague con su transparencia. */
+.necro-aura { position: relative; display: grid; isolation: isolate; }
+.necro-aura > .level-card { min-width: 0; }
+.necro-smoke {
+    position: absolute;
+    inset: -34px;
+    width: calc(100% + 68px);
+    height: calc(100% + 68px);
+    pointer-events: none;
+    z-index: 1;
+}
+/* las otras tarjetas quedan por encima del humo, así no les pasa oscuridad por arriba */
+.classes > .class-card { position: relative; z-index: 2; }
