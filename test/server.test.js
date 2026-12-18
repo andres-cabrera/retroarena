@@ -1449,7 +1449,7 @@ test('maldición propia (hechizo analógico) al tirar la ultimate al máximo: an
   assert.ok(fs.statSync(path.join(__dirname, '../public/assets/sfx/curse.mp3')).size > 5000);
   // Andres: suena al tirar la ultimate al máximo (siempre en la demo), agranda el anillo del piso y sube el daño
   assert.match(fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8'), /curse: \{ src: \['curse\.mp3'\]/);
-  assert.match(CLIENT, /const CURSE = \{ dmg: 0\.3, ms: 4000, grow: 1\.6,/);
+  assert.match(CLIENT, /const CURSE = \{ dmg: 0\.3, ms: 4000, grow: 2\.3,/);
   assert.match(CLIENT, /c\.curseUntil = now \+ CURSE\.ms[^\n]*\n\s*sound\?\.curse\(\)/, 'only in the ultMaxed branch of castUltimate');
   assert.match(CLIENT, /invDmgK\(c\) \* curseK\(c\)/, 'sword, stab and balls');
   assert.match(CLIENT, /invDmgK\(p\) \* curseK\(p\)/, 'powers');

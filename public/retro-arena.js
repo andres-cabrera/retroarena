@@ -4910,9 +4910,9 @@ const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
 const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
 const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
 // Maldición (Andres): la ultimate al máximo suena con un coro épico propio (curse.mp3), el anillo del piso se agranda
-// (x1,6, crece y vuelve suave) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
+// (x2,3, crece y vuelve suave; Andres pidió que se expanda más, solo visual) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
 // la ultimate se recarga en 7,5 s, así que la maldición dura 4 s: activa algo más de la mitad del tiempo.
-const CURSE = { dmg: 0.3, ms: 4000, grow: 1.6, inMs: 350, outMs: 700 }
+const CURSE = { dmg: 0.3, ms: 4000, grow: 2.3, inMs: 350, outMs: 700 }
 const cursed = (c, now = clock()) => c === state.player && now < (c?.curseUntil || 0)
 const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg : 1)
 /** Cuánto se nota la maldición en el anillo: sube en inMs, se queda y baja en los últimos outMs (0 a 1). */
