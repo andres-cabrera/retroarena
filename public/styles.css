@@ -2167,6 +2167,8 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     transition: opacity 0.45s ease;
 }
 .boot-screen.is-out { opacity: 0; pointer-events: none; }
+/* volver al menú desde el juego (v0.28): sin botón ni barra, solo el logo un instante hasta que aparece el lobby */
+.boot-screen.is-back .boot-title, .boot-screen.is-back .boot-bar, .boot-screen.is-back .boot-info { display: none; }
 .boot-box {
     width: min(460px, 88vw);
     display: flex;

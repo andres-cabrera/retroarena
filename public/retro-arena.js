@@ -652,6 +652,12 @@ function getArenaFrames(mapId = state.mapId) {
     return arenaFrames
 }
 
+// Volver al menú (v0.28, Andres): antes de recargar deja una marca de un solo uso para que la pantalla de entrada
+// (index.html) vaya directo al lobby, sin el botón "Conectar al servidor" ni la barra
+function markToLobby() {
+    try { sessionStorage.setItem('titanhorde.toLobby', '1') } catch (_) { /* sin sessionStorage: sale el botón */ }
+}
+
 function showScreen(name) {
     Object.entries(screens).forEach(([key, el]) => el.classList.toggle('is-active', key === name))
     window.scrollTo({ top: 0 })
@@ -9055,6 +9061,7 @@ const wipeDialog = (() => {
     }
     function done() {
         try { wipeSaved() } catch (_) { /* sin localStorage: no hay nada guardado */ }
+        markToLobby()
         location.reload()
     }
     function open() {
@@ -9494,7 +9501,7 @@ function init() {
     afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
-    dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
+    dom.leaveButton.addEventListener('click', () => { markToLobby(); state.demo && location.search ? (location.search = '') : location.reload() })
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
@@ -9531,7 +9538,7 @@ function init() {
         state.message = null
         if (inArena()) updateMapStatus()
     })
-    dom.menuButton?.addEventListener('click', () => location.reload())
+    dom.menuButton?.addEventListener('click', () => { markToLobby(); location.reload() })
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada
     if (new URLSearchParams(location.search).has('demo')) startGame('demo')

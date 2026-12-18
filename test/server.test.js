@@ -2289,6 +2289,16 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /const GAME_VERSION = '0\.28'/);
 });
 
+test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+    assert.match(CLIENT, /function markToLobby\(\)[\s\S]{0,200}sessionStorage\.setItem\('titanhorde\.toLobby', '1'\)/)
+    assert.match(CLIENT, /menuButton\?\.addEventListener\('click', \(\) => \{ markToLobby\(\); location\.reload\(\) \}\)/)
+    assert.match(CLIENT, /leaveButton\.addEventListener\('click', \(\) => \{ markToLobby\(\);/)
+    // la marca se usa una sola vez: abrir o recargar a mano sigue pidiendo el botón
+    assert.match(html, /sessionStorage\.getItem\('titanhorde\.toLobby'\) === '1'; sessionStorage\.removeItem\('titanhorde\.toLobby'\)/)
+    assert.match(html, /if \(back\) \{\s*boot\.connected = true/)
+})
+
 test('v0.28: la pantalla de conectar muestra © 2026 Andresoft Games, la versión y una pista (Andres)', () => {
   const fs = require('node:fs'), path = require('node:path');
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
