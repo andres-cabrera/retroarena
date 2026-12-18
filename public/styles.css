@@ -2653,3 +2653,28 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .tc-alert.is-poor { color: #ff8a7a; border-color: rgba(255, 90, 70, 0.6); }
 .tc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .tc-actions [hidden] { display: none; }
+
+/* ---------- Paladín del lobby a la izquierda en pantallas anchas ----------
+   Andres: aprovechar el espacio vacío a la izquierda del menú para que el paladín no se achique. Con 1400 px o más
+   de ancho se saca de la columna y se centra en el espacio libre de la izquierda (espejo del ranking de la derecha),
+   con un tamaño que sale del ancho libre y no del alto que sobra. Más angosto queda centrado como siempre. */
+@keyframes screenFade { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 1400px) and (min-height: 600px) {
+    /* la columna aparece solo con un fundido: si se moviera, el paladín fijo saltaría al terminar la animación */
+    body:not(.in-game) #select-mode.is-active { animation-name: screenFade; }
+    body:not(.in-game) #select-mode .hero-knight {
+        --hk-w: clamp(290px, calc((100vw - 780px) / 2 - 24px), 560px);
+        position: fixed;
+        z-index: 2;
+        top: 50%;
+        left: max(8px, calc(((100vw - 780px) / 2 - var(--hk-w)) / 2));
+        transform: translateY(-50%);
+        flex: none;
+        width: var(--hk-w);
+        height: min(78vh, calc(var(--hk-w) * 0.92));
+        max-height: none;
+        min-height: 0;
+        margin: 0;
+        pointer-events: none;
+    }
+}
