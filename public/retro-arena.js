@@ -1358,7 +1358,7 @@ function startGame(mode = 'single', ng = null) {
     updateAfkBadge()
     state.mapIntro = { at: performance.now() + MAP_INTRO.delayMs, map: state.mapId } // reloj real (ver introHold)
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
-    else if (afk) showMapMessage(L('AFK mode: your knight plays alone the whole match (Master level at 33%). Esc for the menu', 'Modo AFK: tu caballero juega solo toda la partida (master level al 33%). Esc para el menú'), 5000)
+    else if (afk) showMapMessage(L('AFK mode: your knight plays alone the whole match (33% of Master Lv. XP). Esc for the menu', 'Modo AFK: tu caballero juega solo toda la partida (33% de la XP de Master Lv.). Esc para el menú'), 5000)
     else {
         const at = `${MATCH.bossAt / 60000}:00`
         showMapMessage(state.ng
@@ -2871,7 +2871,7 @@ function updateAfkBadge() {
         small.textContent = L('Full-build character test with maxed stats', 'Prueba de personaje con build completa y stats al máximo')
         small.style.setProperty('--chars', String(small.textContent.length))
         el.replaceChildren(big, small)
-    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · Master level at 33% · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · master level al 33% · Esc para el menú`)
+    } else el.textContent = L(`AFK · ${afkRankOf(state.afk?.rank).name} · 33% Master Lv. XP · Esc for the menu`, `AFK · ${afkRankOf(state.afk?.rank).name} · 33% XP de Master Lv. · Esc para el menú`)
 }
 
 function demoThink(now) {
@@ -7647,7 +7647,7 @@ const SKILL_TREE = [
             [{ ico: '🧲', name: ['Lodestone', 'Piedra Imán'], fx: ['+5% magnet radius', '+5% radio del imán'] },
                 { ico: '💎', name: ['Keen Eye', 'Ojo Atento'], fx: ['+5% gem pickup range', '+5% alcance de gemas'] }],
             [{ ico: '📜', name: ['Scholar', 'Erudito'], fx: ['+3% match XP', '+3% de experiencia'] },
-                { ico: '⭐', name: ['Master Path', 'Senda Maestra'], fx: ['+2% master XP', '+2% de experiencia master'] }],
+                { ico: '⭐', name: ['Master Path', 'Senda Maestra'], fx: ['+2% Master Lv. XP', '+2% de XP de Master Lv.'] }],
             [{ ico: '🍗', name: ['Hearty Meal', 'Buen Bocado'], fx: ['+5% chicken healing', '+5% de curación del pollo'] },
                 { ico: '🌀', name: ['Quick Roll', 'Rodada Ágil'], fx: ['−5% roll cooldown', '−5% de espera de la rodada'] }],
         ],
