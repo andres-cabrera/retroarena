@@ -1217,7 +1217,7 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
 
 test('demo: invasión de titanes con aviso, solo en la Demo automática', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
-  assert.match(CLIENT, /invasion: \{\s*firstMs: 25000,/, 'first invasion 25 s into the demo (Andres: earlier)');
+  assert.match(CLIENT, /invasion: \{\s*firstMs: 30000,/, 'first invasion at 0:30 of the demo clock (Andres v0.27)');
   assert.match(CLIENT, /state\.invasion = demo && mode !== 'demoplay' \?/, 'only in the auto demo');
   assert.match(CLIENT, /sound\?\.titan\?\.\('warning'\)/, 'the warning plays its own sound');
   assert.match(CLIENT, /if \(victim\.boss\) \(victim\.copy \? copyDefeated\(now\) : victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader or the dark copy does not end the match');
@@ -1857,7 +1857,7 @@ test('avisos de titanes y copia oscura: el texto va en la capa de arriba, sobre 
   assert.doesNotMatch(bar, /bossIntroAt/, 'the big intro left the boss bar');
   assert.match(js, /overlayBegin\(\)[^\n]*\n    drawBossBar\(\)\n    drawBossIntro\(\)\n    drawHurtNumbers\(view\)/, 'the top layer is cleared before the warnings draw on it');
   assert.match(js, /everyMs: 90000,/, 'demo invasions repeat every 90 s after the first');
-  assert.match(js, /firstMs: 25000,/, 'the first one comes at 25 s');
+  assert.match(js, /firstMs: 30000,/, 'the first one comes at 0:30');
 });
 
 test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqueado y sin efecto en el juego (Andres)', () => {

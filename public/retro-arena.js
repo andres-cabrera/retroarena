@@ -3402,7 +3402,7 @@ const DEMO = {
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
     invasion: {
-        firstMs: 25000, // la primera, a los 25 s de demo (Andres: que lleguen antes)
+        firstMs: 30000, // la primera llega a los 0:30 del reloj (Andres v0.27; el aviso del cuerno empieza 5,5 s antes)
         everyMs: 90000, // después, una cada 90 s (contando desde que termina la anterior; Andres: más seguido)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
         voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
