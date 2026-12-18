@@ -2987,7 +2987,7 @@ function contactRules(now) {
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
-            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
+            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch * earlyK(now, EARLY.bite))))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0
@@ -3825,6 +3825,15 @@ const FOE = {
 }
 // Desde el minuto 5 las ratas se ponen más duras: cada minuto suman vida y mordida (y hay más a la vez, ver HORDE)
 const TOUGH = { from: 5, hp: 0.1, dmg: 0.05 } // la mitad de antes: el caballero llega al final con menos niveles
+// v0.31: el caballero crece más lento (curva nueva y piezas de 10 niveles), así que el arranque de Praderas se
+// ablanda: al empezar las ratas muerden la mitad y hay 60% de las que habría a la vez; las dos cosas vuelven
+// parejo a lo normal al minuto 5 (real). Abismo, la Demo y Nueva partida+ quedan igual.
+const EARLY = { untilMin: 5, bite: 0.5, alive: 0.6 }
+const earlyK = (now, start) => {
+    if (!state.match || state.demo || state.ng || state.mapId !== LEVEL_1.map) return 1
+    const t = clamp((now - state.match.at) / 60000 / EARLY.untilMin, 0, 1)
+    return start + (1 - start) * t
+}
 const toughness = () => (state.match ? clamp(curveMin(clock() - state.match.at) - TOUGH.from, 0, 10 - TOUGH.from) : 0)
 /** Curva de las hordas por minuto de partida (m de 0 a 10, con decimales). */
 const HORDE = {
@@ -5424,7 +5433,7 @@ function spawnPack(now) {
     const m = curveMin(now - state.match.at)
     const realMin = (now - state.match.at) / 60000 // murciélagos, slimes y mímicos salen en minutos reales fijos (1, 2 y 3)
     const alive = state.enemies.filter((e) => e.foe && !e.dead).length
-    const room = HORDE.maxAlive(m) - alive
+    const room = Math.round(HORDE.maxAlive(m) * earlyK(now, EARLY.alive)) - alive
     if (room <= 0) return
     // nivel 1: ratas comunes y, cada tanto, una especial con elemento. Para los próximos niveles queda la mezcla
     // de elementos (un tercio del elemento del escenario).

@@ -1392,7 +1392,7 @@ test('escala de poder: el daño y la vida crecen con el nivel y los enemigos nac
   assert.match(CLIENT, /this\.pw = powerScale\(state\.player\?\.level\)[^\n]*\n\s+this\.maxHp = Math\.round\(this\.pw \* BOSS\.hp/, 'titans and the dark copy');
   assert.match(CLIENT, /Math\.round\(Combat\.maxHp\(c\.level\) \* powerScale\(c\.level\) \* \(1 \+ gearBonus\(c, 'armor'\)\)\)/, 'player HP');
   assert.match(CLIENT, /power \* powerScale\(p\.level\) \* \(excellent/, 'sword');
-  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* \(e\.boss \? FOE\.bossTouch : FOE\.touch\)/, 'bites');
+  assert.match(CLIENT, /power \* \(e\.pw \|\| 1\)\) \* \(e\.boss \? FOE\.bossTouch : FOE\.touch \* earlyK\(now, EARLY\.bite\)\)/, 'bites');
   const S = (l) => 1.1 ** (Math.min(40, Math.max(1, l)) - 1);
   assert.ok(Math.round(S(60) * 46) > 1000, 'demo hits in the thousands');
 });
@@ -2477,3 +2477,11 @@ test('v0.31 rendimiento: arenas en segundo plano, precarga durante la barra, nú
   assert.match(js, /const touch = \(\) => Boolean\(window\.matchMedia\?\.\('\(pointer: coarse\)'\)\.matches\)/, 'la calidad automática es solo para pantallas táctiles');
   assert.match(js, /quality\.frame\(ts - state\.lastFrame\)/);
 });
+
+test('v0.31: el arranque de Praderas se ablanda (mordida y ratas a la vez) hasta el minuto 5, solo en Praderas', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
+    assert.match(js, /const EARLY = \{ untilMin: 5, bite: 0\.5, alive: 0\.6 \}/)
+    assert.match(js, /if \(!state\.match \|\| state\.demo \|\| state\.ng \|\| state\.mapId !== LEVEL_1\.map\) return 1/)
+    assert.match(js, /FOE\.touch \* earlyK\(now, EARLY\.bite\)/)
+    assert.match(js, /HORDE\.maxAlive\(m\) \* earlyK\(now, EARLY\.alive\)/)
+})
