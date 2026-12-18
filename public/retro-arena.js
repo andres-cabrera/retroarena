@@ -2897,7 +2897,7 @@ function angelRules(now) {
         state.flash = { at: now, ms: 600, rgb: '255, 246, 220' }
         p.ringAt = now
         sound?.unsheath?.()
-        if (!state.angelShown) showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200) // el cartel, solo la primera vez
+        if (!state.angelShown) showMapMessage(L('✨ Divine guardian!', '✨ ¡Guardián divino!'), 2200) // el cartel, solo la primera vez
         state.angelShown = true
         return
     }
@@ -8517,6 +8517,8 @@ const skillsDialog = (() => {
 const WIKI = [
     {
         id: 'knight', name: 'class.knight.name',
+        // Andres: la cara del paladín oculta en el casco, en sombra, que parezca un guardián divino (dibujo propio)
+        portrait: './assets/icons/wiki-paladin.svg',
         intro: ['A holy knight. The sword hits the nearest rat by itself and the shield takes the blows up close.',
             'Caballero sagrado. La espada pega sola a la rata más cercana y el escudo aguanta los golpes de cerca.',
             '聖なる騎士。剣は一番近いネズミを自動で攻撃し、盾が近くの攻撃を受け止める。'],
@@ -8596,8 +8598,19 @@ const wikiDialog = (() => {
             return b
         }))
         const c = WIKI.find((w) => w.id === pick) || WIKI[0]
-        const parts = [el('h3', 'wiki-name', I18n.t(c.name))]
-        if (c.intro) parts.push(el('p', 'wiki-intro', typeof c.intro === 'string' ? I18n.t(c.intro) : T(c.intro)))
+        const head = el('div', 'wiki-head')
+        if (c.portrait) {
+            const img = el('img', 'wiki-portrait')
+            img.src = c.portrait
+            img.alt = ''
+            img.width = img.height = 96
+            head.append(img)
+        }
+        const hText = el('div', 'wiki-head-txt')
+        hText.append(el('h3', 'wiki-name', I18n.t(c.name)))
+        if (c.intro) hText.append(el('p', 'wiki-intro', typeof c.intro === 'string' ? I18n.t(c.intro) : T(c.intro)))
+        head.append(hText)
+        const parts = [head]
         if (c.locked) parts.push(el('p', 'wiki-soon', I18n.t('level.soon')))
         for (const sec of c.sections || []) {
             const box = el('section', 'wiki-sec')

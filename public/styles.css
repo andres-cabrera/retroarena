@@ -2760,6 +2760,18 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     border-radius: var(--radius);
 }
 .wiki-page.is-locked { text-align: center; border-top-color: var(--panel-border); filter: grayscale(0.5); }
+.wiki-head { display: flex; align-items: center; gap: 14px; }
+.wiki-head-txt { min-width: 0; }
+.wiki-portrait {
+    flex: 0 0 auto;
+    width: 96px;
+    height: 96px;
+    image-rendering: pixelated;
+    background: radial-gradient(circle at 50% 45%, rgba(255, 224, 138, 0.28), rgba(0, 0, 0, 0.35) 70%);
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    box-shadow: 0 0 14px rgba(255, 196, 77, 0.35);
+}
 .wiki-name { margin: 0 0 6px; font-size: 13px; color: #ffe08a; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
 .wiki-intro { margin: 0 0 10px; font-size: 10px; line-height: 1.7; }
 .wiki-soon { margin: 6px 0 2px; font-size: 11px; color: #ffe08a; }
@@ -2771,4 +2783,5 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 @media (max-width: 640px) {
     .wiki-page { padding: 10px; }
     .wiki-item, .wiki-intro { font-size: 9px; }
+    .wiki-portrait { width: 72px; height: 72px; }
 }

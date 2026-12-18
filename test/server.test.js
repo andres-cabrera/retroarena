@@ -2091,6 +2091,9 @@ test('wiki de personajes (Andres, v0.26): botón en el menú, ficha del Paladín
   assert.match(CLIENT, /\{ id: 'necro', name: 'class\.necro\.name', intro: 'class\.necro\.desc', locked: true \}/, 'necro: only its card line');
   assert.match(CLIENT, /\{ id: 'mystery', name: 'class\.mystery\.name', locked: true \}/, '??? reveals nothing');
   assert.match(CLIENT, /wikiDialog\.init\(\)/);
+  assert.match(CLIENT, /portrait: '\.\/assets\/icons\/wiki-paladin\.svg'/, 'paladin portrait: face hidden in the helmet');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'wiki-paladin.svg')));
+  assert.match(CLIENT, /L\('✨ Divine guardian!', '✨ ¡Guardián divino!'\)/, 'the in-game banner matches the wiki');
 });
 
 test('"Ultimate" ya no aparece en lo que se lee: es la habilidad de clase en los tres idiomas (Andres, v0.26)', () => {
