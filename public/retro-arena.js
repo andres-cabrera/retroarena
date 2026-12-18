@@ -614,6 +614,7 @@ function showScreen(name) {
     document.documentElement.classList.toggle('in-game', name === 'map')
     document.body.classList.toggle('in-game', name === 'map')
     menuBackground.refresh() // durante la partida el fondo se queda quieto
+    if (name === 'mode') try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ } // medidas fijas en los dos idiomas
 }
 
 // ================= ENTIDADES =================
@@ -6360,14 +6361,52 @@ function setupSoundButton() {
 const nickDialog = (() => {
     let wrap, form, input, error, cancel
     let canCancel = false
-    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} · ⭐ Master ${master.lv} ✎`
+    const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} · Master ${master.lv}`
+    // corona propia en pixel art (9 x 7) para el Master level: dorada con una gema roja (Andres: un ícono que se
+    // distinga, en vez del texto "Master Lvl" que se cortaba)
+    const CROWN = [[0, 0], [4, 0], [8, 0], [0, 1], [3, 1], [4, 1], [5, 1], [8, 1], [0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [7, 2], [8, 2]]
+    function crownIcon() {
+        const NS = 'http://www.w3.org/2000/svg'
+        const svg = document.createElementNS(NS, 'svg')
+        svg.setAttribute('viewBox', '0 0 9 7')
+        svg.setAttribute('class', 'ml-crown')
+        svg.setAttribute('aria-hidden', 'true')
+        const px = (x, y, w, h, fill) => {
+            const r = document.createElementNS(NS, 'rect')
+            for (const [k, v] of Object.entries({ x, y, width: w, height: h, fill })) r.setAttribute(k, v)
+            svg.appendChild(r)
+        }
+        CROWN.forEach(([x, y]) => px(x, y, 1, 1, '#ffc44d'))
+        px(0, 3, 9, 4, '#ffc44d') // aro de la corona
+        px(0, 6, 9, 1, '#b8741a') // borde de abajo, más oscuro
+        px(4, 4, 1, 1, '#e8433a') // gema roja
+        px(1, 4, 1, 1, '#ffe9a8'); px(7, 4, 1, 1, '#ffe9a8') // brillitos
+        return svg
+    }
+    /** El botón: 👤 nickname (se corta con … si es muy largo) y al lado la corona con el número, que nunca se corta. */
+    function fillButton(btn) {
+        btn.replaceChildren()
+        const ico = document.createElement('span')
+        ico.className = 'btn-ico'
+        ico.textContent = '👤'
+        const name = document.createElement('span')
+        name.className = 'nick-name'
+        name.textContent = NICK || L('Nickname', 'Nickname')
+        const badge = document.createElement('span')
+        badge.className = 'ml-badge'
+        badge.append(crownIcon(), String(master.lv))
+        btn.append(ico, name, badge)
+    }
     function refresh() {
         document.querySelectorAll('[data-nick-edit]').forEach((btn) => {
-            btn.textContent = label()
+            if (btn.replaceChildren && document.createElementNS) fillButton(btn)
+            else btn.textContent = label()
+            btn.setAttribute('aria-label', label())
             const next = master.lv >= MASTER.max ? L('max level', 'nivel máximo') : `${Math.floor(master.xp)}/${masterNeed(master.lv)} XP`
             btn.title = `${L('Change your nickname', 'Cambiar tu nickname')} · Master level ${master.lv} (${next})`
         })
         updateAfkBadge() // también cambia de idioma
+        try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ }
     }
     function open(editing) {
         if (!wrap) return
@@ -6378,6 +6417,7 @@ const nickDialog = (() => {
         wrap.hidden = false
         input.focus?.()
         input.select?.()
+        try { menuSizes.lock() } catch (_) { /* todavía no existe al arrancar */ }
     }
     function close() {
         if (!wrap) return
@@ -6420,6 +6460,76 @@ const nickDialog = (() => {
         if (!NICK) open(false)
     }
     return { init, open, refresh }
+})()
+
+/**
+ * Menú con medidas fijas en los dos idiomas (Andres: al cambiar ES/EN los botones y las tarjetas cambiaban de
+ * tamaño). Cada tarjeta de modo y cada botón de abajo toma el alto que necesita el idioma más largo: se arma una
+ * copia invisible con los textos del otro idioma, se mide y se fija ese alto como mínimo. Se rehace al cambiar de
+ * idioma, de tamaño de ventana, al cargar la letra y al volver al menú. También separa el ícono del texto en los
+ * botones de abajo, para dibujarlo más grande.
+ */
+const menuSizes = (() => {
+    const GROUPS = [
+        ['.menu-screen .modes', '.mode-card'],
+        ['.menu-settings', '.nick-switch, .knight-switch, .howto > summary'],
+        ['.nick-options', '.nick-card'], // ventana del nickname: Jugar local / Jugar online
+    ]
+    const ICON = /^((?:\p{Extended_Pictographic}|[\u2600-\u27BF\u2B50])\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*(.*)$/u
+    /** "⚙️ Opciones" -> <span class="btn-ico">⚙️</span>Opciones (solo en los botones de abajo del menú). */
+    function splitIcons(root = document) {
+        root.querySelectorAll('.menu-settings .knight-switch, .menu-settings .howto > summary, .menu-settings .menu-lang > span').forEach((el) => {
+            if (!el.replaceChildren || el.querySelector('.btn-ico')) return
+            const m = (el.textContent || '').match(ICON)
+            if (!m) return
+            const ico = document.createElement('span')
+            ico.className = 'btn-ico'
+            ico.setAttribute('aria-hidden', 'true')
+            ico.textContent = m[1]
+            const txt = document.createElement('span')
+            txt.className = 'btn-txt'
+            txt.textContent = m[2]
+            el.replaceChildren(ico, txt)
+        })
+    }
+    function other() { return I18n.lang === 'es' ? 'en' : 'es' }
+    function lock() {
+        if (typeof document === 'undefined' || !document.querySelector) return
+        splitIcons()
+        for (const [boxSel, itemSel] of GROUPS) {
+            const box = document.querySelector(boxSel)
+            if (!box || !box.getBoundingClientRect || !box.offsetParent) continue // el menú no está a la vista
+            const items = [...box.querySelectorAll(itemSel)]
+            items.forEach((el) => { el.style.minHeight = '' })
+            const clone = box.cloneNode(true)
+            clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
+            clone.setAttribute('aria-hidden', 'true')
+            Object.assign(clone.style, { position: 'absolute', left: '0', top: '0', width: `${box.getBoundingClientRect().width}px`, visibility: 'hidden', pointerEvents: 'none', zIndex: '-1' })
+            const lang = other()
+            clone.querySelectorAll('[data-i18n]').forEach((el) => {
+                const e = I18n.TEXT[el.dataset.i18n]
+                if (e && e[lang] != null) el.textContent = e[lang]
+            })
+            box.parentNode.appendChild(clone)
+            splitIcons(clone)
+            const h = Math.ceil(Math.max(...items.map((el) => el.getBoundingClientRect().height), ...[...clone.querySelectorAll(itemSel)].map((el) => el.getBoundingClientRect().height)))
+            clone.remove()
+            if (h > 0) items.forEach((el) => { el.style.minHeight = `${h}px` })
+        }
+    }
+    let queued = false
+    function later() {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => { queued = false; lock() })
+    }
+    function init() {
+        I18n.onChange?.(() => { splitIcons(); later() }) // separa el ícono enseguida, sin un cuadro con el texto pegado
+        window.addEventListener?.('resize', later)
+        document.fonts?.ready?.then?.(later)
+        later()
+    }
+    return { init, lock: later }
 })()
 
 /**
@@ -6923,6 +7033,7 @@ function init() {
     xmasDecor()
     I18n.onChange?.(xmasDecor)
     nickDialog.init()
+    menuSizes.init()
     registerApp()
     // idioma: al cambiarlo se vuelven a escribir los textos que arma el juego (los del HTML los cambia I18n)
     setupLanguage(() => {

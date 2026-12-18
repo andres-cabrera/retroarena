@@ -172,7 +172,7 @@
         'nick.aria': { es: 'Nickname', en: 'Nickname' },
         'nick.local': { es: '💾 Jugar local', en: '💾 Play locally' },
         'nick.online': { es: '☁️ Jugar online', en: '☁️ Play online' },
-        'nick.online.desc': { es: 'Tu progreso guardado en la nube, para seguir desde cualquier dispositivo.', en: 'Your progress saved in the cloud, to keep playing on any device.' },
+        'nick.online.desc': { es: 'Tu progreso guardado en la nube, con acceso a pueblos donde podés comunicarte con personas reales e intercambiar objetos. Proyecto pensado a futuro.', en: 'Your progress saved in the cloud, with access to towns where you can talk to real people and trade items. A project planned for the future.' },
         'nick.soon': { es: '🔒 Próximamente', en: '🔒 Coming soon' },
         'nick.save': { es: 'Listo', en: 'Done' },
         'nick.cancel': { es: 'Cancelar', en: 'Cancel' },

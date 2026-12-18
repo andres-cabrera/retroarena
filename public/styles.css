@@ -2170,3 +2170,56 @@ body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
     .menu-settings .inv-cta, .menu-settings .inv-cta::after { animation: none; }
     .menu-settings .inv-cta::after { display: none; }
 }
+
+/* Botones de abajo del menú (v0.23): íconos más grandes, contenido centrado y alto fijo en los dos idiomas
+   (el alto mínimo lo pone menuSizes en retro-arena.js, medido con el idioma más largo) */
+.menu-settings .knight-switch,
+.menu-settings .nick-switch,
+.menu-settings .howto > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 50px;
+    padding: 8px 12px;
+    line-height: 1.4;
+}
+.menu-settings .howto > summary::-webkit-details-marker { display: none; }
+.menu-settings .howto > summary { list-style: none; }
+.menu-settings .btn-ico {
+    flex-shrink: 0;
+    font-size: 21px;
+    line-height: 1;
+    display: inline-block;
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+.menu-settings .btn-txt { min-width: 0; }
+.menu-settings .menu-lang > span { display: inline-flex; align-items: center; gap: 6px; }
+.menu-settings .menu-lang .btn-ico { font-size: 19px; }
+/* nickname: el nombre se corta con … si es muy largo; la corona con el Master level nunca se corta */
+.menu-settings .nick-switch { text-transform: none; }
+.nick-switch .nick-name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nick-switch .ml-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px 3px 5px;
+    color: #ffe07a;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 196, 77, 0.55);
+    border-radius: 4px;
+    white-space: nowrap;
+}
+.nick-switch .ml-crown { width: 18px; height: 14px; image-rendering: pixelated; shape-rendering: crispEdges; }
+@media (max-width: 640px) {
+    .menu-settings .knight-switch,
+    .menu-settings .nick-switch,
+    .menu-settings .howto > summary { min-height: 42px; gap: 5px; padding: 6px 6px; }
+    .menu-settings .btn-ico { font-size: 17px; }
+    .nick-switch .ml-badge { padding: 2px 5px 2px 3px; gap: 3px; }
+    .nick-switch .ml-crown { width: 14px; height: 11px; }
+    .menu-settings .nick-switch { white-space: nowrap; }
+}
+/* Ventana del nickname: el texto de Jugar online entra entero, la tarjeta no cambia de alto con el idioma */
+.nick-card.is-soon .nick-hint { overflow-wrap: anywhere; }

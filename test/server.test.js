@@ -1606,3 +1606,20 @@ test('menú: el botón Inventario se destaca (dorado, brillo y pulso) porque ah�
   assert.match(css, /animation: inv-cta-pulse 2\.4s/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s*\.menu-settings \.inv-cta, \.menu-settings \.inv-cta::after \{ animation: none; \}/);
 });
+
+test('menú: nickname con corona del Master level, íconos grandes y medidas fijas en los dos idiomas', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
+    const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8')
+    assert.match(js, /className = 'ml-badge'/)
+    assert.match(js, /ml-crown/)
+    assert.doesNotMatch(js, /Master \$\{master\.lv\} ✎/) // ya no dice "Master N ✎" en el botón
+    assert.match(js, /name\.textContent = NICK/) // el nickname va como texto, nunca como HTML
+    assert.match(js, /const menuSizes = /)
+    assert.match(js, /'\.menu-screen \.modes', '\.mode-card'/)
+    assert.match(js, /'\.nick-options', '\.nick-card'/)
+    assert.match(css, /\.menu-settings \.btn-ico/)
+    assert.match(css, /\.nick-switch \.ml-badge/)
+    assert.match(i18n, /pueblos donde podés comunicarte con personas reales e intercambiar objetos\. Proyecto pensado a futuro\./)
+    assert.match(i18n, /A project planned for the future\./)
+})
