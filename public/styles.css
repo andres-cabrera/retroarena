@@ -842,10 +842,13 @@ button:focus-visible {
 .footer {
     padding: 16px;
     text-align: center;
-    font-size: 9px;
-    color: var(--muted);
-    opacity: 0.7;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #f3d9a4;
+    opacity: 0.92;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000, 0 0 6px rgba(255, 190, 90, 0.35);
 }
+@media (max-width: 520px), (max-height: 520px) { .footer { font-size: 10px; letter-spacing: 0.5px; } }
 
 /* ---------- Animaciones ---------- */
 @keyframes screenIn {
@@ -983,6 +986,15 @@ body.in-game #see-map {
     text-overflow: ellipsis;
     max-width: 100%;
 }
+/* consejos que se desplazan (v0.27): uno por vez, entra por la derecha, se queda a la vista y sale por la izquierda */
+/* Andres: texto e íconos más grandes (antes 9px); en celular un poco menos para que siga entrando */
+#see-map .tips { display: flex; align-items: center; gap: 10px; text-overflow: clip; width: 100%; max-width: 980px; margin: 0 auto; align-self: center; font-size: 12px; line-height: 1.4; }
+.tips-icon { flex: none; font-size: 1.7em; line-height: 1; }
+.tips-emo { font-size: 1.45em; line-height: 1; vertical-align: -0.12em; }
+.tips-track { position: relative; flex: 1; min-width: 0; height: 2.2em; overflow: hidden; }
+@media (max-width: 640px), (max-height: 520px) { #see-map .tips { font-size: 10px; gap: 8px; } }
+.tips-text { position: absolute; left: 0; top: 50%; white-space: nowrap; transform: translate(-200vw, -50%); will-change: transform; }
+.tips-text kbd { font-family: inherit; font-size: 1em; color: #ffe08a; }
 
 /* Controles sobre el mapa: chiquitos, semitransparentes, abajo a la derecha */
 .map-wrap .dpad {
@@ -1353,35 +1365,50 @@ body.in-game .map-bar { padding-right: 64px; }
 .match-hud {
     position: absolute;
     top: 8px;
-    left: 50%;
+    /* centrado, pero si el minimapa le queda encima (celular) se corre a la izquierda hasta no tocarlo */
+    left: clamp(178px, 50%, calc(100% - var(--mm, 0px) - 182px));
     transform: translateX(-50%);
     z-index: 4;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 5px 12px 6px;
-    background: rgba(10, 6, 14, 0.72);
-    border: 2px solid rgba(255, 216, 107, 0.55);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+    gap: 2px;
+    padding: 3px 8px 4px;
+    /* Andres v0.27: más chico y con el fondo más transparente */
+    background: rgba(10, 6, 14, 0.42);
+    border: 2px solid rgba(255, 216, 107, 0.4);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
     pointer-events: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    /* Andres v0.27: tamaño fijo, que no se agrande ni se achique cuando cambian los números (la letra pixel es de
+       ancho fijo y entra hasta "⚔ 99.999 DPS · 99,9M · ✨ 99.999 XP") */
+    box-sizing: border-box;
+    width: 340px;
+    max-width: calc(100% - 16px);
+    min-height: 58px;
+    justify-content: center;
 }
 .match-hud[hidden] { display: none; }
 .match-timer {
-    font-size: clamp(14px, 2.4vw, 20px);
+    font-size: clamp(12px, 1.8vw, 16px);
     color: #ffd86b;
     text-shadow: 2px 2px 0 #000;
 }
 .kill-count {
-    font-size: clamp(9px, 1.4vw, 11px);
+    font-size: 10px;
     color: #f2e6d0;
     text-shadow: 1px 1px 0 #000;
 }
-body.is-demo .match-hud { display: none; }
-/* el equipo (arriba a la izquierda) no se mete debajo del reloj */
-body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(--mm, 0px) - 28px)); }
+.run-stats {
+    font-size: 9px; /* entero: con tamaños como 8,6 px la letra pixel se borroneaba (el 8 parecía &) */
+    color: #ffcf9e;
+    text-shadow: 1px 1px 0 #000;
+}
+.run-stats:empty { display: none; }
+@media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } .match-hud { width: 300px; min-height: 52px; left: clamp(158px, 50%, calc(100% - var(--mm, 0px) - 162px)); } }
+/* el equipo (arriba a la izquierda) no se mete debajo del reloj (v0.27: también en la Demo) */
+.gear-bar { max-width: min(calc(50% - var(--hud-half, 90px)), calc(100% - var(--mm, 0px) - 28px)); }
 .match-end { z-index: 6; }
 .match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
 .match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
@@ -2109,7 +2136,20 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
 
 /* Pericia del AFK */
 .afk-sub { margin: -0.4em auto 0.8em; max-width: 34em; text-align: center; font-size: 12px; opacity: 0.85; }
-.afk-rank-icon { font-size: 34px; line-height: 1.2; }
+/* Andres v0.27: 4 tarjetas centradas, mismo ancho y alto; ícono, nombre y texto arriba, el requisito de nivel siempre abajo */
+.levels.afk-ranks { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 960px; margin: 0 auto; align-items: stretch; }
+.afk-rank { justify-content: flex-start; padding: 12px 12px 14px; }
+.afk-rank .level-desc { display: block; text-wrap: pretty; }
+.afk-rank .level-soon { margin-top: auto; padding-top: 6px; }
+.afk-rank-icon { display: grid; place-items: center; height: 42px; font-size: 34px; line-height: 1; }
+@media (max-width: 760px) {
+    .levels.afk-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 460px; }
+    .afk-rank .level-desc { font-size: 11px; }
+}
+@media (max-height: 520px) {
+    .afk-rank-icon { height: 30px; font-size: 24px; }
+    .afk-rank .level-desc { font-size: 10px; }
+}
 .afk-rank.is-current:not(.is-locked) { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 210, 90, 0.35), var(--shadow); }
 
 /* Pantalla de entrada "Conectando al servidor" (ver #boot-screen en index.html): tapa todo hasta que la página cargó */
@@ -2764,8 +2804,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .wiki-head-txt { min-width: 0; }
 .wiki-portrait {
     flex: 0 0 auto;
-    width: 96px;
-    height: 96px;
+    width: 128px;
+    height: 128px;
     image-rendering: pixelated;
     background: radial-gradient(circle at 50% 45%, rgba(255, 224, 138, 0.28), rgba(0, 0, 0, 0.35) 70%);
     border: 2px solid var(--gold);
@@ -2783,5 +2823,53 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 @media (max-width: 640px) {
     .wiki-page { padding: 10px; }
     .wiki-item, .wiki-intro { font-size: 9px; }
-    .wiki-portrait { width: 72px; height: 72px; }
+    .wiki-portrait { width: 64px; height: 64px; }
 }
+
+/* ---------- Clase debajo de tu personaje (v0.27, Andres) ---------- */
+/* botón chico con tu clase guardada; tocarlo abre la pantalla de clases para cambiarla */
+.class-switch {
+    flex-shrink: 0;
+    align-self: center;
+    margin: calc(clamp(6px, 1.5vh, 16px) * -0.5) auto 0;
+    padding: 6px 12px;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    color: #ffe9a8;
+    background: rgba(12, 4, 8, 0.72);
+    border: 2px solid rgba(255, 196, 77, 0.55);
+    text-transform: none;
+}
+.class-switch:hover, .class-switch:focus-visible { color: #fff; border-color: var(--gold); background: rgba(40, 14, 18, 0.9); }
+@media (max-height: 520px) { .class-switch { padding: 4px 10px; font-size: 8px; } }
+@media (min-width: 1600px) and (min-height: 600px) {
+    /* el paladín queda fijo a la izquierda: el botón va pegado debajo de él */
+    body:not(.in-game) #select-mode .class-switch {
+        position: fixed;
+        z-index: 2;
+        top: calc(50% + var(--hk-h) / 2 + 6px);
+        left: calc(var(--hk-l) + var(--hk-w) / 2);
+        transform: translateX(-50%);
+        margin: 0;
+    }
+}
+
+/* ---------- Partida nueva o Nueva partida+ (después de Nueva partida, v0.27) ---------- */
+
+/* tarjetas más grandes que las del lobby (acá son solo dos) y la de candado legible sobre el pueblo */
+.run-screen .run-modes { max-width: 620px; }
+.run-screen .mode-card { padding: clamp(14px, 4vh, 34px) 16px; gap: clamp(6px, 1.4vh, 14px); }
+.run-screen .mode-icon { font-size: clamp(28px, 6vh, 52px); }
+.run-screen .mode-name { font-size: clamp(12px, 2.4vh, 18px); }
+.run-screen .mode-desc { font-size: 10px; }
+.run-screen .mode-card.is-locked { opacity: 0.72; background: linear-gradient(180deg, rgba(34, 14, 18, 0.94), rgba(14, 5, 8, 0.97)); }
+@media (max-width: 640px) { .run-screen .mode-card { padding: 12px; } .run-screen .mode-desc { font-size: 8px; } }
+
+/* Andres v0.27: el cartel DEMO abajo al centro del mapa, más chico y translúcido (arriba está el reloj). En el
+   celular, si choca con los botones, va a la izquierda debajo de la tira de equipo (placeDemoBadge) */
+.afk-badge--demo.is-bottom { top: auto; bottom: 10px; padding: 3px 12px 4px; gap: 2px; background: rgba(10, 8, 20, .55); box-shadow: 0 0 10px rgba(255, 210, 63, .25); opacity: .9; }
+.afk-badge--demo.is-bottom .demo-badge-title { font-size: 11px; letter-spacing: 3px; }
+.afk-badge--demo.is-left { transform: none; max-width: min(92%, 420px); padding: 3px 10px 4px; background: rgba(10, 8, 20, .6); }
+.afk-badge--demo.is-left .demo-badge-title { font-size: 11px; }
+.afk-badge--demo.is-left .demo-badge-sub { white-space: normal; font-size: 6px; line-height: 1.5; text-align: center; }
+.gear-bar.is-below-hud { max-width: calc(100% - var(--mm, 0px) - 28px); } /* celular: debajo del reloj, a lo ancho */

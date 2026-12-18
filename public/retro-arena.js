@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.26'
+const GAME_VERSION = '0.27'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -106,7 +106,8 @@ const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // brillo (r, g, b); sub: color del texto chico.
 const MAP_INTRO = {
     MEADOW: { get sub() { return L('Map 1', 'Mapa 1') }, top: '#e9ffb0', mid: '#a6e05a', low: '#4f9a2c', edge: '#0d2610', glow: '64, 150, 52', subColor: '#e4f6cc' },
-    DARK: { get sub() { return L('Auto demo', 'Demo automática') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
+    // Andres v0.27: al iniciar la Demo solo el nombre del mapa, sin la línea "Demo" abajo (el cartel DEMO ya lo dice)
+    DARK: { sub: '', top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
     // Nivel Dios (Demo automática): dorado
     GOD: { get sub() { return L('Beyond level 60', 'Más allá del nivel 60') }, top: '#fff7cf', mid: '#ffd23f', low: '#d8861a', edge: '#2a1400', glow: '255, 190, 70', subColor: '#fff0c4' },
     inMs: 600,
@@ -149,7 +150,7 @@ const GEAR_SLOTS = {
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
         : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.17, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.2, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
     blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
@@ -473,7 +474,27 @@ function flightLift(c, d, now) {
     return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
 }
 const flightSpeedK = (c) => (invActive(c) && wingsOn() && !c.dead ? 1 + FLIGHT.speed : 1)
-const knightSkin = () => 'paladin' // un solo look; la etapa sale de la armadura del Inventario
+// Andres v0.27: la clase por defecto del jugador queda guardada con el progreso (por ahora solo hay Paladín).
+// Cuando haya más clases, el lobby y la partida la leen de acá.
+const CLASS_KEY = 'titanhorde.class'
+const CLASS_IDS = ['paladin']
+const playerClass = (() => {
+    const saved = progressStore.load(CLASS_KEY)
+    let chosen = Boolean(saved && CLASS_IDS.includes(saved.id))
+    let id = chosen ? saved.id : CLASS_IDS[0]
+    return {
+        get id() { return id },
+        /** false la primera vez (nunca eligió clase): ahí se abre sola la pantalla de clases. */
+        get chosen() { return chosen },
+        set(next) {
+            if (!CLASS_IDS.includes(next)) return
+            id = next
+            chosen = true
+            progressStore.save(CLASS_KEY, { id })
+        },
+    }
+})()
+const knightSkin = () => playerClass.id // un solo look por clase; la etapa sale de la armadura del Inventario
 const SHEET = {
     frameW: 84,
     frameH: 78,
@@ -518,8 +539,9 @@ const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 const $ = (id) => document.getElementById(id)
 const screens = {
     mode: $('select-mode'),
-    cls: $('select-class'), // después de Nueva partida: elegir la clase
-    level: $('select-level'), // ...y después el nivel
+    run: $('select-run'), // después de Nueva partida: partida nueva o Nueva partida+
+    cls: $('select-class'), // la clase: la primera vez y desde el botón debajo de tu personaje
+    level: $('select-level'), // el nivel, después de elegir partida nueva
     afk: $('select-afk'), // después del modo AFK: la pericia del caballero
     map: $('see-map'),
 }
@@ -543,6 +565,7 @@ const dom = {
     matchTimer: $('match-timer'),
     matchHud: $('match-hud'),
     killCount: $('kill-count'),
+    runStats: $('run-stats'),
     matchEnd: $('match-end'),
     endTitle: $('match-end-title'),
     endText: $('match-end-text'),
@@ -1355,6 +1378,7 @@ function startGame(mode = 'single', ng = null) {
     clearInput()
     state.projectiles = []
     state.kills = 0
+    state.run = { dmg: 0, xp: 0 } // Andres v0.27: daño y experiencia de esta partida (contador de DPS del reloj)
     state.xp = 0
     state.food = []
     state.gems = [] // experiencia en el piso (ver gemRules)
@@ -1371,6 +1395,7 @@ function startGame(mode = 'single', ng = null) {
     state.angel = null
     state.angelCall = false
     state.angelUntil = 0
+    state.angelBlasts = []
     state.angelShown = false
     state.hurtFlashAt = null
     state.bossIntroAt = null
@@ -1498,6 +1523,8 @@ const deathSound = (e) => (e.boss ? ['boss'] : e.kind && e.kind !== 'rat' ? [e.k
 function landHit(target, damage, killed, ownerId, mult, now, excellent = false) {
     const all = [state.player, ...state.enemies]
     addDamageNumber(target, damage, mult, excellent)
+    // contador de DPS: todo el daño del caballero (bolas, espada, poderes, explosión del rodar y guardián divino)
+    if (state.run && target !== state.player && ownerId === state.player?.id && damage > 0) state.run.dmg += damage
     if (target === state.player) sound?.hurt()
     else if (killed && target.foe) sound?.death?.(...deathSound(target)) // cada bicho con su sonido al morir
     else if (killed && ownerId === state.player?.id) sound?.pop()
@@ -1888,10 +1915,10 @@ function drawDashes(view) {
  */
 function drawDashBlast(d, view, x, y) {
     const { world, time } = view
-    const t = clamp((time - d.blastAt) / DASH.blastMs, 0, 1)
+    const t = clamp((time - d.blastAt) / (d.blastMs ?? DASH.blastMs), 0, 1)
     if (t >= 1) return
     const a = 1 - t
-    const Rb = DASH.blastR * world
+    const Rb = (d.blastR ?? DASH.blastR) * world // el guardián divino usa su propio radio (ANGEL.blastR)
     const SQ = 0.6 // el piso visto en perspectiva
     const ease = 1 - (1 - t) ** 3
     const fadeIn = clamp(t / 0.08, 0, 1)
@@ -2637,6 +2664,7 @@ function gainXp(amount) {
     const p = state.player
     if (!p || !state.practice) return
     gainMaster(amount) // el master level suma en paralelo, con la gema entera
+    if (state.run && amount > 0) state.run.xp += amount // contador de la partida
     let xp = (state.xp || 0) + amount
     let lv = p.level
     const max = maxLevelNow()
@@ -2905,9 +2933,19 @@ function angelRules(now) {
         if (now - sh.endAt > cfg.fadeMs) { sh.el?.remove(); state.angel = null }
         return
     }
-    if (p.dead || state.over || now >= (state.angelUntil || 0)) {
+    if (sh.dying) { // Andres v0.27: se eleva temblando y lleno de luz, y explota
+        if (now - sh.dying.at >= cfg.dieMs) angelBlast(p, sh, now)
+        return
+    }
+    if (p.dead || state.over) {
         sh.endAt = now // se va con un destello (ver drawShadowKnight)
         sound?.pickup?.()
+        return
+    }
+    if (now >= (state.angelUntil || 0)) { // se le acabó el tiempo: muere (Andres v0.27)
+        sh.dying = { at: now }
+        sh.slash = null
+        sound?.cloneDeath?.()
         return
     }
     if (now - sh.at < cfg.splitMs) {
@@ -2969,8 +3007,30 @@ function angelRules(now) {
     landHit(t, dmg, killed, p.id, 1, now)
 }
 
+/** El guardián divino explota al morir: pega a las ratas y titanes del círculo (cuenta en el DPS) y deja el sello de luz. */
+function angelBlast(p, sh, now) {
+    const cfg = ANGEL
+    sh.dying = null
+    sh.endAt = now
+    sh.died = true
+    const c = { x: sh.x, y: sh.y }
+    for (const e of [...state.enemies]) {
+        if (e.dead || !Combat.canBeHit(e, now)) continue
+        const ec = centerOf(e)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= cfg.blastR + e.size * 0.4) powerHit(p, e, cfg.blastPower, now)
+    }
+    ;(state.angelBlasts ||= []).push({ x: c.x, y: c.y, blastAt: now, blastR: cfg.blastR, blastMs: cfg.blastMs, seed: Math.random() * 1000 })
+    state.flash = { at: now, ms: 450, rgb: '255, 244, 210' }
+    state.shakeAt = now
+    sound?.holyBlast?.()
+}
+
 /** El alma gemela: la misma figura del caballero (alas, armadura y espada) hecha de luz blanca y dorada, translúcida. */
 function drawShadowKnight(view) {
+    if (state.angelBlasts?.length) { // las explosiones del guardián al morir (siguen aunque él ya se fue)
+        state.angelBlasts = state.angelBlasts.filter((b) => view.time - b.blastAt < b.blastMs)
+        for (const b of state.angelBlasts) drawDashBlast(b, view, b.x * view.world - view.camX, b.y * view.world - view.camY)
+    }
     const sh = state.angel
     const p = state.player
     if (!sh || !p) return
@@ -2978,11 +3038,14 @@ function drawShadowKnight(view) {
     const t = view.time
     const s = p.size * view.world
     const vs = p.scale * SPRITE_ZOOM
-    const cx = sh.x * view.world - view.camX
+    const shake = sh.dying ? Math.sin(view.time * 0.09) * s * 0.05 * clamp((view.time - sh.dying.at) / ANGEL.dieMs, 0, 1) : 0
+    const cx = sh.x * view.world - view.camX + shake
     const feet = (sh.y - p.size / 2) * view.world - view.camY + s * 0.95
     const born = clamp((t - sh.at) / cfg.splitMs, 0, 1)
     const gone = sh.endAt != null ? clamp((t - sh.endAt) / cfg.fadeMs, 0, 1) : 0
-    const alpha = born * (1 - gone)
+    // muriendo (Andres v0.27): sube, tiembla y se llena de luz; al explotar se apaga más rápido
+    const dk = sh.dying ? clamp((t - sh.dying.at) / cfg.dieMs, 0, 1) : sh.died ? 1 : 0
+    const alpha = born * (1 - (sh.died ? Math.min(1, gone * 2.2) : gone))
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     // luz en el piso
@@ -3023,8 +3086,34 @@ function drawShadowKnight(view) {
         if (drawSlashArc(view, sh.slash, true)) sh.slash = null
     }
     if (alpha <= 0.01) return
-    // flota como el caballero y lleva sus mismas alas, de luz
-    const lift = flightLift(p, s * vs, t)
+    // flota como el caballero y lleva sus mismas alas, de luz; muriendo, se eleva (Andres v0.27)
+    const lift = flightLift(p, s * vs, t) + s * vs * 0.28 * dk ** 1.5
+    if (dk > 0 && !sh.died) { // rayos de luz que le salen del cuerpo, cada vez más largos, y el centro que se enciende
+        const by = feet - lift - s * vs * 0.55
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        for (let i = 0; i < 12; i++) {
+            const a = i * (Math.PI / 6) + sh.at * 0.001 + t * 0.0012
+            const len = s * vs * (0.25 + 1.1 * dk) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.9 + t * 0.02)))
+            const g = ctx.createLinearGradient(cx, by, cx + Math.cos(a) * len, by + Math.sin(a) * len)
+            g.addColorStop?.(0, `rgba(255, 250, 230, ${0.75 * dk})`)
+            g.addColorStop?.(1, 'rgba(255, 214, 120, 0)')
+            ctx.strokeStyle = g
+            ctx.lineWidth = Math.max(2, s * 0.05 * (0.5 + dk))
+            ctx.beginPath()
+            ctx.moveTo(cx, by)
+            ctx.lineTo(cx + Math.cos(a) * len, by + Math.sin(a) * len)
+            ctx.stroke()
+        }
+        const core = ctx.createRadialGradient(cx, by, 0, cx, by, s * vs * (0.4 + 0.6 * dk))
+        core.addColorStop?.(0, `rgba(255, 255, 245, ${0.85 * dk})`)
+        core.addColorStop?.(1, 'rgba(255, 225, 150, 0)')
+        ctx.fillStyle = core
+        ctx.beginPath()
+        ctx.arc(cx, by, s * vs * (0.4 + 0.6 * dk), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+    }
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.6 * alpha
@@ -3057,16 +3146,16 @@ function drawShadowKnight(view) {
     const h = d * SHEET.hK
     const w = h * (SHEET.frameW / SHEET.frameH)
     const z = h / SHEET.frameH
-    const grow = 1 + 0.25 * gone // al irse se agranda un poco mientras se apaga
+    const grow = 1 + 0.14 * dk + 0.25 * gone // al irse (o al morir) se agranda un poco mientras se apaga
     img.style.width = `${w * k}px`
     img.style.height = `${h * k}px`
     img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
     img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
     img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
     img.style.transformOrigin = '50% 81%'
-    const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
+    const glow = `sepia(0.55) saturate(1.6) brightness(${(1.75 + 1.8 * dk).toFixed(2)}) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 ${Math.round(8 + 14 * dk)}px rgba(255, 210, 110, 0.85))`
     if (img.style.filter !== glow) img.style.filter = glow
-    img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+    img.style.opacity = ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
     // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
     drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
@@ -3078,18 +3167,21 @@ const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo
 function demoDeathRules(now) {
     const d = state.demo
     const p = state.player
-    if (!d || !p?.dead || state.over) return
+    if (!d || state.over) return
+    if (!d.manual && !p?.dead && now - d.startAt >= DEMO.matchMs) return demoDefeat(true) // llegó vivo a 15:00
+    if (!p?.dead) return
     if (!d.lostAt) { d.lostAt = now + DEMO.death.showAfterMs; d.diedAt = now; return }
     if (now >= d.lostAt) demoDefeat()
 }
 
-function demoDefeat() {
+function demoDefeat(survived = false) {
     const d = state.demo
     state.bigMap = false
     state.over = true
     d.restartAt = performance.now() + DEMO.death.restartMs // reloj real: la partida queda quieta
-    dom.endTitle.textContent = L('The paladin fell', 'El paladín cayó')
-    const lasted = Object.assign(document.createElement('p'), { textContent: L(`He held out ${fmtTime(d.diedAt - d.startAt)} against the horde`, `Aguantó ${fmtTime(d.diedAt - d.startAt)} contra la horda`, `群れを相手に${fmtTime(d.diedAt - d.startAt)}耐えた`) })
+    dom.endTitle.textContent = survived ? L('The paladin held out!', '¡El paladín aguantó!', '聖騎士は最後まで耐えた！') : L('The paladin fell', 'El paladín cayó')
+    const t = fmtTime(survived ? DEMO.matchMs : d.diedAt - d.startAt)
+    const lasted = Object.assign(document.createElement('p'), { textContent: survived ? L(`He survived the full ${t} against the horde`, `Aguantó los ${t} enteros contra la horda`, `群れを相手に${t}すべて耐えた`) : L(`He held out ${t} against the horde`, `Aguantó ${t} contra la horda`, `群れを相手に${t}耐えた`) })
     d.countEl = document.createElement('p')
     dom.endText.replaceChildren(lasted, d.countEl)
     demoCountdown(performance.now())
@@ -3298,7 +3390,10 @@ const DEMO = {
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
     // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
     bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000, rollOften: 0.45 }, // rollOften: chance de rodar en cada decisión con la rodada lista
-    death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
+    death: { showAfterMs: 1200, restartMs: 6000 },
+    // Andres v0.27: la Demo también tiene el reloj de 15:00 de una partida. Si el paladín llega vivo, aguantó la
+    // Demo entera: cartel de "aguantó los 15:00" y la demo vuelve a empezar sola, igual que cuando cae
+    matchMs: 15 * 60 * 1000, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
     // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
@@ -3307,7 +3402,7 @@ const DEMO = {
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
     invasion: {
-        firstMs: 25000, // la primera, a los 25 s de demo (Andres: que lleguen antes)
+        firstMs: 30000, // la primera llega a los 0:30 del reloj (Andres v0.27; el aviso del cuerno empieza 5,5 s antes)
         everyMs: 90000, // después, una cada 90 s (contando desde que termina la anterior; Andres: más seguido)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
         voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
@@ -4413,8 +4508,10 @@ function drawMapIntro(key = 'mapIntro') {
     band.addColorStop(0.5, 'rgba(0, 0, 0, .55)')
     band.addColorStop(1, `rgba(${cfg.glow}, 0)`)
     ic.fillStyle = band
-    const bandTop = y - big * 1.05
-    const bandH = big * 2.2
+    // sin texto chico la banda se achica y queda pareja alrededor del nombre
+    const hasSub = !!cfg.sub
+    const bandTop = hasSub ? y - big * 1.05 : y - big * 0.8
+    const bandH = hasSub ? big * 2.2 : big * 1.6
     ic.fillRect(0, bandTop, width, bandH)
     const edgeLine = ic.createLinearGradient(0, 0, width, 0)
     edgeLine.addColorStop(0, `rgba(${cfg.glow}, 0)`)
@@ -4439,6 +4536,7 @@ function drawMapIntro(key = 'mapIntro') {
     ic.restore()
     ic.drawImage(art.canvas, x0, y0)
     // texto chico con rayitas a los costados, en el tono del mapa
+    if (!hasSub) { ic.restore(); return }
     const small = Math.max(10, Math.round(big * 0.32))
     const sy = y + big * 0.95
     ic.translate(Math.round(slide(subIn)), 0)
@@ -4650,13 +4748,31 @@ function matchRules(now) {
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
+    // Andres v0.27: la Demo también muestra el reloj (15:00, ver DEMO.matchMs), las ratas y el DPS/XP
+    const d = !m && state.demo && !state.demo.manual ? state.demo : null
     if (dom.matchHud) dom.matchHud.hidden = !m && !state.demo
-    const t = m ? Math.max(0, now - m.at) : 0
+    const t = m ? Math.max(0, now - m.at) : d ? Math.max(0, now - d.startAt) : 0
     const ng = state.ng ? ` · NG+${state.ng > 1 ? state.ng : ''}` : ''
-    const text = !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(t)}${ng}` : `⏱ ${fmtTime(Math.min(t, MATCH.bossAt))} / ${fmtTime(MATCH.bossAt)}${ng}`
+    const text = d ? `⏱ ${fmtTime(Math.min(t, DEMO.matchMs))} / ${fmtTime(DEMO.matchMs)}` : !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(t)}${ng}` : `⏱ ${fmtTime(Math.min(t, MATCH.bossAt))} / ${fmtTime(MATCH.bossAt)}${ng}`
     if (dom.matchTimer.textContent !== text) dom.matchTimer.textContent = text
     const kills = m || state.demo ? `💀 ${state.kills}` : ''
     if (dom.killCount && dom.killCount.textContent !== kills) dom.killCount.textContent = kills
+    // Andres v0.27: DPS promedio desde el principio de la partida (daño total / tiempo jugado, sin pausas), el daño total al lado y la experiencia ganada
+    if (dom.runStats) {
+        const r = state.run || { dmg: 0, xp: 0 }
+        const dps = t >= 1000 ? r.dmg / (t / 1000) : 0
+        const stats = m || d ? `⚔ ${fmtNum(dps)} DPS · ${fmtNum(r.dmg)} · ✨ ${fmtNum(r.xp)} XP` : ''
+        if (dom.runStats.textContent !== stats) dom.runStats.textContent = stats
+    }
+}
+
+/** Números del contador: enteros con separador de miles; desde 100 mil, en k (y M), con un decimal. */
+function fmtNum(n) {
+    const locale = globalThis.I18n?.locale || 'es-UY'
+    const v = Math.max(0, Math.round(n || 0))
+    if (v < 100000) return v.toLocaleString(locale)
+    const [d, u] = v < 1e6 ? [1e3, 'k'] : [1e6, 'M']
+    return (v / d).toLocaleString(locale, { maximumFractionDigits: v / d < 100 ? 1 : 0 }) + u
 }
 
 /** Botón de prueba ⏩: adelanta el reloj hasta 5 s antes de que llegue el jefe. */
@@ -5472,8 +5588,10 @@ function topBoxes(height, badge = true) {
         const b = el.getBoundingClientRect()
         if (b.height) out.push({ left: (b.left - cv.left) * k, right: (b.right - cv.left) * k, bottom: (b.bottom - cv.top) * k })
     }
-    if (badge) add(document.getElementById('afk-badge'))
+    const badgeEl = document.getElementById('afk-badge')
+    if (badge && !badgeEl?.classList.contains('is-bottom')) add(badgeEl) // abajo al centro (Demo) no estorba arriba
     add(dom.gearBar)
+    add(dom.matchHud) // reloj, ratas y contador de DPS/XP (v0.27): el cartel AFK y los avisos del titán van debajo
     const m = state.minimapBox
     if (m) out.push({ left: m.x, right: m.x + m.w, bottom: m.y + m.h })
     return out
@@ -5494,10 +5612,32 @@ let badgeAt = 0
 function placeTopBadge(now) {
     if (now - badgeAt < 200) return
     badgeAt = now
+    // la tira de equipo (arriba a la izquierda) no se mete debajo del panel del reloj, que es más ancho con números grandes
+    if (dom.matchHud && !dom.matchHud.hidden) {
+        const half = `${Math.ceil(dom.matchHud.offsetWidth / 2) + 10}px`
+        const host = dom.matchHud.parentElement
+        if (host && host.style.getPropertyValue('--hud-half') !== half) host.style.setProperty('--hud-half', half)
+        // celular: si al lado del reloj la tira queda demasiado angosta (una columna), va debajo del reloj a lo ancho
+        const g = dom.gearBar
+        if (g && !g.hidden && host) {
+            const hb = dom.matchHud.getBoundingClientRect()
+            const hostB = host.getBoundingClientRect()
+            const below = hb.left - hostB.left - 18 < 220
+            g.classList.toggle('is-below-hud', below)
+            const top = below ? `${Math.ceil(hb.bottom - hostB.top) + 6}px` : ''
+            if (g.style.top !== top) g.style.top = top
+        }
+    } else if (dom.gearBar?.classList.contains('is-below-hud')) {
+        dom.gearBar.classList.remove('is-below-hud')
+        dom.gearBar.style.top = ''
+    }
     const el = document.getElementById('afk-badge')
     if (!el || el.hidden) return
     const cv = dom.canvas.getBoundingClientRect()
     if (!cv.height) return
+    if (el.classList.contains('afk-badge--demo') && placeDemoBadge(el, cv)) return
+    el.classList.remove('is-bottom', 'is-left')
+    el.style.left = ''
     const w = el.offsetWidth
     const l = cv.width / 2 - w / 2
     const r = cv.width / 2 + w / 2
@@ -5506,6 +5646,36 @@ function placeTopBadge(now) {
     for (const b of topBoxes(dom.canvas.height, false)) if (b.right * k > l && b.left * k < r) top = Math.max(top, Math.ceil(b.bottom * k) + 6)
     const px = `${top}px`
     if (el.style.top !== px) el.style.top = px
+}
+
+/**
+ * Andres v0.27: el cartel DEMO va abajo al centro del mapa, chico y translúcido (arriba quedaba el panel del reloj).
+ * Si ahí choca con los controles táctiles (celular), va a la izquierda, debajo de la tira de equipo.
+ * Devuelve false si no hay lugar para ninguno de los dos (queda arriba, como el cartel AFK).
+ */
+function placeDemoBadge(el, cv) {
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    const box = { left: cv.left + cv.width / 2 - w / 2, right: cv.left + cv.width / 2 + w / 2, top: cv.bottom - 10 - h, bottom: cv.bottom - 10 }
+    const hits = (b) => b.width && b.right > box.left && b.left < box.right && b.bottom > box.top && b.top < box.bottom
+    const clash = [...document.querySelectorAll('.dpad-btn, #touch-stick')].some((b) => b.offsetParent && hits(b.getBoundingClientRect()))
+    if (!clash && w <= cv.width - 16) {
+        el.classList.add('is-bottom')
+        el.classList.remove('is-left')
+        el.style.left = ''
+        if (el.style.top) el.style.top = ''
+        return true
+    }
+    const gear = dom.gearBar && !dom.gearBar.hidden ? dom.gearBar.getBoundingClientRect() : null
+    const parent = (el.offsetParent || dom.canvas).getBoundingClientRect()
+    if (!gear?.height) return false
+    el.classList.add('is-left')
+    el.classList.remove('is-bottom')
+    const top = `${Math.ceil(gear.bottom - parent.top) + 6}px`
+    const left = `${Math.round(gear.left - parent.left)}px`
+    if (el.style.top !== top) el.style.top = top
+    if (el.style.left !== left) el.style.left = left
+    return true
 }
 
 function drawInvasionWarning(width, height, now) {
@@ -5888,7 +6058,7 @@ function castUltimate(c, now) {
         c.ultCd = Math.round(Combat.ULTIMATE_COOLDOWN_MS * (1 - gearBonus(c, 'helmet')))
         c.nextUltimateAt = now + c.ultCd
         state.angelUntil = now + ANGEL.ms // el soldado ángel (Andres v0.25)
-        if (!state.angel || state.angel.endAt != null) state.angelCall = true
+        if (!state.angel || state.angel.endAt != null || state.angel.dying) state.angelCall = true // si está muriendo, sale otro después
     }
     state.nextProjectileId += balls.length
     // Andres: con la ultimate al máximo (casco en nivel 5, y siempre en la Demo automática) las bolas salen en
@@ -6174,7 +6344,11 @@ const LOW_HP = {
 // en medio segundo); againMs: después de irse, espera un poco antes de poder volver.
 // Andres (v0.25): el soldado ángel sale con el Ultimate y dura ms (si tirás otro Ultimate mientras está, se queda más).
 // Pega power del espadazo del caballero cada everyMs. Flojo a propósito: con el casco al máximo el Ultimate vuelve cada ~7 s.
-const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3, ms: 4500, speed: SPEED * 1.5, side: 0.07 }
+const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3, ms: 4500, speed: SPEED * 1.5, side: 0.07,
+    // Andres v0.27: cuando se le acaba el tiempo, muere: dice su frase (la voz de Andrés, celestial), se eleva temblando
+    // y se llena de luz (dieMs) y explota en una explosión divina que pega a lo que esté en el círculo. blastPower 1,2
+    // es un poco más que la explosión del salto de rayo (1) y casi lo mismo que un espadazo del caballero (1,3)
+    dieMs: 800, blastR: 0.13, blastPower: 1.2, blastMs: 1200 }
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })
@@ -6936,14 +7110,102 @@ const menuBackground = (() => {
         let sy = (frame.height - sh) / 2
         if (!drift || crop <= 1) {
             bg.drawImage(frame, sx, sy, sw, sh, (width - w) / 2, (height - h) / 2, w, h)
-            return
+            return { ox: (width - w) / 2, oy: (height - h) / 2, sx, sy, k } // pantalla = o + (mapa - s) * k
         }
         sx += drift.x * Math.min(sx - 1, sw * PAN.x)
         sy += drift.y * Math.min(sy - 1, sh * PAN.y)
         const ix = Math.floor(sx)
         const iy = Math.floor(sy)
-        bg.drawImage(frame, ix, iy, sw + 1, sh + 1,
-            Math.round((width - w) / 2 - (sx - ix) * k), Math.round((height - h) / 2 - (sy - iy) * k), w + k, h + k)
+        const ox = Math.round((width - w) / 2 - (sx - ix) * k)
+        const oy = Math.round((height - h) / 2 - (sy - iy) * k)
+        bg.drawImage(frame, ix, iy, sw + 1, sh + 1, ox, oy, w + k, h + k)
+        return { ox, oy, sx: ix, sy: iy, k }
+    }
+
+    // Andres (v0.27): en el pueblo, los vecinos con bandera alientan a su país, de a uno, con un globito. Las frases
+    // quedan en su idioma original en los tres idiomas del juego (así se canta en la tribuna). Van en el canvas del
+    // fondo, que está detrás del menú: nunca tapan botones ni textos.
+    const CHANT_MS = 2800
+    const CHANT_GAP_MS = 700
+    const chant = { folk: -1, text: '', from: 0, until: 0, lastFolk: -1, said: {} }
+    function uiRects() {
+        const rects = []
+        const active = Object.values(screens).find((el) => el.classList.contains('is-active'))
+        const vw = window.innerWidth * window.innerHeight
+        for (const el of [...(active?.querySelectorAll(':scope > *, :scope > * > *') || []), document.querySelector('.rank-card')]) {
+            const r = el?.getBoundingClientRect?.()
+            if (r && r.width > 0 && r.height > 0 && r.width * r.height < vw * 0.6) rects.push(r)
+        }
+        return rects
+    }
+    function pickChant(view, now) {
+        const folks = VillageArt.FOLKS
+        const { width, height } = canvas
+        const rects = uiRects()
+        const free = (x, y) => x > 40 && x < width - 40 && y > 70 && y < height - 20 &&
+            !rects.some((r) => x > r.left - 20 && x < r.right + 20 && y > r.top - 40 && y < r.bottom + 10)
+        const options = []
+        folks.forEach((f, n) => {
+            if (!f.flag || !VillageArt.CHANTS[f.flag] || n === chant.lastFolk) return
+            const x = view.ox + (f.x + 2 - view.sx) * view.k
+            const y = view.oy + (f.y - 14 - view.sy) * view.k
+            if (x > 0 && x < width && y > 0 && y < height) options.push({ n, ok: free(x, y) })
+        })
+        const best = options.filter((o) => o.ok)
+        const list = best.length ? best : options
+        if (!list.length) { chant.folk = -1; chant.until = now + 600; return }
+        const n = list[Math.floor(Math.random() * list.length)].n
+        const lines = VillageArt.CHANTS[folks[n].flag]
+        let i = Math.floor(Math.random() * lines.length)
+        if (lines.length > 1 && i === chant.said[folks[n].flag]) i = (i + 1) % lines.length
+        chant.said[folks[n].flag] = i
+        Object.assign(chant, { folk: n, lastFolk: n, text: lines[i], from: now, until: now + CHANT_MS })
+    }
+    function drawChant(view, now, still) {
+        if (!globalThis.VillageArt?.CHANTS || !view) return
+        if (now >= chant.until + CHANT_GAP_MS) pickChant(view, now)
+        if (chant.folk < 0 || now >= chant.until) return
+        const f = VillageArt.FOLKS[chant.folk]
+        const { width } = canvas
+        const ax = Math.round(view.ox + (f.x + 2 - view.sx) * view.k)
+        const ay = Math.round(view.oy + (f.y - 15 - view.sy) * view.k)
+        const px = Math.max(9, Math.min(13, Math.round(width / 115)))
+        const pop = still ? 1 : Math.min(1, (now - chant.from) / 140)
+        const fade = Math.min(1, (chant.until - now) / 220)
+        bg.save()
+        bg.globalAlpha = fade
+        bg.font = `${px}px "Press Start 2P", "TH Japanese", monospace`
+        bg.textAlign = 'center'
+        bg.textBaseline = 'middle'
+        const tw = Math.ceil(bg.measureText(chant.text).width)
+        const bw = Math.round((tw + px * 1.6) * (0.6 + 0.4 * pop))
+        const bh = Math.round(px * 2.2)
+        const tail = Math.round(px * 0.7)
+        let bx = Math.round(ax - bw / 2)
+        bx = Math.max(8, Math.min(width - bw - 8, bx))
+        const by = Math.max(4, ay - bh - tail)
+        const u = Math.max(2, Math.round(px / 6)) // el "pixel" del globito
+        bg.fillStyle = '#1b1b24'
+        bg.fillRect(bx - u, by, bw + u * 2, bh)
+        bg.fillRect(bx, by - u, bw, bh + u * 2)
+        bg.fillStyle = '#fffaf0'
+        bg.fillRect(bx, by, bw, bh)
+        bg.fillStyle = '#e6dcc4'
+        bg.fillRect(bx, by + bh - u, bw, u)
+        // la colita apunta al vecino, hecha de escalones
+        const tx = Math.max(bx + u * 2, Math.min(bx + bw - u * 4, ax - u))
+        for (let j = 0; j < 3; j++) {
+            const ww = u * (3 - j)
+            bg.fillStyle = '#1b1b24'
+            bg.fillRect(tx - u, by + bh + j * u, ww + u * 2, u + 1)
+            bg.fillStyle = j === 0 ? '#e6dcc4' : '#fffaf0'
+            if (ww > 0) bg.fillRect(tx, by + bh + j * u - (j === 0 ? u : 0), ww, u + (j === 0 ? u : 0))
+        }
+        if (pop >= 1) {
+            bg.fillStyle = '#2a2230'
+            bg.fillText(chant.text, bx + bw / 2, by + bh / 2 + 1)
+        }
+        bg.restore()
     }
 
     // paseo de la cámara: dos ondas por eje, para que no se note la vuelta. PAN es cuánto se aleja del centro
@@ -6972,12 +7234,14 @@ const menuBackground = (() => {
         const phase = still ? 0 : Math.floor(now / ARENA_FRAME_MS)
         // con la cámara paseando se redibuja a ~30 cuadros por segundo; con "reducir movimiento", quieta
         const drift = still ? null : driftAt(now)
-        const key = switching || drift ? `s${Math.floor(now / 33)}` : `${index}:${phase}`
+        const key = switching || drift ? `s${Math.floor(now / 33)}` : `${index}:${phase}:${chant.folk}:${now < chant.until}`
         if (key !== last) {
             last = key
             const { width, height } = canvas
             bg.imageSmoothingEnabled = false
-            paint(order[index], phase, drift)
+            const view = paint(order[index], phase, drift)
+            if (order[index] === 'VILLAGE' && !switching) drawChant(view, now, still)
+            else chant.until = Math.min(chant.until, now)
             if (switching) {
                 const next = order[(index + 1) % order.length]
                 const ease = 1 - Math.pow(1 - k, 3)
@@ -7340,7 +7604,7 @@ const levelSelect = (() => {
     }
 
     function back() {
-        classSelect.open() // vuelve a elegir la clase
+        runSelect.open() // vuelve a partida nueva / Nueva partida+
     }
 
     function setup() {
@@ -7363,7 +7627,34 @@ const levelSelect = (() => {
     return { open, setup }
 })()
 
-// Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; el hechicero y el
+// Después de Nueva partida (Andres v0.27): partida nueva o Nueva partida+ (con candado hasta que se desbloquee;
+// tocarla recuerda cómo). Partida nueva sigue al selector de niveles; la clase ya no se elige acá.
+const runSelect = (() => {
+    function open() {
+        if (!screens.run) return levelSelect.open()
+        updateNgCard()
+        showScreen('run')
+        screens.run.querySelector('[data-run="single"]')?.focus?.({ preventScroll: true })
+    }
+    function back() {
+        showScreen('mode')
+        document.querySelector('[data-mode="single"]')?.focus?.()
+    }
+    function setup() {
+        if (!screens.run) return
+        screens.run.querySelector('[data-run="single"]')?.addEventListener('click', () => levelSelect.open())
+        screens.run.querySelector('[data-run-back]')?.addEventListener('click', back)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && screens.run.classList.contains('is-active')) {
+                e.preventDefault()
+                back()
+            }
+        })
+    }
+    return { open, setup }
+})()
+
+// Selector de clase (la primera vez y desde el botón debajo de tu personaje): por ahora solo el caballero; el hechicero y el
 // nigromante se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
 // Pantalla de pericia del AFK: una tarjeta por rango; los bloqueados muestran el master level que piden.
 const afkSelect = (() => {
@@ -7730,7 +8021,7 @@ const classSelect = (() => {
         if (still()) setTimeout(loop, 30)
     }
     function open() {
-        if (!screens.cls) return levelSelect.open()
+        if (!screens.cls) return
         showScreen('cls')
         focusCard(0)
         screens.cls.querySelector('[data-class-start]')?.focus?.({ preventScroll: true })
@@ -7738,13 +8029,15 @@ const classSelect = (() => {
     }
     function back() {
         showScreen('mode')
-        document.querySelector('[data-mode="single"]')?.focus?.()
+        document.querySelector('[data-class-change]')?.focus?.()
     }
     function setup() {
+        document.querySelectorAll('[data-class-change]').forEach((btn) => btn.addEventListener('click', open))
+        refreshButton()
         if (!screens.cls) return
         screens.cls.querySelectorAll('.classes > .class-card').forEach((card, i) => card.addEventListener('click', (e) => {
             if (i !== focusIdx) { e.preventDefault(); focusCard(i); return } // primero la trae al centro
-            if (card.hasAttribute('data-class-start')) levelSelect.open() // solo el Paladín se puede jugar
+            if (card.hasAttribute('data-class-start')) { playerClass.set('paladin'); refreshButton(); back() } // solo el Paladín se puede jugar; vuelve al lobby
         }))
         screens.cls.querySelector('[data-class-back]')?.addEventListener('click', back)
         document.addEventListener('keydown', (e) => {
@@ -7774,13 +8067,24 @@ const classSelect = (() => {
         box?.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault() } }, true)
         window.addEventListener('resize', () => { if (screens.cls.classList.contains('is-active')) focusCard(focusIdx) })
     }
-    return { open, setup, redrawKnight }
+    /** El botón debajo de tu personaje en el lobby: tu clase guardada; tocarlo abre esta pantalla para cambiarla. */
+    function refreshButton() {
+        const name = I18n.t(`class.${CLASS_THUMB[playerClass.id] || 'knight'}.name`)
+        document.querySelectorAll('[data-class-change]').forEach((btn) => {
+            btn.textContent = `${name} 🔄` // la letra pixel no tiene ▾
+            btn.setAttribute('aria-label', `${I18n.t('class.change')}: ${name.replace(/^\S+\s/u, '')}`)
+            btn.title = I18n.t('class.change')
+        })
+    }
+    return { open, setup, redrawKnight, refreshButton }
 })()
+// clase guardada -> nombre de su tarjeta en la pantalla de clases (data-class-thumb / class.<x>.name)
+const CLASS_THUMB = { paladin: 'knight' }
 
 // ================= CABALLERO DEL MENÚ =================
-// En la pantalla de inicio: el paladín como al máximo (Andres): la armadura más alta, las alas y volando, aunque
-// todavía no las tengas. Lo que tenés puesto se ve en el Inventario.
-const HERO_ARMOR = () => INV.armor[INV.armor.length - 1]
+// En la pantalla de inicio (Andres v0.27): tu personaje con el set que tenés puesto en el Inventario y tu clase
+// guardada. Alas y vuelo solo si tenés puestas las Wings of Paladin. Sin aura: en la partida tampoco la tiene.
+const HERO_ARMOR = () => equippedArmor()
 // mismo corte que el CSS: desde ahí el paladín va a la izquierda con su nickname encima
 const WIDE_HERO = window.matchMedia?.('(min-width: 1600px) and (min-height: 600px)')
 const NICK_CROWN = [[0, 0], [4, 0], [8, 0], [0, 1], [3, 1], [4, 1], [5, 1], [8, 1], [0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [7, 2], [8, 2]]
@@ -7806,10 +8110,15 @@ const heroKnight = (() => {
         const showMl = H >= 90
         const mlH = showMl ? mlBadgeSize(d).h : 0
         const feet = showMl ? H - mlH - d * 0.07 - 6 : H * 0.96
-        // aura de luz animada, las alas y el caballero volando sobre su sombra
-        const wings = true
-        const lift = d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
-        drawEnergyAura(cx, feet - lift, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c) // sube con el caballero
+        // con las alas puestas vuela sobre su sombra; sin alas, parado en el piso con su sombra
+        const wings = wingsOn()
+        const lift = wings ? d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz)) : 0
+        if (!wings) {
+            c.fillStyle = 'rgba(0,0,0,.32)'
+            c.beginPath()
+            c.ellipse(cx, feet, d * 0.24, d * 0.06, 0, 0, Math.PI * 2)
+            c.fill()
+        }
         if (wings) {
             c.fillStyle = 'rgba(0,0,0,.28)'
             c.beginPath()
@@ -7827,7 +8136,7 @@ const heroKnight = (() => {
         }
         // Andres: arriba de la cabeza solo el nickname (sube y baja con él); la corona y el master level, quietos
         // debajo de los pies, junto a la sombra
-        if (NICK && d >= 45) nickTag(cx, feet - lift - d * 1.2, d)
+        if (NICK && d >= 45) nickTag(cx, feet - lift - d * (wings ? 1.2 : 0.9), d) // sin alas, más cerca de la cabeza
         if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d, W)
     }
     function mlBadgeSize(d) {
@@ -8064,8 +8373,10 @@ const nickDialog = (() => {
         NICK = v
         try { localStorage.setItem(NICK_KEY, v) } catch (err) { /* sin localStorage: vale por esta visita */ }
         if (state.player && !state.demo) state.player.label = v
+        const first = !canCancel // primera vez: después del nickname se elige la clase (Andres v0.27)
         refresh()
         close()
+        if (first && !playerClass.chosen && screens.mode.classList.contains('is-active')) classSelect.open()
     }
     function init() {
         wrap = $('nick-dialog')
@@ -8276,6 +8587,7 @@ const invDialog = (() => {
             classSelect.redrawKnight()
         } else {
             inventory[slot] = inventory[slot] === id ? null : id // tocar lo que tenés puesto lo saca
+            heroKnight.repaint() // las alas en el caballero del lobby
         }
         saveInventory()
         render()
@@ -8518,7 +8830,7 @@ const WIKI = [
     {
         id: 'knight', name: 'class.knight.name',
         // Andres: la cara del paladín oculta en el casco, en sombra, que parezca un guardián divino (dibujo propio)
-        portrait: './assets/icons/wiki-paladin.svg',
+        portrait: './assets/icons/wiki-clerigo.svg', // Andres v0.27: un clérigo con la cara en la sombra de la capucha
         intro: ['A holy knight. The sword hits the nearest rat by itself and the shield takes the blows up close.',
             'Caballero sagrado. La espada pega sola a la rata más cercana y el escudo aguanta los golpes de cerca.',
             '聖なる騎士。剣は一番近いネズミを自動で攻撃し、盾が近くの攻撃を受け止める。'],
@@ -8543,9 +8855,9 @@ const WIKI = [
                     ['💥', 'Burst of light: 12 big balls fly out in a circle, each one 1.5 times a normal shot. Recharges in 15 s.',
                         'Ráfaga de luz: 12 bolas grandes salen en círculo, cada una pega 1,5 veces un disparo normal. Se recarga en 15 s.',
                         '光の連射：大きな光の玉12個が円状に飛び、1つ1つが通常の1.5倍のダメージ。チャージは15秒。'],
-                    ['👼', 'Divine guardian: each time you use it, a glowing copy of the paladin fights at your side for 4.5 s. Use it again and it stays longer.',
-                        'Guardián divino: cada vez que la usás aparece una copia luminosa del paladín que pelea a tu lado 4,5 s. Si la volvés a usar, se queda más.',
-                        '聖なる守護者：使うたびに、光り輝くパラディンの分身が4.5秒間となりで戦う。もう一度使うと長く残る。'],
+                    ['👼', 'Divine guardian: each time you use it, a glowing copy of the paladin fights at your side for 4.5 s. Use it again and it stays longer. When its time runs out, it explodes in divine light and hurts everything around.',
+                        'Guardián divino: cada vez que la usás aparece una copia luminosa del paladín que pelea a tu lado 4,5 s. Si la volvés a usar, se queda más. Al terminar su tiempo, explota en luz divina y daña todo lo que tenga alrededor.',
+                        '聖なる守護者：使うたびに、光り輝くパラディンの分身が4.5秒間となりで戦う。もう一度使うと長く残る。時間が終わると、聖なる光で爆発して周りにダメージを与える。'],
                 ],
             },
             {
@@ -8557,9 +8869,9 @@ const WIKI = [
                     ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
                         'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
                         '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
-                    ['🥾', 'Boots Lv 5: +85% move speed.',
-                        'Botas Lv 5: +85% de velocidad al caminar.',
-                        'ブーツ Lv 5：移動速度+85%。'],
+                    ['🥾', 'Boots Lv 5: +100% move speed.',
+                        'Botas Lv 5: +100% de velocidad al caminar.',
+                        'ブーツ Lv 5：移動速度+100%。'],
                     ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
                         'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
                         '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
@@ -9105,6 +9417,67 @@ function registerApp() {
     } catch (e) { /* nada */ }
 }
 
+/**
+ * Consejos (Andres v0.27: "quitá ese texto largo, poné un texto que se vaya desplazando con consejos"): abajo del mapa,
+ * un consejo por vez entra por la derecha, se queda a la vista (si no entra en la pantalla, se corre despacio para
+ * leerlo entero) y sale por la izquierda; después viene el siguiente. Cubren lo que decía la línea de controles.
+ */
+const TIPS = [
+    () => L('Move with the arrows or WASD. On a phone, drag your finger on the map.', 'Movete con las flechas o WASD. En el celular, arrastrá el dedo por el mapa.', '矢印キーかWASDで移動。スマホではマップの上を指でドラッグ。'),
+    () => L('The sword hits the nearest rat by itself: you just move.', 'La espada le pega sola a la rata más cercana: vos solo movete.', '剣は一番近いネズミを自動で攻撃。あなたは動くだけ。'),
+    () => L('<kbd>Space</kbd> or ⚡: class skill when its bar is full. It calls the divine guardian.', '<kbd>Espacio</kbd> o ⚡: habilidad de clase cuando su barra está llena. Llama al guardián divino.', '<kbd>Space</kbd> か ⚡：ゲージが満タンでクラススキル。聖なる守護者を呼ぶ。'),
+    () => L('<kbd>Shift</kbd> or 🌀: roll to get out of a pile of rats.', '<kbd>Shift</kbd> o 🌀: rodá para salir de un montón de ratas.', '<kbd>Shift</kbd> か 🌀：ローリングでネズミの群れから離れる。'),
+    () => L('When you level up, pick a gear piece with <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>.', 'Al subir de nivel elegís una pieza de equipo con <kbd>1</kbd>, <kbd>2</kbd> o <kbd>3</kbd>.', 'レベルアップしたら <kbd>1</kbd>・<kbd>2</kbd>・<kbd>3</kbd> で装備を選ぶ。'),
+    () => L('🍗 Only chicken legs heal you.', '🍗 Solo los muslos de pollo te curan.', '🍗 回復できるのは骨付きチキンだけ。'),
+    () => L('Colored rats leave effects: ice freezes you and fire burns you.', 'Las ratas de color dejan efectos: el hielo te congela y el fuego te quema.', '色付きのネズミは効果を残す：氷は凍らせ、炎は燃やす。'),
+    () => L('Walk near the gems to collect experience.', 'Pasá cerca de las gemas para juntar experiencia.', '宝石の近くを通って経験値を集める。'),
+    () => L('At 15:00 the boss arrives: keep some health for the end.', 'A los 15:00 llega el jefe: guardá vida para el final.', '15:00 でボスが来る：最後のために体力を残そう。'),
+    () => L('<kbd>Tab</kbd> opens the big minimap.', '<kbd>Tab</kbd> abre el minimapa grande.', '<kbd>Tab</kbd> で大きなミニマップ。'),
+    () => L('<kbd>M</kbd> or 🔊 turns the sound on or off. <kbd>Esc</kbd> opens Options.', '<kbd>M</kbd> o 🔊 prende o apaga el sonido. <kbd>Esc</kbd> abre las Opciones.', '<kbd>M</kbd> か 🔊 でサウンドのオン・オフ。<kbd>Esc</kbd> でオプション。'),
+    () => L('Every match adds Master Lv. XP, which unlocks items in the Inventory.', 'Cada partida suma XP de Master Lv., que desbloquea cosas del Inventario.', '毎試合 Master Lv. の経験値が増え、インベントリのアイテムが解放される。'),
+]
+const TIP = { inMs: 700, holdMs: 4200, readPxS: 55, outMs: 700, gapMs: 400 }
+const TIP_EMO = /((?:\p{Extended_Pictographic}|[\u2600-\u27BF\u2B50])\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu
+function startTips() {
+    const el = document.getElementById('tips-text')
+    const track = el?.parentElement
+    if (!el || !track || !el.animate) return
+    let i = 0
+    let timer = 0
+    const calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const next = () => {
+        clearTimeout(timer)
+        const w = track.clientWidth
+        if (!w) { timer = setTimeout(next, 1000); return } // la partida no está a la vista: espera
+        el.innerHTML = TIPS[i % TIPS.length]().replace(TIP_EMO, '<span class="tips-emo">$1</span>') // íconos más grandes (Andres)
+        i++
+        const tw = el.scrollWidth
+        const rest = tw <= w ? Math.round((w - tw) / 2) : 0 // si entra, queda centrado
+        const end = tw <= w ? rest : w - tw // si no entra, se corre hasta mostrar el final
+        const tx = (x) => ({ transform: `translate(${x}px, -50%)` })
+        el.getAnimations?.().forEach((a) => a.cancel())
+        if (calm()) { // sin movimiento: cambia de consejo y listo
+            el.style.transform = `translate(${rest}px, -50%)`
+            timer = setTimeout(next, TIP.holdMs + 2500)
+            return
+        }
+        const read = (Math.abs(end - rest) / TIP.readPxS) * 1000
+        const total = TIP.inMs + TIP.holdMs + read + TIP.outMs
+        let t = 0
+        const at = (ms) => (t += ms) / total
+        const anim = el.animate([
+            { ...tx(w), offset: 0, easing: 'ease-out' },
+            { ...tx(rest), offset: at(TIP.inMs) },
+            { ...tx(rest), offset: at(TIP.holdMs * 0.4) },
+            { ...tx(end), offset: at(read) },
+            { ...tx(end), offset: at(TIP.holdMs * 0.6), easing: 'ease-in' },
+            { ...tx(-tw - 20), offset: 1 },
+        ], { duration: total, fill: 'forwards' })
+        anim.onfinish = () => { timer = setTimeout(next, TIP.gapMs) }
+    }
+    next()
+}
+
 function init() {
     setupHowto()
     setupSoundButton()
@@ -9112,10 +9485,11 @@ function init() {
     heroKnight.start()
     menuBackground.start()
     setupControls()
-    // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open() : btn.dataset.mode === 'afk' && screens.afk ? afkSelect.open()
+    // Nueva partida abre partida nueva / Nueva partida+ (y después los niveles); Demo arranca directo
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? runSelect.open() : btn.dataset.mode === 'afk' && screens.afk ? afkSelect.open()
         : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'ngplus' && btn.classList.contains('is-locked') ? ngLockedCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
+    runSelect.setup()
     classSelect.setup()
     afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
@@ -9152,13 +9526,17 @@ function init() {
         tcDialog.refresh()
         wipeDialog.refresh()
         nickDialog.refresh()
+        classSelect.refreshButton()
         if (state.player) updateGearBar()
         state.message = null
         if (inArena()) updateMapStatus()
     })
     dom.menuButton?.addEventListener('click', () => location.reload())
+    startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada
     if (new URLSearchParams(location.search).has('demo')) startGame('demo')
+    // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
+    else if (NICK && !playerClass.chosen) classSelect.open()
 }
 
 init()

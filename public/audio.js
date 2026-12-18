@@ -801,6 +801,7 @@
         titanWave: { src: ['titan-wave.mp3'], vol: 0.65 },
         titanCry: { src: ['titan-cry.mp3'], vol: 0.62 },
         titanWarning: { src: ['titan-warning.mp3'], vol: 0.8 }, // aviso de invasión de titanes (demo)
+        cloneDeath: { src: ['clone-death.mp3'], vol: 0.9 }, // Andres v0.27: el guardián divino al morir, con la voz de Andrés Cabrera procesada (scripts/build-clone-voice.sh)
         titanVoice: { src: ['titan-voice.mp3'], vol: 0.95 }, // la voz del Titán en el aviso: grabada por Andrés Cabrera, procesada (más grave, saturada, eco)
         upgrade: { src: ['weapon-upgrade.mp3'], vol: 0.42 },
         equip: { src: ['weapon-equip.mp3'], vol: 0.4 },
@@ -1017,6 +1018,10 @@
                 ;[523, 659, 784, 1047].forEach((f, i) => tone(sfxBus, { type: 'triangle', freq: f, slideTo: f * 1.01, at: t + 0.02 + i * 0.018, dur: 0.75, vol: 0.055, attack: 0.012 }))
                 hiss(sfxBus, { at: t + 0.03, dur: 0.6, vol: 0.12, type: 'highpass', freq: 5200 })
             })
+        },
+        /** El guardián divino muere al terminar su tiempo: la voz de Andrés, celestial (sin el archivo, nada). */
+        cloneDeath() {
+            return play('clone-death', 1500, (t) => sample('cloneDeath', t, () => {}, 0))
         },
         /** Rodada: roce de tela y armadura (soplido grave que sube) y el golpe del pie al caer. */
         roll() {
