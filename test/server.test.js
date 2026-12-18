@@ -2250,4 +2250,6 @@ test('el guardián divino muere con la voz de Andrés y explota; el panel del re
     assert.match(I18N.TEXT['credits.list'].es, /guardián divino:<\/b> Andrés Cabrera/)
     const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
     assert.match(CSS, /width: 380px;\n    max-width: calc\(100% - 16px\);/)
+    // no se mete debajo del minimapa en celular
+    assert.match(CSS, /left: clamp\(198px, 50%, calc\(100% - var\(--mm, 0px\) - 202px\)\)/)
 })

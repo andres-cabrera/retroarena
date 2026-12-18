@@ -1365,7 +1365,8 @@ body.in-game .map-bar { padding-right: 64px; }
 .match-hud {
     position: absolute;
     top: 8px;
-    left: 50%;
+    /* centrado, pero si el minimapa le queda encima (celular) se corre a la izquierda hasta no tocarlo */
+    left: clamp(198px, 50%, calc(100% - var(--mm, 0px) - 202px));
     transform: translateX(-50%);
     z-index: 4;
     display: flex;
@@ -1404,7 +1405,7 @@ body.in-game .map-bar { padding-right: 64px; }
     text-shadow: 1px 1px 0 #000;
 }
 .run-stats:empty { display: none; }
-@media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } .match-hud { width: 300px; min-height: 60px; } }
+@media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } .match-hud { width: 300px; min-height: 60px; left: clamp(158px, 50%, calc(100% - var(--mm, 0px) - 162px)); } }
 /* el equipo (arriba a la izquierda) no se mete debajo del reloj (v0.27: también en la Demo) */
 .gear-bar { max-width: min(calc(50% - var(--hud-half, 90px)), calc(100% - var(--mm, 0px) - 28px)); }
 .match-end { z-index: 6; }
