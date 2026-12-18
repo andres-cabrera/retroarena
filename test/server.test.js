@@ -1702,3 +1702,10 @@ test('menu shows a country DPS ranking card, all at 0 while online is off', () =
   assert.match(css, /@media \(min-width: 1300px\) and \(min-height: 560px\) \{\s*body:not\(\.in-game\):has\(#select-mode\.is-active\) \.rank-card/);
   assert.match(CLIENT, /try \{ rankCard\.init\(\) \}/, "a failing card never breaks the menu");
 });
+
+test('ranking card: lock sits next to its notice and DPS lines up with the title', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /\.rank-head \{[^}]*align-items: center;/, 'DPS on the same line as the title');
+  assert.match(css, /\.rank-off \{[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;/, 'lock and text centered together');
+  assert.match(css, /\.rank-off > \[data-i18n\] \{ max-width: 168px; text-align: center; \}/, 'text block stays compact next to the lock');
+});

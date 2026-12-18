@@ -2348,7 +2348,7 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
 .rank-head {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center; /* DPS en la misma línea que el título, aunque la copa sea más alta */
     margin: 0 0 8px;
     color: var(--gold);
     font-size: 9px;
@@ -2358,9 +2358,8 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
 .rank-col { opacity: 0.7; font-size: 9px; }
 /* Andres: copa y candado más grandes que el texto */
 .rank-title { display: inline-flex; align-items: center; gap: 6px; }
-.rank-ico { font-size: 18px; line-height: 1; }
+.rank-ico { display: block; flex: none; font-size: 18px; line-height: 1; }
 .rank-ico--lock { font-size: 16px; }
-.rank-off { display: flex; align-items: center; justify-content: center; gap: 7px; text-align: left; }
 .rank-list { list-style: none; margin: 0; padding: 0; }
 .rank-row {
     display: grid;
@@ -2381,10 +2380,15 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
 .rank-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rank-dps { color: var(--gold); opacity: 0.6; font-variant-numeric: tabular-nums; }
 .rank-off {
+    /* Andres: el candado pegado al aviso, centrado con sus dos renglones, y los dos juntos al centro de la tarjeta */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     margin: 9px 0 0;
-    text-align: center;
+    min-height: 24px; /* dos renglones en los dos idiomas: la tarjeta no cambia de alto */
     font-size: 8px;
     line-height: 1.5;
-    min-height: 24px; /* dos renglones en los dos idiomas: la tarjeta no cambia de alto */
     color: rgba(241, 230, 208, 0.55);
 }
+.rank-off > [data-i18n] { max-width: 168px; text-align: center; }
