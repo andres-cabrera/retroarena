@@ -6060,7 +6060,7 @@ const classSelect = (() => {
         }
         img.src = sheetOf(equippedArmor().stage) // la armadura que tenés puesta en el Inventario
     }
-    /** Dibujos propios de las clases bloqueadas: grimorio con calavera y bastón de hueso (nigromante), o un signo de
+    /** Dibujos propios de las clases bloqueadas: grimorio grande con calavera y una daga (nigromante), o un signo de
      *  pregunta (la tercera clase, que todavía no se dice cuál es). Se dibujan al doble para que queden nítidos. */
     function drawSilhouette(canvas, kind) {
         canvas.width = 218
@@ -6090,43 +6090,70 @@ const classSelect = (() => {
             g.fillStyle = 'rgba(255, 233, 168, 0.8)' // chispitas
             for (const [x, y] of [[22, 16], [88, 22], [84, 62], [26, 60]]) { g.fillRect(x - 0.5, y - 2, 1, 4); g.fillRect(x - 2, y - 0.5, 4, 1) }
         } else {
-            glowDot(40, 50, 30, '120, 230, 140', 0.25)
-            // bastón de hueso detrás del libro, con una llama verde arriba
-            g.strokeStyle = '#4a3f33'; g.lineWidth = 5
-            g.beginPath(); g.moveTo(84, 76); g.lineTo(72, 14); g.stroke()
-            g.strokeStyle = '#d9cfb4'; g.lineWidth = 3
-            g.beginPath(); g.moveTo(84, 76); g.lineTo(72, 14); g.stroke()
-            g.fillStyle = '#d9cfb4' // nudos del hueso
-            for (const t of [0.3, 0.62]) { const x = 84 - 12 * t, y = 76 - 62 * t; g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill() }
-            g.strokeStyle = '#d9cfb4'; g.lineWidth = 2 // horquilla que abraza la llama
-            g.beginPath(); g.moveTo(72, 14); g.quadraticCurveTo(64, 12, 65, 4); g.moveTo(72, 14); g.quadraticCurveTo(80, 12, 79, 4); g.stroke()
-            glowDot(72, 8, 12, '120, 230, 140', 0.85)
-            g.fillStyle = '#5fd27a'
-            g.beginPath(); g.moveTo(72, 0); g.quadraticCurveTo(77, 7, 72, 13); g.quadraticCurveTo(67, 7, 72, 0); g.fill()
-            g.fillStyle = '#d8ffe0'; g.fillRect(71, 7, 2, 3)
-            // grimorio cerrado, tapa de cuero oscuro
-            g.fillStyle = '#d9cfb4'; g.fillRect(16, 33, 46, 39) // cantos de las hojas
+            // Nigromante (Andres: el libro es lo más importante de la clase, con una daga): grimorio grande y trabajado,
+            // con calavera de ojos verdes, runas en el borde, broche, cinta y humo verde; la daga cruzada adelante
+            glowDot(42, 42, 38, '120, 230, 140', 0.22)
+            // humo verde que sube del libro
+            g.strokeStyle = 'rgba(120, 230, 140, .5)'; g.lineWidth = 1.5
+            for (const x of [26, 44, 60]) { g.beginPath(); g.moveTo(x, 12); g.bezierCurveTo(x - 6, 6, x + 5, 2, x - 1, -4); g.stroke() }
+            // cantos de las hojas (abajo y a la derecha) con rayitas
+            g.fillStyle = '#d9cfb4'; g.fillRect(19, 16, 50, 58)
+            g.strokeStyle = 'rgba(120, 100, 70, .5)'; g.lineWidth = 0.6
+            for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(66 + (i % 2), 19 + i * 9); g.lineTo(66 + (i % 2), 24 + i * 9); g.stroke() }
+            // tapa de cuero oscuro con lomo
             g.fillStyle = '#2b1a22'
-            g.beginPath(); g.roundRect ? g.roundRect(12, 29, 46, 41, 3) : g.rect(12, 29, 46, 41); g.fill()
+            g.beginPath(); g.roundRect ? g.roundRect(12, 12, 54, 60, 3) : g.rect(12, 12, 54, 60); g.fill()
+            g.fillStyle = '#1d1117'; g.fillRect(12, 12, 7, 60) // lomo
+            g.fillStyle = '#4a3a2e'; for (const y of [20, 42, 64]) g.fillRect(12, y, 7, 2.5) // nervios del lomo
+            // marco grabado con runas
             g.strokeStyle = '#6b5a4a'; g.lineWidth = 1.5
-            g.strokeRect(15, 32, 40, 35)
-            g.fillStyle = '#4a3a2e' // esquineros
-            for (const [x, y] of [[12, 29], [52, 29], [12, 64], [52, 64]]) g.fillRect(x, y, 6, 6)
-            g.fillStyle = '#8c7a5a'; g.fillRect(56, 45, 6, 10) // broche
+            g.strokeRect(23, 17, 38, 50)
+            g.strokeStyle = 'rgba(120, 230, 140, .55)'; g.lineWidth = 1
+            for (let i = 0; i < 5; i++) { // runitas arriba y abajo
+                const x = 27 + i * 7
+                g.beginPath(); g.moveTo(x, 20); g.lineTo(x + 2, 23); g.lineTo(x + 4, 20); g.stroke()
+                g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 2, 61); g.lineTo(x + 4, 64); g.stroke()
+            }
+            // esquineros de metal
+            g.fillStyle = '#8c7a5a'
+            for (const [x, y, sx, sy] of [[19, 12, 1, 1], [66, 12, -1, 1], [19, 72, 1, -1], [66, 72, -1, -1]]) {
+                g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9 * sx, y); g.lineTo(x, y + 9 * sy); g.closePath(); g.fill()
+            }
+            // broche y correa
+            g.fillStyle = '#3a2a22'; g.fillRect(64, 36, 8, 12)
+            g.fillStyle = '#c9a24a'; g.fillRect(68, 39, 4, 6)
+            glowDot(70, 42, 4, '120, 230, 140', 0.9)
+            // cinta de marcapáginas que cuelga
+            g.fillStyle = '#7a1d2a'
+            g.beginPath(); g.moveTo(52, 72); g.lineTo(56, 72); g.lineTo(56, 78); g.lineTo(54, 76); g.lineTo(52, 78); g.closePath(); g.fill()
             // calavera en la tapa
-            glowDot(35, 47, 14, '120, 230, 140', 0.55)
+            glowDot(42, 40, 17, '120, 230, 140', 0.55)
             g.fillStyle = '#e8e2cf'
-            g.beginPath(); g.arc(35, 45, 8, 0, Math.PI * 2); g.fill()
-            g.fillRect(30, 50, 10, 6)
+            g.beginPath(); g.arc(42, 38, 10, 0, Math.PI * 2); g.fill()
+            g.fillRect(36, 44, 12, 7)
             g.fillStyle = '#1a1014'
-            g.beginPath(); g.arc(32, 45, 2.3, 0, Math.PI * 2); g.arc(38, 45, 2.3, 0, Math.PI * 2); g.fill()
-            g.fillStyle = '#78e68c'; g.fillRect(31.2, 44.2, 1.6, 1.6); g.fillRect(37.2, 44.2, 1.6, 1.6) // ojos verdes
+            g.beginPath(); g.arc(38.2, 38, 2.9, 0, Math.PI * 2); g.arc(45.8, 38, 2.9, 0, Math.PI * 2); g.fill()
+            g.fillStyle = '#78e68c'; g.fillRect(37.2, 37, 2, 2); g.fillRect(44.8, 37, 2, 2) // ojos verdes
             g.fillStyle = '#1a1014'
-            g.beginPath(); g.moveTo(35, 48); g.lineTo(33.5, 51); g.lineTo(36.5, 51); g.closePath(); g.fill()
-            for (let i = 0; i < 4; i++) g.fillRect(31 + i * 2.6, 54, 1, 2.5) // dientes
-            // humito verde
-            g.strokeStyle = 'rgba(120, 230, 140, .55)'; g.lineWidth = 1.5
-            for (const x of [22, 46]) { g.beginPath(); g.moveTo(x, 28); g.bezierCurveTo(x - 6, 20, x + 6, 14, x, 6); g.stroke() }
+            g.beginPath(); g.moveTo(42, 42); g.lineTo(40.2, 45.5); g.lineTo(43.8, 45.5); g.closePath(); g.fill()
+            for (let i = 0; i < 5; i++) g.fillRect(36.8 + i * 2.5, 48, 1, 3) // dientes
+            g.strokeStyle = 'rgba(26, 16, 20, .6)'; g.lineWidth = 0.8 // grieta
+            g.beginPath(); g.moveTo(44, 29); g.lineTo(46, 32); g.lineTo(45, 34); g.stroke()
+            // puñal cruzado adelante del libro
+            g.save()
+            g.translate(76, 52)
+            g.rotate(-0.85)
+            g.fillStyle = '#cfd8e0'; g.strokeStyle = '#5b6772'; g.lineWidth = 1 // hoja
+            g.beginPath(); g.moveTo(0, -4); g.lineTo(32, -1.5); g.lineTo(40, 0); g.lineTo(32, 1.5); g.lineTo(0, 4); g.closePath(); g.fill(); g.stroke()
+            g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(3, -1); g.lineTo(31, -0.5); g.stroke() // filo
+            g.fillStyle = '#3a4a2e'; g.fillRect(-3, -9, 4, 18) // guarda
+            g.fillStyle = '#78e68c'; g.fillRect(-2.5, -10, 3, 3); g.fillRect(-2.5, 7, 3, 3)
+            g.fillStyle = '#3b2412'; g.fillRect(-17, -3, 14, 6) // mango
+            g.strokeStyle = '#6b4a2a'; g.lineWidth = 1
+            for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-15 + i * 3.4, -3); g.lineTo(-13 + i * 3.4, 3); g.stroke() }
+            glowDot(-20, 0, 6, '120, 230, 140', 0.9) // pomo con gema verde
+            g.fillStyle = '#5fd27a'; g.beginPath(); g.arc(-20, 0, 3.2, 0, Math.PI * 2); g.fill()
+            g.restore()
         }
     }
     let drawn = false
