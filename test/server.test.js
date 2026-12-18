@@ -2226,3 +2226,15 @@ test('consejos con texto e íconos más grandes (Andres, v0.27)', () => {
   assert.match(css, /@media \(max-width: 640px\), \(max-height: 520px\) \{ #see-map \.tips \{ font-size: 10px/, 'en celular sigue entrando');
   assert.match(CLIENT, /\.replace\(TIP_EMO, '<span class="tips-emo">\$1<\/span>'\)/);
 });
+
+test('la Demo muestra el reloj de 15:00 con DPS y XP, y el cartel DEMO va abajo al centro (Andres, v0.27)', () => {
+    assert.match(CLIENT, /matchMs: 15 \* 60 \* 1000/)
+    assert.match(CLIENT, /const d = !m && state\.demo && !state\.demo\.manual \? state\.demo : null/)
+    assert.match(CLIENT, /const stats = m \|\| d \?/)
+    assert.match(CLIENT, /now - d\.startAt >= DEMO\.matchMs\) return demoDefeat\(true\)/)
+    assert.match(CLIENT, /function placeDemoBadge\(el, cv\)/)
+    const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
+    assert.doesNotMatch(CSS, /body\.is-demo \.match-hud \{ display: none; \}/)
+    assert.match(CSS, /\.afk-badge--demo\.is-bottom \{ top: auto; bottom: 10px;/)
+    assert.match(CSS, /\.run-stats \{\n    font-size: 10px;/)
+})

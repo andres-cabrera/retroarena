@@ -1387,19 +1387,19 @@ body.in-game .map-bar { padding-right: 64px; }
     text-shadow: 2px 2px 0 #000;
 }
 .kill-count {
-    font-size: clamp(9px, 1.4vw, 11px);
+    font-size: 11px;
     color: #f2e6d0;
     text-shadow: 1px 1px 0 #000;
 }
 .run-stats {
-    font-size: clamp(8px, 1.2vw, 10px);
+    font-size: 10px; /* entero: con tamaños como 8,6 px la letra pixel se borroneaba (el 8 parecía &) */
     color: #ffcf9e;
     text-shadow: 1px 1px 0 #000;
 }
 .run-stats:empty { display: none; }
-body.is-demo .match-hud { display: none; }
-/* el equipo (arriba a la izquierda) no se mete debajo del reloj */
-body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(--mm, 0px) - 28px)); }
+@media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } }
+/* el equipo (arriba a la izquierda) no se mete debajo del reloj (v0.27: también en la Demo) */
+.gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(--mm, 0px) - 28px)); }
 .match-end { z-index: 6; }
 .match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
 .match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
@@ -2842,3 +2842,11 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .run-screen .mode-desc { font-size: 10px; }
 .run-screen .mode-card.is-locked { opacity: 0.72; background: linear-gradient(180deg, rgba(34, 14, 18, 0.94), rgba(14, 5, 8, 0.97)); }
 @media (max-width: 640px) { .run-screen .mode-card { padding: 12px; } .run-screen .mode-desc { font-size: 8px; } }
+
+/* Andres v0.27: el cartel DEMO abajo al centro del mapa, más chico y translúcido (arriba está el reloj). En el
+   celular, si choca con los botones, va a la izquierda debajo de la tira de equipo (placeDemoBadge) */
+.afk-badge--demo.is-bottom { top: auto; bottom: 10px; padding: 3px 12px 4px; gap: 2px; background: rgba(10, 8, 20, .55); box-shadow: 0 0 10px rgba(255, 210, 63, .25); opacity: .9; }
+.afk-badge--demo.is-bottom .demo-badge-title { font-size: 11px; letter-spacing: 3px; }
+.afk-badge--demo.is-left { transform: none; max-width: min(92%, 420px); padding: 3px 10px 4px; background: rgba(10, 8, 20, .6); }
+.afk-badge--demo.is-left .demo-badge-title { font-size: 11px; }
+.afk-badge--demo.is-left .demo-badge-sub { white-space: normal; font-size: 6px; line-height: 1.5; text-align: center; }

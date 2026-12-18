@@ -3104,18 +3104,21 @@ const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo
 function demoDeathRules(now) {
     const d = state.demo
     const p = state.player
-    if (!d || !p?.dead || state.over) return
+    if (!d || state.over) return
+    if (!d.manual && !p?.dead && now - d.startAt >= DEMO.matchMs) return demoDefeat(true) // llegó vivo a 15:00
+    if (!p?.dead) return
     if (!d.lostAt) { d.lostAt = now + DEMO.death.showAfterMs; d.diedAt = now; return }
     if (now >= d.lostAt) demoDefeat()
 }
 
-function demoDefeat() {
+function demoDefeat(survived = false) {
     const d = state.demo
     state.bigMap = false
     state.over = true
     d.restartAt = performance.now() + DEMO.death.restartMs // reloj real: la partida queda quieta
-    dom.endTitle.textContent = L('The paladin fell', 'El paladín cayó')
-    const lasted = Object.assign(document.createElement('p'), { textContent: L(`He held out ${fmtTime(d.diedAt - d.startAt)} against the horde`, `Aguantó ${fmtTime(d.diedAt - d.startAt)} contra la horda`, `群れを相手に${fmtTime(d.diedAt - d.startAt)}耐えた`) })
+    dom.endTitle.textContent = survived ? L('The paladin held out!', '¡El paladín aguantó!', '聖騎士は最後まで耐えた！') : L('The paladin fell', 'El paladín cayó')
+    const t = fmtTime(survived ? DEMO.matchMs : d.diedAt - d.startAt)
+    const lasted = Object.assign(document.createElement('p'), { textContent: survived ? L(`He survived the full ${t} against the horde`, `Aguantó los ${t} enteros contra la horda`, `群れを相手に${t}すべて耐えた`) : L(`He held out ${t} against the horde`, `Aguantó ${t} contra la horda`, `群れを相手に${t}耐えた`) })
     d.countEl = document.createElement('p')
     dom.endText.replaceChildren(lasted, d.countEl)
     demoCountdown(performance.now())
@@ -3324,7 +3327,10 @@ const DEMO = {
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
     // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
     bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000, rollOften: 0.45 }, // rollOften: chance de rodar en cada decisión con la rodada lista
-    death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
+    death: { showAfterMs: 1200, restartMs: 6000 },
+    // Andres v0.27: la Demo también tiene el reloj de 15:00 de una partida. Si el paladín llega vivo, aguantó la
+    // Demo entera: cartel de "aguantó los 15:00" y la demo vuelve a empezar sola, igual que cuando cae
+    matchMs: 15 * 60 * 1000, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
     // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
@@ -4676,10 +4682,12 @@ function matchRules(now) {
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
+    // Andres v0.27: la Demo también muestra el reloj (15:00, ver DEMO.matchMs), las ratas y el DPS/XP
+    const d = !m && state.demo && !state.demo.manual ? state.demo : null
     if (dom.matchHud) dom.matchHud.hidden = !m && !state.demo
-    const t = m ? Math.max(0, now - m.at) : 0
+    const t = m ? Math.max(0, now - m.at) : d ? Math.max(0, now - d.startAt) : 0
     const ng = state.ng ? ` · NG+${state.ng > 1 ? state.ng : ''}` : ''
-    const text = !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(t)}${ng}` : `⏱ ${fmtTime(Math.min(t, MATCH.bossAt))} / ${fmtTime(MATCH.bossAt)}${ng}`
+    const text = d ? `⏱ ${fmtTime(Math.min(t, DEMO.matchMs))} / ${fmtTime(DEMO.matchMs)}` : !m ? '' : m.boss ? `${BOSS.icon} ${fmtTime(t)}${ng}` : `⏱ ${fmtTime(Math.min(t, MATCH.bossAt))} / ${fmtTime(MATCH.bossAt)}${ng}`
     if (dom.matchTimer.textContent !== text) dom.matchTimer.textContent = text
     const kills = m || state.demo ? `💀 ${state.kills}` : ''
     if (dom.killCount && dom.killCount.textContent !== kills) dom.killCount.textContent = kills
@@ -4687,7 +4695,7 @@ function updateMatchTimer(now) {
     if (dom.runStats) {
         const r = state.run || { dmg: 0, xp: 0 }
         const dps = t >= 1000 ? r.dmg / (t / 1000) : 0
-        const stats = m ? `⚔ ${fmtNum(dps)} DPS · ${fmtNum(r.dmg)} · ✨ ${fmtNum(r.xp)} XP` : ''
+        const stats = m || d ? `⚔ ${fmtNum(dps)} DPS · ${fmtNum(r.dmg)} · ✨ ${fmtNum(r.xp)} XP` : ''
         if (dom.runStats.textContent !== stats) dom.runStats.textContent = stats
     }
 }
@@ -5514,7 +5522,8 @@ function topBoxes(height, badge = true) {
         const b = el.getBoundingClientRect()
         if (b.height) out.push({ left: (b.left - cv.left) * k, right: (b.right - cv.left) * k, bottom: (b.bottom - cv.top) * k })
     }
-    if (badge) add(document.getElementById('afk-badge'))
+    const badgeEl = document.getElementById('afk-badge')
+    if (badge && !badgeEl?.classList.contains('is-bottom')) add(badgeEl) // abajo al centro (Demo) no estorba arriba
     add(dom.gearBar)
     add(dom.matchHud) // reloj, ratas y contador de DPS/XP (v0.27): el cartel AFK y los avisos del titán van debajo
     const m = state.minimapBox
@@ -5541,6 +5550,9 @@ function placeTopBadge(now) {
     if (!el || el.hidden) return
     const cv = dom.canvas.getBoundingClientRect()
     if (!cv.height) return
+    if (el.classList.contains('afk-badge--demo') && placeDemoBadge(el, cv)) return
+    el.classList.remove('is-bottom', 'is-left')
+    el.style.left = ''
     const w = el.offsetWidth
     const l = cv.width / 2 - w / 2
     const r = cv.width / 2 + w / 2
@@ -5549,6 +5561,36 @@ function placeTopBadge(now) {
     for (const b of topBoxes(dom.canvas.height, false)) if (b.right * k > l && b.left * k < r) top = Math.max(top, Math.ceil(b.bottom * k) + 6)
     const px = `${top}px`
     if (el.style.top !== px) el.style.top = px
+}
+
+/**
+ * Andres v0.27: el cartel DEMO va abajo al centro del mapa, chico y translúcido (arriba quedaba el panel del reloj).
+ * Si ahí choca con los controles táctiles (celular), va a la izquierda, debajo de la tira de equipo.
+ * Devuelve false si no hay lugar para ninguno de los dos (queda arriba, como el cartel AFK).
+ */
+function placeDemoBadge(el, cv) {
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    const box = { left: cv.left + cv.width / 2 - w / 2, right: cv.left + cv.width / 2 + w / 2, top: cv.bottom - 10 - h, bottom: cv.bottom - 10 }
+    const hits = (b) => b.width && b.right > box.left && b.left < box.right && b.bottom > box.top && b.top < box.bottom
+    const clash = [...document.querySelectorAll('.dpad-btn, #touch-stick')].some((b) => b.offsetParent && hits(b.getBoundingClientRect()))
+    if (!clash && w <= cv.width - 16) {
+        el.classList.add('is-bottom')
+        el.classList.remove('is-left')
+        el.style.left = ''
+        if (el.style.top) el.style.top = ''
+        return true
+    }
+    const gear = dom.gearBar && !dom.gearBar.hidden ? dom.gearBar.getBoundingClientRect() : null
+    const parent = (el.offsetParent || dom.canvas).getBoundingClientRect()
+    if (!gear?.height) return false
+    el.classList.add('is-left')
+    el.classList.remove('is-bottom')
+    const top = `${Math.ceil(gear.bottom - parent.top) + 6}px`
+    const left = `${Math.round(gear.left - parent.left)}px`
+    if (el.style.top !== top) el.style.top = top
+    if (el.style.left !== left) el.style.left = left
+    return true
 }
 
 function drawInvasionWarning(width, height, now) {
