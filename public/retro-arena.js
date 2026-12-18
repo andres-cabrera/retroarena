@@ -448,21 +448,25 @@ const saveInventory = () => {
 const equippedArmor = () => invItem('armor', inventory.armor) || INV.armor[0]
 const wingsOn = () => Boolean(inventory.wings)
 /** Bonos del inventario sumados, con tope. */
-function invBonus() {
+function invBonus(inv = inventory) {
     let dmg = 0
     let red = 0
     for (const slot of INV_SLOTS) {
-        const it = invItem(slot, inventory[slot])
+        const it = invItem(slot, inv[slot])
         if (it) { dmg += it.dmg; red += it.red }
     }
     return { dmg: Math.min(INV.cap.dmg, dmg), red: Math.min(INV.cap.red, red) }
 }
 /** Texto del bono de un ítem: "+2% daño · -3% daño recibido". */
 const invBonusText = (b) => [b.dmg ? L(`+${pctOf(b.dmg)}% damage`, `+${pctOf(b.dmg)}% de daño`, `ダメージ+${pctOf(b.dmg)}%`) : '', b.red ? L(`-${pctOf(b.red)}% damage taken`, `-${pctOf(b.red)}% de daño recibido`, `受けるダメージ-${pctOf(b.red)}%`) : ''].filter(Boolean).join(' · ')
-/** Los bonos solo cuentan en Nueva partida y AFK, para el caballero del jugador. */
-const invActive = (c) => Boolean(c && c === state.player && state.waves && !state.demo)
-const invDmgK = (c) => (invActive(c) ? 1 + invBonus().dmg : 1)
-const invRed = (c) => (invActive(c) ? invBonus().red : 0)
+// v0.29 (Andres): la Demo usa de verdad lo máximo del Inventario, no el tuyo: Armadura del Sol Carmesí y Wings of
+// Paladin, con sus bonos reales (+10% de daño, -11% de daño recibido, dentro del tope) y el +8% de velocidad de las alas
+const DEMO_INV = { armor: INV.armor[INV.armor.length - 1].id, wings: INV.wings[INV.wings.length - 1].id }
+/** Los bonos cuentan en Nueva partida y AFK (tu Inventario) y en la Demo (DEMO_INV), para el caballero del jugador. */
+const invActive = (c) => Boolean(c && c === state.player && state.waves)
+const runInv = () => (state.demo ? DEMO_INV : inventory)
+const invDmgK = (c) => (invActive(c) ? 1 + invBonus(runInv()).dmg : 1)
+const invRed = (c) => (invActive(c) ? invBonus(runInv()).red : 0)
 // Vuelo de las Wings of Paladin (sin sprites nuevos): el caballero flota a 0,12 de su tamaño sobre su sombra y
 // sube y baja despacio; rodando o al morir baja al piso. También caminás un 8% más rápido.
 const FLIGHT = { lift: 0.09, bob: 0.03, hz: 0.5, speed: 0.08 } // Andres: con 0,12 no se notaba, con 0,3 subía demasiado y con 0,18 seguía alto
@@ -473,7 +477,7 @@ function flightLift(c, d, now) {
     if (!flying(c) || now < (c.rollUntil || 0)) return 0
     return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
 }
-const flightSpeedK = (c) => (invActive(c) && wingsOn() && !c.dead ? 1 + FLIGHT.speed : 1)
+const flightSpeedK = (c) => (invActive(c) && Boolean(runInv().wings) && !c.dead ? 1 + FLIGHT.speed : 1)
 // Andres v0.27: la clase por defecto del jugador queda guardada con el progreso (por ahora solo hay Paladín).
 // Cuando haya más clases, el lobby y la partida la leen de acá.
 const CLASS_KEY = 'titanhorde.class'
@@ -521,7 +525,7 @@ const sheetOf = (stage) => `./assets/champions/${SHEET.file}-${stage}.png?v=fk2`
 /** Tamaño de las alas: 0 sin alas, 1 al salir (nivel 15), 1,6 con la armadura dorada y un poco más hasta el 40. */
 const wingSize = (level) => (level < WINGS_FROM ? 0 : level < ARMOR_STAGES[3] ? 1 + (level - WINGS_FROM) * 0.02 : 1.4 + (Math.min(level, Combat.MAX_LEVEL) - ARMOR_STAGES[3]) * 0.03)
 // En la demo la progresión va comprimida hasta el nivel 10 (ver DEMO); en el juego normal, la de arriba
-// Andres: la Demo automática usa siempre la mejor armadura (Armadura del Sol Carmesí), sin importar el nivel ni el Inventario
+// Andres: la Demo automática usa siempre la mejor armadura (Armadura del Sol Carmesí), sin importar el nivel ni tu Inventario (y desde v0.29 con su bono, ver DEMO_INV)
 const lookStage = (level) => (state.demo ? INV.armor[INV.armor.length - 1].stage : state.practice ? (state.waves ? equippedArmor().stage : DEMO.armor.filter((from) => level >= from).length) : stageFor(level))
 const lookWings = (level) => {
     if (!state.practice) return wingSize(level)
