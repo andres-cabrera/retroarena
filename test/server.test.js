@@ -571,7 +571,7 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(CLIENT, /if \(!state\.waves\) Combat\.regen\(c, dt, now\)/, 'no passive regen in Play');
   assert.match(CLIENT, /const FOOD = \{/);
-  assert.match(CLIENT, /heal: 0\.3,/);
+  assert.match(CLIENT, /heal: 0\.25,/);
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
   assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
@@ -2035,6 +2035,14 @@ test('v0.29: imán azul y rojo con puntas grises, dibujo propio (Andres)', () =>
   assert.match(js, /R: '#e2343a'[^\n]*\/\/ brazo rojo/);
   assert.match(js, /G: '#b4bcc6'[^\n]*\/\/ puntas grises/);
   assert.match(js, /glow\.addColorStop\(0, `rgba\(255, 255, 255, \$\{pulse\}\)`\)/, 'white glow, not gem blue');
+});
+
+test('v0.29: el pollo cura 25% al instante y 5% de a poco en 2 s (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /heal: 0\.25,[^\n]*\n    tail: 0\.05,[^\n]*\n    tailMs: 2000,/);
+  assert.match(js, /const tail = Math\.max\(0, Math\.min\(p\.maxHp - p\.hp, p\.maxHp \* FOOD\.tail\)\)/, 'never over max HP');
+  assert.match(js, /if \(p\.dead \|\| state\.over\) \{ p\.healTail = null; return \}/, 'stops if you die');
+  assert.match(js, /    waveRules\(now, dt\)\n    healTailRules\(now, dt\)/);
 });
 
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {

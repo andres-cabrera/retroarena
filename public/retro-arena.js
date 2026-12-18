@@ -3677,7 +3677,9 @@ const FOOD = {
     lifeMs: 25000, // si no la juntás, desaparece
     near: [0.16, 0.34],
     pick: 0.045,
-    heal: 0.3, // cura el 30% de la vida máxima
+    heal: 0.25, // cura el 25% de la vida máxima al instante...
+    tail: 0.05, // ...y otro 5% de a poco (v0.29, Andres: "para dar impresión"), en total 30% como antes
+    tailMs: 2000, // el 5% entra parejo en 2 s
     drop: 0.0015, // chance de que una rata común la suelte
     dropSpecial: 0.03,
     dropBig: 0.008,
@@ -5755,16 +5757,40 @@ function maybeDropFood(victim, now) {
     if (Math.random() < chance) addFood(victim.x + victim.size / 2, victim.y + victim.size / 2, now)
 }
 
-/** Comida juntada: cura FOOD.heal de la vida máxima (sin pasarse). */
+/** Comida juntada: cura FOOD.heal de la vida máxima al instante y FOOD.tail de a poco (healTailRules), sin pasarse. */
 function eatFood(now, heal = FOOD.heal) {
     const p = state.player
     if (!p) return
     const before = p.hp
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * heal)
     const healed = Math.round(p.hp - before)
+    // lo que queda entra de a poco; si comés otro pollo mientras tanto, se suma al resto que faltaba
+    const tail = Math.max(0, Math.min(p.maxHp - p.hp, p.maxHp * FOOD.tail))
+    if (tail > 0) {
+        const t = p.healTail || { left: 0, total: 0 }
+        t.left += tail
+        t.total += tail
+        t.perS = t.left / (FOOD.tailMs / 1000)
+        p.healTail = t
+    }
     sound?.pickup()
     if (healed > 0) addHealNumber(p, healed, now)
-    showMapMessage(L(`🍗 Chicken: +${healed} HP`, `🍗 Pollo: +${healed} de vida`, `🍗 チキン：HP+${healed}`), 1800)
+    const all = healed + Math.round(tail)
+    showMapMessage(L(`🍗 Chicken: +${all} HP`, `🍗 Pollo: +${all} de vida`, `🍗 チキン：HP+${all}`), 1800)
+}
+
+/** La parte de la curación del pollo que entra de a poco (FOOD.tail en FOOD.tailMs); se corta si morís o termina la partida. */
+function healTailRules(now, dt) {
+    const p = state.player
+    const t = p?.healTail
+    if (!t) return
+    if (p.dead || state.over) { p.healTail = null; return }
+    const step = Math.min(t.left, t.perS * dt, p.maxHp - p.hp)
+    p.hp += Math.max(0, step)
+    t.left -= Math.max(0, step)
+    if (t.left > 0.5 && p.hp < p.maxHp) return
+    if (t.total >= 1) addHealNumber(p, Math.round(t.total), now)
+    p.healTail = null
 }
 
 /** Elemento de las bolas del caballero: luz (no tiene elemento). */
@@ -6272,6 +6298,7 @@ function gameLoop(ts) {
 
     wrapWorld()
     waveRules(now, dt)
+    healTailRules(now, dt)
     gemRules(now, dt)
     matchRules(now)
     updateCombat(now, dt)
