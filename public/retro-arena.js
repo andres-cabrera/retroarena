@@ -4017,6 +4017,77 @@ function xmasDecor() {
 }
 
 /**
+ * Ranking de países por DPS (Andres): una tarjeta a la derecha del menú con banderitas en pixel art propio (no emoji:
+ * Windows no dibuja los emoji de banderas). Solo Latinoamérica, Uruguay primero y Argentina segunda. Todavía no hay
+ * datos reales (el juego no tiene servidor), así que todos van en 0 y la tarjeta avisa que el online está deshabilitado.
+ * Solo se ve en pantallas anchas, donde entra al costado sin tapar el menú; en el celular no aparece.
+ */
+const rankCard = (() => {
+    // banderas de 12x8 en pixel art: cada letra es un color, una fila por línea
+    const C = { w: '#f4f4f4', b: '#2b5fbd', s: '#74acdf', y: '#f7c514', r: '#d52b1e', g: '#1f9a4a', k: '#7a4a1e', n: '#0b3a8c' }
+    const FLAGS = {
+        uy: ['wwwwwwwwwwww', 'wyywbbbbbbbb', 'wyywwwwwwwww', 'wwwwbbbbbbbb', 'wwwwwwwwwwww', 'bbbbbbbbbbbb', 'wwwwwwwwwwww', 'bbbbbbbbbbbb'],
+        ar: ['ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'wwwwwyywwwww', 'wwwwwyywwwww', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss'],
+        br: ['gggggggggggg', 'gggggyyggggg', 'gggyyyyyyggg', 'gyyyynnyyyyg', 'gyyyynnyyyyg', 'gggyyyyyyggg', 'gggggyyggggg', 'gggggggggggg'],
+        cl: ['nnnnwwwwwwww', 'nwwnwwwwwwww', 'nwwnwwwwwwww', 'nnnnwwwwwwww', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr'],
+        mx: ['ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwkkwrrrr', 'ggggwkkwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr', 'ggggwwwwrrrr'],
+        co: ['yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr'],
+        pe: ['rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr', 'rrrrwwwwrrrr'],
+        py: ['rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr', 'wwwwwyywwwww', 'wwwwwyywwwww', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn'],
+    }
+    // Andres: todos en 0 hasta que exista el online (el orden queda: Uruguay, Argentina y el resto)
+    const ROWS = [
+        { id: 'uy', es: 'Uruguay', en: 'Uruguay', dps: 0 },
+        { id: 'ar', es: 'Argentina', en: 'Argentina', dps: 0 },
+        { id: 'br', es: 'Brasil', en: 'Brazil', dps: 0 },
+        { id: 'cl', es: 'Chile', en: 'Chile', dps: 0 },
+        { id: 'mx', es: 'México', en: 'Mexico', dps: 0 },
+        { id: 'co', es: 'Colombia', en: 'Colombia', dps: 0 },
+        { id: 'pe', es: 'Perú', en: 'Peru', dps: 0 },
+        { id: 'py', es: 'Paraguay', en: 'Paraguay', dps: 0 },
+    ]
+    const NS = 'http://www.w3.org/2000/svg'
+    function flag(id) {
+        const svg = document.createElementNS(NS, 'svg')
+        svg.setAttribute('viewBox', '0 0 12 8')
+        svg.setAttribute('class', 'rank-flag')
+        svg.setAttribute('aria-hidden', 'true')
+        svg.setAttribute('shape-rendering', 'crispEdges')
+        FLAGS[id].forEach((line, y) => {
+            for (let x = 0; x < line.length; ) {
+                let w = 1
+                while (line[x + w] === line[x]) w++
+                const r = document.createElementNS(NS, 'rect')
+                r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', 1)
+                r.setAttribute('fill', C[line[x]])
+                svg.append(r)
+                x += w
+            }
+        })
+        return svg
+    }
+    function fill(list) {
+        const es = (globalThis.I18n?.lang || 'es') === 'es'
+        list.replaceChildren(...ROWS.map((row, i) => {
+            const li = document.createElement('li')
+            li.className = 'rank-row'
+            const pos = document.createElement('span'); pos.className = 'rank-pos'; pos.textContent = String(i + 1)
+            const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = es ? row.es : row.en
+            const dps = document.createElement('span'); dps.className = 'rank-dps'; dps.textContent = row.dps.toLocaleString(es ? 'es-UY' : 'en-US')
+            li.append(pos, flag(row.id), name, dps)
+            return li
+        }))
+    }
+    function init() {
+        const list = document.querySelector('[data-rank-list]')
+        if (!list) return
+        fill(list)
+        globalThis.I18n?.onChange?.(() => fill(list))
+    }
+    return { init, ROWS, FLAGS }
+})()
+
+/**
  * Tocar el cartel de Navidad (Andres): el cartel rebota, los arbolitos se sacuden y sale una ráfaga de copos y
  * estrellitas de pixel art que caen y se desvanecen, con cascabeles. Con límite: mientras dura no responde y después
  * espera unos segundos; las partículas son siempre las mismas 26. Con movimiento reducido solo brilla.
@@ -7296,6 +7367,7 @@ function init() {
     adminMode.init()
     xmasDecor()
     xmasBurst.init()
+    rankCard.init()
     I18n.onChange?.(xmasDecor)
     nickDialog.init()
     menuSizes.init()

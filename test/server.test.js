@@ -1684,3 +1684,19 @@ test('navidad: tocar el cartel hace una ráfaga con cascabeles, con límite', ()
     assert.match(js, /if \(now < busyUntil \|\| !xmasOn\(\)\) return/)
     assert.match(audio, /jingle\(\) \{\n\s+return play\('jingle', 1200/)
 })
+
+test('menu shows a country DPS ranking card, all at 0 while online is off', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /<aside class="rank-card"[^>]*>[\s\S]*data-rank-list[\s\S]*data-i18n="rank\.off"/);
+  assert.match(CLIENT, /const rankCard = \(\(\) => \{/);
+  const order = [...CLIENT.matchAll(/\{ id: '(\w\w)', es: '[^']+', en: '[^']+', dps: (\d+) \}/g)];
+  assert.deepEqual(order.slice(0, 2).map((m) => m[1]), ['uy', 'ar'], 'Uruguay first, Argentina second');
+  assert.ok(order.length >= 6 && order.every((m) => m[2] === '0'), 'every DPS is 0 for now');
+  for (const m of order) assert.match(CLIENT, new RegExp(`${m[1]}: \\['[a-z]{12}'`), `own pixel flag for ${m[1]}`);
+  assert.equal(I18N.TEXT['rank.off'].es, '🔒 Online deshabilitado por el momento');
+  assert.equal(I18N.TEXT['rank.off'].en, '🔒 Online disabled for now');
+  assert.match(css, /\.rank-card \{ display: none; \}/, 'hidden by default (phones, small screens, in game)');
+  assert.match(css, /@media \(min-width: 1300px\) and \(min-height: 560px\) \{\s*body:not\(\.in-game\):has\(#select-mode\.is-active\) \.rank-card/);
+  assert.match(CLIENT, /    rankCard\.init\(\)/);
+});

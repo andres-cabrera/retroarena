@@ -2322,3 +2322,64 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
     .xmas-banner.is-burst { animation: xmas-glow 1.5s ease-out; }
     .xmas-banner.is-burst .pix-icon { animation: none; }
 }
+
+/* Ranking de países por DPS (Andres): tarjeta fija a la derecha del menú, con banderitas en pixel art propio.
+   Solo en el menú principal y en pantallas anchas, donde entra al costado sin tapar nada; en el celular no se ve.
+   Ancho fijo, así no cambia entre español e inglés. */
+.rank-card { display: none; }
+@media (min-width: 1300px) and (min-height: 560px) {
+    body:not(.in-game):has(#select-mode.is-active) .rank-card {
+        display: block;
+        position: fixed;
+        z-index: 3;
+        top: 50%;
+        right: max(10px, calc(((100vw - 780px) / 2 - 236px) / 2)); /* centrada en el espacio libre a la derecha del menú */
+        transform: translateY(-50%);
+        width: 236px;
+        padding: 12px 12px 10px;
+        background: var(--panel);
+        border: 2px solid var(--panel-border);
+        border-radius: 10px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+        font-family: var(--font);
+        animation: screenIn 0.45s ease-out;
+    }
+}
+.rank-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 0 8px;
+    color: var(--gold);
+    font-size: 9px;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.rank-col { opacity: 0.7; font-size: 9px; }
+.rank-list { list-style: none; margin: 0; padding: 0; }
+.rank-row {
+    display: grid;
+    grid-template-columns: 16px 18px 1fr auto;
+    align-items: center;
+    gap: 7px;
+    height: 20px;
+    font-size: 9px;
+    color: #f1e6d0;
+    border-top: 1px solid rgba(255, 196, 77, 0.12);
+}
+.rank-row:first-child { border-top: 0; }
+.rank-row:nth-child(1) .rank-pos { color: #ffd65a; }
+.rank-row:nth-child(2) .rank-pos { color: #d8dde6; }
+.rank-row:nth-child(3) .rank-pos { color: #e0995a; }
+.rank-pos { text-align: right; opacity: 0.85; }
+.rank-flag { width: 18px; height: 12px; display: block; image-rendering: pixelated; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.rank-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rank-dps { color: var(--gold); opacity: 0.6; font-variant-numeric: tabular-nums; }
+.rank-off {
+    margin: 9px 0 0;
+    text-align: center;
+    font-size: 8px;
+    line-height: 1.5;
+    min-height: 24px; /* dos renglones en los dos idiomas: la tarjeta no cambia de alto */
+    color: rgba(241, 230, 208, 0.55);
+}
