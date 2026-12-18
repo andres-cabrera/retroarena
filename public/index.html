@@ -141,7 +141,10 @@
             t0 = Date.now()
             var fn = boot.pending
             boot.pending = null
-            boot.start = function (f) { f(); parts[3].ok = true }
+            // v0.31: el juego devuelve una promesa con lo que todavía está preparando (hojas de sprites y arenas,
+            // ver warmUp en retro-arena.js): la barra llega al final recién cuando termina (o con el tope MAX)
+            var ready = function () { parts[3].ok = true }
+            boot.start = function (f) { var r = f(); if (r && typeof r.then === 'function') r.then(ready, ready); else ready() }
             if (fn) boot.start(fn)
             tick()
         }

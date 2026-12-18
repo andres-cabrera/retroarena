@@ -672,6 +672,75 @@ function getArenaFrames(mapId = state.mapId) {
     return arenaFrames
 }
 
+/**
+ * v0.31 (rendimiento): arma los cuadros de una arena en segundo plano (arena-worker.js) y los deja en el mismo
+ * arenaFramesCache que usa getArenaFrames. Mientras carga la pantalla de "Conectando al servidor" se preparan
+ * Praderas y Abismo; si algo falla (o el navegador no tiene workers), getArenaFrames los arma como siempre.
+ */
+const arenaPrep = (() => {
+    const pending = {}
+    return (mapId) => {
+        const lights = Boolean(xmasLights())
+        const key = lights ? `${mapId}+xmas` : mapId
+        if (arenaFramesCache[key]) return Promise.resolve()
+        if (pending[key]) return pending[key]
+        if (!Terrain.MAPS[mapId] || typeof Worker !== 'function' || typeof ImageData !== 'function') return Promise.resolve()
+        pending[key] = new Promise((done) => {
+            let w = null
+            try { w = new Worker('./arena-worker.js?v=031') } catch (e) { done(); return }
+            const frames = []
+            let got = 0
+            const finish = () => { try { w.terminate() } catch (e) { /* nada */ } delete pending[key]; done() }
+            w.onmessage = (e) => {
+                const { phase, width, height, data } = e.data
+                const canvas = document.createElement('canvas')
+                canvas.width = width
+                canvas.height = height
+                canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0)
+                frames[phase] = canvas
+                if (++got === ARENA_FRAMES) {
+                    if (!arenaFramesCache[key]) arenaFramesCache[key] = frames
+                    finish()
+                }
+            }
+            w.onerror = finish
+            w.postMessage({ grid: Terrain.MAPS[mapId].grid, theme: themeOf(mapId), lights, wrap: Terrain.wraps(mapId), frames: ARENA_FRAMES })
+        })
+        return pending[key]
+    }
+})()
+
+/**
+ * v0.31 (rendimiento, Andres: caídas a 20 FPS en el celular): lo que antes se cargaba en medio de la partida (las
+ * hojas de las ratas de cada elemento, el murciélago, el slime y el mímico, las de cada etapa de tu armadura, la del
+ * Titán y su versión en acero negro) se baja y se decodifica antes, mientras corre la barra de carga. Devuelve una
+ * promesa: la barra espera a que termine (con el tope de siempre).
+ */
+function warmUp() {
+    const wait = (img) => !img ? Promise.resolve() : (img.decode ? img.decode().catch(() => {}) : new Promise((ok) => {
+        if (img.complete) ok()
+        else { img.onload = ok; img.onerror = ok }
+    }))
+    const imgs = []
+    for (const el of Object.keys(AURA_COLORS)) if (el !== 'HOLY') imgs.push(ratSheet(el))
+    for (const kind of Object.keys(MONSTER)) imgs.push(monsterSheet(kind))
+    const sheets = new Set([TITAN_SHEET])
+    for (let st = 0; st <= 5; st++) sheets.add(sheetOf(st))
+    if (typeof Image === 'function') for (const src of sheets) {
+        const img = new Image()
+        img.src = src
+        imgs.push(img)
+        warmUp.keep.push(img) // que el navegador no la suelte
+    }
+    const art = Promise.all([arenaPrep('MEADOW'), arenaPrep('DARK')])
+    const pics = Promise.all(imgs.map(wait)).then(() => {
+        // la copia oscura del Titán y la tuya (con la armadura que tenés puesta y la de la Demo): se arman una vez
+        try { titanSheet(); darkSheet(sheetOf(equippedArmor().stage)); darkSheet(sheetOf(INV.armor[INV.armor.length - 1].stage)) } catch (e) { /* se arman al aparecer, como antes */ }
+    })
+    return Promise.all([art, pics]).catch(() => {})
+}
+warmUp.keep = []
+
 // Volver al menú (v0.28, Andres): antes de recargar deja una marca de un solo uso para que la pantalla de entrada
 // (index.html) vaya directo al lobby, sin el botón "Conectar al servidor" ni la barra
 function markToLobby() {
@@ -9829,6 +9898,8 @@ function startTips() {
 }
 
 function init() {
+    let ready = null
+    try { ready = warmUp() } catch (e) { /* sin precarga: todo se carga cuando aparece, como antes */ } // v0.31: hojas de sprites y arenas, mientras corre la barra de carga
     setupHowto()
     setupSoundButton()
     setupOptions()
@@ -9888,6 +9959,7 @@ function init() {
     if (demoLink()) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
     // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
     else if (NICK && !playerClass.chosen) classSelect.open()
+    return ready // la barra de "Conectando al servidor" espera a que esté todo listo
 }
 
 // arranca cuando la persona aprieta "Conectar al servidor" (v0.28, Andres); sin esa pantalla, enseguida
