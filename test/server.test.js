@@ -558,7 +558,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,700}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| introHold\(\) \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,700}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -1275,7 +1275,13 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /DARK: \{ get sub\(\) \{ return L\('Auto demo', 'Demo automática'\) \}, top: '#f1dcff'/);
   assert.match(CLIENT, /const slide = \(k\) => -\(\(1 - k\) \*\* 3\) \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
   assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t\)/);
-  assert.match(CLIENT, /state\.mapIntro = \{ at: now \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
+  assert.match(CLIENT, /state\.mapIntro = \{ at: performance\.now\(\) \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
+  // Andres: se juega cuando termina el cartel (reloj del juego parado, sin teclas guardadas, sin rodar ni ultimate)
+  assert.match(CLIENT, /const introHold = \(\) => Boolean\(state\.mapIntro\) && performance\.now\(\) < state\.mapIntro\.at \+ MAP_INTRO\.inMs \+ MAP_INTRO\.holdMs \+ MAP_INTRO\.outMs/);
+  assert.match(CLIENT, /const t = performance\.now\(\) - it\.at/);
+  assert.match(CLIENT, /if \(introHold\(\)\) return \/\/ durante el cartel del mapa/);
+  assert.match(CLIENT, /state\.choice \|\| state\.options \|\| introHold\(\) \|\| !Combat\.canUltimate/);
+  assert.match(CLIENT, /state\.choice \|\| state\.options \|\| introHold\(\)\) return\n\s+const now = clock\(\)\n\s+if \(now < \(p\.nextRollAt/);
   assert.match(CLIENT, /drawMapIntro\(\)/);
 });
 

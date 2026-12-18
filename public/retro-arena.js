@@ -112,6 +112,10 @@ const MAP_INTRO = {
     outMs: 900,
     delayMs: 300,
 }
+// Andres: la partida arranca cuando termina el cartel del mapa. Mientras se ve, todo queda quieto (el reloj del juego no
+// avanza: ni el tiempo de la partida, ni las ratas, ni la demo o el AFK) y las teclas no hacen nada. El cartel se mide
+// con el reloj real, porque el del juego está parado.
+const introHold = () => Boolean(state.mapIntro) && performance.now() < state.mapIntro.at + MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
 const PLAIN = 'PLAIN' // la rata común no tiene elemento
 // Ratas especiales: la primera a los firstMs y después una cada every(m) ms (m: minuto), cada vez más seguido.
 // Tienen un poco más de vida y dan más experiencia.
@@ -1352,7 +1356,7 @@ function startGame(mode = 'single', ng = null) {
     updateMapStatus()
     enterMap()
     updateAfkBadge()
-    state.mapIntro = { at: now + MAP_INTRO.delayMs, map: state.mapId }
+    state.mapIntro = { at: performance.now() + MAP_INTRO.delayMs, map: state.mapId } // reloj real (ver introHold)
     if (demo) showMapMessage(L('Demo: max level knight vs. the whole horde', 'Demo: el caballero al máximo contra toda la horda'), 3500)
     else if (afk) showMapMessage(L('AFK mode: your knight plays alone the whole match (Master level at 33%). Esc for the menu', 'Modo AFK: tu caballero juega solo toda la partida (master level al 33%). Esc para el menú'), 5000)
     else {
@@ -3792,7 +3796,7 @@ function drawMapIntro() {
     const cfg = MAP_INTRO[it.map]
     const name = ARENAS[it.map]?.label
     if (!cfg || !name) return
-    const t = clock() - it.at
+    const t = performance.now() - it.at
     const total = MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
     if (t < 0) return
     if (t > total) { state.mapIntro = null; return }
@@ -5137,7 +5141,7 @@ function castUltimate(c, now) {
  *  rueda solo, y también si tocás 🌀, igual que ⚡ tira la ultimate (Andres: que esté el botón). */
 function roll() {
     const p = state.player
-    if (!p || p.dead || !inArena() || state.choice || state.options) return
+    if (!p || p.dead || !inArena() || state.choice || state.options || introHold()) return
     const now = clock()
     if (now < (p.nextRollAt || 0) || hexed(p, 'WATER', now)) return // congelado: no rueda
     if (hasDash(p)) {
@@ -5169,7 +5173,7 @@ function updateRollButton(now) {
 function useUltimate() {
     const p = state.player
     const now = clock()
-    if (!p || state.choice || state.options || !Combat.canUltimate(p, now)) return
+    if (!p || state.choice || state.options || introHold() || !Combat.canUltimate(p, now)) return
     castUltimate(p, now)
 }
 
@@ -5243,7 +5247,8 @@ function pauseMap() {
 
 function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
-    if (state.choice || state.options || state.over || ts < (state.hitstopUntil || 0)) {
+    // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
+    if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
         if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
         if (state.over && state.revive && ts >= state.revive.at) {
             const r = state.revive
@@ -5953,6 +5958,7 @@ function setupControls() {
         const dir = KEY_DIRS[e.key]
         if (!dir || !state.rafId) return
         e.preventDefault()
+        if (introHold()) return // durante el cartel del mapa no se guarda nada para después
         state.pressed.add(dir)
     })
     window.addEventListener('keyup', (e) => {
