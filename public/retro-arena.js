@@ -6635,6 +6635,9 @@ function addHurtNumber(target, damage) {
 
 function drawHurtNumbers({ world, camX, camY, time }) {
     if (!damageFont.ready || !state.floaters?.some((f) => f.hurt)) return
+    // v0.30 (Andres: un "-1" quedaba quieto encima del pergamino): esta capa va por encima de todo, así que con la
+    // elección de mejoras (o de Nivel Dios) u Opciones abiertas no se dibuja; al seguir la partida sigue de donde estaba
+    if (state.choice || state.options) return
     const c = introCtx || ctx
     introShown = true
     const base = Math.max(9, world * 0.0166 * HURT.size)

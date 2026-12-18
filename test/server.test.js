@@ -2441,3 +2441,8 @@ test('v0.30: las botas llegan a +125% recién en el nivel 60 del personaje, como
   assert.ok(bonus(1, 2) < 0.07, 'las primeras botas dan poco');
   assert.ok(Math.abs(bonus(5, 15) - 0.5) < 1e-9, 'al final del mapa 1, con las 5 botas, +50%');
 });
+
+test('v0.30: los números de daño recibido no quedan encima del pergamino ni de Opciones (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /function drawHurtNumbers\(\{ world, camX, camY, time \}\) \{\n[^\n]*\n(\s*\/\/[^\n]*\n)*\s*if \(state\.choice \|\| state\.options\) return/);
+});
