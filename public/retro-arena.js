@@ -7960,7 +7960,7 @@ const heroKnight = (() => {
         }
         // Andres: arriba de la cabeza solo el nickname (sube y baja con él); la corona y el master level, quietos
         // debajo de los pies, junto a la sombra
-        if (NICK && d >= 45) nickTag(cx, feet - lift - d * 1.2, d)
+        if (NICK && d >= 45) nickTag(cx, feet - lift - d * (wings ? 1.2 : 0.9), d) // sin alas, más cerca de la cabeza
         if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d, W)
     }
     function mlBadgeSize(d) {
