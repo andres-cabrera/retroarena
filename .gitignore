@@ -7,3 +7,12 @@ npm-debug.log
 *.swp
 *.swo
 *~
+
+# Google Play: la clave de firma y los paquetes nunca van al repo (ver docs/google-play.md)
+*.keystore
+*.jks
+*.aab
+*.apk
+android/app/
+android/build/
+android/.gradle/
