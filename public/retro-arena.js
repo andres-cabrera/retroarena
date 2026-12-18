@@ -5546,6 +5546,12 @@ let badgeAt = 0
 function placeTopBadge(now) {
     if (now - badgeAt < 200) return
     badgeAt = now
+    // la tira de equipo (arriba a la izquierda) no se mete debajo del panel del reloj, que es más ancho con números grandes
+    if (dom.matchHud && !dom.matchHud.hidden) {
+        const half = `${Math.ceil(dom.matchHud.offsetWidth / 2) + 10}px`
+        const host = dom.matchHud.parentElement
+        if (host && host.style.getPropertyValue('--hud-half') !== half) host.style.setProperty('--hud-half', half)
+    }
     const el = document.getElementById('afk-badge')
     if (!el || el.hidden) return
     const cv = dom.canvas.getBoundingClientRect()

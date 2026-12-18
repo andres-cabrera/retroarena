@@ -1399,7 +1399,7 @@ body.in-game .map-bar { padding-right: 64px; }
 .run-stats:empty { display: none; }
 @media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } }
 /* el equipo (arriba a la izquierda) no se mete debajo del reloj (v0.27: también en la Demo) */
-.gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(--mm, 0px) - 28px)); }
+.gear-bar { max-width: min(calc(50% - var(--hud-half, 90px)), calc(100% - var(--mm, 0px) - 28px)); }
 .match-end { z-index: 6; }
 .match-end-text p { margin: 6px 0; font-size: 11px; line-height: 1.5; }
 .match-end-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
