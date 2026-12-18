@@ -3994,7 +3994,7 @@ const adminMode = (() => {
     return {
         init() {
             apply()
-            const el = document.querySelector('.game-version--menu')
+            const el = document.querySelector('.game-version--logo') // la etiqueta de la versión bajo el logo
             el?.addEventListener('pointerdown', () => {
                 const now = performance.now()
                 n = now - last < ADMIN.gapMs ? n + 1 : 1

@@ -1324,7 +1324,10 @@ test('modo admin oculto: 15 toques en la versión, trucos escondidos', () => {
   assert.match(CLIENT, /if \(!adminOn\(\)\) return 1/, '?level only in admin');
   assert.match(CSS, /\.map-bar \.level-test \{ display: ?none/);
   assert.match(CSS, /body\.is-admin \.map-bar \.level-test/);
-  assert.match(HTML, /game-version--menu/);
+  // la versión va en una etiqueta bajo el logo (Andres), una sola vez en el menú; ahí están los 15 toques
+  assert.match(HTML, /<h1 id="title-mode"[^\n]*class="game-version game-version--logo" data-version/);
+  assert.doesNotMatch(HTML, /game-version--menu/);
+  assert.match(CLIENT, /document\.querySelector\('\.game-version--logo'\)/);
 });
 
 test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
@@ -1384,7 +1387,7 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<title>TITAN HORDE<\/title>/);
   assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"><\/span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
-  assert.match(html, /<\/svg><\/span><span class="logo-wing logo-wing--right" aria-hidden="true"><\/span><\/h1>/, 'wings on both sides: gold left, red right');
+  assert.match(html, /<\/svg>(<span class="game-version[^<]*<\/span>)?<\/span><span class="logo-wing logo-wing--right" aria-hidden="true"><\/span><\/(h1|div)>/, 'wings on both sides: gold left, red right');
   const cssL = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(cssL, /animation: logo-wing-flap 2s steps\(36\) infinite;/, 'the wings flap like the paladin wings, at 18 frames per second (Andres: 12 too choppy, smooth too fluid)');
   assert.match(cssL, /logo-wing--right \{ background-image: url\("\.\/assets\/icons\/logo-wing-red\.png/);

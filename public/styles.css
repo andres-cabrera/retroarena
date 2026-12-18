@@ -1906,8 +1906,27 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     user-select: none;
     z-index: 2;
 }
-.game-version--menu { position: fixed; right: 10px; bottom: 8px; pointer-events: auto; padding: 6px; margin: -6px; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-body.is-admin .game-version--menu { color: rgba(255, 210, 63, .7); }
+.game-version--logo {
+    display: block;
+    width: max-content;
+    margin: 0.35em 0 0 auto; /* pegada abajo a la derecha de HORDE */
+    padding: 3px 5px;
+    font-size: 8px;
+    line-height: 1;
+    letter-spacing: .5px;
+    color: rgba(255, 240, 210, .5);
+    text-shadow: none;
+    background: rgba(0, 0, 0, .28);
+    border: 1px solid rgba(255, 240, 210, .18);
+    border-radius: 3px;
+    transform: rotate(-3deg);
+    pointer-events: auto;
+    cursor: default;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color: rgba(255, 210, 63, .4); }
+@media (max-height: 520px) { .game-logo .game-version--logo { align-self: flex-end; margin: 0 0 0 0.3em; font-size: 7px; } }
 /* aviso chico al prender o apagar el modo admin */
 .admin-toast {
     position: fixed;
