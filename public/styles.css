@@ -1978,7 +1978,8 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     user-select: none;
     z-index: 2;
 }
-.game-version--logo {
+.game-version--logo,
+.game-version--boot {
     display: block;
     width: max-content;
     margin: 0.35em 0 0 auto; /* pegada abajo a la derecha de HORDE */
@@ -1998,7 +1999,9 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     -webkit-tap-highlight-color: transparent;
 }
 body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color: rgba(255, 210, 63, .4); }
-@media (max-height: 520px) { .game-logo .game-version--logo { align-self: flex-end; margin: 0 0 0 0.3em; font-size: 7px; } }
+/* v0.29 (Andres): en la pantalla de entrada la versión va con el logo; ahí no se toca (el modo admin es solo el del menú) */
+.game-version--boot { pointer-events: none; }
+@media (max-height: 520px) { .game-logo .game-version--boot, .game-logo .game-version--logo { align-self: flex-end; margin: 0 0 0 0.3em; font-size: 7px; } }
 /* aviso chico al prender o apagar el modo admin */
 .admin-toast {
     position: fixed;

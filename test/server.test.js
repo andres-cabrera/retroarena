@@ -1355,7 +1355,8 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(CLIENT, /const GAME_VERSION = '0\.29'/);
-  assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
+  assert.equal((HTML.match(/data-version/g) || []).length, 3, 'entry logo, menu and map');
+  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.29 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
 });
 
 test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
