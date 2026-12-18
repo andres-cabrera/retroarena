@@ -6541,6 +6541,7 @@ function gameLoop(ts) {
         return
     }
     const now = ts - state.pausedMs
+    quality.frame(ts - state.lastFrame) // v0.31: en el celular, si va lento, baja los brillos (ver QUALITY)
     const dt = Math.min((ts - state.lastFrame) / 1000, 0.05)
     state.lastFrame = ts
     const t0 = PERF.on ? performance.now() : 0
@@ -9571,6 +9572,42 @@ function setupHowtoOne(howto) {
     })
 }
 
+
+// ================= CALIDAD AUTOMÁTICA (v0.31) =================
+// Andres: en el celular a veces cae a 20 FPS. Solo en pantallas táctiles: si durante la partida los cuadros tardan
+// en promedio más de 24 ms (menos de ~42 FPS) dos veces seguidas (unos 3 s), se apagan los brillos difuminados del
+// lienzo (shadowBlur: el aro del caballero, los rayos, los bordes), que en el celular es de lo que más cuesta, y
+// queda así hasta que se recargue la página. En la compu nunca cambia nada. ?quality=low o ?quality=high lo fuerzan.
+const QUALITY = { sampleFrames: 90, slowMs: 24, strikes: 2 }
+const quality = (() => {
+    let low = false
+    let sum = 0
+    let n = 0
+    let strikes = 0
+    const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null
+    const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+    function setLow() {
+        if (low) return
+        low = true
+        // los dibujos siguen pidiendo su brillo, pero el lienzo lo ignora (sin tocar cada función de dibujo)
+        for (const c of [ctx, introCtx]) {
+            if (!c) continue
+            try { Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} }) } catch (e) { /* sin cambio */ }
+        }
+    }
+    if (forced === 'low') setLow()
+    /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
+    function frame(ms) {
+        if (low || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+        sum += ms
+        if (++n < QUALITY.sampleFrames) return
+        strikes = sum / n > QUALITY.slowMs ? strikes + 1 : 0
+        sum = 0
+        n = 0
+        if (strikes >= QUALITY.strikes) setLow()
+    }
+    return { frame, get low() { return low } }
+})()
 // ================= FPS =================
 // Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
 // "📈 Mostrar FPS" en Opciones (se recuerda entre visitas) o con ?fps=1 en la dirección. Cuenta los
@@ -9750,7 +9787,7 @@ const fpsMeter = (() => {
         const fps = Math.round((frames * 1000) / dt)
         const el = meter()
         if (el) {
-            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + (PERF.on ? ` · ${PERF.report(frames)}` : '')
+            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + (quality.low ? ' · LOW' : '') + (PERF.on ? ` · ${PERF.report(frames)}` : '')
             el.classList.toggle('is-mid', fps >= 30 && fps < 50)
             el.classList.toggle('is-low', fps < 30)
         }
