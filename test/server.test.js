@@ -1227,7 +1227,13 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /big\.textContent = 'DEMO'/);
   assert.match(CLIENT, /topClear\(width, height, c\.measureText\(text\)\.width \/ 2 \+ big \* 0\.3\) \+ big \* 0\.8/, 'the DEMO banner, minimap and gear strip never cover the titan warning (Andres)');
   assert.match(CLIENT, /topClear\(width, height, w \/ 2 \+ 3\) \+ label \+ 10 \* dpr/, 'nor the titans health bar (Andres)');
-  assert.match(CLIENT, /const MINIMAP = \{ css: 240, maxFrac: 0\.34, maxH: 0\.4, margin: 8 \}/, 'bigger minimap (Andres)');
+  assert.match(CLIENT, /const MINIMAP = \{ css: 240, maxFrac: 0\.34, maxH: 0\.4, margin: 8, bigFrac: 0\.72, bigAlpha: 0\.72 \}/, 'bigger minimap (Andres)');
+  // Andres: Tab mantenido (o tocar el minimapa) lo agranda en el centro, semitransparente; el juego no se pausa
+  assert.match(CLIENT, /if \(e\.key === 'Tab' && inArena\(\) && !state\.options && !state\.choice\) \{[^\n]*\n\s*e\.preventDefault\(\)\n\s*state\.bigMap = true/, 'Tab grows the minimap and keeps browser focus');
+  assert.match(CLIENT, /if \(e\.key === 'Tab'\) state\.bigMap = false/, 'releasing Tab shrinks it back');
+  assert.match(CLIENT, /if \(minimapTap\(e\)\) return/, 'tapping the minimap opens it on phones');
+  assert.match(CLIENT, /function clearInput\(\) \{\n\s*state\.bigMap = false/);
+  assert.doesNotMatch(CLIENT, /bigMap[^\n]*pausedMs/, 'the game does not pause');
   assert.match(CLIENT, /const base = Math\.max\(10, world \* 0\.0166\)/, 'damage numbers a bit smaller (Andres)');
   assert.match(CLIENT, /placeTopBadge\(view\.time\)/, 'the DEMO banner moves down if the gear strip or minimap sit above it');
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');

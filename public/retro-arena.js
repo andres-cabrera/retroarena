@@ -1968,7 +1968,7 @@ function drawBlades(view) {
 // Arriba a la derecha, solo en la pradera que da la vuelta: el mapa entero chiquito (pasto y árboles), un recuadro
 // con lo que se ve en pantalla, las ratas en rojo, el jefe en violeta, la comida en amarillo, las piezas Excellent
 // en celeste y vos en blanco.
-const MINIMAP = { css: 240, maxFrac: 0.34, maxH: 0.4, margin: 8 } // 240 px de ancho (Andres: más grande), sin pasar del 34% de la pantalla (celulares)
+const MINIMAP = { css: 240, maxFrac: 0.34, maxH: 0.4, margin: 8, bigFrac: 0.72, bigAlpha: 0.72 } // 240 px de ancho (Andres: más grande), sin pasar del 34% de la pantalla (celulares)
 let minimapArt = null // { mapId, canvas }
 function minimapBase(mapId) {
     if (minimapArt && minimapArt.mapId === mapId) return minimapArt.canvas
@@ -2011,10 +2011,23 @@ function drawMinimap(view) {
     const y0 = Math.round(MINIMAP.margin * k)
     state.minimapBox = { x: x0, y: y0, w: mw, h: mh } // para que los avisos y la vida de los titanes no lo pisen
     setMinimapVar(Math.round(mw / k + MINIMAP.margin))
+    // Andres: manteniendo Tab (o tocando el minimapa en el celular) se agranda en el centro, semitransparente; el juego sigue
+    if (state.bigMap) {
+        const bw = Math.round(Math.min(dom.canvas.width * MINIMAP.bigFrac, dom.canvas.height * MINIMAP.bigFrac * (W / H)))
+        const bh = Math.round(bw * (H / W))
+        return paintMinimap(view, base, (dom.canvas.width - bw) / 2, (dom.canvas.height - bh) / 2, bw, bh, k, Math.max(2, Math.round((bw / mw) * 0.6)), MINIMAP.bigAlpha)
+    }
+    paintMinimap(view, base, x0, y0, mw, mh, k, 1, 0.85)
+}
+
+/** Dibuja el minimapa en el recuadro (x0, y0, mw, mh): el terreno, lo que se ve, los bichos y el caballero. */
+function paintMinimap(view, base, x0, y0, mw, mh, k, dotK, alpha) {
+    const W = Terrain.width()
+    const H = Terrain.height()
     const mx = (x) => x0 + ((((x % W) + W) % W) / W) * mw
     const my = (y) => y0 + ((((y % H) + H) % H) / H) * mh
     ctx.save()
-    ctx.globalAlpha = 0.85
+    ctx.globalAlpha = alpha
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(base, x0, y0, mw, mh)
     ctx.imageSmoothingEnabled = true
@@ -2034,7 +2047,8 @@ function drawMinimap(view) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
     for (const dx of [-mw, 0, mw]) for (const dy of [-mh, 0, mh]) ctx.strokeRect(pcx - vw / 2 + dx, pcy - vh / 2 + dy, vw, vh)
     const dot = (x, y, r, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(mx(x) - r), Math.round(my(y) - r), r * 2, r * 2) }
-    const r1 = Math.max(1, Math.round(k))
+    const r1 = Math.max(1, Math.round(k * dotK))
+    if (alpha < 0.85) ctx.globalAlpha = 0.9 // agrandado: los puntos un poco transparentes también
     for (const e of state.enemies) if (e.foe && !e.dead && !e.boss) dot(e.x + e.size / 2, e.y + e.size / 2, r1, 'rgba(255, 80, 70, 0.9)')
     for (const f of state.food) dot(f.x, f.y, r1 + 1, '#ffd34d')
     for (const l of state.loot) dot(l.x, l.y, r1 + 1, '#46e0e6')
@@ -5922,6 +5936,12 @@ function setupControls() {
             else openOptions()
             return
         }
+        // Tab en la partida: agranda el minimapa mientras se mantiene (y no mueve el foco de la página)
+        if (e.key === 'Tab' && inArena() && !state.options && !state.choice) { // con las opciones abiertas, Tab recorre sus botones
+            e.preventDefault()
+            state.bigMap = true
+            return
+        }
         // con las opciones abiertas, las teclas no mueven al caballero
         if (state.options) {
             if (KEY_DIRS[e.key] || isSpace(e)) e.preventDefault()
@@ -5962,6 +5982,7 @@ function setupControls() {
         state.pressed.add(dir)
     })
     window.addEventListener('keyup', (e) => {
+        if (e.key === 'Tab') state.bigMap = false
         if (isSpace(e) && inArena()) e.preventDefault()
         const dir = KEY_DIRS[e.key]
         if (dir) state.pressed.delete(dir)
@@ -7953,6 +7974,7 @@ const touchStick = (() => {
         knob = el.querySelector('.stick-knob')
         if (window.matchMedia?.('(pointer: coarse)').matches) document.body.classList.add('is-touch')
         wrap.addEventListener('pointerdown', (e) => {
+            if (minimapTap(e)) return // tocar el minimapa lo agranda; con el grande abierto, cualquier toque lo cierra
             if (afkOn()) return // AFK: tocar el mapa no mueve al caballero
             if (e.pointerType === 'mouse') return
             document.body.classList.add('is-touch')
@@ -7984,8 +8006,29 @@ function stickPush(m) {
     if (m < STICK.dead) return 0
     return Math.min(1, STICK.minPush + (1 - STICK.minPush) * ((m - STICK.dead) / (STICK.full - STICK.dead)))
 }
+/** Toque o clic: abre el minimapa grande si fue sobre el minimapa, o lo cierra si ya estaba abierto. */
+function minimapTap(e) {
+    if (!inArena() || state.options || state.choice || state.over) return false
+    if (e.target.closest?.('button, a, input, label, select, [role="dialog"]')) return false
+    if (state.bigMap) {
+        state.bigMap = false
+        e.preventDefault()
+        return true
+    }
+    const box = state.minimapBox
+    if (!box) return false
+    const r = dom.canvas.getBoundingClientRect()
+    const x = ((e.clientX - r.left) * dom.canvas.width) / (r.width || 1)
+    const y = ((e.clientY - r.top) * dom.canvas.height) / (r.height || 1)
+    if (x < box.x || x > box.x + box.w || y < box.y || y > box.y + box.h) return false
+    state.bigMap = true
+    e.preventDefault()
+    return true
+}
+
 /** Suelta todo: teclas apretadas y el joystick táctil (al pausar, elegir pieza, cambiar de pantalla). */
 function clearInput() {
+    state.bigMap = false
     state.pressed.clear()
     touchStick.release()
 }
