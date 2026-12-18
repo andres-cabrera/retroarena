@@ -1560,10 +1560,15 @@ test('pradera: no quedan huecos finos entre arbustos; todo el pasto se puede pis
     }
     T.setMap(id);
     const cw = m.w / C, S = 0.05;
+    // cada celda de pasto la puede ocupar el caballero (con los pies o, en los mapas con arbustos, con el cuerpo)
+    const up = m.tall ? T.BODY.up * S : 0;
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
       if (g[r][c] === '.') continue;
       let ok = false;
-      for (let k = 0; k < 5 && !ok; k++) ok = T.canStand((c + (k + 0.5) / 5) * cw - S / 2, (r + 0.5) * cw - S * 0.92, S);
+      for (let j = 0; j < 8 && !ok; j++) {
+        const fy = (r + 0.05) * cw + (j / 7) * (0.9 * cw + up);
+        for (let k = 0; k < 5 && !ok; k++) ok = T.canStand((c + (k + 0.5) / 5) * cw - S / 2, fy - S * 0.92, S);
+      }
       assert.ok(ok, `${id}: grass at ${c},${r} looks walkable but the knight does not fit`);
     }
   }
@@ -1726,4 +1731,39 @@ test('elegir mapa: carrusel como el de las clases, con un aura por mapa', () => 
   assert.match(css, /\.app:has\(> #select-level\.is-active\) \{ max-width: none; \}/);
   assert.match(css, /\.levels\.maps \{[^}]*padding-left: calc\(50% - var\(--cw\) \/ 2\);[^}]*overflow-x: clip;/);
   assert.match(css, /\.levels\.maps > \.level-card \{ transition: none; \}/, 'reduced motion: no slide');
+});
+
+test('pradera: los arbustos frenan al caballero de todos lados, con el cuerpo y no solo con los pies (Andres)', () => {
+  const T = require('../public/terrain.js');
+  T.setMap('MEADOW');
+  const m = T.MAPS.MEADOW, g = m.grid, R = g.length, C = g[0].length, cw = m.w / C, S = 0.05;
+  assert.equal(m.tall, true);
+  assert.equal(T.MAPS.DARK.tall, false, 'the dark map keeps feet-only collision (pits are flat)');
+  // un arbusto grande suelto (5x5 sin esquinas) con pasto alrededor
+  let pick = null;
+  for (let r = 8; r < R - 8 && !pick; r++) for (let c = 8; c < C - 8 && !pick; c++) {
+    if (g[r][c] !== '.') continue;
+    let n = 0, around = 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (g[r + dy][c + dx] === '.') n++;
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (g[r + dy][c + dx] === '.') around++;
+    if (n === 21 && around === 21) pick = [c, r];
+  }
+  assert.ok(pick, 'found a lone bush');
+  const bx = (pick[0] + 0.5) * cw, by = (pick[1] + 0.5) * cw;
+  const top = (pick[1] - 2) * cw, bottom = (pick[1] + 3) * cw;
+  // se acerca caminando desde las 4 direcciones y las 4 diagonales, con pasitos chicos como en el juego
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const len = Math.hypot(dx, dy);
+    let x = bx + (dx / len) * 6 * cw - S / 2, y = by + (dy / len) * 6 * cw - S * 0.92;
+    for (let k = 0; k < 400; k++) {
+      const fx = x + S / 2, fy = y + S * 0.92, vx = bx - fx, vy = by - fy, d = Math.hypot(vx, vy) || 1;
+      ({ x, y } = T.slide(x, y, x + (vx / d) * 0.0012, y + (vy / d) * 0.0012, S));
+    }
+    const feet = y + S * 0.92, body = feet - T.BODY.up * S, cx = x + S / 2;
+    const inside = (px, py) => g[Math.floor(py / cw)][Math.floor(px / cw)] === '.';
+    for (const px of [cx - 0.3 * S, cx, cx + 0.3 * S]) for (const py of [feet, (feet + body) / 2, body]) assert.ok(!inside(px, py), `from ${dx},${dy}: body inside the bush`);
+    if (dx === 0 && dy === 1) assert.ok(body >= bottom - 1e-9, 'from below he stops with his body under the bush, not standing on it');
+    if (dx === 0 && dy === -1) assert.ok(feet <= top + 1e-9, 'from above his feet stop at the top edge');
+  }
+  T.setMap('NEUTRAL');
 });

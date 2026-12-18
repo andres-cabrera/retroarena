@@ -307,7 +307,7 @@
         NATURE: { grid: NATURE_GRID, bridges: [] },
         LIGHTNING: { grid: LIGHTNING_GRID, bridges: [] },
         SHADOW: { grid: SHADOW_GRID, bridges: [] },
-        MEADOW: { grid: MEADOW_GRID, bridges: [], theme: 'MEADOW', w: WIDE_K, h: MAP_H * WIDE_K, wrap: true },
+        MEADOW: { grid: MEADOW_GRID, bridges: [], theme: 'MEADOW', w: WIDE_K, h: MAP_H * WIDE_K, wrap: true, tall: true }, // tall: arbustos con altura (chocan con el cuerpo)
         DARK: { grid: DARK_GRID, bridges: [], theme: 'SHADOW', w: WIDE_K, h: MAP_H * WIDE_K, wrap: true },
     }
     for (const m of Object.values(MAPS)) {
@@ -316,6 +316,7 @@
         m.theme ??= null
         m.bounds = null // zona habilitada {x0, y0, x1, y1}; null = todo el mapa
         m.wrap ??= false // true: el mapa da la vuelta por los bordes (como Pac-Man)
+        m.tall ??= false // true: lo que bloquea tiene altura (arbustos): choca el cuerpo, no solo los pies
     }
     let active = 'NEUTRAL' // toda partida arranca en la arena neutra
     /** Cambia la arena activa (la que usan las colisiones). */
@@ -349,12 +350,21 @@
         return m.grid[Math.floor((y / m.h) * m.grid.length)][Math.floor((x / m.w) * m.grid[0].length)] !== '.'
     }
 
-    /** ¿Un campeón de tamaño size puede pararse con su esquina en (x, y)? Se miran los pies. */
+    /** ¿Un campeón de tamaño size puede pararse con su esquina en (x, y)? Se miran los pies. En los mapas con arbustos
+     *  (tall) también el cuerpo: Andres vio que desde abajo el caballero se metía en el arbusto y parecía parado
+     *  encima, y desde los costados entraba un poco. Ahora choca con el cuerpo, no solo con los pies. El cuerpo es
+     *  bajo (BODY.up) para que los pasillos de 2 celdas entre arbustos se sigan pudiendo caminar. */
+    const BODY = { half: 0.3, up: 0.55, rows: 3, maxSize: 0.075 } // maxSize: los titanes (más grandes) siguen chocando solo con los pies
     function canStand(x, y, size, mapId = active) {
         const fy = y + size * 0.92
         const cx = x + size / 2
-        const half = size * 0.3
-        return isWalkable(cx, fy, mapId) && isWalkable(cx - half, fy, mapId) && isWalkable(cx + half, fy, mapId)
+        const half = size * BODY.half
+        const lines = MAPS[mapId].tall && size <= BODY.maxSize ? BODY.rows : 1
+        for (let i = 0; i < lines; i++) {
+            const ly = fy - (size * BODY.up * i) / (BODY.rows - 1)
+            if (!isWalkable(cx, ly, mapId) || !isWalkable(cx - half, ly, mapId) || !isWalkable(cx + half, ly, mapId)) return false
+        }
+        return true
     }
 
     /** Mueve de (x, y) hacia (nx, ny) sin entrar en la lava; si choca, se desliza por el borde. */
@@ -397,7 +407,7 @@
     }
 
     return {
-        IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, MAPS, WIDE_K,
+        IMAGE, MAP_H, BRIDGES, GRID, ROWS, COLS, MAPS, WIDE_K, BODY,
         setMap, currentMap, width, height, setBounds, bounds, wraps, isWalkable, canStand, slide, randomSpot, nearestSpot,
     }
 })
