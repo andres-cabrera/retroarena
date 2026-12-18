@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.30'
+const GAME_VERSION = '0.31'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -141,18 +141,19 @@ const pctOf = (v) => Math.round(v * 100)
 // Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
 const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
-    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
-    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`, `光の矢のダメージ+${pctOf(v - 0.2)}%`)) },
-    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
-    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`class skill recharges ${pctOf(v)}% faster`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido`, `クラススキルのチャージが${pctOf(v)}%速くなる`) },
-    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
-    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
-    pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
+    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.075, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
+    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.8 / 9, // v0.31: el nivel 1 lo desbloquea; del 2 al 10 suma hasta +80%, como antes en el 5
+        text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - GEAR_SLOTS.bolt.per)}% damage`, `rayo de luz +${pctOf(v - GEAR_SLOTS.bolt.per)}% de daño`, `光の矢のダメージ+${pctOf(v - GEAR_SLOTS.bolt.per)}%`)) },
+    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.04, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
+    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.05, text: (v) => L(`class skill recharges ${pctOf(v)}% faster and the divine guardian gets stronger`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido y el guardián divino se vuelve más fuerte`, `クラススキルのチャージが${pctOf(v)}%速くなり、聖なる守護者が強くなる`) },
+    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.075, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
+    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.06, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
+    pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.05, text: (v, lv) => (lv >= FX_FROM
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
-        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
+        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === FX_FROM - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
     // v0.29 (Andres: "botas a 125% mejor"): +125% al máximo. v0.30 (Andres: "exagerado" ganar tanto con las
     // primeras botas): ese máximo se alcanza recién en el nivel 60 del personaje, como la Demo; ver BOOTS
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.25, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.125, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
     blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
@@ -166,9 +167,10 @@ const curveMin = (ms) => (ms / 60000) * (10 / MATCH_MIN)
 // los poderes del final salen a la mitad de la partida (minuto 7,5 con 15 minutos)
 const LATE = { fromMs: (MATCH_MIN / 2) * 60 * 1000, sayMs: 6000 }
 const SKY = {
-    bolts: (lv) => 1 + lv, // 2 rayos en el nivel 1, 6 en el 5
-    everyMs: (lv) => 6000 - 600 * (lv - 1), // 6 s en el nivel 1, 3,6 s en el 5
-    power: (lv) => 1 + 0.2 * lv,
+    // v0.31: con 10 niveles por pieza, el nivel 10 es el 5 de antes
+    bolts: (lv) => 1 + Math.ceil(lv / 2), // 2 rayos en el nivel 1, 6 en el 10
+    everyMs: (lv) => Math.round(6000 - (2400 / 9) * (lv - 1)), // 6 s en el nivel 1, 3,6 s en el 10
+    power: (lv) => 1 + 0.1 * lv,
     radius: 0.075, // lo que alcanza cada rayo al caer
     range: 0.42, // solo cae sobre ratas cerca tuyo (lo que se ve en pantalla)
     delayMs: 160, // el círculo dorado avisa antes de que caiga
@@ -177,20 +179,32 @@ const SKY = {
 }
 const BLADES = {
     count: () => 3, // Andres: 3 espadas en triángulo (una arriba y una a cada lado), en todos los niveles
-    radius: (lv) => 0.08 + 0.007 * lv,
+    radius: (lv) => 0.08 + 0.0035 * lv, // v0.31: 10 niveles, mismo tamaño al máximo
     spin: 3.4, // vueltas por segundo, en radianes
-    power: (lv) => 0.2 + 0.05 * lv, // Andres: daño por espada a la mitad (antes 0.4 + 0.1·lv)
+    power: (lv) => 0.2 + 0.025 * lv, // Andres: daño por espada a la mitad (antes 0.4 + 0.1·lv); v0.31: 10 niveles
     hitMs: 400, // cada rata recibe un corte de las espadas cada 0,4 s como mucho
     touch: 0.028,
 }
-const GEAR_MAX = 5
+/**
+ * v0.31 (Andres eligió: "piezas de 10 niveles"): cada pieza sube hasta el nivel 10 y cada mejora da la mitad que
+ * antes, así la pieza 10 queda igual que el máximo de antes (y que la Demo). Con unas 80 mejoras para tener todo,
+ * el esplendor completo llega cerca del nivel 60 del personaje. Los efectos de pieza al máximo (las ráfagas de la
+ * espalda de la estocada, las puntas del tajo, las bolas de luz con puntas, la espiral y la maldición, el salto de
+ * rayo) aparecen en el nivel FX_FROM de la pieza con pocos elementos y chicos (Andres: "menos pelos de rayo") y se
+ * completan en el 10, sin saltos.
+ */
+const GEAR_MAX = 10
+const FX_FROM = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
-// Botas (v0.30, Andres: que el máximo llegue recién al nivel 60, como el personaje de la Demo): la velocidad depende
-// de las botas (lv de 5) y del nivel del personaje. Con las 5 botas: +50% al nivel 15, +68% al 26, +87% al 37,
-// +105% al 48 y +125% al 60. Las primeras botas al nivel 2 dan +6%.
-const BOOTS = { max: 1.25, floor: 0.2, fullLv: 60 }
-const bootsBonus = (c, lv = gearLv(c, 'boots')) =>
-    (lv / GEAR_MAX) * BOOTS.max * (BOOTS.floor + (1 - BOOTS.floor) * clamp((c?.level || 1) / BOOTS.fullLv, 0, 1))
+/** De 0 (pieza en FX_FROM) a 1 (pieza en el 10, y siempre en la Demo): cuánto se ve el efecto de pieza al máximo. */
+const fxK = (c, slot) => (state.demo ? 1 : clamp((gearLv(c, slot) - FX_FROM) / (GEAR_MAX - FX_FROM), 0, 1))
+const hasFx = (c, slot) => Boolean(state.demo || gearLv(c, slot) >= FX_FROM)
+/** Cuántos elementos de un efecto se dibujan (ráfagas, puntas, chispas): pocos al aparecer, todos en la pieza 10. */
+const fxCount = (full, k, min = 2, from = 0.15) => Math.max(min, Math.round(full * (from + (1 - from) * k)))
+// Botas: +12,5% por nivel de la bota, +125% con la bota 10. v0.31 (Andres eligió piezas de 10 niveles): ya no
+// dependen del nivel del personaje (v0.30), solo de su propio nivel, como el resto de las piezas.
+const BOOTS = { max: 1.25 }
+const bootsBonus = (c, lv = gearLv(c, 'boots')) => (lv / GEAR_MAX) * BOOTS.max
 // lo que da una pieza en el nivel lv (para los textos); las botas además según el nivel del personaje
 const gearValue = (c, slot, lv) => (slot === 'boots' ? bootsBonus(c, lv) : lv * GEAR_SLOTS[slot].per)
 const gearBonus = (c, slot) => (slot === 'boots' ? bootsBonus(c) : gearLv(c, slot) * GEAR_SLOTS[slot].per)
@@ -203,7 +217,7 @@ const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // escala de la esto
 const swingSlow = (c) => 1 + MELEE.slow * (1 - (state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX)
 const slashK = (c) => MELEE.minK + (1 + GEAR_MAX * MELEE.perLv - MELEE.minK) * Math.pow((state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX, MELEE.curve)
 // Espada (ataque principal en Play): tajo automático al enemigo más cercano que esté a su alcance
-const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1, minK: 0.75, curve: 1.3, slow: 0.4 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
+const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.05, minK: 0.75, curve: 1.3, slow: 0.4 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
 // Escala de poder (Andres: que al máximo se note, con daños de miles): encima de lo de siempre, todo tu daño y tu
 // vida crecen un 10% por nivel, hasta el 40 (donde topean las estadísticas). Las ratas, los titanes y la copia oscura
 // nacen con la escala de tu nivel en ese momento (vida y mordida), así la dificultad queda igual que antes en
@@ -228,7 +242,7 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01,
     // Andres (v0.25): una explosión divina al llegar, grande. Pega el 40% del rayo a lo que está en el círculo (el mismo que se ve).
     blastR: 0.14, blastPower: 1, blastMs: 1100 }
-const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
+const hasDash = (p) => hasFx(p, 'pants') // pantalón en el 5; la explosión crece hasta el 10 (fxK)
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
     return Math.round(ROLL.cooldownMs[0] - (ROLL.cooldownMs[0] - ROLL.cooldownMs[1]) * t)
@@ -672,10 +686,87 @@ function getArenaFrames(mapId = state.mapId) {
     return arenaFrames
 }
 
+/**
+ * v0.31 (rendimiento): arma los cuadros de una arena en segundo plano (arena-worker.js) y los deja en el mismo
+ * arenaFramesCache que usa getArenaFrames. Mientras carga la pantalla de "Conectando al servidor" se preparan
+ * Praderas y Abismo; si algo falla (o el navegador no tiene workers), getArenaFrames los arma como siempre.
+ */
+const arenaPrep = (() => {
+    const pending = {}
+    return (mapId) => {
+        const lights = Boolean(xmasLights())
+        const key = lights ? `${mapId}+xmas` : mapId
+        if (arenaFramesCache[key]) return Promise.resolve()
+        if (pending[key]) return pending[key]
+        if (!Terrain.MAPS[mapId] || typeof Worker !== 'function' || typeof ImageData !== 'function') return Promise.resolve()
+        pending[key] = new Promise((done) => {
+            let w = null
+            try { w = new Worker('./arena-worker.js?v=031') } catch (e) { done(); return }
+            const frames = []
+            let got = 0
+            const finish = () => { try { w.terminate() } catch (e) { /* nada */ } delete pending[key]; done() }
+            w.onmessage = (e) => {
+                const { phase, width, height, data } = e.data
+                const canvas = document.createElement('canvas')
+                canvas.width = width
+                canvas.height = height
+                canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0)
+                frames[phase] = canvas
+                if (++got === ARENA_FRAMES) {
+                    if (!arenaFramesCache[key]) arenaFramesCache[key] = frames
+                    finish()
+                }
+            }
+            w.onerror = finish
+            w.postMessage({ grid: Terrain.MAPS[mapId].grid, theme: themeOf(mapId), lights, wrap: Terrain.wraps(mapId), frames: ARENA_FRAMES })
+        })
+        return pending[key]
+    }
+})()
+
+/**
+ * v0.31 (rendimiento, Andres: caídas a 20 FPS en el celular): lo que antes se cargaba en medio de la partida (las
+ * hojas de las ratas de cada elemento, el murciélago, el slime y el mímico, las de cada etapa de tu armadura, la del
+ * Titán y su versión en acero negro) se baja y se decodifica antes, mientras corre la barra de carga. Devuelve una
+ * promesa: la barra espera a que termine (con el tope de siempre).
+ */
+function warmUp() {
+    const wait = (img) => !img ? Promise.resolve() : (img.decode ? img.decode().catch(() => {}) : new Promise((ok) => {
+        if (img.complete) ok()
+        else { img.onload = ok; img.onerror = ok }
+    }))
+    const imgs = []
+    for (const el of Object.keys(AURA_COLORS)) if (el !== 'HOLY') imgs.push(ratSheet(el))
+    for (const kind of Object.keys(MONSTER)) imgs.push(monsterSheet(kind))
+    const sheets = new Set([TITAN_SHEET])
+    for (let st = 0; st <= 5; st++) sheets.add(sheetOf(st))
+    if (typeof Image === 'function') for (const src of sheets) {
+        const img = new Image()
+        img.src = src
+        imgs.push(img)
+        warmUp.keep.push(img) // que el navegador no la suelte
+    }
+    const art = Promise.all([arenaPrep('MEADOW'), arenaPrep('DARK')])
+    const pics = Promise.all(imgs.map(wait)).then(() => {
+        // la copia oscura del Titán y la tuya (con la armadura que tenés puesta y la de la Demo): se arman una vez
+        try { titanSheet(); darkSheet(sheetOf(equippedArmor().stage)); darkSheet(sheetOf(INV.armor[INV.armor.length - 1].stage)) } catch (e) { /* se arman al aparecer, como antes */ }
+    })
+    return Promise.all([art, pics]).catch(() => {})
+}
+warmUp.keep = []
+
 // Volver al menú (v0.28, Andres): antes de recargar deja una marca de un solo uso para que la pantalla de entrada
 // (index.html) vaya directo al lobby, sin el botón "Conectar al servidor" ni la barra
 function markToLobby() {
     try { sessionStorage.setItem('titanhorde.toLobby', '1') } catch (_) { /* sin sessionStorage: sale el botón */ }
+}
+// la página se abrió con ?demo=1 (el link de la Demo)
+const demoLink = () => new URLSearchParams(location.search).has('demo')
+// volver al menú principal: sin el ?demo=1, si no la Demo arrancaba de nuevo (v0.31: también desde Opciones)
+function goToMenu() {
+    markToLobby()
+    if (demoLink()) location.search = ''
+    else location.reload()
 }
 
 function showScreen(name) {
@@ -1606,7 +1697,7 @@ function swordRules(p, now) {
     p.face = angle
     const slow = swingSlow(p)
     p.nextSwingAt = now + (MELEE.everyMs * slow * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
-    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: slashK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX) }
+    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: slashK(p), max: hasFx(p, 'weapon'), fx: fxK(p, 'weapon') }
     p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
     const power = MELEE.power * slow * powerOf(p, now, 'sword') // más lento, pero cada golpe pega más: mismo daño por segundo
@@ -1653,13 +1744,16 @@ function swordRules(p, now) {
  */
 const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, width: 0.007, power: 0.4, rays: 12, tail: 0.62, fwd: 3, fwdLen: 3.2, fwdSide: 2.5 }
 const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
-const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
+const stabMax = (p) => hasFx(p, 'weapon')
 function stabRays(p, angle) {
     const reach = MELEE.reach * swordK(p)
     const rays = []
     if (stabMax(p)) {
-        const n = STAB.rays
-        const len = reach * STAB.len
+        // v0.31 (Andres: "menos pelos de rayo" al principio): 2 ráfagas cortas con la espada 5, y 2 más por nivel (4, 6, 8, 10)
+        // y las 12 largas de la Demo en la 10
+        const sp = fxK(p, 'weapon')
+        const n = fxCount(STAB.rays, sp, 2)
+        const len = reach * STAB.len * (0.55 + 0.45 * sp)
         const back = angle + Math.PI
         for (let i = 0; i < n; i++) {
             const k = i / (n - 1)
@@ -1667,7 +1761,8 @@ function stabRays(p, angle) {
             rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
         }
         // Andres: después de cerrarse en la espalda, unas siguen hacia adelante, juntas en punta
-        for (let i = 0; i < STAB.fwd; i++) rays.push({ a: angle, len: reach * STAB.fwdLen, fwd: true, side: STAB.fwd > 1 ? (i / (STAB.fwd - 1)) * 2 - 1 : 0 })
+        const fwd = 1 + Math.round((STAB.fwd - 1) * sp)
+        for (let i = 0; i < fwd; i++) rays.push({ a: angle, len: reach * STAB.fwdLen * (0.55 + 0.45 * sp), fwd: true, side: fwd > 1 ? (i / (fwd - 1)) * 2 - 1 : 0 })
     }
     return rays
 }
@@ -1822,10 +1917,14 @@ function dashBlast(p, d, now) {
     d.fx.x1 = c.x
     d.fx.y1 = c.y
     d.fx.blastAt = now
+    // v0.31: con el pantalón 5 la explosión sale más chica y floja; en el 10, la de la Demo (se dibuja con este radio)
+    const k = 0.5 + 0.5 * fxK(p, 'pants')
+    const r = DASH.blastR * (0.6 + 0.4 * k)
+    d.blastR = r
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
         const ec = centerOf(e)
-        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= DASH.blastR + e.size * 0.4) powerHit(p, e, DASH.blastPower, now)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= r + e.size * 0.4) powerHit(p, e, DASH.blastPower * k, now)
     }
     state.shakeAt = now
     sound?.holyBlast?.()
@@ -1845,7 +1944,7 @@ function dashStep(p, now, x0, y0) {
         const dist = Math.hypot(c.x - (a.x + (b.x - a.x) * t), c.y - (a.y + (b.y - a.y) * t))
         if (dist <= DASH.width + e.size * 0.4) {
             d.hit.add(e)
-            powerHit(p, e, DASH.power, now)
+            powerHit(p, e, DASH.power * (0.5 + 0.5 * fxK(p, 'pants')), now)
         }
     }
     d.fx.x1 = b.x
@@ -2491,7 +2590,7 @@ function drawSlashArc(view, sl, pale = false) {
     ctx.beginPath()
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
-    if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
+    if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t, sl.fx ?? 1)
     ctx.restore()
     return false
 }
@@ -2604,11 +2703,12 @@ function drawOneStab(view, st) {
  * aura con puntas): puntas doradas que salen del borde del arco y se estiran mientras se apagan, y chispas en la punta.
  */
 const SLASH_MAX = { spikes: 9, len: 0.42, sparks: 5 }
-function drawSlashSpikes(x, y, r, a0, sweep, t) {
-    const grow = Math.min(1, t * 2.2)
+function drawSlashSpikes(x, y, r, a0, sweep, t, fx = 1) {
+    const grow = Math.min(1, t * 2.2) * (0.5 + 0.5 * fx) // v0.31: menos puntas y más cortas con la espada 5; todas en la 10
     const fade = 1 - t
-    for (let i = 0; i < SLASH_MAX.spikes; i++) {
-        const k = (i + 0.5) / SLASH_MAX.spikes
+    const spikes = fxCount(SLASH_MAX.spikes, fx, 3)
+    for (let i = 0; i < spikes; i++) {
+        const k = (i + 0.5) / spikes
         if (k * MELEE.arc > sweep) break
         const a = a0 + k * MELEE.arc
         const long = i % 2 ? 0.6 : 1
@@ -2625,9 +2725,10 @@ function drawSlashSpikes(x, y, r, a0, sweep, t) {
     }
     // chispas en la punta del arco
     const tip = a0 + sweep
-    for (let i = 0; i < SLASH_MAX.sparks; i++) {
-        const d = r * (1 + 0.25 * grow * (i / SLASH_MAX.sparks + 0.3))
-        const a = tip + (i - SLASH_MAX.sparks / 2) * 0.07
+    const sparks = fxCount(SLASH_MAX.sparks, fx, 1)
+    for (let i = 0; i < sparks; i++) {
+        const d = r * (1 + 0.25 * grow * (i / sparks + 0.3))
+        const a = tip + (i - sparks / 2) * 0.07
         ctx.fillStyle = `rgba(255, 250, 220, ${fade})`
         ctx.fillRect(x + Math.cos(a) * d - 1.5, y + Math.sin(a) * d - 1.5, 3, 3)
     }
@@ -2790,6 +2891,26 @@ const shade = (hex, k) => {
     return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`
 }
 const GEM_COLORS = Object.fromEntries(Object.entries(GEM.tiers).map(([t, hex]) => [t, { 1: '#ffffff', 2: hex, 3: shade(hex, 0.55) }]))
+/** v0.31: un dibujo de píxeles (filas de letras, '.' vacío) en un lienzo chico, guardado por nombre y tamaño. */
+const PIXEL_SPRITES = new Map()
+function pixelSprite(art, colors, u, name) {
+    const key = `${name}@${u}`
+    let cv = PIXEL_SPRITES.get(key)
+    if (cv) return cv
+    cv = document.createElement('canvas')
+    cv.width = Math.max(...art.map((row) => row.length)) * u
+    cv.height = art.length * u
+    const g = cv.getContext('2d')
+    for (let r = 0; r < art.length; r++)
+        for (let c = 0; c < art[r].length; c++) {
+            const ch = art[r][c]
+            if (ch === '.') continue
+            g.fillStyle = colors[ch]
+            g.fillRect(c * u, r * u, u, u)
+        }
+    PIXEL_SPRITES.set(key, cv)
+    return cv
+}
 function drawGems(view) {
     if (!state.gems?.length && !state.magnets?.length) return
     const u = Math.max(1, Math.round((SIZE * view.world) / 22))
@@ -2801,16 +2922,9 @@ function drawGems(view) {
         if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue
         const big = g.tier === 'big' ? 2 : 1
         const bob = g.fly ? 0 : Math.round(Math.sin(view.time / 260 + g.seed) * 1.2) * u
-        const colors = GEM_COLORS[g.tier]
         const uu = u * big
-        for (let r = 0; r < 5; r++) {
-            for (let c = 0; c < 5; c++) {
-                const ch = GEM_ART[r][c]
-                if (ch === '.') continue
-                ctx.fillStyle = colors[ch]
-                ctx.fillRect(x + (c - 2) * uu, y + bob + (r - 2) * uu, uu, uu)
-            }
-        }
+        // v0.31: la gema se dibuja una vez por color y tamaño y después se pega (antes, hasta 13 cuadraditos cada una)
+        ctx.drawImage(pixelSprite(GEM_ART, GEM_COLORS[g.tier], uu, `gem:${g.tier}`), x - 2 * uu, y + bob - 2 * uu)
     }
     // imán: herradura azul y roja con las puntas grises, que late y brilla blanco
     const mu = Math.max(2, Math.round((SIZE * view.world) / 14))
@@ -2829,14 +2943,7 @@ function drawGems(view) {
         ctx.fillRect(x - mu * 9, y + bob - mu * 9, mu * 18, mu * 18)
         ctx.fillStyle = 'rgba(0,0,0,.35)'
         ctx.fillRect(x - mu * 5, y + mu * 6, mu * 10, mu)
-        for (let r = 0; r < MAGNET_ART.length; r++) {
-            for (let c = 0; c < MAGNET_ART[r].length; c++) {
-                const ch = MAGNET_ART[r][c]
-                if (ch === '.') continue
-                ctx.fillStyle = MAGNET_COLORS[ch]
-                ctx.fillRect(x + (c - 6) * mu, y + bob + (r - 5) * mu, mu, mu)
-            }
-        }
+        ctx.drawImage(pixelSprite(MAGNET_ART, MAGNET_COLORS, mu, 'magnet'), x - 6 * mu, y + bob - 5 * mu)
     }
 }
 // v0.29 (Andres): imán propio en pixel art, herradura con un brazo azul y el otro rojo, puntas grises y borde
@@ -2873,14 +2980,14 @@ function contactRules(now) {
         if (now < (p.mercyUntil || 0)) continue // recién mordido: un instante en que no te vuelven a morder
         e.biteAt = now + FOE.tickMs
         if (!Combat.canBeHit(p, now)) continue // rodando o recién reaparecido: no te toca
-        p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
+        p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs * earlyK(now, EARLY.mercy))
         // el daño extra de las grandes y las élites ya viene en e.dmg (RAT_TIER)
         const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p))
         // en la demo el caballero está al máximo y las ratas son de nivel bajo: cada mordida saca una parte fija
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
-            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
+            : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch * earlyK(now, EARLY.bite))))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0
@@ -3099,7 +3206,7 @@ function angelRules(now) {
     sh.swingAt = now
     sh.dir = dirRow(angle)
     sh.slash = { at: now, angle, x: sh.x, y: sh.y, k: slashK(p), max: false }
-    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power
+    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power * angelK(p)
     const dmg = Combat.damage(p.element, t.element, p.level, power * powerScale(p.level))
     t.hp = Math.max(0, t.hp - dmg)
     t.lastHitAt = now
@@ -3116,12 +3223,14 @@ function angelBlast(p, sh, now) {
     sh.endAt = now
     sh.died = true
     const c = { x: sh.x, y: sh.y }
+    const k = angelK(p) // v0.31: más chica y floja con el casco bajo; la de la Demo con el casco 10
+    const r = cfg.blastR * (0.6 + 0.4 * k)
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
         const ec = centerOf(e)
-        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= cfg.blastR + e.size * 0.4) powerHit(p, e, cfg.blastPower, now)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= r + e.size * 0.4) powerHit(p, e, cfg.blastPower * k, now)
     }
-    ;(state.angelBlasts ||= []).push({ x: c.x, y: c.y, blastAt: now, blastR: cfg.blastR, blastMs: cfg.blastMs, seed: Math.random() * 1000 })
+    ;(state.angelBlasts ||= []).push({ x: c.x, y: c.y, blastAt: now, blastR: r, blastMs: cfg.blastMs, seed: Math.random() * 1000 })
     state.flash = { at: now, ms: 450, rgb: '255, 244, 210' }
     state.shakeAt = now
     sound?.holyBlast?.()
@@ -3378,7 +3487,7 @@ function hexRules(now) {
         const h = HEX[element]
         if (!hexed(p, element, now) || now < (p.hex[key] || 0)) continue
         p.hex[key] = now + h.tickMs
-        const dmg = Math.max(1, Math.round(p.maxHp * h.pct))
+        const dmg = Math.max(1, Math.round(p.maxHp * h.pct * earlyK(now, EARLY.bite))) // el arranque de Praderas también quema y envenena menos
         p.hp = Math.max(0, p.hp - dmg)
         const killed = p.hp === 0
         if (killed) p.dead = true
@@ -3431,7 +3540,11 @@ const touchDist = (e, p) => (e.size + p.size) / 2 * 0.62
 const MAP_LEVELS = [15, 26, 37, 48, 60]
 // Experiencia: cada nivel pide XP_CURVE.grow veces más que el anterior (las hordas crecen mucho al final), así el
 // mapa 1 termina cerca de MAP_LEVELS[0]. Las ratas suben de nivel a FOE_LEVEL_K de la curva de antes (1 a 27).
-const XP_CURVE = { first: 30, grow: 1.23 }
+// v0.31 (Andres: el AFK Novato llegaba al nivel 10 en el minuto 3, "sube muy rápido"): first 30 → 60 y grow
+// 1,23 → 1,36. Los primeros niveles siguen llegando pronto (con 210 fijo el Novato moría en el nivel 1 antes del
+// minuto 1, sin ninguna pieza) y después se sube cerca de un nivel por minuto: 3 al minuto 1, 5 al 2, 10 al 7 y
+// 15 cerca del minuto 14, al terminar Praderas.
+const XP_CURVE = { first: 60, grow: 1.36 }
 const FOE_LEVEL_K = 0.35
 const PLAY = {
     maxLevel: 30,
@@ -3712,6 +3825,17 @@ const FOE = {
 }
 // Desde el minuto 5 las ratas se ponen más duras: cada minuto suman vida y mordida (y hay más a la vez, ver HORDE)
 const TOUGH = { from: 5, hp: 0.1, dmg: 0.05 } // la mitad de antes: el caballero llega al final con menos niveles
+// v0.31: el caballero crece más lento (curva nueva y piezas de 10 niveles), así que el arranque de Praderas se
+// ablanda: al empezar, después de una mordida pasan 4 veces más tiempo hasta la siguiente (lo que más pesa: el
+// Novato se queda en el montón y cada mordida ya es de 1 o 2), muerden la mitad (y el fuego y el veneno de las
+// especiales queman la mitad) y hay 60% de las ratas que habría a la vez. Todo vuelve parejo a lo normal al
+// minuto 6 (real). Abismo, la Demo y Nueva partida+ quedan igual.
+const EARLY = { untilMin: 6, bite: 0.5, mercy: 4, alive: 0.6 }
+const earlyK = (now, start) => {
+    if (!state.match || state.demo || state.ng || state.mapId !== LEVEL_1.map) return 1
+    const t = clamp((now - state.match.at) / 60000 / EARLY.untilMin, 0, 1)
+    return start + (1 - start) * t
+}
 const toughness = () => (state.match ? clamp(curveMin(clock() - state.match.at) - TOUGH.from, 0, 10 - TOUGH.from) : 0)
 /** Curva de las hordas por minuto de partida (m de 0 a 10, con decimales). */
 const HORDE = {
@@ -3900,7 +4024,7 @@ class Foe {
             }
         }
         // separación: cada vecino muy pegado lo empuja un poco para afuera
-        for (const o of crowd) {
+        for (const o of crowdNear(crowd, cx, cy)) {
             if (o === this || o.dead) continue
             const ox = cx - (o.x + o.size / 2)
             const oy = cy - (o.y + o.size / 2)
@@ -5311,7 +5435,7 @@ function spawnPack(now) {
     const m = curveMin(now - state.match.at)
     const realMin = (now - state.match.at) / 60000 // murciélagos, slimes y mímicos salen en minutos reales fijos (1, 2 y 3)
     const alive = state.enemies.filter((e) => e.foe && !e.dead).length
-    const room = HORDE.maxAlive(m) - alive
+    const room = Math.round(HORDE.maxAlive(m) * earlyK(now, EARLY.alive)) - alive
     if (room <= 0) return
     // nivel 1: ratas comunes y, cada tanto, una especial con elemento. Para los próximos niveles queda la mezcla
     // de elementos (un tercio del elemento del escenario).
@@ -5589,10 +5713,44 @@ function hordeNoise(now, crowd) {
 }
 
 /** Oleadas y comida (solo en Play). */
+/**
+ * v0.31 (rendimiento): grilla de los bichos para la separación. Antes cada bicho se comparaba con todos los demás
+ * (con 120 en pantalla, unas 14.000 comparaciones por cuadro); ahora solo con los de su celda y las 8 de al lado.
+ * La celda mide lo que el bicho más grande, así nadie que lo pueda empujar queda afuera: se mueven igual que antes.
+ */
+function crowdGrid(crowd) {
+    let cell = 0
+    for (const e of crowd) cell = Math.max(cell, e.size)
+    if (!cell || crowd.length < 24) return null // pocos: más rápido compararlos a todos
+    const map = new Map()
+    for (const e of crowd) {
+        const k = Math.floor((e.x + e.size / 2) / cell) * 65536 + Math.floor((e.y + e.size / 2) / cell)
+        const list = map.get(k)
+        if (list) list.push(e)
+        else map.set(k, [e])
+    }
+    return { cell, map, out: [] }
+}
+function crowdNear(crowd, cx, cy) {
+    const g = crowd.grid
+    if (!g) return crowd
+    const ix = Math.floor(cx / g.cell)
+    const iy = Math.floor(cy / g.cell)
+    const out = g.out
+    out.length = 0
+    for (let x = ix - 1; x <= ix + 1; x++)
+        for (let y = iy - 1; y <= iy + 1; y++) {
+            const list = g.map.get(x * 65536 + y)
+            if (list) for (const e of list) out.push(e)
+        }
+    return out
+}
+
 function waveRules(now, dt) {
     const w = state.waves
     if (!w || (!state.match && !state.demo)) return
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
+    crowd.grid = crowdGrid(crowd) // v0.31: cada bicho solo mira a los de su zona para separarse (antes, a todos)
     for (const e of crowd) e.think(now, dt, crowd)
     hordeNoise(now, crowd)
     // comida: si no la juntás, desaparece; con la vida en rojo puede aparecer un pollo cerca (Play y Demo)
@@ -5975,7 +6133,7 @@ function boosted(c, now, balls, kind = 'bolt') {
             b.pierce = true
             b.power *= BOLT_PIERCE.power
             b.radius = Combat.PROJECTILE_RADIUS * (1 + LIGHT_ORB.perLv * lv)
-            if (state.demo || lv >= GEAR_MAX) b.fancy = true
+            if (hasFx(c, 'bolt')) { b.fancy = true; b.fx = fxK(c, 'bolt') } // v0.31: desde el 5, con pocas puntas
         }
     }
     return balls
@@ -6246,13 +6404,13 @@ const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
  * velocidad va hacia afuera (el resto del recorrido es el giro), así barren más terreno sin llegar más lejos.
  */
 const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
-const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
+const ultMaxed = (c) => hasFx(c, 'helmet') // v0.31: desde el casco 5; la maldición crece hasta el 10
 // Maldición (Andres): la ultimate al máximo suena con un coro épico propio (curse.mp3), el anillo del piso se agranda
 // (x2,3, crece y vuelve suave; Andres pidió que se expanda más, solo visual) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
 // la ultimate se recarga en 7,5 s, así que la maldición dura 4 s: activa algo más de la mitad del tiempo.
 const CURSE = { dmg: 0.3, ms: 4000, grow: 2.3, inMs: 350, outMs: 700 }
 const cursed = (c, now = clock()) => c === state.player && now < (c?.curseUntil || 0)
-const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg : 1)
+const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg * (0.5 + 0.5 * fxK(c, 'helmet')) : 1) // +15% con el casco 5, +30% en el 10
 /** Cuánto se nota la maldición en el anillo: sube en inMs, se queda y baja en los últimos outMs (0 a 1). */
 function curseGlow(c, now) {
     if (!cursed(c, now)) return 0
@@ -6424,8 +6582,10 @@ function gameLoop(ts) {
         return
     }
     const now = ts - state.pausedMs
+    quality.frame(ts - state.lastFrame) // v0.31: en el celular, si va lento, baja los brillos (ver QUALITY)
     const dt = Math.min((ts - state.lastFrame) / 1000, 0.05)
     state.lastFrame = ts
+    const t0 = PERF.on ? performance.now() : 0
 
     const p = state.player
     if (afkOn()) afkThink(now) // AFK: aprieta las teclas por vos (después todo sigue como una partida normal)
@@ -6478,6 +6638,7 @@ function gameLoop(ts) {
     angelRules(now)
     demoDeathRules(now)
     demoGodRules(now)
+    if (PERF.on) PERF.add('update', performance.now() - t0)
 
     draw()
     updateMapStatus()
@@ -6564,6 +6725,12 @@ const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3
     // y se llena de luz (dieMs) y explota en una explosión divina que pega a lo que esté en el círculo. blastPower 1,2
     // es un poco más que la explosión del salto de rayo (1) y casi lo mismo que un espadazo del caballero (1,3)
     dieMs: 800, blastR: 0.13, blastPower: 1.2, blastMs: 1200 }
+/**
+ * v0.31 (Andres: la explosión y el radio del clon "parecen fuertes" al principio): la fuerza del guardián divino
+ * depende del casco, la pieza de la habilidad de clase. Sin casco pega el 35% y su explosión mide el 74% del radio;
+ * crece parejo con cada nivel del casco y en el casco 10 (y en la Demo) queda como antes.
+ */
+const angelK = (p) => (state.demo ? 1 : 0.35 + 0.65 * (gearLv(p, 'helmet') / GEAR_MAX))
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })
@@ -6697,44 +6864,76 @@ try {
     } else damageFont.ready = true
 } catch { damageFont.ready = true }
 
+// v0.31 (rendimiento en el celular): cada número se dibuja una sola vez en un lienzo chico (borde, degradé y el
+// cartelito EXCELENTE) y después, cuadro a cuadro, solo se pega esa imagen. Antes cada número escribía su texto con
+// borde y degradé en todos los cuadros de su vida (unos 60): con cientos de números en pantalla era lo que más pesaba
+// del dibujo. Los lienzos se reusan (DMG_POOL). Se ve igual: mismo tamaño, color, subida y desvanecido.
+const DMG_POOL = []
+const dmgCanvas = () => DMG_POOL.pop() || document.createElement('canvas')
+function damageBitmap(f, style, size) {
+    const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
+    const lw = Math.max(2, size * 0.15) // borde negro fino
+    const small = Math.max(8, Math.round(size * 0.42))
+    const label = f.excellent ? L('EXCELLENT', 'EXCELENTE') : ''
+    const cv = dmgCanvas()
+    const g = cv.getContext('2d')
+    g.font = `700 ${size}px ${DAMAGE_FONT}`
+    let w = g.measureText(text).width + lw * 2
+    if (label) { g.font = `700 ${small}px ${DAMAGE_FONT}`; w = Math.max(w, g.measureText(label).width + small * 0.5) }
+    const pad = Math.ceil(lw) + 2
+    const top = label ? Math.ceil(size * 0.95 + small) : 0 // lugar para el cartelito arriba
+    cv.width = Math.ceil(w + pad * 2)
+    cv.height = Math.ceil(size * 1.25 + top + pad * 2)
+    const x = cv.width / 2
+    const y = cv.height - pad // la base del número (textBaseline bottom), como antes
+    g.textAlign = 'center'
+    g.textBaseline = 'bottom'
+    g.lineJoin = 'round'
+    g.font = `700 ${size}px ${DAMAGE_FONT}`
+    g.lineWidth = lw
+    g.strokeStyle = 'rgba(0, 0, 0, 0.9)'
+    g.strokeText(text, x, y)
+    if (f.heal) g.fillStyle = '#7fe6ff' // curación: celeste
+    else {
+        const gr = g.createLinearGradient(0, y - size, 0, y)
+        gr.addColorStop(0, style.top)
+        gr.addColorStop(1, style.bottom)
+        g.fillStyle = gr
+    }
+    g.fillText(text, x, y)
+    if (label) { // cartelito chico arriba del número
+        g.font = `700 ${small}px ${DAMAGE_FONT}`
+        g.lineWidth = Math.max(2, small * 0.25)
+        g.strokeText(label, x, y - size * 0.95)
+        g.fillStyle = '#9dff7a'
+        g.fillText(label, x, y - size * 0.95)
+    }
+    return { cv, size, ax: x, ay: y }
+}
 function drawDamageNumbers({ world, camX, camY, time }) {
-    state.floaters = state.floaters.filter((f) => time - f.at < FLOAT_MS)
+    const keep = []
+    for (const f of state.floaters) {
+        if (time - f.at < FLOAT_MS) keep.push(f)
+        else if (f.bmp) { DMG_POOL.length < 400 && DMG_POOL.push(f.bmp.cv); f.bmp = null }
+    }
+    state.floaters = keep
     if (!state.floaters.length || !damageFont.ready) return
     const base = Math.max(10, world * 0.0166) // Oswald es angosta y alta; un 17% más chicos que antes (Andres: "solo un poco"), el excelente sigue más grande
     ctx.save()
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'bottom'
-    ctx.lineJoin = 'round'
+    ctx.imageSmoothingEnabled = true
     for (const f of state.floaters) {
         if (f.hurt) continue // el daño recibido va aparte, chiquito y arriba del sprite (ver drawHurtNumbers)
         const t = (time - f.at) / FLOAT_MS
         const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
-        const size = Math.round(base * style.size * pop)
+        const size = Math.round(base * style.size)
+        if (!f.bmp || f.bmp.size !== size) { if (f.bmp) DMG_POOL.push(f.bmp.cv); f.bmp = damageBitmap(f, style, size) }
+        const b = f.bmp
         const x = Math.round(f.x * world - camX)
         const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
         ctx.globalAlpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45
-        ctx.font = `700 ${size}px ${DAMAGE_FONT}`
-        const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
-        ctx.lineWidth = Math.max(2, size * 0.15) // borde negro fino
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
-        ctx.strokeText(text, x, y)
-        if (f.heal) ctx.fillStyle = '#7fe6ff' // curación: celeste
-        else {
-            const g = ctx.createLinearGradient(0, y - size, 0, y)
-            g.addColorStop(0, style.top)
-            g.addColorStop(1, style.bottom)
-            ctx.fillStyle = g
-        }
-        ctx.fillText(text, x, y)
-        if (f.excellent) { // cartelito chico arriba del número
-            const small = Math.max(8, Math.round(size * 0.42))
-            ctx.font = `700 ${small}px ${DAMAGE_FONT}`
-            ctx.lineWidth = Math.max(2, small * 0.25)
-            ctx.strokeText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
-            ctx.fillStyle = '#9dff7a'
-            ctx.fillText(L('EXCELLENT', 'EXCELENTE'), x, y - size * 0.95)
-        }
+        if (pop === 1) ctx.drawImage(b.cv, x - b.ax, y - b.ay)
+        else ctx.drawImage(b.cv, x - b.ax * pop, y - b.ay * pop, b.cv.width * pop, b.cv.height * pop) // crece desde la base del número
     }
     ctx.restore()
 }
@@ -6848,7 +7047,7 @@ function drawProjectiles({ world, camX, camY }) {
  * Bola de luz al máximo (diseño propio, en la línea del aura con puntas): núcleo blanco que late, ocho puntas que
  * giran (cuatro largas y cuatro cortas), un anillo fino y chispas que quedan atrás. Pocas líneas: no pesa.
  */
-const LIGHT_ORB = { perLv: 0.1, spin: 4.2, spikes: 8, long: 3.4, short: 2.2, sparks: 3 }
+const LIGHT_ORB = { perLv: 0.05, spin: 4.2, spikes: 8, long: 3.4, short: 2.2, sparks: 3 }
 function drawLightOrb(pr, x, y, r, rgb) {
     const t = clock() / 1000
     const pulse = 0.85 + 0.15 * Math.sin(t * 14 + pr.id)
@@ -6859,7 +7058,9 @@ function drawLightOrb(pr, x, y, r, rgb) {
     ctx.translate(x, y)
     ctx.rotate(t * LIGHT_ORB.spin + pr.id)
     ctx.fillStyle = `rgba(${rgb}, 0.75)`
-    for (let i = 0; i < LIGHT_ORB.spikes; i++) {
+    const fx = pr.fx ?? 1 // v0.31: 2 puntas con el rayo de luz 5, las 8 de la Demo en el 10
+    const spikes = Math.max(2, 2 * Math.round(fxCount(LIGHT_ORB.spikes, fx, 2) / 2))
+    for (let i = 0; i < spikes; i++) {
         const len = r * (i % 2 ? LIGHT_ORB.short : LIGHT_ORB.long) * pulse
         const w = r * (i % 2 ? 0.28 : 0.38)
         ctx.beginPath()
@@ -6868,7 +7069,7 @@ function drawLightOrb(pr, x, y, r, rgb) {
         ctx.lineTo(r * 0.7, w)
         ctx.closePath()
         ctx.fill()
-        ctx.rotate((Math.PI * 2) / LIGHT_ORB.spikes)
+        ctx.rotate((Math.PI * 2) / spikes)
     }
     ctx.restore()
     // anillo fino
@@ -6886,8 +7087,9 @@ function drawLightOrb(pr, x, y, r, rgb) {
     const sp = Math.hypot(pr.vx, pr.vy) || 1
     const bx = -pr.vx / sp
     const by = -pr.vy / sp
-    for (let i = 1; i <= LIGHT_ORB.sparks; i++) {
-        const k = (t * 3 + i / LIGHT_ORB.sparks + pr.id * 0.37) % 1
+    const sparks = fxCount(LIGHT_ORB.sparks, fx, 1)
+    for (let i = 1; i <= sparks; i++) {
+        const k = (t * 3 + i / sparks + pr.id * 0.37) % 1
         const side = Math.sin(pr.id * 7 + i * 2.3 + t * 9) * r * 1.2 * k
         const d = r * (1.5 + 4 * k)
         ctx.fillStyle = `rgba(255, 236, 170, ${0.9 * (1 - k)})`
@@ -8613,7 +8815,9 @@ const nickDialog = (() => {
         input.addEventListener('input', () => { error.hidden = true })
         document.querySelectorAll('[data-nick-edit]').forEach((btn) => btn.addEventListener('click', () => open(true)))
         refresh()
-        if (!NICK) open(false)
+        // v0.31 (Andres: con el link de la Demo, en incógnito, el pedido de nickname salía encima de la Demo andando):
+        // con ?demo=1 no se pide; se pide al volver al menú principal, y después se elige la clase, y recién el lobby
+        if (!NICK && !demoLink()) open(false)
     }
     return { init, open, refresh }
 })()
@@ -9081,15 +9285,21 @@ const WIKI = [
             {
                 title: ['At his full splendor', 'En su máximo esplendor', '最強の姿'],
                 items: [
-                    ['helm', 'Helmet Lv 5: the class skill recharges in half the time, the balls spiral out and a curse raises all your damage 30% for 4 s.',
-                        'Casco Lv 5: la habilidad de clase se recarga en la mitad del tiempo, las bolas salen en espiral y una maldición sube todo tu daño un 30% por 4 s.',
-                        '兜 Lv 5：クラススキルのチャージ時間が半分になり、玉がらせん状に広がり、呪いで4秒間すべてのダメージが30%上がる。'],
-                    ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
-                        'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
-                        '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
-                    ['🥾', 'Boots: up to +125% move speed with Lv 5 boots at character level 60.',
-                        'Botas: hasta +125% de velocidad al caminar, con las botas Lv 5 en el nivel 60.',
-                        'ブーツ：ブーツLv 5・キャラレベル60で移動速度最大+125%。'],
+                    ['📈', 'Each piece goes up to Lv 10. Its special effect shows up at Lv 5, small, and grows with each level until Lv 10.',
+                        'Cada pieza sube hasta el Lv 10. Su efecto especial aparece en el Lv 5, chico, y crece con cada nivel hasta el Lv 10.',
+                        '各装備はLv 10まで上がる。特殊効果はLv 5で小さく現れ、Lv 10までレベルごとに大きくなる。'],
+                    ['⚔️', 'Sword Lv 5: the thrust sends lightning gusts from behind you: 2 at first, 12 at Lv 10.',
+                        'Espada Lv 5: la estocada suelta ráfagas de rayo desde tu espalda: 2 al principio, 12 en el Lv 10.',
+                        '剣 Lv 5：突きで後ろから稲妻が出る。最初は2本、Lv 10で12本。'],
+                    ['helm', 'Helmet: each level recharges the class skill faster and makes the divine guardian stronger (hits and explosion). From Lv 5 the balls spiral out and a curse raises your damage for 4 s (+15%, +30% at Lv 10). At Lv 10 it recharges in half the time.',
+                        'Casco: cada nivel recarga más rápido la habilidad de clase y hace más fuerte al guardián divino (golpes y explosión). Desde el Lv 5 las bolas salen en espiral y una maldición sube tu daño por 4 s (+15%, +30% en el Lv 10). En el Lv 10 se recarga en la mitad del tiempo.',
+                        '兜：レベルごとにクラススキルのチャージが速くなり、聖なる守護者が強くなる（攻撃と爆発）。Lv 5から玉がらせん状に広がり、呪いで4秒間ダメージが上がる（+15%、Lv 10で+30%）。Lv 10でチャージ時間が半分になる。'],
+                    ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land. The blast grows until Lv 10.',
+                        'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina. La explosión crece hasta el Lv 10.',
+                        '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。爆発はLv 10まで大きくなる。'],
+                    ['🥾', 'Boots: +12.5% move speed per level, up to +125% at Lv 10.',
+                        'Botas: +12,5% de velocidad al caminar por nivel, hasta +125% en el Lv 10.',
+                        'ブーツ：レベルごとに移動速度+12.5%、Lv 10で最大+125%。'],
                     ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
                         'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
                         '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
@@ -9418,6 +9628,42 @@ function setupHowtoOne(howto) {
     })
 }
 
+
+// ================= CALIDAD AUTOMÁTICA (v0.31) =================
+// Andres: en el celular a veces cae a 20 FPS. Solo en pantallas táctiles: si durante la partida los cuadros tardan
+// en promedio más de 24 ms (menos de ~42 FPS) dos veces seguidas (unos 3 s), se apagan los brillos difuminados del
+// lienzo (shadowBlur: el aro del caballero, los rayos, los bordes), que en el celular es de lo que más cuesta, y
+// queda así hasta que se recargue la página. En la compu nunca cambia nada. ?quality=low o ?quality=high lo fuerzan.
+const QUALITY = { sampleFrames: 90, slowMs: 24, strikes: 2 }
+const quality = (() => {
+    let low = false
+    let sum = 0
+    let n = 0
+    let strikes = 0
+    const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null
+    const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+    function setLow() {
+        if (low) return
+        low = true
+        // los dibujos siguen pidiendo su brillo, pero el lienzo lo ignora (sin tocar cada función de dibujo)
+        for (const c of [ctx, introCtx]) {
+            if (!c) continue
+            try { Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} }) } catch (e) { /* sin cambio */ }
+        }
+    }
+    if (forced === 'low') setLow()
+    /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
+    function frame(ms) {
+        if (low || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+        sum += ms
+        if (++n < QUALITY.sampleFrames) return
+        strikes = sum / n > QUALITY.slowMs ? strikes + 1 : 0
+        sum = 0
+        n = 0
+        if (strikes >= QUALITY.strikes) setLow()
+    }
+    return { frame, get low() { return low } }
+})()
 // ================= FPS =================
 // Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
 // "📈 Mostrar FPS" en Opciones (se recuerda entre visitas) o con ?fps=1 en la dirección. Cuenta los
@@ -9531,6 +9777,53 @@ function clearInput() {
     touchStick.release()
 }
 
+// ?perf=1 (para medir, no se ve en el juego normal): cuánto tarda en promedio por cuadro la lógica de la partida
+// (update) y cada parte del dibujo; el contador de FPS muestra el total y las 4 partes que más pesan.
+const PERF = (() => {
+    const on = typeof location !== 'undefined' && /[?&]perf=1\b/.test(location.search)
+    const sum = new Map()
+    const add = (name, ms) => sum.set(name, (sum.get(name) || 0) + ms)
+    /** Promedios por cuadro de los últimos `frames` cuadros, y vuelve a cero. */
+    function report(frames) {
+        if (!frames) return ''
+        const draw = sum.get('draw') || 0 // el total del dibujo (las partes van adentro)
+        const parts = []
+        for (const [k, v] of sum) { if (k !== 'update' && k !== 'draw') parts.push([k, v]) }
+        parts.sort((a, b) => b[1] - a[1])
+        const f = (v) => (v / frames).toFixed(2)
+        const txt = `upd ${f(sum.get('update') || 0)} · draw ${f(draw)} ms | ` + parts.slice(0, 4).map(([k, v]) => `${k} ${f(v)}`).join(' · ')
+            + ` | ${state.enemies?.length || 0} bichos · ${dom.sprites?.children.length || 0} DOM`
+        sum.clear()
+        return txt
+    }
+    // sin tocar draw(): con ?perf=1 cada función de dibujo se envuelve con un cronómetro (son funciones globales)
+    if (on) {
+        const names = ['drawOutside', 'drawArena', 'drawArenaEdge', 'drawBridge', 'drawFood', 'drawGems', 'drawLoot', 'drawBlades',
+            'drawProjectiles', 'drawStrikes', 'drawShadowKnight', 'drawDashes', 'drawMelee', 'drawStab', 'drawBursts', 'drawWingFx',
+            'drawBlind', 'drawDamageNumbers', 'drawLowHp', 'drawMinimap', 'placeTopBadge', 'overlayBegin', 'drawBossBar',
+            'drawBossIntro', 'drawHurtNumbers', 'drawMapIntro', 'draw',
+            // la lógica de la partida, por partes (van adentro de upd)
+            'afkThink', 'wrapWorld', 'waveRules', 'healTailRules', 'gemRules', 'matchRules', 'updateCombat', 'lowHpRules', 'angelRules',
+            'demoDeathRules', 'demoGodRules', 'updateMapStatus', 'updateUltimateButton', 'updateXpBar', 'updateRollButton']
+        for (const name of names) {
+            const fn = globalThis[name]
+            if (typeof fn !== 'function') continue
+            globalThis[name] = function (...args) {
+                const t = performance.now()
+                try { return fn.apply(this, args) } finally { add(name, performance.now() - t) }
+            }
+        }
+        for (const [cls, label] of [[Foe, 'enemies'], [Champion, 'player']]) {
+            const fn = cls.prototype.draw
+            cls.prototype.draw = function (...args) {
+                const t = performance.now()
+                try { return fn.apply(this, args) } finally { add(label, performance.now() - t) }
+            }
+        }
+    }
+    return { on, add, report }
+})()
+
 const fpsMeter = (() => {
     let on = false
     let raf = null
@@ -9550,7 +9843,7 @@ const fpsMeter = (() => {
         const fps = Math.round((frames * 1000) / dt)
         const el = meter()
         if (el) {
-            el.textContent = `${fps} FPS · ${Math.round(worst)} ms`
+            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + (quality.low ? ' · LOW' : '') + (PERF.on ? ` · ${PERF.report(frames)}` : '')
             el.classList.toggle('is-mid', fps >= 30 && fps < 50)
             el.classList.toggle('is-low', fps < 30)
         }
@@ -9580,7 +9873,7 @@ const fpsMeter = (() => {
     function init() {
         let saved = false
         try { saved = localStorage.getItem(FPS_KEY) === 'on' } catch (e) { /* sin localStorage */ }
-        const fromUrl = new URLSearchParams(location.search).get('fps') === '1'
+        const fromUrl = new URLSearchParams(location.search).get('fps') === '1' || PERF.on
         document.querySelectorAll('[data-fps-toggle]').forEach((box) => box.addEventListener('change', () => set(box.checked)))
         set(saved || fromUrl, false)
     }
@@ -9698,6 +9991,8 @@ function startTips() {
 }
 
 function init() {
+    let ready = null
+    try { ready = warmUp() } catch (e) { /* sin precarga: todo se carga cuando aparece, como antes */ } // v0.31: hojas de sprites y arenas, mientras corre la barra de carga
     setupHowto()
     setupSoundButton()
     setupOptions()
@@ -9713,7 +10008,7 @@ function init() {
     afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
-    dom.leaveButton.addEventListener('click', () => { markToLobby(); state.demo && location.search ? (location.search = '') : location.reload() })
+    dom.leaveButton.addEventListener('click', goToMenu)
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
@@ -9750,13 +10045,14 @@ function init() {
         state.message = null
         if (inArena()) updateMapStatus()
     })
-    dom.menuButton?.addEventListener('click', () => { markToLobby(); location.reload() })
+    dom.menuButton?.addEventListener('click', goToMenu)
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada; recién cuando se va la pantalla de "Conectando al
     // servidor" (v0.30, Andres), así la música, el cartel del mapa y el reloj no empiezan detrás de la barra
-    if (new URLSearchParams(location.search).has('demo')) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
+    if (demoLink()) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
     // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
     else if (NICK && !playerClass.chosen) classSelect.open()
+    return ready // la barra de "Conectando al servidor" espera a que esté todo listo
 }
 
 // arranca cuando la persona aprieta "Conectar al servidor" (v0.28, Andres); sin esa pantalla, enseguida
