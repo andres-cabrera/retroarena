@@ -738,7 +738,9 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
 });
 
 test('the lightning dash is a visible trip, not a blink: the knight travels the path and hurts the rats as he passes', () => {
-  assert.match(CLIENT, /const DASH = \{ dist: 0\.26, travelMs: 280,/);
+  assert.match(CLIENT, /const DASH = \{ dist: 0\.38, travelMs: 340,/, 'Andres (v0.25): longer');
+  assert.match(CLIENT, /const steps = Math\.ceil\(DASH\.dist \/ DASH\.stepLen\)/, 'short steps: stops at bushes and pits');
+  assert.match(CLIENT, /function drawDashResidue\(d, view, g\)/, 'lingering electric trail along the path');
   assert.match(CLIENT, /function dashSteer\(p, now\)/);
   assert.match(CLIENT, /function dashStep\(p, now, x0, y0\)/);
   assert.match(CLIENT, /dashSteer\(p, now\)[^]*const free = p\.move\(dt\)\s*dashStep\(p, now, x0, y0\)/, 'moves every frame and hits along the way');
@@ -927,7 +929,6 @@ test('wings on the back (v0.24): facing away they go in front of the body, insid
   assert.match(js, /function drawWingsFront\(owner, before, k, cx, sy, d, size, t, dir/);
   assert.match(js, /if \(!this\.dead && !wingsInFront\(this\.dir\)\) drawWings\(ctx/, 'on the canvas only when they go behind');
   assert.match(js, /drawWingsFront\(this, tag, k,/, 'between the knight and its name tag');
-  assert.match(js, /drawWingsFront\(sh, null, k,[^\n]*blend: 'screen'/, 'the twin soul too, with light wings');
   assert.match(css, /\.map-sprite \.map-wings \{ image-rendering: pixelated; \}/);
 });
 
@@ -1351,7 +1352,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.24'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.25'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -2032,10 +2033,10 @@ test('demo automática: Nivel Dios de mentira cada 60 a 90 s, solo visual (Andre
   assert.match(js, /god: \{ everyMs: \[60000, 90000\], glow: 0\.15, maxGlow: 6 \}/);
   assert.match(js, /name: `\$\{L\('GOD LEVEL', 'NIVEL DIOS'\)\} \$\{roman\(g\.lv\)\}`, cfg: MAP_INTRO\.GOD/);
   assert.match(js, /const godGlow = \(\) => \(state\.demo\?\.god \?/, 'only in the demo');
-  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/**\n * Alma gemela iluminada'));
+  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/** Demo automática: antes de que empiece la torpeza'));
   assert.doesNotMatch(rules, /maxHp|levelUp\(p|Combat\.|dmg|power/, 'no stat changes');
   assert.match(js, /drawMapIntro\('godIntro'\)/);
-  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \}, shadow: null \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
+  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \} \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
   assert.match(js, /const introHold = \(\) => Boolean\(state\.mapIntro\)/, 'the God banner does not freeze the game');
 });
 
@@ -2047,11 +2048,7 @@ test('titanes y ratas rodean los pozos y arbustos en vez de quedarse en el borde
   assert.match(js, /navSteer\(a, 'bot', p\.size/, 'the demo bot goes around obstacles to reach titans');
 });
 
-test('demo automática: alma gemela iluminada en la invasión, solo contra titanes (Andres)', () => {
+test('sin alma gemela: Andres pidió quitar el clon iluminado de la demo (v0.25)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /shadow: \{ at: 2,/);
-  const rules = js.slice(js.indexOf('function demoShadowRules('), js.indexOf('/** El alma gemela:'));
-  assert.match(rules, /if \(!d \|\| d\.manual \|\| !p\) return/, 'only in Demo automática');
-  assert.match(rules, /inv\.titans\.filter/, 'only titans');
-  assert.doesNotMatch(rules, /state\.enemies/, 'never hits rats');
+  assert.doesNotMatch(js, /demoShadowRules|drawShadowKnight|DEMO\.shadow|twin-knight|Twin soul/);
 });

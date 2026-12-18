@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.24'
+const GAME_VERSION = '0.25'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -149,7 +149,7 @@ const GEAR_SLOTS = {
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
         : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.08, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.14, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
     blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
@@ -212,7 +212,9 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // Con el pantalón al máximo (Lv 5) la rodada pasa a ser un salto de rayo: el caballero se teletransporta hacia
 // donde mira, deja una estela eléctrica y lastima a todas las ratas que estaban en el camino.
 // salto de rayo: recorre dist en travelMs (se ve el viaje, no es instantáneo) y lastima a las ratas por las que pasa
-const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28 }
+// Andres (v0.25): más largo (0,26 → 0,38 del mapa) y que deje más rastro de electricidad: la estela dura más (fxMs) y
+// en el camino quedan arcos chicos y chispas que siguen chisporroteando un rato (trailMs).
+const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -1344,7 +1346,7 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity }, shadow: null } : null
+    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity } } : null
     state.godIntro = null
     state.player.team = 'hero'
     state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
@@ -1709,7 +1711,7 @@ function bladeRules(p, now) {
 
 /** Salto de rayo: teletransporte hacia angle (frena antes de lo que no se pisa) que lastima a las ratas del camino. */
 function lightningDash(p, angle, now) {
-    const steps = 24
+    const steps = Math.ceil(DASH.dist / DASH.stepLen) // pasos cortos: no salta por encima de un arbusto o un pozo angosto
     const ux = Math.cos(angle)
     const uy = Math.sin(angle)
     const x0 = p.x
@@ -1802,7 +1804,7 @@ function drawDashGhosts(d, view) {
 function drawDashes(view) {
     if (!state.dashes?.length) return
     const { world, camX, camY, time } = view
-    state.dashes = state.dashes.filter((d) => d.live || time - d.at < DASH.fxMs)
+    state.dashes = state.dashes.filter((d) => d.live || time - d.at < DASH.trailMs)
     for (const d of state.dashes) {
         const t = d.live ? 0 : clamp((time - d.at) / DASH.fxMs, 0, 1)
         const a = 1 - t
@@ -1815,6 +1817,8 @@ function drawDashes(view) {
         const nx = -(y1 - y0) / len
         const ny = (x1 - x0) / len
         const R = SIZE * world
+        drawDashResidue(d, view, { x0, y0, x1, y1, len, nx, ny, R })
+        if (a <= 0) continue
         // destellos en la salida y en la llegada
         for (const [x, y, k] of [[x0, y0, 0.7], [x1, y1, 1]]) {
             const glow = ctx.createRadialGradient(x, y, 0, x, y, R * 1.4)
@@ -1841,14 +1845,75 @@ function drawDashes(view) {
             pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
             ctx.stroke()
         }
-        // chispas sueltas a los costados del camino
+        // chispas sueltas a los costados del camino (más cuanto más largo es el salto)
         ctx.fillStyle = `rgba(200, 230, 255, ${a})`
-        for (let k = 0; k < 8; k++) {
+        const sparks = Math.max(8, Math.round(len / (R * 0.25)))
+        for (let k = 0; k < sparks; k++) {
             const f = seeded(d.seed, 40 + k)
             const off = (seeded(d.seed + jitter, 60 + k) - 0.5) * R * 1.6
             ctx.fillRect(Math.round(x0 + (x1 - x0) * f + nx * off), Math.round(y0 + (y1 - y0) * f + ny * off), 2, 2)
         }
     }
+}
+
+/**
+ * Rastro del salto de rayo (diseño propio): a lo largo de todo el camino queda un brillo celeste en el piso y arcos
+ * chiquitos en zigzag que chisporrotean (se prenden y apagan) y sueltan chispas que suben, hasta trailMs.
+ */
+function drawDashResidue(d, view, g) {
+    const { time } = view
+    const { x0, y0, x1, y1, len, nx, ny, R } = g
+    const life = d.live ? 0 : clamp((time - d.at) / DASH.trailMs, 0, 1)
+    const a = (1 - life) ** 1.3
+    if (a <= 0.01) return
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'round'
+    // brillo en el piso a lo largo del camino
+    ctx.strokeStyle = `rgba(80, 150, 255, ${0.22 * a})`
+    ctx.lineWidth = R * 0.55
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x1, y1)
+    ctx.stroke()
+    // arcos que chisporrotean
+    const n = Math.max(4, Math.round(len / (R * 0.55)))
+    const tick = Math.floor(time / 70)
+    ctx.lineJoin = 'round'
+    for (let k = 0; k < n; k++) {
+        if (seeded(d.seed + tick, 200 + k) > 0.55 + 0.35 * life) continue // cada vez menos prendidos
+        const f = (k + seeded(d.seed, 300 + k)) / n
+        const cx = x0 + (x1 - x0) * f + nx * (seeded(d.seed, 400 + k) - 0.5) * R * 0.5
+        const cy = y0 + (y1 - y0) * f + ny * (seeded(d.seed, 400 + k) - 0.5) * R * 0.5
+        const ang = seeded(d.seed + tick, 500 + k) * Math.PI * 2
+        const arc = R * (0.25 + 0.25 * seeded(d.seed + tick, 600 + k))
+        const pts = [[cx - Math.cos(ang) * arc, cy - Math.sin(ang) * arc]]
+        for (let j = 1; j < 4; j++) {
+            const q = j / 4
+            const off = (seeded(d.seed + tick, 700 + k * 5 + j) - 0.5) * arc * 0.9
+            pts.push([cx + Math.cos(ang) * arc * (2 * q - 1) - Math.sin(ang) * off, cy + Math.sin(ang) * arc * (2 * q - 1) + Math.cos(ang) * off])
+        }
+        pts.push([cx + Math.cos(ang) * arc, cy + Math.sin(ang) * arc])
+        for (const [w, col] of [[R * 0.12 + 1.5, `rgba(90, 160, 255, ${0.55 * a})`], [Math.max(1, R * 0.04), `rgba(235, 248, 255, ${0.9 * a})`]]) {
+            ctx.strokeStyle = col
+            ctx.lineWidth = w
+            ctx.beginPath()
+            pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+            ctx.stroke()
+        }
+    }
+    // chispas que suben del camino y se apagan
+    ctx.fillStyle = `rgba(210, 235, 255, ${a})`
+    const sparks = Math.round(len / (R * 0.3))
+    for (let k = 0; k < sparks; k++) {
+        const born = seeded(d.seed, 800 + k) * 0.8
+        const u = (life - born) / 0.25
+        if (u < 0 || u > 1) continue
+        const f = seeded(d.seed, 900 + k)
+        const sz = Math.max(2, Math.round(R * 0.06))
+        ctx.fillRect(Math.round(x0 + (x1 - x0) * f + nx * (seeded(d.seed, 1000 + k) - 0.5) * R), Math.round(y0 + (y1 - y0) * f - u * R * 0.8), sz, sz)
+    }
+    ctx.restore()
 }
 
 /** Número pseudoaleatorio fijo para cada rayo (así el zigzag no tiembla entre cuadros). */
@@ -2121,8 +2186,8 @@ function drawMelee(view) {
     if (state.slash && drawSlashArc(view, state.slash)) state.slash = null
 }
 
-/** Un tajo en media luna; devuelve true cuando ya terminó. pale: el tajo de luz blanca del alma gemela. */
-function drawSlashArc(view, sl, pale = false) {
+/** Un tajo en media luna; devuelve true cuando ya terminó. */
+function drawSlashArc(view, sl) {
     const t = (view.time - sl.at) / MELEE.fxMs
     if (t < 0 || t >= 1) return t >= 1
     const x = sl.x * view.world - view.camX
@@ -2133,12 +2198,12 @@ function drawSlashArc(view, sl, pale = false) {
     const fade = 1 - t
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    const god = pale ? 0 : godGlow() // Nivel Dios: la espada brilla más (resplandor dorado alrededor del tajo)
+    const god = godGlow() // Nivel Dios: la espada brilla más (resplandor dorado alrededor del tajo)
     if (god) { ctx.shadowColor = `rgba(255, 210, 90, ${Math.min(1, 0.5 + god) * fade})`; ctx.shadowBlur = Math.min(40, r * 0.4 * god) }
     // media luna rellena: más ancha en el medio, afinada en las puntas
     const inner = r * 0.5
     const steps = 18
-    ctx.fillStyle = pale ? `rgba(255, 245, 215, ${0.3 * fade})` : `rgba(255, 214, 120, ${0.32 * fade})`
+    ctx.fillStyle = `rgba(255, 214, 120, ${0.32 * fade})`
     ctx.beginPath()
     for (let i = 0; i <= steps; i++) {
         const a = a0 + (sweep * i) / steps
@@ -2158,7 +2223,7 @@ function drawSlashArc(view, sl, pale = false) {
     ctx.beginPath()
     ctx.arc(x, y, r * 0.92, a0, a0 + sweep)
     ctx.stroke()
-    ctx.strokeStyle = pale ? `rgba(255, 225, 150, ${0.7 * fade})` : `rgba(255, 190, 80, ${0.7 * fade})`
+    ctx.strokeStyle = `rgba(255, 190, 80, ${0.7 * fade})`
     ctx.lineWidth = Math.max(2, r * 0.07)
     ctx.beginPath()
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
@@ -2600,186 +2665,6 @@ function demoGodRules(now) {
     state.godIntro = { at: performance.now(), name: `${L('GOD LEVEL', 'NIVEL DIOS')} ${roman(g.lv)}`, cfg: MAP_INTRO.GOD }
 }
 
-/**
- * Alma gemela iluminada (solo en la Demo automática): en la invasión, con `DEMO.shadow.at` titanes vivos, el caballero
- * se divide y una copia suya hecha de luz sale de él y pelea contra los titanes (nada más). Al caer el último se va.
- */
-function demoShadowRules(now) {
-    const d = state.demo
-    const p = state.player
-    const inv = state.invasion
-    const cfg = DEMO.shadow
-    if (!d || d.manual || !p) return
-    const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    const alive = inv?.active ? inv.titans.filter((t) => !t.dead) : []
-    let sh = d.shadow
-    if (!sh) {
-        if (p.dead || state.over || !inv?.active || inv.spawned < DEMO.invasion.count || alive.length > cfg.at || !alive.length) return
-        // la división: destello de luz, el anillo que se abre y el sonido de desenvainar
-        const side = Math.random() < 0.5 ? -1 : 1
-        sh = d.shadow = { at: now, x: pc.x, y: pc.y, fromX: pc.x, fromY: pc.y, side, dir: p.dir, face: p.face || 0, nextAt: now + cfg.splitMs, swingAt: -Infinity, movingUntil: 0, endAt: null, slash: null }
-        state.flash = { at: now, ms: 600, rgb: '255, 246, 220' }
-        p.ringAt = now
-        sound?.unsheath?.()
-        sound?.levelUp?.()
-        showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200)
-        return
-    }
-    if (sh.endAt != null) {
-        if (now - sh.endAt > cfg.fadeMs) d.shadow = null
-        return
-    }
-    if (!alive.length || p.dead || state.over) {
-        sh.endAt = now // se va con un destello (ver drawShadowKnight)
-        sound?.pickup?.()
-        return
-    }
-    // va hacia el titán vivo más cercano, por el costado contrario al caballero
-    const t = alive.reduce((a, b) => (Math.hypot(b.x - sh.x, b.y - sh.y) < Math.hypot(a.x - sh.x, a.y - sh.y) ? b : a))
-    const tc = { x: t.x + t.size / 2, y: t.y + t.size / 2 }
-    const toT = Math.atan2(tc.y - pc.y, tc.x - pc.x)
-    const reach = MELEE.reach * slashK(p) + t.size * 0.35
-    const goal = { x: tc.x - Math.cos(toT + sh.side * 1.1) * reach * 0.7, y: tc.y - Math.sin(toT + sh.side * 1.1) * reach * 0.7 }
-    if (now - sh.at < cfg.splitMs) {
-        // sale del caballero hacia su costado
-        const k = (now - sh.at) / cfg.splitMs
-        const ease = 1 - (1 - k) ** 3
-        const sideA = (p.face || 0) + sh.side * Math.PI / 2
-        sh.x = sh.fromX + Math.cos(sideA) * cfg.side * ease
-        sh.y = sh.fromY + Math.sin(sideA) * cfg.side * ease
-        return
-    }
-    const dx = goal.x - sh.x
-    const dy = goal.y - sh.y
-    const dist = Math.hypot(dx, dy)
-    const step = cfg.speed * (1000 / 60) / 1000
-    if (dist > 0.004) {
-        const m = Math.min(dist, step)
-        sh.x += (dx / dist) * m
-        sh.y += (dy / dist) * m
-        sh.movingUntil = now + 120
-        sh.dir = dirRow(Math.atan2(dy, dx))
-    }
-    const dT = Math.hypot(tc.x - sh.x, tc.y - sh.y)
-    if (dT > reach || now < sh.nextAt || !Combat.canBeHit(t, now)) return
-    // tajo de luz: una parte del daño del espadazo del caballero, solo al titán
-    const angle = Math.atan2(tc.y - sh.y, tc.x - sh.x)
-    sh.nextAt = now + cfg.everyMs
-    sh.swingAt = now
-    sh.dir = dirRow(angle)
-    sh.slash = { at: now, angle, x: sh.x, y: sh.y, k: slashK(p), max: false }
-    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power
-    const dmg = Combat.damage(p.element, t.element, p.level, power * powerScale(p.level))
-    t.hp = Math.max(0, t.hp - dmg)
-    t.lastHitAt = now
-    const killed = t.hp === 0
-    if (killed) t.dead = true
-    sound?.slash?.(true)
-    landHit(t, dmg, killed, p.id, 1, now)
-}
-
-/** El alma gemela: la misma figura del caballero (alas, armadura y espada) hecha de luz blanca y dorada, translúcida. */
-function drawShadowKnight(view) {
-    const sh = state.demo?.shadow
-    const p = state.player
-    if (!sh || !p) return
-    const cfg = DEMO.shadow
-    const t = view.time
-    const s = p.size * view.world
-    const vs = p.scale * SPRITE_ZOOM
-    const cx = sh.x * view.world - view.camX
-    const feet = (sh.y - p.size / 2) * view.world - view.camY + s * 0.95
-    const born = clamp((t - sh.at) / cfg.splitMs, 0, 1)
-    const gone = sh.endAt != null ? clamp((t - sh.endAt) / cfg.fadeMs, 0, 1) : 0
-    const alpha = born * (1 - gone)
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    // luz en el piso
-    const g = ctx.createRadialGradient(cx, feet, 0, cx, feet, s * 0.7)
-    g.addColorStop(0, `rgba(255, 236, 180, ${0.4 * alpha})`)
-    g.addColorStop(1, 'rgba(255, 236, 180, 0)')
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.ellipse(cx, feet, s * 0.7, s * 0.2, 0, 0, Math.PI * 2)
-    ctx.fill()
-    // división: un anillo de luz que se abre desde el caballero; al irse, otro anillo y chispas que suben
-    const ring = (x, y, k, a) => {
-        ctx.strokeStyle = `rgba(255, 250, 235, ${a})`
-        ctx.lineWidth = Math.max(2, s * 0.06 * (1 - k))
-        ctx.beginPath()
-        ctx.ellipse(x, y, s * (0.2 + 1.1 * k), s * (0.07 + 0.38 * k), 0, 0, Math.PI * 2)
-        ctx.stroke()
-    }
-    if (t - sh.at < cfg.splitMs) {
-        const k = (t - sh.at) / cfg.splitMs
-        const px = (p.x + p.size / 2) * view.world - view.camX
-        const pf = p.y * view.world - view.camY + s * 0.95
-        ring(px, pf, k, 0.9 * (1 - k))
-    }
-    if (gone > 0) {
-        ring(cx, feet, gone, 0.9 * (1 - gone))
-        for (let i = 0; i < 14; i++) {
-            const a = i * 2.4 + sh.at
-            const r = s * (0.15 + 0.5 * gone) * (0.6 + 0.4 * Math.sin(i * 1.7))
-            const up = s * vs * 1.2 * gone * (0.5 + (i % 4) / 6)
-            const sz = Math.max(2, s * 0.05 * (1 - gone))
-            ctx.fillStyle = `rgba(255, ${235 + (i % 3) * 8}, 210, ${1 - gone})`
-            ctx.fillRect(Math.round(cx + Math.cos(a) * r - sz / 2), Math.round(feet - s * 0.4 + Math.sin(a) * r * 0.4 - up), sz, sz)
-        }
-    }
-    ctx.restore()
-    if (sh.slash) {
-        if (drawSlashArc(view, sh.slash, true)) sh.slash = null
-    }
-    if (alpha <= 0.01) return
-    // flota como el caballero y lleva sus mismas alas, de luz
-    const lift = flightLift(p, s * vs, t)
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = 0.6 * alpha
-    if (!wingsInFront(sh.dir)) drawWings(ctx, cx, feet - lift - s * vs * 1.35 * 0.43, s * vs, lookWings(p.level), t / 1000, sh.dir)
-    // un halo suave detrás del cuerpo
-    const halo = ctx.createRadialGradient(cx, feet - lift - s * vs * 0.5, 0, cx, feet - lift - s * vs * 0.5, s * vs * 0.9)
-    halo.addColorStop(0, 'rgba(255, 245, 215, 0.45)')
-    halo.addColorStop(1, 'rgba(255, 220, 140, 0)')
-    ctx.fillStyle = halo
-    ctx.fillRect(cx - s * vs, feet - lift - s * vs * 1.5, s * vs * 2, s * vs * 2)
-    ctx.restore()
-    // el cuerpo: la misma hoja del caballero en el DOM, aclarada, dorada y translúcida, con un resplandor alrededor
-    if (!sh.el) {
-        sh.el = document.createElement('div')
-        sh.el.className = 'map-sprite twin-knight'
-        sh.el.appendChild(document.createElement('div')).className = 'map-knight'
-    }
-    if (!sh.el.isConnected) dom.sprites.appendChild(sh.el)
-    sh.el.dataset.frame = view.frame
-    const img = sh.el.firstChild
-    const sheet = sheetOf(lookStage(p.level))
-    if (img.dataset.sheet !== sheet) { img.dataset.sheet = sheet; img.style.backgroundImage = `url(${sheet})` }
-    const name = t - sh.swingAt < animMs('melee') ? 'melee' : t < sh.movingUntil ? 'run' : 'idle'
-    const anim = SHEET.anims[name]
-    const n = Math.floor((t - (name === 'melee' ? sh.swingAt : 0)) / anim.ms)
-    const frame = anim.loop ? n % SHEET.frames : Math.min(n, SHEET.frames - 1)
-    const row = anim.row * 8 + sh.dir
-    const k = view.cssScale
-    const d = s * vs
-    const h = d * SHEET.hK
-    const w = h * (SHEET.frameW / SHEET.frameH)
-    const z = h / SHEET.frameH
-    const grow = 1 + 0.25 * gone // al irse se agranda un poco mientras se apaga
-    img.style.width = `${w * k}px`
-    img.style.height = `${h * k}px`
-    img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
-    img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
-    img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
-    img.style.transformOrigin = '50% 81%'
-    const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
-    if (img.style.filter !== glow) img.style.filter = glow
-    img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
-    // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
-    drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
-}
-
 /** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */
 const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo.bot.clumsyAt ? 1 : 0)
 
@@ -3012,11 +2897,6 @@ const DEMO = {
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
     god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
-    // Alma gemela iluminada (idea de Andres; diseño propio): en la invasión de titanes, cuando quedan `at` titanes vivos
-    // (de los 5), el caballero se divide en dos: él y una copia exacta suya (armadura, alas y espada) hecha de luz,
-    // translúcida como un espíritu, blanca y dorada. Pelea a su lado, solo contra los titanes, y se desvanece con un
-    // destello al caer el último.
-    shadow: { at: 2, splitMs: 650, fadeMs: 900, everyMs: 700, power: 0.45, speed: SPEED * 1.3, side: 0.07 },
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -4964,7 +4844,6 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
-    if (state.demo?.shadow) { fit(state.demo.shadow); if (state.demo.shadow.slash) fit(state.demo.shadow.slash) }
     ;(state.stabs || []).forEach(fit)
 }
 
@@ -5773,7 +5652,6 @@ function gameLoop(ts) {
     lowHpRules(now)
     demoDeathRules(now)
     demoGodRules(now)
-    demoShadowRules(now)
 
     draw()
     updateMapStatus()
@@ -6330,7 +6208,6 @@ function draw() {
     drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     drawBlades(view)
-    drawShadowKnight(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
     drawStrikes(view)
