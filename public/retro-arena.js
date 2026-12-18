@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.25'
+const GAME_VERSION = '0.26'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -143,7 +143,7 @@ const GEAR_SLOTS = {
     weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
     bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`, `光の矢のダメージ+${pctOf(v - 0.2)}%`)) },
     shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
-    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`ultimate recharges ${pctOf(v)}% faster`, `la ultimate se recarga ${pctOf(v)}% más rápido`, `必殺技のチャージが${pctOf(v)}%速くなる`) },
+    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`class skill recharges ${pctOf(v)}% faster`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido`, `クラススキルのチャージが${pctOf(v)}%速くなる`) },
     armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
     gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
@@ -291,13 +291,13 @@ const AFK = {
 }
 // Pericia del AFK (Andres): al elegir el modo AFK elegís qué tan bien juega tu caballero, de más torpe a más experto.
 // Novato es el AFK de siempre; los otros se desbloquean con el master level. El Experto juega casi como una persona
-// que sabe (rueda cuando lo rodean, esquiva los golpes del titán, tira el ultimate a tiempo, junta gemas e imanes),
+// que sabe (rueda cuando lo rodean, esquiva los golpes del titán, usa la habilidad de clase a tiempo, junta gemas e imanes),
 // pero no perfecto. En todos, el master level sube al 33%: jugar vos siempre rinde más.
 const AFK_RANKS = [
     { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, ai: {} },
     { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') },
         ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
-    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the ultimate on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, tira el ultimate a tiempo y junta gemas e imanes.') },
+    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') },
         ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
     { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') },
         ai: { thinkMs: [70, 140], wrong: 0, danger: 3, look: 0.34, ultNear: 3, ultLateMs: 120, roll: 0.9, panic: 0.85, panicHp: 0.7, pickRandom: 0, gemK: 2, hunt: 12, crowd: 12, dangerR: 1.35, brave: 0.8, wander: 0.4, heal: 5 } },
@@ -5851,7 +5851,7 @@ function changeMap(mapId, now, champs) {
     if (state.practice) return showMapMessage(L(`${icon} ${label} arena: ${label} rats deal double damage!`, `${icon} Arena: ${label}. ¡Las ratas de ${label.toLowerCase()} pegan el doble!`, `${icon} ${label}のアリーナ：${label}のネズミのダメージが2倍！`), 3000)
     if (mapId === 'NEUTRAL') return showMapMessage(L(`${icon} Neutral arena: no bonus for anyone.`, `${icon} Arena neutral: nadie tiene ventaja.`, `${icon} 中立のアリーナ：誰にもボーナスなし。`), 4000)
     const mine = state.player?.element === mapId ? L(' Your champion is boosted!', ' ¡Tu campeón sale reforzado!') : ''
-    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y ultimate más rápida.${mine}`, `${icon} ${label}のアリーナ！${label}の英雄：ダメージ+${BONUS_PCT}%、必殺技が速くたまる。${mine}`), 4000)
+    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster class skill.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y habilidad de clase más rápida.${mine}`, `${icon} ${label}のアリーナ！${label}の英雄：ダメージ+${BONUS_PCT}%、クラススキルが速くたまる。${mine}`), 4000)
 }
 
 /** Las ratas (y el jefe) del elemento del escenario pegan el doble; el caballero nunca. */
@@ -8393,7 +8393,7 @@ const SKILL_TREE = [
             [{ ico: '🌙', name: ['Wide Arc', 'Arco Amplio'], fx: ['+4% slash reach', '+4% alcance del tajo'] },
                 { ico: '👑', name: ['Giant Slayer', 'Cazagigantes'], fx: ['+3% damage to titans', '+3% de daño a titanes'] }],
             [{ ico: '⚡', name: ['Bright Thrust', 'Estocada Viva'], fx: ['+5% light thrust damage', '+5% de daño de la estocada'] },
-                { ico: '💥', name: ['Last Word', 'Última Palabra'], fx: ['+3% ultimate damage', '+3% de daño del ultimate'] }],
+                { ico: '💥', name: ['Last Word', 'Última Palabra'], fx: ['+3% class skill damage', '+3% de daño de la habilidad de clase'] }],
         ],
     },
     {
@@ -8499,6 +8499,137 @@ const skillsDialog = (() => {
         $('skills-button')?.addEventListener('click', open)
         if (!wrap) return
         wrap.querySelector('[data-skills-close]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    function refresh() { if (wrap && !wrap.hidden) render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
+/**
+ * Wiki de personajes (botón 📖 del menú, v0.26; Andres): una ficha por clase con qué hace, su habilidad de clase y
+ * qué gana en su máximo esplendor. El texto sale de los números reales del juego y queda en un solo lugar para que
+ * después la Wiki de la landing use el mismo. El Nigromante muestra solo su línea de la tarjeta de clase y "???" no
+ * revela nada: los dos quedan con 🔒 Próximamente. No cambia el juego ni guarda nada.
+ */
+const WIKI = [
+    {
+        id: 'knight', name: 'class.knight.name',
+        intro: ['A holy knight. The sword hits the nearest rat by itself and the shield takes the blows up close.',
+            'Caballero sagrado. La espada pega sola a la rata más cercana y el escudo aguanta los golpes de cerca.',
+            '聖なる騎士。剣は一番近いネズミを自動で攻撃し、盾が近くの攻撃を受け止める。'],
+        sections: [
+            {
+                title: ['How he fights', 'Cómo pelea', '戦い方'],
+                items: [
+                    ['⚔️', 'Sword: attacks on its own, no button needed. Some hits are excellent ✦: green number and much more damage.',
+                        'Espada: ataca sola, sin apretar nada. Algunos golpes son excelentes ✦: número verde y mucho más daño.',
+                        '剣：何も押さなくても自動で攻撃。ときどきエクセレント ✦ になり、緑の数字で大ダメージ。'],
+                    ['🌀', 'Roll (Shift): you roll where you face and nothing can hurt you while it lasts.',
+                        'Rodada (Shift): rodás hacia donde mirás y nada te lastima mientras dura.',
+                        'ローリング（Shift）：向いている方向に転がり、その間はダメージを受けない。'],
+                    ['✨', 'Light bolt: if you pick it when you level up, it shoots the nearest rat by itself.',
+                        'Rayo de luz: si lo elegís al subir de nivel, le dispara solo a la rata más cercana.',
+                        '光の矢：レベルアップで選ぶと、一番近いネズミに自動で撃つ。'],
+                ],
+            },
+            {
+                title: ['Class skill (Space or ⚡)', 'Habilidad de clase (Espacio o ⚡)', 'クラススキル（Space または ⚡）'],
+                items: [
+                    ['💥', 'Burst of light: 12 big balls fly out in a circle, each one 1.5 times a normal shot. Recharges in 15 s.',
+                        'Ráfaga de luz: 12 bolas grandes salen en círculo, cada una pega 1,5 veces un disparo normal. Se recarga en 15 s.',
+                        '光の連射：大きな光の玉12個が円状に飛び、1つ1つが通常の1.5倍のダメージ。チャージは15秒。'],
+                    ['👼', 'Divine guardian: each time you use it, a glowing copy of the paladin fights at your side for 4.5 s. Use it again and it stays longer.',
+                        'Guardián divino: cada vez que la usás aparece una copia luminosa del paladín que pelea a tu lado 4,5 s. Si la volvés a usar, se queda más.',
+                        '聖なる守護者：使うたびに、光り輝くパラディンの分身が4.5秒間となりで戦う。もう一度使うと長く残る。'],
+                ],
+            },
+            {
+                title: ['At his full splendor', 'En su máximo esplendor', '最強の姿'],
+                items: [
+                    ['helm', 'Helmet Lv 5: the class skill recharges in half the time, the balls spiral out and a curse raises all your damage 30% for 4 s.',
+                        'Casco Lv 5: la habilidad de clase se recarga en la mitad del tiempo, las bolas salen en espiral y una maldición sube todo tu daño un 30% por 4 s.',
+                        '兜 Lv 5：クラススキルのチャージ時間が半分になり、玉がらせん状に広がり、呪いで4秒間すべてのダメージが30%上がる。'],
+                    ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
+                        'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
+                        '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
+                    ['🥾', 'Boots Lv 5: +85% move speed.',
+                        'Botas Lv 5: +85% de velocidad al caminar.',
+                        'ブーツ Lv 5：移動速度+85%。'],
+                    ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
+                        'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
+                        '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
+                    ['🪽', 'Master Lv. 400: the Wings of Paladin, to fly.',
+                        'Master Lv. 400: las Wings of Paladin, para volar.',
+                        'Master Lv. 400：パラディンの翼で空を飛べる。'],
+                ],
+            },
+        ],
+    },
+    { id: 'necro', name: 'class.necro.name', intro: 'class.necro.desc', locked: true },
+    { id: 'mystery', name: 'class.mystery.name', locked: true },
+]
+
+const wikiDialog = (() => {
+    let wrap
+    let pick = 'knight'
+    const T = (t) => L(t[0], t[1], t[2])
+    const el = (tag, cls, text) => {
+        const e = document.createElement(tag)
+        if (cls) e.className = cls
+        if (text != null) e.textContent = text
+        return e
+    }
+    function render() {
+        if (!wrap) return
+        const tabs = wrap.querySelector('[data-wiki-tabs]')
+        const page = wrap.querySelector('[data-wiki-page]')
+        tabs.replaceChildren(...WIKI.map((c) => {
+            const b = el('button', `btn btn-ghost btn-sm wiki-tab${c.locked ? ' is-locked' : ''}${c.id === pick ? ' is-active' : ''}`, I18n.t(c.name))
+            b.type = 'button'
+            b.setAttribute('role', 'tab')
+            b.setAttribute('aria-selected', String(c.id === pick))
+            if (c.locked) b.append(el('span', 'wiki-tab-lock', ' 🔒'))
+            b.addEventListener('click', () => { pick = c.id; render() })
+            return b
+        }))
+        const c = WIKI.find((w) => w.id === pick) || WIKI[0]
+        const parts = [el('h3', 'wiki-name', I18n.t(c.name))]
+        if (c.intro) parts.push(el('p', 'wiki-intro', typeof c.intro === 'string' ? I18n.t(c.intro) : T(c.intro)))
+        if (c.locked) parts.push(el('p', 'wiki-soon', I18n.t('level.soon')))
+        for (const sec of c.sections || []) {
+            const box = el('section', 'wiki-sec')
+            box.append(el('h4', 'wiki-sec-title', T(sec.title)))
+            const ul = el('ul', 'wiki-list')
+            for (const [ico, ...txt] of sec.items) {
+                const li = el('li', 'wiki-item')
+                const icon = el('span', 'wiki-ico', ico === 'helm' ? null : ico)
+                if (ico === 'helm') icon.innerHTML = HELM_ICON // el casco de pixel art del juego, igual que en el equipo
+                li.append(icon, el('span', 'wiki-txt', T(txt)))
+                ul.append(li)
+            }
+            box.append(ul)
+            parts.push(box)
+        }
+        page.classList.toggle('is-locked', Boolean(c.locked))
+        page.replaceChildren(...parts)
+    }
+    function open() {
+        if (!wrap) return
+        render()
+        wrap.hidden = false
+        const boxEl = wrap.querySelector('.wiki-box')
+        wrap.querySelector('[data-wiki-close]')?.focus?.({ preventScroll: true })
+        if (boxEl) boxEl.scrollTop = 0
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('wiki-dialog')
+        $('wiki-button')?.addEventListener('click', open)
+        if (!wrap) return
+        wrap.querySelector('[data-wiki-close]')?.addEventListener('click', close)
         wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
@@ -8981,6 +9112,7 @@ function init() {
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
     try { skillsDialog.init() } catch (_) { /* es solo de muestra: si falla, el menú sigue igual */ }
+    try { wikiDialog.init() } catch (_) { /* la Wiki es solo texto: si falla, el menú sigue igual */ }
     try { tcDialog.init() } catch (_) { /* Titan Coins es solo de muestra: si falla, el menú sigue igual */ }
     try { wipeDialog.init() } catch (_) { /* si falla, Opciones sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
@@ -9003,6 +9135,7 @@ function init() {
         updateNgCard()
         invDialog.refresh()
         skillsDialog.refresh()
+        wikiDialog.refresh()
         tcDialog.refresh()
         wipeDialog.refresh()
         nickDialog.refresh()

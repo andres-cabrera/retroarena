@@ -666,8 +666,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
 test('controls: Space is the ultimate and there is no parry anymore', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.doesNotMatch(html, /id="parry-button"/);
-  assert.match(html, /<kbd>Espacio<\/kbd> o ⚡ ultimate/);
-  assert.match(EN, /<kbd>Space<\/kbd> or ⚡ ultimate/);
+  assert.match(html, /<kbd>Espacio<\/kbd> o ⚡ habilidad de clase/);
+  assert.match(EN, /<kbd>Space<\/kbd> or ⚡ class skill/);
   assert.match(CLIENT, /if \(isSpace\(e\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
   assert.doesNotMatch(CLIENT, /const PARRY = /);
 });
@@ -1352,7 +1352,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.25'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.26'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1873,7 +1873,7 @@ test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqu
   const mod = CLIENT.slice(CLIENT.indexOf('const skillsDialog'), CLIENT.indexOf('// Borrar progreso (Opciones'));
   assert.doesNotMatch(mod, /progressStore|localStorage|invBonus|state\./, 'nothing saved, nothing applied to the game');
   assert.doesNotMatch(CLIENT.slice(CLIENT.indexOf('const SKILL_TREE'), CLIENT.indexOf('const skillsDialog')), /League|Riot|Legends/i, 'own names only');
-  assert.match(css, /"nick nick nick nick knight knight knight knight skills skills skills skills"/);
+  assert.match(css, /"nick nick nick knight knight knight skills skills skills wiki wiki wiki"/);
   assert.match(css, /"knight skills"/, 'phones: Inventario and Habilidades side by side');
 });
 
@@ -2077,4 +2077,30 @@ test('rodada: la Demo la usa seguido desde el arranque y el salto de rayo termin
   assert.match(js, /powerHit\(p, e, DASH\.blastPower, now\)/);
   assert.match(js, /if \(d\.blastAt\) drawDashBlast\(d, view, x1, y1\)/);
   assert.match(audio, /holyBlast\(\) \{/);
+});
+
+test('wiki de personajes (Andres, v0.26): botón en el menú, ficha del Paladín con su habilidad de clase y lo de su máximo esplendor; Nigromante y ??? bloqueados', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(html, /<button id="wiki-button" class="btn btn-ghost btn-sm knight-switch wiki-btn" type="button" data-i18n="wiki.button">/);
+  assert.match(html, /id="wiki-dialog"/);
+  assert.match(css, /"nick wiki"/, 'phones: Wiki next to the nickname');
+  assert.match(CLIENT, /const WIKI = \[/);
+  assert.match(CLIENT, /Guardián divino: cada vez que la usás/, 'the angel comes with the class skill');
+  assert.match(CLIENT, /se vuelve un salto de rayo\. Te teletransportás dejando un rastro eléctrico/, 'dash and blast');
+  assert.match(CLIENT, /\{ id: 'necro', name: 'class\.necro\.name', intro: 'class\.necro\.desc', locked: true \}/, 'necro: only its card line');
+  assert.match(CLIENT, /\{ id: 'mystery', name: 'class\.mystery\.name', locked: true \}/, '??? reveals nothing');
+  assert.match(CLIENT, /wikiDialog\.init\(\)/);
+});
+
+test('"Ultimate" ya no aparece en lo que se lee: es la habilidad de clase en los tres idiomas (Andres, v0.26)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const es = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+  const ja = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n-ja.js'), 'utf8');
+  const visible = html.replace(/<!--[\s\S]*?-->/g, '').replace(/id="ultimate-button"/g, '');
+  assert.doesNotMatch(visible, /[Uu]ltimate/);
+  assert.doesNotMatch(es, /[Uu]ltimate/);
+  assert.doesNotMatch(ja, /必殺技|[Uu]ltimate/);
+  assert.doesNotMatch(CLIENT, /L\([^\n]*[Uu]ltimate[^\n]*\)/, 'no visible text with Ultimate');
+  assert.match(ja, /クラススキル/);
 });

@@ -133,7 +133,7 @@
             es: [
                 '<li><b>Moverte:</b> flechas o WASD. En el celular, apoyá el dedo en cualquier parte del mapa y arrastrá.</li>',
                 '<li><b>Atacar:</b> la espada pega sola a la rata más cercana.</li>',
-                '<li><b>Ultimate:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li>',
+                '<li><b>Habilidad de clase:</b> <kbd>Espacio</kbd> o ⚡ cuando su barra está llena.</li>',
                 '<li><b>Rodada:</b> <kbd>Shift</kbd> o 🌀. Mientras rodás no te pueden lastimar. Con el 👖 Pantalón en Lv 5 se vuelve un ⚡ salto de rayo: te teletransportás hacia adelante y lastimás a todas las ratas del camino.</li>',
                 '<li><b>Equipo:</b> cada vez que subís de nivel elegís 1 de 3 piezas (<kbd>1</kbd>-<kbd>3</kbd>). Cada una sube hasta Lv 5. El Rayo de luz dispara solo.</li>',
                 '<li><b>Excelente ✦:</b> algunos espadazos son excelentes: número verde y mucho más daño. Muy de vez en cuando una rata suelta una pieza del set Excelente (Casco, Armadura, Guantes, Pantalón, Botas) con su nombre en el piso: acercate para levantarla. Cada pieza sube la chance de golpe excelente.</li>',
@@ -150,7 +150,7 @@
             en: [
                 '<li><b>Move:</b> arrows or WASD. On a phone, put your finger anywhere on the map and drag.</li>',
                 '<li><b>Attack:</b> your sword swings by itself at the nearest enemy.</li>',
-                '<li><b>Ultimate:</b> <kbd>Space</kbd> or ⚡ when its bar is full.</li>',
+                '<li><b>Class skill:</b> <kbd>Space</kbd> or ⚡ when its bar is full.</li>',
                 '<li><b>Roll:</b> <kbd>Shift</kbd> or 🌀. You can\'t be hurt while rolling. With 👖 Pants at Lv 5 it becomes a ⚡ lightning dash: you teleport ahead and hurt every rat in your path.</li>',
                 '<li><b>Gear:</b> each level up, pick 1 of 3 pieces (<kbd>1</kbd>-<kbd>3</kbd>). Each one goes up to Lv 5. The Light bolt shoots by itself.</li>',
                 '<li><b>Excellent ✦:</b> some sword hits are excellent: green number, much more damage. Very rarely a rat drops a piece of the Excellent set (Helm, Armor, Gloves, Pants, Boots) with its name on the ground: walk near it to pick it up. Each piece raises the excellent chance.</li>',
@@ -227,6 +227,8 @@
         'skills.soon': { es: 'Próximamente', en: 'Coming soon' },
         'skills.note': { es: 'Todavía no está habilitado: nada de esto cambia el juego por ahora.', en: 'Not enabled yet: none of this changes the game for now.' },
         'skills.close': { es: '✕ Cerrar', en: '✕ Close' },
+        'wiki.button': { es: '📖 Wiki', en: '📖 Wiki' },
+        'wiki.title': { es: '📖 Wiki de personajes', en: '📖 Character wiki' },
         'inv.title': { es: '🎒 Inventario', en: '🎒 Inventory' },
         'inv.note': { es: 'Se desbloquea con el master level. El bono es chico: lo que más pesa es lo que mejorás en el mapa.', en: 'Unlocked with Master level. The bonus is small: what matters most is what you upgrade on the map.' },
         'inv.close': { es: '✕ Cerrar', en: '✕ Close' },
@@ -239,12 +241,12 @@
         'dpad.left': { es: 'Izquierda', en: 'Move left' },
         'dpad.down': { es: 'Abajo', en: 'Move down' },
         'dpad.right': { es: 'Derecha', en: 'Move right' },
-        'dpad.ult': { es: 'Ultimate (Espacio)', en: 'Ultimate (Space)' },
+        'dpad.ult': { es: 'Habilidad de clase (Espacio)', en: 'Class skill (Space)' },
         'dpad.roll': { es: 'Rodada (Shift)', en: 'Roll (Shift)' },
         'xp.aria': { es: 'Experiencia', en: 'Experience' },
         'hint': {
-            es: 'Flechas / WASD (en el celular, arrastrá el dedo) para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ ultimate · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
-            en: 'Arrows / WASD (on a phone, drag your finger) to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ ultimate · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
+            es: 'Flechas / WASD (en el celular, arrastrá el dedo) para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ habilidad de clase · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
+            en: 'Arrows / WASD (on a phone, drag your finger) to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ class skill · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
         },
         'footer': { es: 'Hecho por andres-cabrera', en: 'Powered by andres-cabrera' },
     }

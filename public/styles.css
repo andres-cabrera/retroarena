@@ -2470,16 +2470,17 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
 .menu-settings {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     grid-template-areas:
-        "nick nick nick nick knight knight knight knight skills skills skills skills"
+        "nick nick nick knight knight knight skills skills skills wiki wiki wiki"
         "options options options howto howto howto credits credits credits lang lang lang";
 }
 .menu-settings .knight-switch.skills-btn { grid-area: skills; margin: 0; }
+.menu-settings .knight-switch.wiki-btn { grid-area: wiki; margin: 0; }
 .menu-settings .menu-lang { gap: 6px; flex-wrap: nowrap; }
 @media (max-width: 640px) {
     .menu-settings {
         grid-template-columns: 1fr 1fr;
         grid-template-areas:
-            "nick nick"
+            "nick wiki"
             "knight skills"
             "options howto"
             "credits lang";
@@ -2740,4 +2741,34 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
    encima de las alas del logo: el logo baja lo justo para empezar debajo de los dos. En PC no cambia nada. */
 @media (max-width: 820px) {
     body:not(.in-game):has(#select-mode.is-active) #title-mode { margin-top: 30px; }
+}
+
+/* ---------- Wiki de personajes (v0.26; Andres): pestañas por clase y una ficha; Nigromante y ??? bloqueados ---------- */
+.wiki-box { width: min(720px, 96vw); }
+.wiki-box > .btn { display: block; margin: 12px auto 0; }
+.wiki-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 12px; }
+.wiki-tab { text-transform: none; }
+.wiki-tab.is-active { color: #ffe08a; border-color: var(--gold); box-shadow: inset 0 0 0 2px rgba(255, 224, 138, 0.2); }
+.wiki-tab.is-locked { opacity: 0.6; }
+.wiki-tab.is-locked.is-active { opacity: 0.85; }
+.wiki-page {
+    padding: 12px 14px;
+    text-align: left;
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-top: 4px solid var(--gold);
+    border-radius: var(--radius);
+}
+.wiki-page.is-locked { text-align: center; border-top-color: var(--panel-border); filter: grayscale(0.5); }
+.wiki-name { margin: 0 0 6px; font-size: 13px; color: #ffe08a; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
+.wiki-intro { margin: 0 0 10px; font-size: 10px; line-height: 1.7; }
+.wiki-soon { margin: 6px 0 2px; font-size: 11px; color: #ffe08a; }
+.wiki-sec { margin-top: 12px; }
+.wiki-sec-title { margin: 0 0 6px; font-size: 10px; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+.wiki-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.wiki-item { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: 10px; line-height: 1.7; }
+.wiki-ico { font-size: 17px; line-height: 1.2; text-align: center; }
+@media (max-width: 640px) {
+    .wiki-page { padding: 10px; }
+    .wiki-item, .wiki-intro { font-size: 9px; }
 }
