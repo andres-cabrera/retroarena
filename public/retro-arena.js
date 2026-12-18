@@ -1369,7 +1369,9 @@ function startGame(mode = 'single', ng = null) {
     state.lowHp = null
     state.angel?.el?.remove()
     state.angel = null
-    state.angelReadyAt = 0
+    state.angelCall = false
+    state.angelUntil = 0
+    state.angelShown = false
     state.hurtFlashAt = null
     state.bossIntroAt = null
     state.bossIntro = null // nombre y título de la entrada en grande (si no, los del Titán del mapa 1)
@@ -2884,24 +2886,26 @@ function angelRules(now) {
     const cfg = ANGEL
     if (!p) return
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    const red = Boolean(state.lowHp?.on) && !p.dead && !state.over
     let sh = state.angel
     if (!sh) {
-        if (!red || now < (state.angelReadyAt || 0)) return
+        // Andres (v0.25): sale al usar el Ultimate (ver castUltimate), ya no con poca vida
+        if (!state.angelCall || p.dead || state.over) return
+        state.angelCall = false
         // la división: destello de luz, el anillo que se abre y el sonido de desenvainar
         const side = Math.random() < 0.5 ? -1 : 1
         sh = state.angel = { at: now, x: pc.x, y: pc.y, fromX: pc.x, fromY: pc.y, side, dir: p.dir, face: p.face || 0, nextAt: now + cfg.splitMs, swingAt: -Infinity, movingUntil: 0, endAt: null, slash: null }
         state.flash = { at: now, ms: 600, rgb: '255, 246, 220' }
         p.ringAt = now
         sound?.unsheath?.()
-        showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200)
+        if (!state.angelShown) showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200) // el cartel, solo la primera vez
+        state.angelShown = true
         return
     }
     if (sh.endAt != null) {
-        if (now - sh.endAt > cfg.fadeMs) { sh.el?.remove(); state.angel = null; state.angelReadyAt = now + cfg.againMs }
+        if (now - sh.endAt > cfg.fadeMs) { sh.el?.remove(); state.angel = null }
         return
     }
-    if (p.dead || state.over || (!red && now - sh.at >= cfg.minMs)) {
+    if (p.dead || state.over || now >= (state.angelUntil || 0)) {
         sh.endAt = now // se va con un destello (ver drawShadowKnight)
         sound?.pickup?.()
         return
@@ -5883,6 +5887,8 @@ function castUltimate(c, now) {
     if (c === state.player) {
         c.ultCd = Math.round(Combat.ULTIMATE_COOLDOWN_MS * (1 - gearBonus(c, 'helmet')))
         c.nextUltimateAt = now + c.ultCd
+        state.angelUntil = now + ANGEL.ms // el soldado ángel (Andres v0.25)
+        if (!state.angel || state.angel.endAt != null) state.angelCall = true
     }
     state.nextProjectileId += balls.length
     // Andres: con la ultimate al máximo (casco en nivel 5, y siempre en la Demo automática) las bolas salen en
@@ -6166,7 +6172,9 @@ const LOW_HP = {
 // cada tajo de luz (antes, en la demo, 0,45 cada 0,7 s; Andres: más flojo); guard: solo ataca lo que está cerca del
 // caballero; minMs: se queda al menos 3 s aunque una comida lo saque del rojo enseguida (si no, aparecía y se iba
 // en medio segundo); againMs: después de irse, espera un poco antes de poder volver.
-const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.3, guard: 0.3, againMs: 2500, minMs: 3000, speed: SPEED * 1.5, side: 0.07 }
+// Andres (v0.25): el soldado ángel sale con el Ultimate y dura ms (si tirás otro Ultimate mientras está, se queda más).
+// Pega power del espadazo del caballero cada everyMs. Flojo a propósito: con el casco al máximo el Ultimate vuelve cada ~7 s.
+const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3, ms: 4500, speed: SPEED * 1.5, side: 0.07 }
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })

@@ -2048,16 +2048,19 @@ test('titanes y ratas rodean los pozos y arbustos en vez de quedarse en el borde
   assert.match(js, /navSteer\(a, 'bot', p\.size/, 'the demo bot goes around obstacles to reach titans');
 });
 
-test('alma gemela = soldado ángel: aparece cada vez que la vida baja a rojo, en todos los modos, y pega flojo (Andres, v0.25)', () => {
+test('alma gemela = soldado ángel: sale con el Ultimate, en todos los modos, y pega flojo (Andres, v0.25)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /const ANGEL = \{ splitMs: 650, fadeMs: 900, everyMs: 900, power: 0\.3,/);
+  assert.match(js, /const ANGEL = \{ splitMs: 650, fadeMs: 900, everyMs: 900, power: 0\.25, guard: 0\.3, ms: 4500,/);
   const rules = js.slice(js.indexOf('function angelRules('), js.indexOf('/** El alma gemela:'));
-  assert.match(rules, /const red = Boolean\(state\.lowHp\?\.on\)/, 'same red zone as Crisis and the red border');
+  assert.doesNotMatch(rules, /lowHp/, 'no longer tied to low life');
+  assert.match(rules, /if \(!state\.angelCall \|\| p\.dead \|\| state\.over\) return/);
   assert.doesNotMatch(rules, /state\.demo|DEMO\.|inv\.spawned/, 'not tied to the demo or to the titans left');
-  assert.match(rules, /\(!red && now - sh\.at >= cfg\.minMs\)\) \{\n\s*sh\.endAt = now/, 'leaves when the life is out of the red (after at least minMs)');
+  assert.match(rules, /now >= \(state\.angelUntil \|\| 0\)\) \{\n\s*sh\.endAt = now/, 'leaves when its time is up');
   assert.match(rules, /sh\.el\?\.remove\(\)/, 'its sprite goes away, so it can come back the next time');
+  const cast = js.slice(js.indexOf('function castUltimate('), js.indexOf('function castUltimate(') + 900);
+  assert.match(cast, /state\.angelUntil = now \+ ANGEL\.ms/, 'the player\'s Ultimate calls it');
   assert.match(js, /lowHpRules\(now\)\n\s*angelRules\(now\)/);
-  assert.match(js, /state\.angel = null\n\s*state\.angelReadyAt = 0/, 'resets on a new match');
+  assert.match(js, /state\.angel = null\n\s*state\.angelCall = false\n\s*state\.angelUntil = 0/, 'resets on a new match');
 });
 
 test('rodada: la Demo la usa seguido desde el arranque y el salto de rayo termina en una explosión divina (Andres, v0.25)', () => {
