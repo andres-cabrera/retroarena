@@ -2954,7 +2954,7 @@ function openGodPick() {
         btn.innerHTML = `<span class="gear-key">${i + 1}</span>`
             + `<span class="gear-icon">${u.icon}</span>`
             + `<span class="gear-name">${u.name()}</span>`
-            + `<span class="gear-note">${L(`God level ${now} → ${now + 1}`, `Nivel Dios ${now} → ${now + 1}`, `神レベル ${now} → ${now + 1}`)}</span>`
+            + `<span class="gear-note">${L(`Up to god level ${now + 1}`, `Sube a Nivel Dios ${now + 1}`, `神レベル${now + 1}へ`)}</span>`
         btn.addEventListener('click', () => { if (!demoAuto()) pickGod(i) }) // en la Demo elige el bot
         dom.gearCards.appendChild(btn)
     })
