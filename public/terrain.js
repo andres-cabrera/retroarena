@@ -180,8 +180,9 @@
     // arriba y abajo). '.' acá son los árboles (no se pasa a través); los que caen en un borde siguen del otro lado.
     const WIDE_K = 3
     // separación entre copas del mapa grande: min celdas de pasto entre dos árboles separados (los pies del caballero
-    // ocupan 1,6 celdas), merge celdas compartidas para que cuente como un solo arbusto, nudge cuánto se puede correr
-    const TREE_GAP = { min: 2, merge: 3, nudge: 3 }
+    // ocupan 1,6 celdas; v0.30, Andres: "alejar un poco los más pegados", de 2 a 3 para no atascarse), merge celdas
+    // compartidas para que cuente como un solo arbusto, nudge cuánto se puede correr
+    const TREE_GAP = { min: 3, merge: 3, nudge: 3 }
     // salt: cambia el desorden, así cada mapa grande tiene su propio dibujo (0 la pradera, 1 la oscuridad)
     const wideGrid = (salt) => buildGrid(({ rect }) => {
         const cols = COLS * WIDE_K
@@ -267,7 +268,10 @@
                         // pasillo de 1 celda (árbol a los dos lados) o esquina con esquina (árbol al costado y abajo,
                         // pasto en la diagonal de abajo)
                         const thin = (t(-1, 0) && t(1, 0)) || (t(0, -1) && t(0, 1)) ||
-                            (t(-1, 0) && t(0, 1) && !t(-1, 1)) || (t(1, 0) && t(0, 1) && !t(1, 1))
+                            (t(-1, 0) && t(0, 1) && !t(-1, 1)) || (t(1, 0) && t(0, 1) && !t(1, 1)) ||
+                            // v0.30 (Andres: que no se atasque): ranura de 2 celdas dentro de un mismo arbusto. Entre
+                            // arbustos distintos ya no hay (TREE_GAP.min 3), así que esto solo tapa huecos de un bosquecito
+                            (t(-1, 0) && t(2, 0)) || (t(-2, 0) && t(1, 0)) || (t(0, -1) && t(0, 2)) || (t(0, -2) && t(0, 1))
                         if (thin) fill.push([x, y])
                     }
                 for (const [x, y] of fill) { occ[at(x, y)] = 1; cell(x, y) }

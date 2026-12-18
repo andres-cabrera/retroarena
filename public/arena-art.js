@@ -10,13 +10,23 @@
 
     const CELL = 5 // píxeles del dibujo por celda de la grilla
 
+    // Mapas que dan la vuelta (v0.30, Andres: "se cortan las sprites del arbusto y el mapa"): mientras se dibuja uno,
+    // wrap = { w, h } y el ruido, las losas y las vetas se repiten justo cada w × h píxeles, así el borde derecho
+    // sigue en el izquierdo (y el de abajo en el de arriba) sin una costura recta
+    let wrap = null
+    const mod = (v, n) => ((v % n) + n) % n
+    // cuántas veces entra algo de tamaño size en n, entero (para que el dibujo cierre justo en el borde)
+    const fit = (n, size) => Math.max(1, Math.round(n / size))
+
     // Ruido de valor determinista: siempre dibuja la misma arena
     function hash(x, y, seed) {
+        if (wrap) { x = mod(x, wrap.w); y = mod(y, wrap.h) }
         let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0
         h = Math.imul(h ^ (h >>> 13), 1274126177)
         return ((h ^ (h >>> 16)) >>> 0) / 4294967295
     }
     function noise(x, y, scale, seed) {
+        if (wrap) return wrapNoise(x, y, scale, seed)
         const fx = x / scale
         const fy = y / scale
         const x0 = Math.floor(fx)
@@ -30,6 +40,31 @@
         return a + (b - a) * v
     }
 
+    // el mismo ruido, con la grilla de puntos ajustada para que entre un número entero de veces en el mapa
+    function wrapNoise(x, y, scale, seed) {
+        const px = fit(wrap.w, scale)
+        const py = fit(wrap.h, scale)
+        const fx = (mod(x, wrap.w) * px) / wrap.w
+        const fy = (mod(y, wrap.h) * py) / wrap.h
+        const x0 = Math.floor(fx)
+        const y0 = Math.floor(fy)
+        const sx = fx - x0
+        const sy = fy - y0
+        const u = sx * sx * (3 - 2 * sx)
+        const v = sy * sy * (3 - 2 * sy)
+        const x1 = (x0 + 1) % px
+        const y1 = (y0 + 1) % py
+        const h = (i, j) => hashRaw(i, j, seed)
+        const a = h(x0, y0) + (h(x1, y0) - h(x0, y0)) * u
+        const b = h(x0, y1) + (h(x1, y1) - h(x0, y1)) * u
+        return a + (b - a) * v
+    }
+    function hashRaw(x, y, seed) {
+        let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0
+        h = Math.imul(h ^ (h >>> 13), 1274126177)
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967295
+    }
+
     const pick = (palette, t) => palette[Math.max(0, Math.min(palette.length - 1, Math.floor(t * palette.length)))]
 
     // Losas de piedra (las usan varias arenas): ruido grande + grietas entre losas + piedritas
@@ -37,8 +72,13 @@
         const n = noise(x, y, 9, 1) * 0.7 + noise(x, y, 3, 2) * 0.3
         let t = 0.2 + n * 0.65
         const half = size / 2
-        const sx = (x + Math.floor(noise(x, y, 6, 3) * 3)) % size
-        const sy = (y + Math.floor(noise(x, y, 6, 4) * 3) + (Math.floor(x / size) % 2) * half) % size
+        // al dar la vuelta, las losas se achican apenas (menos de un píxel por fila) para que entre un número par justo
+        const kx = wrap ? (size * (fit(wrap.w, size) & ~1 || 2)) / wrap.w : 1
+        const ky = wrap ? (size * fit(wrap.h, size)) / wrap.h : 1
+        const lx = wrap ? Math.floor(mod(x, wrap.w) * kx) : x
+        const ly = wrap ? Math.floor(mod(y, wrap.h) * ky) : y
+        const sx = (lx + Math.floor(noise(x, y, 6, 3) * 3)) % size
+        const sy = (ly + Math.floor(noise(x, y, 6, 4) * 3) + (Math.floor(lx / size) % 2) * half) % size
         if (sx === 0 || sy === 0) t -= 0.35
         else if (sx === 1 || sy === 1) t += 0.12
         if (hash(x, y, 5) > 0.97) t -= 0.25
@@ -46,7 +86,11 @@
     }
 
     // Vetas que se mueven con la animación (lava, olas, rayos, remolinos)
-    const vein = (x, y, k, phase, speed, seed = 9) => Math.abs(Math.sin((x + y * k) * 0.18 + noise(x, y, 14, seed) * 7 + phase * speed))
+    const TAU = Math.PI * 2
+    // al dar la vuelta, la frecuencia se ajusta para que la onda cierre justo en el borde
+    const wave = (v, n, f) => (wrap ? (TAU * Math.round((n * f) / TAU) * mod(v, n)) / n : v * f)
+    const vein = (x, y, k, phase, speed, seed = 9) =>
+        Math.abs(Math.sin(wave(x, wrap?.w, 0.18) + wave(y, wrap?.h, k * 0.18) + noise(x, y, 14, seed) * 7 + phase * speed))
 
     // Cada arena: cómo se pinta el piso, el peligro y sus bordes. Diseños propios.
     const THEMES = {
@@ -222,30 +266,47 @@
         const width = cols * CELL
         const height = rows * CELL
         const data = new Uint8ClampedArray(width * height * 4)
-        const cell = (x, y) => grid[Math.floor(y / CELL)][Math.floor(x / CELL)]
+        const loop = Boolean(opts.wrap) // el mapa da la vuelta: lo que sale por un borde sigue del otro lado
+        const cell = loop
+            ? (x, y) => grid[Math.floor(mod(y, height) / CELL)][Math.floor(mod(x, width) / CELL)]
+            : (x, y) => grid[Math.floor(y / CELL)][Math.floor(x / CELL)]
         let solid = (x, y) => {
+            if (loop) return cell(x, y) !== '.'
             if (x < 0 || y < 0 || x >= width || y >= height) return true // el borde del mapa cuenta como piso
             return cell(x, y) !== '.'
         }
+        wrap = loop ? { w: width, h: height } : null
+        try {
+            return paintArena()
+        } finally {
+            wrap = null
+        }
+        function paintArena() {
         if (th.round) {
             // copas redondas: se suaviza la grilla (las esquinas de las celdas se recortan). Se mira cuánto
             // peligro hay en un cuadrado de (2R+1)² píxeles con una tabla de sumas acumuladas.
             const R = 4
-            const W1 = width + 1
-            const sum = new Uint32Array(W1 * (height + 1))
-            for (let y = 0; y < height; y++)
-                for (let x = 0, row = 0; x < width; x++) {
-                    row += solid(x, y) ? 0 : 1
+            // al dar la vuelta, la tabla se arma con R píxeles de más de cada lado, tomados del otro borde
+            const P = loop ? R : 0
+            const SW = width + 2 * P
+            const SH = height + 2 * P
+            const W1 = SW + 1
+            const sum = new Uint32Array(W1 * (SH + 1))
+            for (let y = 0; y < SH; y++)
+                for (let x = 0, row = 0; x < SW; x++) {
+                    row += solid(x - P, y - P) ? 0 : 1
                     sum[(y + 1) * W1 + x + 1] = sum[y * W1 + x + 1] + row
                 }
             const area = (x0, y0, x1, y1) => sum[y1 * W1 + x1] - sum[y0 * W1 + x1] - sum[y1 * W1 + x0] + sum[y0 * W1 + x0]
             const mask = new Uint8Array(width * height)
             for (let y = 0; y < height; y++)
                 for (let x = 0; x < width; x++) {
-                    const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(width, x + R + 1), y1 = Math.min(height, y + R + 1)
+                    const x0 = Math.max(0, x + P - R), y0 = Math.max(0, y + P - R), x1 = Math.min(SW, x + P + R + 1), y1 = Math.min(SH, y + P + R + 1)
                     mask[y * width + x] = !solid(x, y) && area(x0, y0, x1, y1) * 2 > (x1 - x0) * (y1 - y0) ? 1 : 0 // solo se recortan esquinas: nunca se dibuja un árbol donde se puede pisar
                 }
-            solid = (x, y) => x < 0 || y < 0 || x >= width || y >= height || !mask[y * width + x]
+            solid = loop
+                ? (x, y) => !mask[mod(y, height) * width + mod(x, width)]
+                : (x, y) => x < 0 || y < 0 || x >= width || y >= height || !mask[y * width + x]
         }
         const hazardNear = (x, y, r) => {
             for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!solid(x + dx, y + dy)) return true
@@ -256,7 +317,7 @@
                 for (let dx = -r; dx <= r; dx++) {
                     const nx = x + dx
                     const ny = y + dy
-                    if (nx >= 0 && ny >= 0 && nx < width && ny < height && solid(nx, ny)) return true
+                    if ((loop || (nx >= 0 && ny >= 0 && nx < width && ny < height)) && solid(nx, ny)) return true
                 }
             return false
         }
@@ -293,8 +354,10 @@
         if (lt) {
             // foquitos en la vuelta de adentro de la copa (a 2 píxeles del borde), uno cada tanto y nunca pegados
             const mix = (i, c, k) => { for (let j = 0; j < 3; j++) data[i + j] = Math.round(data[i + j] + (c[j] - data[i + j]) * k) }
-            for (let y = 1; y < height - 1; y++)
-                for (let x = 1; x < width - 1; x++) {
+            const e = loop ? 0 : 1
+            const at = (x, y) => (mod(y, height) * width + mod(x, width)) * 4
+            for (let y = e; y < height - e; y++)
+                for (let x = e; x < width - e; x++) {
                     if (solid(x, y) || solidNear(x, y, 1) || !solidNear(x, y, 2)) continue
                     if ((x + y) % 3 !== 0 || hash(x, y, 91) > lt.every) continue
                     const c = lt.colors[Math.floor(hash(x, y, 92) * lt.colors.length)]
@@ -304,10 +367,11 @@
                     mix(i, [255, 255, 255], 0.25)
                     mix(i, c, 0.85)
                     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-                        if (!solid(x + dx, y + dy)) mix(((y + dy) * width + x + dx) * 4, c, 0.4) // halo
+                        if (!solid(x + dx, y + dy)) mix(at(x + dx, y + dy), c, 0.4) // halo
                 }
         }
         return { width, height, data }
+        }
     }
 
     /** Colores principales de cada arena, para la transición y los avisos. */

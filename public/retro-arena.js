@@ -646,7 +646,7 @@ function getArenaFrames(mapId = state.mapId) {
     if (!arenaFrames) {
         arenaFrames = arenaFramesCache[key] = []
         for (let phase = 0; phase < ARENA_FRAMES; phase++) {
-            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId), { lights })
+            const art = ArenaArt.render(Terrain.MAPS[mapId].grid, phase, themeOf(mapId), { lights, wrap: Terrain.wraps(mapId) })
             const canvas = document.createElement('canvas')
             canvas.width = art.width
             canvas.height = art.height

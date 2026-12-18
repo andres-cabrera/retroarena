@@ -1416,7 +1416,7 @@ test('navidad: cartel y nieve en el menú, por fecha y con interruptor', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(CLIENT, /const XMAS = \{ enabled: true, lights: true, from: \[12, 1\], to: \[1, 6\] \}/);
   assert.match(CLIENT, /const xmasLights = \(\) => XMAS\.lights && xmasOn\(\)/, 'bush lights only on those dates, with a switch (Andres)');
-  assert.match(CLIENT, /ArenaArt\.render\(Terrain\.MAPS\[mapId\]\.grid, phase, themeOf\(mapId\), \{ lights \}\)/);
+  assert.match(CLIENT, /ArenaArt\.render\(Terrain\.MAPS\[mapId\]\.grid, phase, themeOf\(mapId\), \{ lights, wrap: Terrain\.wraps\(mapId\) \}\)/);
   assert.match(HTML, /class="xmas-banner" data-xmas hidden/);
   assert.match(HTML, /class="xmas-snow" data-xmas/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'xmas-tree.svg')));
@@ -2379,4 +2379,38 @@ test('v0.30: con ?demo=1 la Demo arranca recién cuando se va la pantalla de con
   assert.match(html, /boot\.whenShown = function \(fn\) \{ if \(boot\.shown\) fn\(\); else later\.push\(fn\) \}/);
   assert.equal((html.match(/box\.classList\.add\('is-out'\)\n\s+showGame\(\)/g) || []).length, 2, 'normal y vuelta al menú');
   assert.match(js, /has\('demo'\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/);
+});
+
+test('v0.30: los mapas que dan la vuelta se dibujan sin costura en el borde (Andres)', () => {
+  const ArenaArt = require('../public/arena-art.js');
+  const W = Terrain.MAPS.MEADOW.grid[0].length * ArenaArt.CELL;
+  const H = Terrain.MAPS.MEADOW.grid.length * ArenaArt.CELL;
+  for (const [id, theme] of [['MEADOW', 'MEADOW'], ['DARK', 'SHADOW']]) {
+    const { data } = ArenaArt.render(Terrain.MAPS[id].grid, 0, theme, { wrap: true });
+    const px = (x, y) => { const i = (y * W + x) * 4; return data[i] + data[i + 1] + data[i + 2]; };
+    // la última columna y la primera quedan pegadas al dar la vuelta: no se diferencian más que dos columnas vecinas
+    // cualquiera del mapa (lo mismo con la última fila y la primera)
+    const colDiff = (xa, xb) => { let d = 0; for (let y = 0; y < H; y++) d += Math.abs(px(xa, y) - px(xb, y)); return d; };
+    const rowDiff = (ya, yb) => { let d = 0; for (let x = 0; x < W; x++) d += Math.abs(px(x, ya) - px(x, yb)); return d; };
+    let maxCol = 0, maxRow = 0;
+    for (let x = 0; x < W - 1; x++) maxCol = Math.max(maxCol, colDiff(x, x + 1));
+    for (let y = 0; y < H - 1; y++) maxRow = Math.max(maxRow, rowDiff(y, y + 1));
+    assert.ok(colDiff(W - 1, 0) <= maxCol, `${id}: costura vertical`);
+    assert.ok(rowDiff(H - 1, 0) <= maxRow, `${id}: costura horizontal`);
+  }
+});
+
+test('v0.30: árboles y pozos a 3 celdas de pasto o más entre sí, para no atascarse (Andres)', () => {
+  for (const id of ['MEADOW', 'DARK']) {
+    const g = Terrain.MAPS[id].grid, R = g.length, C = g[0].length;
+    const bad = [];
+    for (let r = 0; r < R; r++)
+      for (let c = 0; c < C; c++) {
+        if (g[r][c] !== '#') continue;
+        const t = (dc, dr) => g[(r + dr + R) % R][(c + dc + C) % C] === '.';
+        if ((t(-1, 0) && t(1, 0)) || (t(0, -1) && t(0, 1))) bad.push([c, r]);
+      }
+    assert.deepEqual(bad, [], `${id}: pasillos de 1 celda`);
+  }
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'terrain.js'), 'utf8'), /const TREE_GAP = \{ min: 3, merge: 3, nudge: 3 \}/);
 });
