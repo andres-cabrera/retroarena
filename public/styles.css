@@ -2953,3 +2953,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .afk-badge--demo.is-left .demo-badge-title { font-size: 11px; }
 .afk-badge--demo.is-left .demo-badge-sub { white-space: normal; font-size: 6px; line-height: 1.5; text-align: center; }
 .gear-bar.is-below-hud { max-width: calc(100% - var(--mm, 0px) - 28px); } /* celular: debajo del reloj, a lo ancho */
+
+/* v0.29 (Andres): elección al subir de Nivel Dios (la misma ventana que el equipo, en dorado) */
+.gear-pick.is-god .gear-pick-title { color: #ffd23f; text-shadow: 0 0 10px rgba(255, 190, 70, .6); }
+.gear-pick.is-god .gear-pick-legend { display: none; }
+.gear-pick.is-god .gear-card { border-color: rgba(255, 210, 63, .7); }

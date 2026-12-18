@@ -560,7 +560,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| introHold\(\) \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,700}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| introHold\(\) \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,900}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -2046,6 +2046,17 @@ test('v0.29: el pollo cura 25% al instante y 5% de a poco en 2 s (Andres)', () =
   assert.match(js, /    waveRules\(now, dt\)\n    healTailRules\(now, dt\)/);
 });
 
+test('v0.29: al subir de Nivel Dios se pausa y se elige una de 3 mejoras (solo visual); en la Demo elige el bot (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /const GOD_UPS = \[\n    \{ id: 'guardian'[^\n]*\n    \{ id: 'thrust'[^\n]*\n    \{ id: 'roll'/);
+  assert.match(js, /if \(g\.pickAt && now >= g\.pickAt && !state\.choice\) \{ g\.pickAt = 0; openGodPick\(\) \}/, 'opens after the God level banner');
+  assert.match(js, /state\.choice = GOD_UPS\.map/, 'state.choice pauses the match, like the gear pick');
+  assert.match(js, /pickMs: \[1800, 3200\]/, 'the bot takes a few seconds');
+  assert.match(js, /if \(state\.choice\?\.god && !state\.options && demoAuto\(\)\) demoGodPick\(ts\)/);
+  assert.match(js, /pickGod\(Math\.floor\(Math\.random\(\) \* GOD_UPS\.length\)\)/, 'random pick');
+  assert.doesNotMatch(js.slice(js.indexOf('function pickGod'), js.indexOf('function demoGodPick')), /p\.gear|gearLv|maxHp/, 'visual only for now');
+});
+
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
   assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000, rollOften: 0.45 \}/);
@@ -2061,7 +2072,7 @@ test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola
 
 test('demo automática: Nivel Dios de mentira cada 60 a 90 s, solo visual (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /god: \{ everyMs: \[60000, 90000\], glow: 0\.15, maxGlow: 6 \}/);
+  assert.match(js, /god: \{ everyMs: \[60000, 90000\], glow: 0\.15, maxGlow: 6, pickMs: \[1800, 3200\] \}/);
   assert.match(js, /name: `\$\{L\('GOD LEVEL', 'NIVEL DIOS'\)\} \$\{roman\(g\.lv\)\}`, cfg: MAP_INTRO\.GOD/);
   assert.match(js, /const godGlow = \(\) => \(state\.demo\?\.god \?/, 'only in the demo');
   const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/**\n * Alma gemela iluminada'));

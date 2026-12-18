@@ -2915,6 +2915,7 @@ function demoGodRules(now) {
     if (!g || !p || p.dead || state.over) return
     const gap = () => DEMO.god.everyMs[0] + Math.random() * (DEMO.god.everyMs[1] - DEMO.god.everyMs[0])
     if (!g.nextAt) g.nextAt = now + gap()
+    if (g.pickAt && now >= g.pickAt && !state.choice) { g.pickAt = 0; openGodPick() }
     if (now < g.nextAt) return
     g.lv++
     g.at = now
@@ -2922,6 +2923,70 @@ function demoGodRules(now) {
     sound?.levelUp?.()
     p.ringAt = now // el anillo de luz vuelve a abrirse con su destello, como al subir de nivel
     state.godIntro = { at: performance.now(), name: `${L('GOD LEVEL', 'NIVEL DIOS')} ${roman(g.lv)}`, cfg: MAP_INTRO.GOD }
+    g.pickAt = now + MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs // v0.29: al terminar el cartel, la elección
+}
+
+// v0.29 (Andres): al subir de Nivel Dios la partida se pausa y hay que elegir una de 3 mejoras. Por ahora es solo
+// visual: cada una lleva su propio Nivel Dios y se anuncia, pero no cambia nada del juego. En la Demo el bot espera
+// unos segundos (DEMO.god.pickMs) y elige una al azar.
+const GOD_UPS = [
+    { id: 'guardian', icon: '✨', name: () => L(`Divine guardian`, `Guardián divino`, `聖なる守護者`) },
+    { id: 'thrust', icon: '⚔️', name: () => L(`Light thrust`, `Estocada`, `光の突き`) },
+    { id: 'roll', icon: '🌀', name: () => L(`Roll`, `Rodada`, `ローリング`) },
+]
+const demoAuto = () => Boolean(state.demo && !state.demo.manual)
+
+/** Abre la elección de Nivel Dios (usa la misma ventana que la elección de equipo, que pausa la partida). */
+function openGodPick() {
+    const g = state.demo?.god
+    if (!g || !dom.gearPick) return
+    clearInput()
+    g.ups ??= {}
+    state.choice = GOD_UPS.map((u) => ({ god: u.id }))
+    state.choice.god = true
+    dom.gearCards.textContent = ''
+    GOD_UPS.forEach((u, i) => {
+        const now = g.ups[u.id] || 0
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'gear-card gear-card--god'
+        btn.style.setProperty('--el-rgb', '255, 190, 70')
+        btn.innerHTML = `<span class="gear-key">${i + 1}</span>`
+            + `<span class="gear-icon">${u.icon}</span>`
+            + `<span class="gear-name">${u.name()}</span>`
+            + `<span class="gear-note">${L(`God level ${now} → ${now + 1}`, `Nivel Dios ${now} → ${now + 1}`, `神レベル ${now} → ${now + 1}`)}</span>`
+        btn.addEventListener('click', () => { if (!demoAuto()) pickGod(i) }) // en la Demo elige el bot
+        dom.gearCards.appendChild(btn)
+    })
+    const title = dom.gearPick.querySelector('.gear-pick-title')
+    if (title) title.textContent = L(`God level ${roman(g.lv)}! Pick an upgrade`, `¡Nivel Dios ${roman(g.lv)}! Elegí una mejora`, `神レベル${roman(g.lv)}！強化を1つ選んでください`)
+    dom.gearPick.classList.add('is-god')
+    dom.gearPick.hidden = false
+    if (!demoAuto()) dom.gearCards.firstChild?.focus?.()
+}
+
+/** Elige una mejora de Nivel Dios (solo visual por ahora) y sigue la partida. */
+function pickGod(i) {
+    const g = state.demo?.god
+    const opt = state.choice?.[i]
+    if (!g || !opt?.god) return
+    const u = GOD_UPS.find((x) => x.id === opt.god)
+    g.ups[u.id] = (g.ups[u.id] || 0) + 1
+    const card = dom.gearCards.children[i]
+    card?.classList.add('is-picked')
+    sound?.upgrade?.()
+    closeGearPick()
+    showMapMessage(L(`${u.icon} ${u.name()}: god level ${g.ups[u.id]}`, `${u.icon} ${u.name()}: Nivel Dios ${g.ups[u.id]}`, `${u.icon} ${u.name()}：神レベル${g.ups[u.id]}`), 3000)
+}
+
+/** Demo: con la elección de Nivel Dios abierta, el bot tarda unos segundos y elige una al azar (ts: hora real). */
+function demoGodPick(ts) {
+    const g = state.demo?.god
+    if (!g) return
+    if (!g.choiceAt) g.choiceAt = ts + DEMO.god.pickMs[0] + Math.random() * (DEMO.god.pickMs[1] - DEMO.god.pickMs[0])
+    if (ts < g.choiceAt) return
+    g.choiceAt = 0
+    pickGod(Math.floor(Math.random() * GOD_UPS.length))
 }
 
 /**
@@ -3413,7 +3478,7 @@ const DEMO = {
     // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
-    god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
+    god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6, pickMs: [1800, 3200] }, // pickMs (v0.29): lo que tarda el bot en elegir la mejora
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -5877,13 +5942,14 @@ function openGearPick() {
 
 function closeGearPick() {
     state.choice = null
-    if (dom.gearPick) dom.gearPick.hidden = true
+    if (dom.gearPick) { dom.gearPick.hidden = true; dom.gearPick.classList.remove('is-god') }
 }
 
 /** Equipa la pieza elegida y sigue la partida (o abre la próxima elección). */
 function pickGear(i) {
     const p = state.player
     const opt = state.choice?.[i]
+    if (opt?.god) return demoAuto() ? undefined : pickGod(i) // elección de Nivel Dios (en la Demo elige el bot)
     if (!opt || !p) return
     p.gear[opt.slot] = gearLv(p, opt.slot) + 1
     fitGearHp(p)
@@ -6235,7 +6301,8 @@ function gameLoop(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
     if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
-        if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
+        if (state.choice?.god && !state.options && demoAuto()) demoGodPick(ts) // Demo: el bot elige la mejora de Nivel Dios
+        else if (state.choice && !state.options && afkOn()) afkPick(ts) // AFK: elige la pieza solo (la partida está quieta)
         if (state.over && state.revive && ts >= state.revive.at) {
             const r = state.revive
             state.revive = null
