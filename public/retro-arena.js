@@ -473,7 +473,23 @@ function flightLift(c, d, now) {
     return d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
 }
 const flightSpeedK = (c) => (invActive(c) && wingsOn() && !c.dead ? 1 + FLIGHT.speed : 1)
-const knightSkin = () => 'paladin' // un solo look; la etapa sale de la armadura del Inventario
+// Andres v0.27: la clase por defecto del jugador queda guardada con el progreso (por ahora solo hay Paladín).
+// Cuando haya más clases, el lobby y la partida la leen de acá.
+const CLASS_KEY = 'titanhorde.class'
+const CLASS_IDS = ['paladin']
+const playerClass = (() => {
+    const saved = progressStore.load(CLASS_KEY)
+    let id = saved && CLASS_IDS.includes(saved.id) ? saved.id : CLASS_IDS[0]
+    return {
+        get id() { return id },
+        set(next) {
+            if (!CLASS_IDS.includes(next)) return
+            id = next
+            progressStore.save(CLASS_KEY, { id })
+        },
+    }
+})()
+const knightSkin = () => playerClass.id // un solo look por clase; la etapa sale de la armadura del Inventario
 const SHEET = {
     frameW: 84,
     frameH: 78,
@@ -7856,7 +7872,7 @@ const classSelect = (() => {
         if (!screens.cls) return
         screens.cls.querySelectorAll('.classes > .class-card').forEach((card, i) => card.addEventListener('click', (e) => {
             if (i !== focusIdx) { e.preventDefault(); focusCard(i); return } // primero la trae al centro
-            if (card.hasAttribute('data-class-start')) levelSelect.open() // solo el Paladín se puede jugar
+            if (card.hasAttribute('data-class-start')) { playerClass.set('paladin'); levelSelect.open() } // solo el Paladín se puede jugar
         }))
         screens.cls.querySelector('[data-class-back]')?.addEventListener('click', back)
         document.addEventListener('keydown', (e) => {
@@ -7890,9 +7906,9 @@ const classSelect = (() => {
 })()
 
 // ================= CABALLERO DEL MENÚ =================
-// En la pantalla de inicio: el paladín como al máximo (Andres): la armadura más alta, las alas y volando, aunque
-// todavía no las tengas. Lo que tenés puesto se ve en el Inventario.
-const HERO_ARMOR = () => INV.armor[INV.armor.length - 1]
+// En la pantalla de inicio (Andres v0.27): tu personaje con el set que tenés puesto en el Inventario y tu clase
+// guardada. Alas y vuelo solo si tenés puestas las Wings of Paladin. Sin aura: en la partida tampoco la tiene.
+const HERO_ARMOR = () => equippedArmor()
 // mismo corte que el CSS: desde ahí el paladín va a la izquierda con su nickname encima
 const WIDE_HERO = window.matchMedia?.('(min-width: 1600px) and (min-height: 600px)')
 const NICK_CROWN = [[0, 0], [4, 0], [8, 0], [0, 1], [3, 1], [4, 1], [5, 1], [8, 1], [0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [7, 2], [8, 2]]
@@ -7918,10 +7934,15 @@ const heroKnight = (() => {
         const showMl = H >= 90
         const mlH = showMl ? mlBadgeSize(d).h : 0
         const feet = showMl ? H - mlH - d * 0.07 - 6 : H * 0.96
-        // aura de luz animada, las alas y el caballero volando sobre su sombra
-        const wings = true
-        const lift = d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
-        drawEnergyAura(cx, feet - lift, d, auraScale(DEMO.lookLevel), AURA_COLORS.HOLY, now / 1000, 1.7, c) // sube con el caballero
+        // con las alas puestas vuela sobre su sombra; sin alas, parado en el piso con su sombra
+        const wings = wingsOn()
+        const lift = wings ? d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz)) : 0
+        if (!wings) {
+            c.fillStyle = 'rgba(0,0,0,.32)'
+            c.beginPath()
+            c.ellipse(cx, feet, d * 0.24, d * 0.06, 0, 0, Math.PI * 2)
+            c.fill()
+        }
         if (wings) {
             c.fillStyle = 'rgba(0,0,0,.28)'
             c.beginPath()
@@ -8388,6 +8409,7 @@ const invDialog = (() => {
             classSelect.redrawKnight()
         } else {
             inventory[slot] = inventory[slot] === id ? null : id // tocar lo que tenés puesto lo saca
+            heroKnight.repaint() // las alas en el caballero del lobby
         }
         saveInventory()
         render()

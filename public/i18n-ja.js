@@ -11,7 +11,7 @@
         text: {
             "meta.description": "Titan Horde：群れと戦うリアルタイムバトルゲーム",
             "sound.aria": "サウンド オン/オフ (M)",
-            "hero.aria": "完全に進化したパラディン",
+            "hero.aria": "装備中のパラディン",
             "mode.single.name": "ニューゲーム",
             "mode.single.desc": "15分間群れを生き延びて、ボスを倒せ",
             "mode.ng.name": "ニューゲーム+",

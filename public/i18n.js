@@ -53,7 +53,7 @@
     const TEXT = {
         'meta.description': { es: 'Titan Horde: juego de combate en tiempo real contra la horda', en: 'Titan Horde: real-time battle game against the horde' },
         'sound.aria': { es: 'Sonido sí o no (M)', en: 'Sound on or off (M)' },
-        'hero.aria': { es: 'El paladín en su evolución completa', en: 'The paladin, fully evolved' },
+        'hero.aria': { es: 'Tu paladín con el equipo que tenés puesto', en: 'Your paladin with the gear you have equipped' },
         'mode.single.name': { es: 'Nueva partida', en: 'New Game' },
         'mode.single.desc': { es: 'Sobreviví 15 minutos a la horda y vencé al jefe', en: 'Survive the horde 15 minutes and beat the boss' },
         'mode.ng.name': { es: 'Nueva partida+', en: 'New Game+' },

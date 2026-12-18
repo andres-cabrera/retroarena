@@ -409,7 +409,8 @@ test('the illuminated paladin is the only player look, with a golden glow by arm
   assert.match(CLIENT, /paladin: \{ file: 'paladin', get label\(\) \{ return L\('Paladin', 'Paladín'\) \}, glow: \[null(, \[\d+, [\d.]+\]){5}\] \}/);
   assert.doesNotMatch(CLIENT, /classic: \{ file: 'knight'/, 'no classic player armor');
   assert.doesNotMatch(CLIENT, /setKnightSkin/);
-  assert.match(CLIENT, /const knightSkin = \(\) => 'paladin'/);
+  assert.match(CLIENT, /const CLASS_IDS = \['paladin'\]/);
+  assert.match(CLIENT, /const knightSkin = \(\) => playerClass\.id/);
   assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin-extra.py')));
   assert.match(html, /id="inv-button"[^>]*>🎒 Inventario</);
   assert.ok(fs.existsSync(path.join(__dirname, '../scripts/build-paladin.py')));
@@ -522,10 +523,10 @@ test('match: 15 minutes, then the boss; beating it wins and unlocks New Game+, d
   assert.match(CLIENT, /\$\{fmtTime\(MATCH\.bossAt\)\}/, 'the timer counts up to 10:00');
 });
 
-test('menu knight shows the max-level look: full wings and an animated aura', () => {
+test('menu knight: wings drawn only when the Wings of Paladin are equipped (v0.27: no more max look)', () => {
   const hero = CLIENT.slice(CLIENT.indexOf('const heroKnight'));
   assert.match(hero, /drawWings\(/);
-  assert.match(hero, /drawEnergyAura\(/);
+  assert.match(hero, /const wings = wingsOn\(\)/);
 });
 
 test('roll: Shift or the button, invulnerable while rolling, cooldown 10 s at level 1 down to 4 s at level 10, pack roll animation', () => {
@@ -966,7 +967,7 @@ test('a class select after New Game: only the paladin for now, necromancer and a
   assert.doesNotMatch(screen + js, /sorcerer/i, 'no sorcerer anymore');
   assert.doesNotMatch(screen + js + fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /assassin|asesino|\brogue\b|pícaro/i, 'the third class is not named anywhere');
   assert.match(js, /if \(i !== focusIdx\) \{ e\.preventDefault\(\); focusCard\(i\); return \}/, 'a card off center slides to the center first (carousel)');
-  assert.match(js, /if \(card\.hasAttribute\('data-class-start'\)\) levelSelect\.open\(\)/, 'only the knight -> level select');
+  assert.match(js, /if \(card\.hasAttribute\('data-class-start'\)\) \{ playerClass\.set\('paladin'\); levelSelect\.open\(\) \}/, 'only the knight -> level select');
   assert.match(js, /function back\(\) \{\n\s*classSelect\.open\(\)/, 'back from levels returns to the class select');
   I18n.set('en');
   assert.equal(I18n.t('class.title'), 'Choose your class');
@@ -1373,7 +1374,7 @@ test('inventario: master level desbloquea armaduras, espadas, escudos y las Wing
   assert.match(CLIENT, /\* \(1 - gearBonus\(p, 'shield'\)\) \* \(1 - invRed\(p\)\)/, 'damage taken bonus');
   assert.match(CLIENT, /const invActive = \(c\) => Boolean\(c && c === state\.player && state\.waves && !state\.demo\)/, 'only in Nueva partida and AFK');
   assert.match(CLIENT, /const FLIGHT = \{ lift: 0\.09, bob: 0\.03, hz: 0\.5, speed: 0\.08 \}/, 'wings: visible flight and +8% speed');
-  assert.match(CLIENT, /const HERO_ARMOR = \(\) => INV\.armor\[INV\.armor\.length - 1\]/, 'menu shows the max look');
+  assert.match(CLIENT, /const HERO_ARMOR = \(\) => equippedArmor\(\)/, 'menu shows the equipped set (v0.27)');
   assert.match(CLIENT, /if \(lift > 0\) \{/, 'shadow only while flying');
   assert.match(CLIENT, /flightSpeedK\(p\)/);
   assert.match(CLIENT, /🔓 Nuevo en el Inventario/, 'unlock notice');
@@ -2179,3 +2180,17 @@ test('consejos que se desplazan en vez de la línea larga de controles, en los t
   assert.match(CLIENT, /startTips\(\) \/\/ consejos que se desplazan/)
   assert.match(CLIENT, /prefers-reduced-motion: reduce/)
 })
+
+test('lobby: el personaje muestra el set equipado y la clase guardada (Andres, v0.27)', () => {
+  assert.match(CLIENT, /const HERO_ARMOR = \(\) => equippedArmor\(\)/, 'la armadura puesta, no la máxima');
+  const hero = CLIENT.slice(CLIENT.indexOf('const heroKnight = (() => {'), CLIENT.indexOf('// ================= OPCIONES: VOLUMEN'));
+  assert.match(hero, /const wings = wingsOn\(\)/, 'alas solo si están puestas');
+  assert.match(hero, /const lift = wings \?/, 'vuela solo con alas');
+  assert.doesNotMatch(hero, /drawEnergyAura|DEMO\.lookLevel/, 'sin el aura de la build máxima');
+  assert.match(CLIENT, /const CLASS_KEY = 'titanhorde\.class'/, 'clase guardada con el progreso');
+  assert.match(CLIENT, /const CLASS_IDS = \['paladin'\]/, 'por ahora solo Paladín');
+  assert.match(CLIENT, /const knightSkin = \(\) => playerClass\.id/);
+  assert.match(CLIENT, /playerClass\.set\('paladin'\); levelSelect\.open\(\)/, 'se guarda al elegir la clase');
+  assert.match(CLIENT, /heroKnight\.repaint\(\) \/\/ las alas en el caballero del lobby/, 'se actualiza al poner o sacar las alas');
+  assert.equal(I18N.TEXT['hero.aria'].es, 'Tu paladín con el equipo que tenés puesto');
+});
