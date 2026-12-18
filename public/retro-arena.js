@@ -7049,71 +7049,39 @@ function draw() {
         frame: ++state.frame,
         cssScale: dom.canvas.clientWidth / width || 1,
     }
-    const pm = PERF.on ? PERF.mark : null // ?perf=1: cuánto tarda cada parte del dibujo
-    pm?.()
     drawOutside(view)
-    pm?.('drawOutside')
     drawArena(view)
-    pm?.('drawArena')
     drawArenaEdge(view)
-    pm?.('drawArenaEdge')
     Terrain.MAPS[state.mapId].bridges.forEach((b) => drawBridge(b, view))
-    pm?.('bridges')
     drawFood(view)
-    pm?.('drawFood')
     drawGems(view)
-    pm?.('drawGems')
     drawLoot(view)
-    pm?.('drawLoot')
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
-    pm?.('enemies')
     drawBlades(view)
-    pm?.('drawBlades')
     p.draw('#ffd34d', view)
-    pm?.('player')
     drawProjectiles(view)
-    pm?.('drawProjectiles')
     drawStrikes(view)
-    pm?.('drawStrikes')
     drawShadowKnight(view)
-    pm?.('drawShadowKnight')
     drawDashes(view)
-    pm?.('drawDashes')
     drawMelee(view)
-    pm?.('drawMelee')
     drawStab(view)
-    pm?.('drawStab')
     drawBursts(view)
-    pm?.('drawBursts')
     drawWingFx(view)
-    pm?.('drawWingFx')
     drawBlind(view)
-    pm?.('drawBlind')
     drawDamageNumbers(view)
-    pm?.('drawDamageNumbers')
     drawLowHp(view) // debajo del minimapa, los carteles y los textos de arriba
-    pm?.('drawLowHp')
     drawMinimap(view)
-    pm?.('drawMinimap')
     placeTopBadge(view.time)
-    pm?.('placeTopBadge')
     overlayBegin() // antes de los avisos: sus textos van en la capa de arriba
-    pm?.('overlayBegin')
     drawBossBar()
-    pm?.('drawBossBar')
     drawBossIntro()
-    pm?.('drawBossIntro')
     drawHurtNumbers(view)
-    pm?.('drawHurtNumbers')
     drawMapIntro()
-    pm?.('drawMapIntro')
     drawMapIntro('godIntro') // Nivel Dios: el mismo cartel, en dorado, sin frenar la partida
-    pm?.('godIntro')
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()
     }
-    pm?.('sweep')
 }
 
 // Controles
@@ -9580,19 +9548,13 @@ function clearInput() {
 const PERF = (() => {
     const on = typeof location !== 'undefined' && /[?&]perf=1\b/.test(location.search)
     const sum = new Map()
-    let last = 0
     const add = (name, ms) => sum.set(name, (sum.get(name) || 0) + ms)
-    const mark = (name) => {
-        const t = performance.now()
-        if (name) add(name, t - last)
-        last = t
-    }
     /** Promedios por cuadro de los últimos `frames` cuadros, y vuelve a cero. */
     function report(frames) {
         if (!frames) return ''
-        let draw = 0
+        const draw = sum.get('draw') || 0 // el total del dibujo (las partes van adentro)
         const parts = []
-        for (const [k, v] of sum) { if (k !== 'update') { draw += v; parts.push([k, v]) } }
+        for (const [k, v] of sum) { if (k !== 'update' && k !== 'draw') parts.push([k, v]) }
         parts.sort((a, b) => b[1] - a[1])
         const f = (v) => (v / frames).toFixed(2)
         const txt = `upd ${f(sum.get('update') || 0)} · draw ${f(draw)} ms | ` + parts.slice(0, 4).map(([k, v]) => `${k} ${f(v)}`).join(' · ')
@@ -9600,7 +9562,29 @@ const PERF = (() => {
         sum.clear()
         return txt
     }
-    return { on, add, mark, report }
+    // sin tocar draw(): con ?perf=1 cada función de dibujo se envuelve con un cronómetro (son funciones globales)
+    if (on) {
+        const names = ['drawOutside', 'drawArena', 'drawArenaEdge', 'drawBridge', 'drawFood', 'drawGems', 'drawLoot', 'drawBlades',
+            'drawProjectiles', 'drawStrikes', 'drawShadowKnight', 'drawDashes', 'drawMelee', 'drawStab', 'drawBursts', 'drawWingFx',
+            'drawBlind', 'drawDamageNumbers', 'drawLowHp', 'drawMinimap', 'placeTopBadge', 'overlayBegin', 'drawBossBar',
+            'drawBossIntro', 'drawHurtNumbers', 'drawMapIntro', 'draw']
+        for (const name of names) {
+            const fn = globalThis[name]
+            if (typeof fn !== 'function') continue
+            globalThis[name] = function (...args) {
+                const t = performance.now()
+                try { return fn.apply(this, args) } finally { add(name, performance.now() - t) }
+            }
+        }
+        for (const [cls, label] of [[Foe, 'enemies'], [Champion, 'player']]) {
+            const fn = cls.prototype.draw
+            cls.prototype.draw = function (...args) {
+                const t = performance.now()
+                try { return fn.apply(this, args) } finally { add(label, performance.now() - t) }
+            }
+        }
+    }
+    return { on, add, report }
 })()
 
 const fpsMeter = (() => {
