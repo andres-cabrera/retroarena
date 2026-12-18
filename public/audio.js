@@ -541,7 +541,8 @@
     // music.intensity(k) (0 a 1) le dice al tema cuánto va de partida, para sumar capas.
     // Temas en archivo, de PeriTune (ver README): "Epic" en el menú, "Prairie3" en el nivel 1 (la pradera; CC BY 4.0;
     // su versión loop .ogg, con el mp3 por si el navegador no abre .ogg),
-    // "Epic Battle" cuando llega el Paladín Titán y "Crisis" en el mapa de la oscuridad (la demo). Si un archivo no carga,
+    // "Epic Battle" cuando llega el Paladín Titán y "BattleField4" en el mapa de la oscuridad (la demo). "Crisis" suena
+    // encima de cualquiera de ellos cuando al caballero le queda poca vida (music.crisis). Si un archivo no carga,
     // suena el tema propio hecho con Web Audio.
     // vol: un 35% más bajo que al principio (el del nivel, un poco menos, para que se escuchen los efectos).
     const SONGS = {
@@ -552,7 +553,10 @@
         boss: { loop: './assets/music/epic-battle-loop.ogg', src: './assets/music/epic-battle.mp3', vol: 0.3 },
         // "Gothic Dark" (intro y loop) queda guardada para el mapa 2: todavía no suena en ningún lado.
         // gothic: { intro: './assets/music/gothic-dark-intro.ogg', loop: './assets/music/gothic-dark-loop.ogg', src: './assets/music/gothic-dark.mp3', vol: 0.28 },
-        dark: { src: './assets/music/crisis.mp3', vol: 0.34 }, // Crisis viene grabada ~2 dB más baja
+        // Andres: "BattleField4" en lugar de Crisis en el mapa de la oscuridad. Viene ~2,7 dB más fuerte que Prairie3.
+        dark: { src: './assets/music/battlefield4.mp3', vol: 0.23 },
+        // Andres: Crisis cuando al caballero le queda poca vida (ver music.crisis). Viene ~1 dB más baja que Prairie3.
+        crisis: { src: './assets/music/crisis.mp3', vol: 0.34 },
     }
     const SONG_FADE_S = 1.2
 
@@ -563,9 +567,10 @@
         let next = 0
         let timer = null
         const mood = { intensity: 0 }
+        let crisisOn = false // poca vida: suena Crisis y el tema de siempre queda en pausa donde iba
         const songs = {} // nombre -> { el, gain, failed, pauseAt }
         const songOf = (n) => (SONGS[n] && songs[n] && !songs[n].failed ? songs[n] : null)
-        const onSong = () => Boolean(songOf(name))
+        const onSong = () => Boolean(songOf(name)) || (crisisOn && Boolean(songOf('crisis')))
 
         /** Tema en loop sin cortes (con o sin intro): baja los .ogg, los decodifica y los encadena. Si falla, usa el mp3. */
         function loopSongReady(n) {
@@ -593,21 +598,29 @@
             if (!song.bufs || song.srcs.length) return
             const [intro, loop] = song.bufs
             const t = ac.currentTime + 0.05
+            const pos = Math.max(0, song.resumeAt || 0) // reanuda donde quedó (crisis), o desde el principio
+            song.resumeAt = 0
+            song.t0 = t - pos
             song.srcs = []
-            if (intro) {
+            const introLeft = intro ? intro.duration - pos : 0
+            if (introLeft > 0) {
                 const a = ac.createBufferSource()
                 a.buffer = intro
                 a.connect(song.gain)
-                a.start(t)
+                a.start(t, pos)
                 song.srcs.push(a)
             }
             const b = ac.createBufferSource()
             b.buffer = loop
             b.loop = true
             b.connect(song.gain)
-            b.start(t + (intro ? intro.duration : 0))
+            if (introLeft > 0) b.start(t + introLeft)
+            else b.start(t, (pos - (intro ? intro.duration : 0)) % loop.duration)
             song.srcs.push(b)
         }
+
+        /** Por dónde va un tema en loop (segundos desde su principio), para reanudarlo después. */
+        const loopPos = (song) => (song.srcs.length && song.t0 != null ? Math.max(0, ac.currentTime - song.t0) : 0)
 
         function stopLoopSong(song) {
             for (const src of song.srcs) { try { src.stop() } catch (e) { /* ya paró */ } }
@@ -642,19 +655,20 @@
         }
 
         /** Sube el tema en archivo que toca (fundido corto). */
-        function songIn() {
-            const song = songReady(name)
+        function songIn(n = crisisOn ? 'crisis' : name) {
+            const song = songReady(n)
             if (!song) return
             clearTimeout(song.pauseAt)
             const t = ac.currentTime
             song.gain.gain.cancelScheduledValues(t)
-            song.gain.gain.setTargetAtTime(SONGS[name].vol, t, 0.2)
+            song.gain.gain.setTargetAtTime(SONGS[n].vol, t, 0.2)
             if (song.bufs !== undefined) return startLoopSong(song) // intro + loop (si todavía baja, arranca al llegar)
             try { song.el.play()?.catch?.(() => {}) } catch (e) { /* nada */ }
         }
 
-        /** Baja un tema en archivo con un fundido y después lo pausa (fade: false lo corta enseguida, para el silencio). */
-        function songOut(n, fade = true) {
+        /** Baja un tema en archivo con un fundido y después lo pausa (fade: false lo corta enseguida, para el silencio).
+         *  keep: queda en pausa donde iba, para reanudarlo (el tema de siempre mientras suena Crisis). */
+        function songOut(n, fade = true, keep = false) {
             const song = songOf(n)
             if (!song) return
             clearTimeout(song.pauseAt)
@@ -662,11 +676,31 @@
             song.gain.gain.cancelScheduledValues(t)
             song.gain.gain.setTargetAtTime(0, t, fade ? SONG_FADE_S / 3 : 0.02)
             song.pauseAt = setTimeout(() => {
-                if (n === name && timer) return
-                if (song.bufs !== undefined) return stopLoopSong(song) // la próxima vez arranca de nuevo con la intro
+                if (n === (crisisOn ? 'crisis' : name) && timer) return // volvió a sonar mientras bajaba
+                if (song.bufs !== undefined) {
+                    song.resumeAt = keep ? loopPos(song) : 0
+                    return stopLoopSong(song) // sin keep, la próxima vez arranca de nuevo con la intro
+                }
                 song.el.pause()
-                if (n !== name) song.el.currentTime = 0 // la próxima vez arranca del principio
+                if (!keep) song.el.currentTime = 0 // la próxima vez arranca del principio
             }, fade ? SONG_FADE_S * 1000 + 200 : 80)
+        }
+
+        /** Crisis (poca vida): entra desde su principio y el tema de siempre queda en pausa; al salir, se reanuda. */
+        function setCrisis(on) {
+            on = Boolean(on) && Boolean(SONGS.crisis)
+            if (on === crisisOn) return
+            crisisOn = on
+            if (!ac || !timer) return // en silencio solo se recuerda; al volver el sonido entra el que toca
+            if (on) {
+                songOut(name, true, true)
+                const c = songReady('crisis')
+                if (c?.el) { clearTimeout(c.pauseAt); try { c.el.currentTime = 0 } catch (e) { /* nada */ } }
+                songIn('crisis')
+            } else {
+                songOut('crisis')
+                songIn(name)
+            }
         }
 
         function schedule() {
@@ -691,12 +725,19 @@
             stop() {
                 clearInterval(timer)
                 timer = null
-                songOut(name, false)
+                songOut(crisisOn ? 'crisis' : name, false)
             },
             /** Cambia de tema ('menu', 'level1', 'dark', 'boss' o 'epic'); el nuevo arranca desde el principio. */
             play(to) {
                 const want = TRACKS[to]
                 if (!want || to === name) return
+                if (crisisOn) { // cambia el tema (llega el jefe, vuelve el menú): Crisis se va y el anterior no se reanuda
+                    crisisOn = false
+                    if (ac) songOut('crisis')
+                    const old = songOf(name)
+                    if (old) old.resumeAt = 0
+                    if (old?.el) try { old.el.currentTime = 0 } catch (e) { /* nada */ }
+                }
                 const was = name
                 const leaving = onSong()
                 name = to
@@ -707,6 +748,9 @@
                 if (timer) songIn()
             },
             intensity(k) { mood.intensity = Math.max(0, Math.min(1, k || 0)) },
+            /** Poca vida: music.crisis(true) pone Crisis (desde el principio) y music.crisis(false) vuelve al tema de antes. */
+            crisis: setCrisis,
+            get inCrisis() { return crisisOn },
             get track() { return name },
             get playing() { return Boolean(timer) },
         }

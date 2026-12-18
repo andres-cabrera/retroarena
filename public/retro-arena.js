@@ -1309,6 +1309,8 @@ function startGame(mode = 'single', ng = null) {
     state.shakeAt = -1e9
     state.quake = null
     state.flash = null
+    state.lowHp = null
+    state.hurtFlashAt = null
     state.bossIntroAt = null
     state.bossIntro = null // nombre y título de la entrada en grande (si no, los del Titán del mapa 1)
     state.invasion = demo && mode !== 'demoplay' ? { nextAt: clock() + DEMO.invasion.firstMs, warnAt: null, active: false, spawned: 0, titans: [], n: 0 } : null
@@ -2499,6 +2501,8 @@ function demoSecondWind(p, now) {
 
 /** Demo: tras un rato sin recibir golpes, el caballero se va curando solo. */
 function demoRegen(p, dt, now) {
+    // en la invasión no se cura mientras está bien: los titanes lo van gastando hasta la zona de poca vida (ver DEMO.hurt.tense)
+    if (state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.healBelow) return
     if (p.dead || p.hp >= p.maxHp || now - (p.lastHitAt ?? -Infinity) < DEMO.hurt.regenDelayMs) return
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * dt)
 }
@@ -2621,6 +2625,12 @@ const DEMO = {
         regen: 0.025, // ...se cura 2,5% de su vida por segundo
         rise: 0.5, // si llega a cero, se levanta con la mitad de la vida
         riseShieldMs: 2500, // y un momento de escudo
+        // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
+        // hasta bajar de 25%, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven
+        // los bordes rojos).
+        // Nunca muere (sigue el segundo aire) y al terminar la invasión vuelve la cura normal.
+        // healBelow: en la invasión solo se cura por debajo de 25%. from/floor: con más de 12%, un golpe lo deja en 6% como mucho
+        tense: { titan: 2.7, healBelow: 0.25, from: 0.12, floor: 0.06 },
     },
     ultClose: 4, // usa el ultimate cuando tiene al menos 4 ratas cerca
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
@@ -3471,9 +3481,11 @@ function spawnBoss(now) {
 /** Golpe de un ataque del titán: saca una parte de tu vida máxima (la rodada lo esquiva). */
 function titanHit(b, p, frac, now) {
     if (!Combat.canBeHit(p, now)) return false
-    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? DEMO.hurt.titan : 1)
+    const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? (state.invasion?.active ? DEMO.hurt.tense.titan : DEMO.hurt.titan) : 1)
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
-    p.hp = Math.max(0, p.hp - dmg)
+    // demo en invasión: un golpe solo no lo tira de golpe a cero si estaba bien (queda con poca vida, momento tenso)
+    const floor = state.demo && state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.from ? Math.round(p.maxHp * DEMO.hurt.tense.floor) : 0
+    p.hp = Math.max(Math.min(floor, p.hp), p.hp - dmg)
     p.lastHitAt = now
     p.mercyUntil = now + FOE.mercyMs
     const killed = p.hp === 0 && !demoSecondWind(p, now)
@@ -5242,6 +5254,7 @@ function gameLoop(ts) {
     gemRules(now, dt)
     matchRules(now)
     updateCombat(now, dt)
+    lowHpRules(now)
 
     draw()
     updateMapStatus()
@@ -5301,12 +5314,77 @@ function addDamageNumber(target, damage, mult, excellent = false) {
 }
 
 /**
+ * Poca vida (Andres): por debajo de 25% suena "Crisis" (el tema de siempre queda en pausa y se reanuda al salir) y los
+ * bordes de la pantalla se ponen rojos y laten. Cuanta menos vida, más se cierra el rojo hacia el centro, pero siempre
+ * queda un hueco limpio alrededor del caballero. Sale cuando vuelve a más de 40% (y al menos 4 s después de entrar),
+ * para que no entre y salga a cada mordida. En todos los modos; la música no cambia con el Paladín Titán del mapa 1
+ * ni durante el aviso de una invasión.
+ */
+const LOW_HP = {
+    enter: 0.25,
+    leave: 0.4,
+    minMs: 4000,
+    deep: 0.05, // con 5% de vida el rojo llega lo más adentro
+    clear: 0.34, // hueco limpio alrededor del caballero (fracción de media pantalla: ~un tercio del alto queda limpio)
+    bigHit: 0.12, // un golpe de 12% de la vida o más: destello rojo corto en los bordes
+    flashMs: 380,
+}
+function lowHpRules(now) {
+    const p = state.player
+    const lo = (state.lowHp ??= { on: false, since: 0 })
+    const hp = p && !state.over && !p.dead ? p.hp / p.maxHp : 1
+    if (!lo.on && hp < LOW_HP.enter) { lo.on = true; lo.since = now }
+    else if (lo.on && (hp > LOW_HP.leave || state.over) && (now - lo.since >= LOW_HP.minMs || state.over)) lo.on = false
+    const music = sound?.music
+    if (!music?.crisis) return
+    const titan = Boolean(state.match?.boss) // llegó el Paladín Titán del mapa 1 (hasta que termina la partida)
+    const warning = state.invasion && !state.invasion.active && state.invasion.warnAt !== null
+    const want = lo.on && !titan && !warning && music.track !== 'menu'
+    if (want !== music.inCrisis) music.crisis(want)
+}
+/** Bordes rojos con poca vida: más adentro cuanto menos vida, latiendo (quieto con "reducir movimiento"). */
+function drawLowHp({ time }) {
+    const p = state.player
+    const lo = state.lowHp
+    const flash = time - (state.hurtFlashAt ?? -1e9)
+    if (!p || (!lo?.on && flash > LOW_HP.flashMs)) return
+    const { width, height } = dom.canvas
+    const still = ringStill()
+    // se dibuja en un óvalo del tamaño de la pantalla (radio 1 = el borde de arriba y los de los costados), así el rojo
+    // entra parejo desde los cuatro bordes también en pantallas anchas
+    ctx.save()
+    ctx.translate(width / 2, height / 2)
+    ctx.scale(width / 2, height / 2)
+    const paint = (r0, mid, a) => {
+        const g = ctx.createRadialGradient(0, 0, r0, 0, 0, Math.SQRT2)
+        g.addColorStop(0, 'rgba(150, 0, 15, 0)')
+        g.addColorStop(clamp((mid - r0) / (Math.SQRT2 - r0), 0.02, 0.95), `rgba(150, 0, 15, ${a * 0.6})`)
+        g.addColorStop(clamp((1 - r0) / (Math.SQRT2 - r0), 0.03, 0.97), `rgba(130, 0, 12, ${a})`)
+        g.addColorStop(1, `rgba(110, 0, 10, ${Math.min(0.9, a * 1.3)})`)
+        ctx.fillStyle = g
+        ctx.fillRect(-1.5, -1.5, 3, 3)
+    }
+    if (lo?.on) {
+        const hp = clamp(p.hp / p.maxHp, 0, 1)
+        const d = clamp((LOW_HP.enter - hp) / (LOW_HP.enter - LOW_HP.deep), 0, 1) // 0 con 25% (borde fino), 1 con 5%
+        const r0 = Math.max(LOW_HP.clear, 0.82 - (0.82 - LOW_HP.clear) * d) // el rojo empieza cada vez más adentro
+        const beatMs = 900 - 420 * d // late más rápido con menos vida
+        const beat = still ? 0.6 : 0.5 + 0.5 * Math.sin((time / beatMs) * Math.PI * 2)
+        const pulse = still ? 0 : 0.04 * beat * (1 - d * 0.5) // el borde respira un poco hacia adentro
+        paint(Math.max(LOW_HP.clear, r0 - pulse), r0 + (1 - r0) * 0.5 - pulse, (0.38 + 0.3 * d) * (0.72 + 0.28 * beat))
+    }
+    if (flash <= LOW_HP.flashMs) paint(0.7, 0.9, 0.5 * (1 - flash / LOW_HP.flashMs))
+    ctx.restore()
+}
+
+/**
  * Daño que recibe el caballero (Andres): número rojo chiquito sobre su cuerpo, más chico que el daño que hace. Va en
  * el lienzo de arriba para que no lo tape el sprite. Los golpes muy seguidos se suman en el mismo número.
  */
 const HURT = { mergeMs: 260, ms: 750, size: 0.72, rise: 0.035, max: 6 }
 function addHurtNumber(target, damage) {
     const now = clock()
+    if (target === state.player && damage >= target.maxHp * LOW_HP.bigHit) state.hurtFlashAt = now // golpe fuerte: borde rojo
     const last = state.floaters.findLast?.((f) => f.hurt) || null
     if (last && now - last.at < HURT.mergeMs) {
         last.damage += damage
@@ -5742,6 +5820,7 @@ function draw() {
     drawWingFx(view)
     drawBlind(view)
     drawDamageNumbers(view)
+    drawLowHp(view) // debajo del minimapa, los carteles y los textos de arriba
     drawMinimap(view)
     placeTopBadge(view.time)
     overlayBegin() // antes de los avisos: sus textos van en la capa de arriba

@@ -607,13 +607,15 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /boss: \{ loop: '\.\/assets\/music\/epic-battle-loop\.ogg', src: '\.\/assets\/music\/epic-battle\.mp3'/, 'the Titan Paladin plays Epic Battle in a seamless loop, with the mp3 as a fallback');
   assert.match(audio, /\/\/ gothic: \{ intro: '\.\/assets\/music\/gothic-dark-intro\.ogg'/, 'Gothic Dark is kept for map 2 but not used yet');
   assert.doesNotMatch(audio.replace(/^\s*\/\/.*$/gm, ''), /gothic-dark/, 'Gothic Dark plays nowhere for now');
-  assert.match(audio, /b\.loop = true[\s\S]*?b\.start\(t \+ \(intro \? intro\.duration : 0\)\)/, 'the loop starts right when the intro ends');
+  assert.match(audio, /b\.loop = true[\s\S]*?if \(introLeft > 0\) b\.start\(t \+ introLeft\)/, 'the loop starts right when the intro ends');
+  assert.match(audio, /songOut\(name, true, true\)/, 'low HP: the current song pauses where it was (resumes after Crisis)');
   assert.match(audio, /elementSongReady\(n\) \/\/ no se pudo/, 'falls back to the mp3');
-  assert.match(audio, /dark: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'darkness map song: Crisis by PeriTune');
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
+  assert.match(audio, /dark: \{ src: '\.\/assets\/music\/battlefield4\.mp3'/, 'darkness map song: BattleField4 by PeriTune');
+  assert.match(audio, /crisis: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'low-HP song: Crisis by PeriTune');
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['battlefield4.mp3', 'crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
   const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem-soft.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
-  const songFiles = ['crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
+  const songFiles = ['battlefield4.mp3', 'crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
   for (const fx of ['swing', 'slash', 'blade', 'thunder', 'squeak', 'bite', 'chitter', 'ratHiss']) assert.match(audio, new RegExp(`\\b${fx}\\([^)]*\\) \\{`), `sound effect: ${fx}`);
@@ -637,7 +639,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(CLIENT, /state\.choice \|\| state\.options \|\| state\.over/, 'the options pause the match');
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
   assert.match(readme, /Epic.*PeriTune/, 'the menu song is credited');
-  assert.match(readme, /Crisis.*PeriTune/, 'the darkness song is credited');
+  assert.match(readme, /Crisis.*PeriTune/, 'the low-HP song is credited');
+  assert.match(readme, /BattleField4.*PeriTune/, 'the darkness song is credited');
   assert.match(readme, /Epic Battle.*PeriTune/, 'the boss song is credited');
   assert.match(readme, /"Gothic Dark" \(guardada para el mapa 2/, 'Gothic Dark is kept for map 2');
   assert.match(readme, /"Prairie3".*PeriTune.*CC BY 4\.0/, 'the level 1 song is credited with its license');
@@ -1169,7 +1172,7 @@ test('demo: invasión de titanes con aviso, solo en la Demo automática', () => 
 
 test('demo: el caballero recibe daño de verdad pero no muere', () => {
   assert.match(CLIENT, /hurt: \{\s*bite: 0\.03,/, 'bites take a share of max hp');
-  assert.match(CLIENT, /\* \(state\.demo \? DEMO\.hurt\.titan : 1\)/, 'titans hit the demo knight');
+  assert.match(CLIENT, /\* \(state\.demo \? \(state\.invasion\?\.active \? DEMO\.hurt\.tense\.titan : DEMO\.hurt\.titan\) : 1\)/, 'titans hit the demo knight (harder during an invasion)');
   assert.match(CLIENT, /const killed = p\.hp === 0 && !demoSecondWind\(p, now\)/, 'second wind instead of dying');
   assert.match(CLIENT, /else if \(state\.demo && c === state\.player\) demoRegen\(c, dt, now\)/, 'heals when left alone');
 });
