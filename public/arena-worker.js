@@ -2,7 +2,7 @@
 // el mismo arena-art.js, así el juego no se congela al dibujarlos. En la compu tarda cerca de 1 s por mapa y en
 // el celular varios: antes eso pasaba en el hilo del juego al abrir "Elegí el nivel" o al empezar la partida.
 'use strict'
-importScripts('./arena-art.js?v=031')
+importScripts('./arena-art.js?v=032')
 self.onmessage = (e) => {
     const { grid, theme, lights, wrap, frames } = e.data
     for (let phase = 0; phase < frames; phase++) {

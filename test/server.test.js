@@ -1354,9 +1354,9 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.31'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.32'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 3, 'entry logo, menu and map');
-  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.31 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
+  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.32 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
 });
 
 test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
@@ -2340,7 +2340,7 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
   assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
-  assert.match(js, /const GAME_VERSION = '0\.31'/);
+  assert.match(js, /const GAME_VERSION = '0\.32'/);
 });
 
 test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
@@ -2487,3 +2487,20 @@ test('v0.31: el arranque de Praderas se ablanda (mordida y ratas a la vez) hasta
     assert.match(js, /HORDE\.maxAlive\(m\) \* earlyK\(now, EARLY\.alive\)/)
     assert.match(js, /p\.maxHp \* h\.pct \* earlyK\(now, EARLY\.bite\)/)
 })
+
+test('v0.32 (Andres, Google Play): Press Start 2P servida desde el sitio y sin compras en la app de Android', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.doesNotMatch(html, /fonts\.googleapis|fonts\.gstatic/, 'no Google Fonts');
+  assert.match(css, /font-family: 'Press Start 2P';[\s\S]*?src: url\('\.\/assets\/fonts\/press-start-2p-latin\.woff2'\)/);
+  assert.match(css, /press-start-2p-latin-ext\.woff2/);
+  for (const f of ['press-start-2p-latin.woff2', 'press-start-2p-latin-ext.woff2', 'OFL-PressStart2P.txt']) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'fonts', f)), f);
+  }
+  assert.match(html, /Press Start 2P<\/a>, de The Press Start 2P Project Authors \(SIL Open Font License 1\.1\)/, 'credited');
+  assert.match(html, /q\.get\('app'\) === 'android' \|\| \/\^android-app:/, 'detects the Android app');
+  assert.match(html, /sessionStorage\.setItem\('titanhorde\.android', '1'\)/, 'only this tab, not Chrome on the same phone');
+  assert.match(css, /\.android-app \.mode-buy,\n\.android-app \.tc-plus \{\n    display: none !important;/);
+  assert.match(js, /if \(!wrap \|\| androidApp\(\)\) return/, 'the TC dialog never opens in the app');
+});
