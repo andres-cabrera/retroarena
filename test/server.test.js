@@ -1197,7 +1197,7 @@ test('el cartel de entrada del mapa va en su propio lienzo, encima de nombres y 
 test('daño recibido: número rojo chiquito sobre el caballero, en el lienzo de arriba, golpes seguidos sumados', () => {
   assert.match(CLIENT, /if \(target === state\.player\) return addHurtNumber\(target, damage\)/);
   assert.match(CLIENT, /const HURT = \{ mergeMs: 260, ms: 750, size: 0\.72, rise: 0\.035, max: 6 \}/);
-  assert.match(CLIENT, /overlayBegin\(\)\n    drawHurtNumbers\(view\)\n    drawMapIntro\(\)/);
+  assert.match(CLIENT, /overlayBegin\(\)[^\n]*\n    drawBossBar\(\)\n    drawBossIntro\(\)\n    drawHurtNumbers\(view\)\n    drawMapIntro\(\)/);
 });
 
 test('gemas de experiencia: caen al morir, vuelan como imán y un imán las junta todas', () => {
@@ -1221,7 +1221,7 @@ test('play: la copia oscura invade a mitad del mapa con aviso', () => {
   assert.match(CLIENT, /const lookStage = \(level\) => \(state\.demo \? INV\.armor\[INV\.armor\.length - 1\]\.stage :/, 'demo always wears the best armor (Andres)');
   assert.match(CLIENT, /el\.hidden = !\(afkOn\(\) \|\| demo\)/, 'DEMO banner on top during the demo (Andres)');
   assert.match(CLIENT, /big\.textContent = 'DEMO'/);
-  assert.match(CLIENT, /topClear\(width, height, ctx\.measureText\(text\)\.width \/ 2 \+ big \* 0\.3\) \+ big \* 0\.8/, 'the DEMO banner, minimap and gear strip never cover the titan warning (Andres)');
+  assert.match(CLIENT, /topClear\(width, height, c\.measureText\(text\)\.width \/ 2 \+ big \* 0\.3\) \+ big \* 0\.8/, 'the DEMO banner, minimap and gear strip never cover the titan warning (Andres)');
   assert.match(CLIENT, /topClear\(width, height, w \/ 2 \+ 3\) \+ label \+ 10 \* dpr/, 'nor the titans health bar (Andres)');
   assert.match(CLIENT, /const MINIMAP = \{ css: 240, maxFrac: 0\.34, maxH: 0\.4, margin: 8 \}/, 'bigger minimap (Andres)');
   assert.match(CLIENT, /const base = Math\.max\(10, world \* 0\.0166\)/, 'damage numbers a bit smaller (Andres)');
@@ -1766,4 +1766,19 @@ test('pradera: los arbustos frenan al caballero de todos lados, con el cuerpo y 
     if (dx === 0 && dy === -1) assert.ok(feet <= top + 1e-9, 'from above his feet stop at the top edge');
   }
   T.setMap('NEUTRAL');
+});
+
+test('avisos de titanes y copia oscura: el texto va en la capa de arriba, sobre el caballero y los números (Andres)', () => {
+  const js = CLIENT;
+  assert.match(js, /function topCtx\(\) \{\n    if \(!introCtx\) return ctx\n    introShown = true\n    return introCtx\n\}/);
+  for (const fn of ['drawInvasionWarning', 'drawDarkWarning', 'drawBossIntro']) {
+    const body = js.slice(js.indexOf(`function ${fn}(`), js.indexOf('\n}\n', js.indexOf(`function ${fn}(`)));
+    assert.match(body, /const c = topCtx\(\)/, `${fn} draws its text on the top layer`);
+    assert.doesNotMatch(body, /ctx\.fillText|ctx\.strokeText/, `${fn} has no text left on the map canvas`);
+  }
+  const bar = js.slice(js.indexOf('function drawBossBar('), js.indexOf('\n}\n', js.indexOf('function drawBossBar(')));
+  assert.doesNotMatch(bar, /bossIntroAt/, 'the big intro left the boss bar');
+  assert.match(js, /overlayBegin\(\)[^\n]*\n    drawBossBar\(\)\n    drawBossIntro\(\)\n    drawHurtNumbers\(view\)/, 'the top layer is cleared before the warnings draw on it');
+  assert.match(js, /everyMs: 90000,/, 'demo invasions repeat every 90 s after the first');
+  assert.match(js, /firstMs: 45000,/, 'the first one still comes at 45 s');
 });

@@ -2616,7 +2616,7 @@ const DEMO = {
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
     invasion: {
         firstMs: 45000, // la primera, a los 45 s de demo
-        everyMs: 150000, // después, una cada 2 min 30 s (contando desde que termina la anterior)
+        everyMs: 90000, // después, una cada 90 s (contando desde que termina la anterior; Andres: más seguido)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
         voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
         count: 5, // titanes por invasión
@@ -3636,22 +3636,26 @@ function drawDarkWarning(width, height, now) {
     g.addColorStop(1, `rgba(90, 10, 140, ${a})`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
+    ctx.restore()
+    // el texto va en la capa de arriba (Andres: que no lo tapen el caballero, su nombre, su vida ni los números de daño)
+    const c = topCtx()
+    c.save()
     const big = Math.round(Math.min(width * 0.055, height * 0.08))
     const text = L('⚠️ A DARK COPY HAS INVADED YOU ⚠️', '⚠️ ¡TE HA INVADIDO UNA COPIA OSCURA! ⚠️')
-    ctx.font = `bold ${big}px Oswald, sans-serif`
+    c.font = `bold ${big}px Oswald, sans-serif`
     // debajo del minimapa y la tira de equipo si el texto les pasa por debajo
-    const y = Math.max(height * 0.26, topClear(width, height, ctx.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
-    ctx.globalAlpha = 0.55 + 0.45 * beat
-    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
-    ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.lineWidth = Math.max(2, big * 0.08)
-    ctx.strokeStyle = '#1a0026'
-    ctx.fillStyle = '#c77dff'
-    ctx.strokeText(text, width / 2, y)
-    ctx.fillText(text, width / 2, y)
-    ctx.restore()
+    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    c.globalAlpha = 0.55 + 0.45 * beat
+    c.fillStyle = 'rgba(0, 0, 0, .55)'
+    c.fillRect(0, y - big * 0.8, width, big * 1.6)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineWidth = Math.max(2, big * 0.08)
+    c.strokeStyle = '#1a0026'
+    c.fillStyle = '#c77dff'
+    c.strokeText(text, width / 2, y)
+    c.fillText(text, width / 2, y)
+    c.restore()
 }
 
 /** Destello dorado al ganar las alas: un rayo de luz que sube y plumas que caen. */
@@ -3685,6 +3689,12 @@ function drawWingFx({ world, camX, camY, time }) {
  * los nombres y las barras de vida (que son del DOM, arriba del mapa), para que tape todo mientras está (Andres).
  */
 const introCtx = dom.intro?.getContext?.('2d') || null
+/** La capa de arriba del mapa (sobre los sprites, nombres, barras de vida y números de daño); si no está, el mapa. */
+function topCtx() {
+    if (!introCtx) return ctx
+    introShown = true
+    return introCtx
+}
 let introShown = false
 /** Deja listo el lienzo de arriba (cartel del mapa y daño recibido): mismo tamaño que el mapa y limpio si se usó. */
 function overlayBegin() {
@@ -3835,6 +3845,35 @@ function mapIntroArt(name, px, tw, pad, cfg, t) {
 }
 
 /** Barra de vida grande del jefe arriba del mapa, con su nombre, la marca de la mitad y su entrada en grande. */
+/** Entrada del jefe o de la invasión: su nombre en grande en el medio de la pantalla, en la capa de arriba
+    (Andres: el caballero, su nombre, su vida y los números de daño no lo tienen que tapar). */
+function drawBossIntro() {
+    const now = clock()
+    const t = (now - (state.bossIntroAt ?? -1e9)) / BOSS.introMs
+    if (t < 0 || t >= 1) return
+    const { width, height } = dom.canvas
+    const c = topCtx()
+    c.save()
+    const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
+    const big = Math.round(Math.min(width * 0.09, height * 0.12))
+    c.globalAlpha = a
+    c.fillStyle = 'rgba(0,0,0,.55)'
+    c.fillRect(0, height * 0.34, width, big * 2.1)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = `bold ${big}px Oswald, sans-serif`
+    c.fillStyle = '#f2e6ff'
+    c.strokeStyle = '#3a0d5c'
+    c.lineWidth = Math.max(2, big * 0.08)
+    const intro = state.bossIntro || BOSS
+    c.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+    c.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
+    c.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
+    c.fillStyle = '#e0473a'
+    c.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
+    c.restore()
+}
+
 function drawBossBar() {
     const b = state.enemies.find((e) => e.boss && !e.copy && !e.dead) || state.enemies.find((e) => e.boss && !e.dead)
     const { width, height } = dom.canvas
@@ -3895,26 +3934,6 @@ function drawBossBar() {
         ctx.fillText(`🌑 ${who} · ${L('Lv.', 'Lv.')} ${b.level}${rage}`, width / 2, y - 5)
     } else {
         ctx.fillText(`${BOSS.icon} ${BOSS.name.toUpperCase()}${rage}`, width / 2, y - 5)
-    }
-    // entrada: su nombre en grande en el medio de la pantalla
-    const t = (now - (state.bossIntroAt ?? -1e9)) / BOSS.introMs
-    if (t >= 0 && t < 1) {
-        const a = t < 0.15 ? t / 0.15 : t > 0.75 ? (1 - t) / 0.25 : 1
-        const big = Math.round(Math.min(width * 0.09, height * 0.12))
-        ctx.globalAlpha = a
-        ctx.fillStyle = 'rgba(0,0,0,.55)'
-        ctx.fillRect(0, height * 0.34, width, big * 2.1)
-        ctx.textBaseline = 'middle'
-        ctx.font = `bold ${big}px Oswald, sans-serif`
-        ctx.fillStyle = '#f2e6ff'
-        ctx.strokeStyle = '#3a0d5c'
-        ctx.lineWidth = Math.max(2, big * 0.08)
-        const intro = state.bossIntro || BOSS
-        ctx.strokeText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-        ctx.fillText(intro.name.toUpperCase(), width / 2, height * 0.34 + big * 0.85)
-        ctx.font = `bold ${Math.round(big * 0.36)}px Oswald, sans-serif`
-        ctx.fillStyle = '#e0473a'
-        ctx.fillText(intro.title.toUpperCase(), width / 2, height * 0.34 + big * 1.65)
     }
     ctx.restore()
 }
@@ -4639,23 +4658,27 @@ function drawInvasionWarning(width, height, now) {
     g.addColorStop(1, `rgba(160, 0, 20, ${a})`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, height)
+    ctx.restore()
+    // el texto va en la capa de arriba (Andres: que no lo tapen el caballero, su nombre, su vida ni los números de daño)
+    const c = topCtx()
+    c.save()
     const big = Math.round(Math.min(width * 0.07, height * 0.09))
     const text = L('⚠️ TITANS INCOMING ⚠️', '⚠️ ¡VIENEN TITANES! ⚠️')
-    ctx.font = `bold ${big}px Oswald, sans-serif`
+    c.font = `bold ${big}px Oswald, sans-serif`
     // Andres: el cartel DEMO de arriba no tiene que tapar el aviso: la franja va siempre debajo del cartel
     // (y del minimapa o la tira de equipo si el texto les pasa por debajo)
-    const y = Math.max(height * 0.26, topClear(width, height, ctx.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
-    ctx.globalAlpha = 0.55 + 0.45 * beat
-    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
-    ctx.fillRect(0, y - big * 0.8, width, big * 1.6)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.lineWidth = Math.max(2, big * 0.08)
-    ctx.strokeStyle = '#2a0006'
-    ctx.fillStyle = '#ff3b30'
-    ctx.strokeText(text, width / 2, y)
-    ctx.fillText(text, width / 2, y)
-    ctx.restore()
+    const y = Math.max(height * 0.26, topClear(width, height, c.measureText(text).width / 2 + big * 0.3) + big * 0.8 + Math.max(8, big * 0.3))
+    c.globalAlpha = 0.55 + 0.45 * beat
+    c.fillStyle = 'rgba(0, 0, 0, .55)'
+    c.fillRect(0, y - big * 0.8, width, big * 1.6)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineWidth = Math.max(2, big * 0.08)
+    c.strokeStyle = '#2a0006'
+    c.fillStyle = '#ff3b30'
+    c.strokeText(text, width / 2, y)
+    c.fillText(text, width / 2, y)
+    c.restore()
 }
 
 /** Muy de vez en cuando, una rata muerta suelta una pieza del set Excellent que todavía no tenés. */
@@ -5707,8 +5730,9 @@ function draw() {
     drawDamageNumbers(view)
     drawMinimap(view)
     placeTopBadge(view.time)
+    overlayBegin() // antes de los avisos: sus textos van en la capa de arriba
     drawBossBar()
-    overlayBegin()
+    drawBossIntro()
     drawHurtNumbers(view)
     drawMapIntro()
     // quita del DOM a los campeones que ya no están en el mapa
