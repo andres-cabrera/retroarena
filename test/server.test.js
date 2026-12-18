@@ -619,7 +619,7 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
   assert.match(audio, /crisis: \{ src: '\.\/assets\/music\/crisis\.mp3'/, 'low-HP song: Crisis by PeriTune');
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/music')).sort(), ['battlefield4.mp3', 'crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3'], 'only the licensed songs');
   // efectos: level-up (Universfield, Pixabay), los del 400 Sounds Pack (CC0) y los propios de scripts/build-sfx.py
-  const sfxFiles = ['bite.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem-soft.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
+  const sfxFiles = ['bite.mp3', 'clone-death.mp3', 'curse.mp3', 'dash.mp3', 'death-bat.mp3', 'death-boss.mp3', 'death-mimic.mp3', 'death-rat-1.mp3', 'death-rat-2.mp3', 'death-rat-3.mp3', 'death-rat-big-1.mp3', 'death-rat-big-2.mp3', 'death-slime.mp3', 'gem-soft.mp3', 'gem.mp3', 'harsh-thud.mp3', 'hit-1.mp3', 'hit-2.mp3', 'hit-3.mp3', 'level-up.mp3', 'roll.mp3', 'sword-clash-1.mp3', 'sword-clash-2.mp3', 'sword-light.mp3', 'sword-slice.mp3', 'sword-unsheath.mp3', 'titan-charge.mp3', 'titan-cry.mp3', 'titan-slash.mp3', 'titan-voice.mp3', 'titan-warning.mp3', 'titan-wave.mp3', 'ult-spin.mp3', 'ultimate.mp3', 'weapon-equip.mp3', 'weapon-upgrade.mp3'];
   const songFiles = ['battlefield4.mp3', 'crisis.mp3', 'epic-battle-loop.ogg', 'epic-battle.mp3', 'epic.mp3', 'gothic-dark-intro.ogg', 'gothic-dark-loop.ogg', 'gothic-dark.mp3', 'prairie3-loop.ogg', 'prairie3.mp3', ...sfxFiles];
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '../public/assets/sfx')).sort(), sfxFiles, 'only the licensed or self-made sound effects');
   for (const [, file] of audio.matchAll(/'[^']*?([\w-]+\.(?:mp3|ogg|wav|m4a))'/g)) assert.ok(songFiles.includes(file), `no other audio files (${file})`);
@@ -2056,7 +2056,7 @@ test('alma gemela = soldado ángel: sale con el Ultimate, en todos los modos, y 
   assert.doesNotMatch(rules, /lowHp/, 'no longer tied to low life');
   assert.match(rules, /if \(!state\.angelCall \|\| p\.dead \|\| state\.over\) return/);
   assert.doesNotMatch(rules, /state\.demo|DEMO\.|inv\.spawned/, 'not tied to the demo or to the titans left');
-  assert.match(rules, /now >= \(state\.angelUntil \|\| 0\)\) \{\n\s*sh\.endAt = now/, 'leaves when its time is up');
+  assert.match(rules, /now >= \(state\.angelUntil \|\| 0\)\) \{ \/\/ se le acabó el tiempo: muere \(Andres v0.27\)\n\s*sh\.dying = \{ at: now \}/, 'leaves (dies) when its time is up');
   assert.match(rules, /sh\.el\?\.remove\(\)/, 'its sprite goes away, so it can come back the next time');
   const cast = js.slice(js.indexOf('function castUltimate('), js.indexOf('function castUltimate(') + 900);
   assert.match(cast, /state\.angelUntil = now \+ ANGEL\.ms/, 'the player\'s Ultimate calls it');
@@ -2162,7 +2162,7 @@ test('firma de estudio: Andresoft Games en el pie y en los créditos, en los tre
   for (const s of [html, i18n, ja]) assert.doesNotMatch(s, /andres-cabrera/)
   assert.match(i18n, /Titan Horde, a game by<\/b> Andresoft Games/)
   // la voz del Titán sigue siendo de Andrés (es un crédito de persona)
-  assert.match(i18n, /Voz de los titanes:<\/b> Andrés Cabrera/)
+  assert.match(i18n, /Voz de los titanes y del guardián divino:<\/b> Andrés Cabrera/)
 })
 
 test('consejos que se desplazan en vez de la línea larga de controles, en los tres idiomas (Andres, v0.27)', () => {
@@ -2237,4 +2237,17 @@ test('la Demo muestra el reloj de 15:00 con DPS y XP, y el cartel DEMO va abajo 
     assert.doesNotMatch(CSS, /body\.is-demo \.match-hud \{ display: none; \}/)
     assert.match(CSS, /\.afk-badge--demo\.is-bottom \{ top: auto; bottom: 10px;/)
     assert.match(CSS, /\.run-stats \{\n    font-size: 10px;/)
+})
+
+test('el guardián divino muere con la voz de Andrés y explota; el panel del reloj tiene tamaño fijo (Andres, v0.27)', () => {
+    assert.match(CLIENT, /dieMs: 800, blastR: 0\.13, blastPower: 1\.2, blastMs: 1200/)
+    assert.match(CLIENT, /function angelBlast\(p, sh, now\)/)
+    assert.match(CLIENT, /powerHit\(p, e, cfg\.blastPower, now\)/)
+    assert.match(CLIENT, /sound\?\.cloneDeath\?\.\(\)/)
+    const AUDIO = fs.readFileSync(path.join(__dirname, '..', 'public', 'audio.js'), 'utf8')
+    assert.match(AUDIO, /cloneDeath: \{ src: \['clone-death\.mp3'\]/)
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'sfx', 'clone-death.mp3')))
+    assert.match(I18N.TEXT['credits.list'].es, /guardián divino:<\/b> Andrés Cabrera/)
+    const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
+    assert.match(CSS, /width: 380px;\n    max-width: calc\(100% - 16px\);/)
 })

@@ -1394,6 +1394,7 @@ function startGame(mode = 'single', ng = null) {
     state.angel = null
     state.angelCall = false
     state.angelUntil = 0
+    state.angelBlasts = []
     state.angelShown = false
     state.hurtFlashAt = null
     state.bossIntroAt = null
@@ -1913,10 +1914,10 @@ function drawDashes(view) {
  */
 function drawDashBlast(d, view, x, y) {
     const { world, time } = view
-    const t = clamp((time - d.blastAt) / DASH.blastMs, 0, 1)
+    const t = clamp((time - d.blastAt) / (d.blastMs ?? DASH.blastMs), 0, 1)
     if (t >= 1) return
     const a = 1 - t
-    const Rb = DASH.blastR * world
+    const Rb = (d.blastR ?? DASH.blastR) * world // el guardián divino usa su propio radio (ANGEL.blastR)
     const SQ = 0.6 // el piso visto en perspectiva
     const ease = 1 - (1 - t) ** 3
     const fadeIn = clamp(t / 0.08, 0, 1)
@@ -2931,9 +2932,19 @@ function angelRules(now) {
         if (now - sh.endAt > cfg.fadeMs) { sh.el?.remove(); state.angel = null }
         return
     }
-    if (p.dead || state.over || now >= (state.angelUntil || 0)) {
+    if (sh.dying) { // Andres v0.27: se eleva temblando y lleno de luz, y explota
+        if (now - sh.dying.at >= cfg.dieMs) angelBlast(p, sh, now)
+        return
+    }
+    if (p.dead || state.over) {
         sh.endAt = now // se va con un destello (ver drawShadowKnight)
         sound?.pickup?.()
+        return
+    }
+    if (now >= (state.angelUntil || 0)) { // se le acabó el tiempo: muere (Andres v0.27)
+        sh.dying = { at: now }
+        sh.slash = null
+        sound?.cloneDeath?.()
         return
     }
     if (now - sh.at < cfg.splitMs) {
@@ -2995,8 +3006,30 @@ function angelRules(now) {
     landHit(t, dmg, killed, p.id, 1, now)
 }
 
+/** El guardián divino explota al morir: pega a las ratas y titanes del círculo (cuenta en el DPS) y deja el sello de luz. */
+function angelBlast(p, sh, now) {
+    const cfg = ANGEL
+    sh.dying = null
+    sh.endAt = now
+    sh.died = true
+    const c = { x: sh.x, y: sh.y }
+    for (const e of [...state.enemies]) {
+        if (e.dead || !Combat.canBeHit(e, now)) continue
+        const ec = centerOf(e)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= cfg.blastR + e.size * 0.4) powerHit(p, e, cfg.blastPower, now)
+    }
+    ;(state.angelBlasts ||= []).push({ x: c.x, y: c.y, blastAt: now, blastR: cfg.blastR, blastMs: cfg.blastMs, seed: Math.random() * 1000 })
+    state.flash = { at: now, ms: 450, rgb: '255, 244, 210' }
+    state.shakeAt = now
+    sound?.holyBlast?.()
+}
+
 /** El alma gemela: la misma figura del caballero (alas, armadura y espada) hecha de luz blanca y dorada, translúcida. */
 function drawShadowKnight(view) {
+    if (state.angelBlasts?.length) { // las explosiones del guardián al morir (siguen aunque él ya se fue)
+        state.angelBlasts = state.angelBlasts.filter((b) => view.time - b.blastAt < b.blastMs)
+        for (const b of state.angelBlasts) drawDashBlast(b, view, b.x * view.world - view.camX, b.y * view.world - view.camY)
+    }
     const sh = state.angel
     const p = state.player
     if (!sh || !p) return
@@ -3004,11 +3037,14 @@ function drawShadowKnight(view) {
     const t = view.time
     const s = p.size * view.world
     const vs = p.scale * SPRITE_ZOOM
-    const cx = sh.x * view.world - view.camX
+    const shake = sh.dying ? Math.sin(view.time * 0.09) * s * 0.05 * clamp((view.time - sh.dying.at) / ANGEL.dieMs, 0, 1) : 0
+    const cx = sh.x * view.world - view.camX + shake
     const feet = (sh.y - p.size / 2) * view.world - view.camY + s * 0.95
     const born = clamp((t - sh.at) / cfg.splitMs, 0, 1)
     const gone = sh.endAt != null ? clamp((t - sh.endAt) / cfg.fadeMs, 0, 1) : 0
-    const alpha = born * (1 - gone)
+    // muriendo (Andres v0.27): sube, tiembla y se llena de luz; al explotar se apaga más rápido
+    const dk = sh.dying ? clamp((t - sh.dying.at) / cfg.dieMs, 0, 1) : sh.died ? 1 : 0
+    const alpha = born * (1 - (sh.died ? Math.min(1, gone * 2.2) : gone))
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     // luz en el piso
@@ -3049,8 +3085,34 @@ function drawShadowKnight(view) {
         if (drawSlashArc(view, sh.slash, true)) sh.slash = null
     }
     if (alpha <= 0.01) return
-    // flota como el caballero y lleva sus mismas alas, de luz
-    const lift = flightLift(p, s * vs, t)
+    // flota como el caballero y lleva sus mismas alas, de luz; muriendo, se eleva (Andres v0.27)
+    const lift = flightLift(p, s * vs, t) + s * vs * 0.28 * dk ** 1.5
+    if (dk > 0 && !sh.died) { // rayos de luz que le salen del cuerpo, cada vez más largos, y el centro que se enciende
+        const by = feet - lift - s * vs * 0.55
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        for (let i = 0; i < 12; i++) {
+            const a = i * (Math.PI / 6) + sh.at * 0.001 + t * 0.0012
+            const len = s * vs * (0.25 + 1.1 * dk) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.9 + t * 0.02)))
+            const g = ctx.createLinearGradient(cx, by, cx + Math.cos(a) * len, by + Math.sin(a) * len)
+            g.addColorStop?.(0, `rgba(255, 250, 230, ${0.75 * dk})`)
+            g.addColorStop?.(1, 'rgba(255, 214, 120, 0)')
+            ctx.strokeStyle = g
+            ctx.lineWidth = Math.max(2, s * 0.05 * (0.5 + dk))
+            ctx.beginPath()
+            ctx.moveTo(cx, by)
+            ctx.lineTo(cx + Math.cos(a) * len, by + Math.sin(a) * len)
+            ctx.stroke()
+        }
+        const core = ctx.createRadialGradient(cx, by, 0, cx, by, s * vs * (0.4 + 0.6 * dk))
+        core.addColorStop?.(0, `rgba(255, 255, 245, ${0.85 * dk})`)
+        core.addColorStop?.(1, 'rgba(255, 225, 150, 0)')
+        ctx.fillStyle = core
+        ctx.beginPath()
+        ctx.arc(cx, by, s * vs * (0.4 + 0.6 * dk), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+    }
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.6 * alpha
@@ -3083,16 +3145,16 @@ function drawShadowKnight(view) {
     const h = d * SHEET.hK
     const w = h * (SHEET.frameW / SHEET.frameH)
     const z = h / SHEET.frameH
-    const grow = 1 + 0.25 * gone // al irse se agranda un poco mientras se apaga
+    const grow = 1 + 0.14 * dk + 0.25 * gone // al irse (o al morir) se agranda un poco mientras se apaga
     img.style.width = `${w * k}px`
     img.style.height = `${h * k}px`
     img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
     img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
     img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
     img.style.transformOrigin = '50% 81%'
-    const glow = 'sepia(0.55) saturate(1.6) brightness(1.75) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 8px rgba(255, 210, 110, 0.85))'
+    const glow = `sepia(0.55) saturate(1.6) brightness(${(1.75 + 1.8 * dk).toFixed(2)}) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 ${Math.round(8 + 14 * dk)}px rgba(255, 210, 110, 0.85))`
     if (img.style.filter !== glow) img.style.filter = glow
-    img.style.opacity = ((0.62 + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+    img.style.opacity = ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
     // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
     drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
@@ -5992,7 +6054,7 @@ function castUltimate(c, now) {
         c.ultCd = Math.round(Combat.ULTIMATE_COOLDOWN_MS * (1 - gearBonus(c, 'helmet')))
         c.nextUltimateAt = now + c.ultCd
         state.angelUntil = now + ANGEL.ms // el soldado ángel (Andres v0.25)
-        if (!state.angel || state.angel.endAt != null) state.angelCall = true
+        if (!state.angel || state.angel.endAt != null || state.angel.dying) state.angelCall = true // si está muriendo, sale otro después
     }
     state.nextProjectileId += balls.length
     // Andres: con la ultimate al máximo (casco en nivel 5, y siempre en la Demo automática) las bolas salen en
@@ -6278,7 +6340,11 @@ const LOW_HP = {
 // en medio segundo); againMs: después de irse, espera un poco antes de poder volver.
 // Andres (v0.25): el soldado ángel sale con el Ultimate y dura ms (si tirás otro Ultimate mientras está, se queda más).
 // Pega power del espadazo del caballero cada everyMs. Flojo a propósito: con el casco al máximo el Ultimate vuelve cada ~7 s.
-const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3, ms: 4500, speed: SPEED * 1.5, side: 0.07 }
+const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3, ms: 4500, speed: SPEED * 1.5, side: 0.07,
+    // Andres v0.27: cuando se le acaba el tiempo, muere: dice su frase (la voz de Andrés, celestial), se eleva temblando
+    // y se llena de luz (dieMs) y explota en una explosión divina que pega a lo que esté en el círculo. blastPower 1,2
+    // es un poco más que la explosión del salto de rayo (1) y casi lo mismo que un espadazo del caballero (1,3)
+    dieMs: 800, blastR: 0.13, blastPower: 1.2, blastMs: 1200 }
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })
@@ -8785,9 +8851,9 @@ const WIKI = [
                     ['💥', 'Burst of light: 12 big balls fly out in a circle, each one 1.5 times a normal shot. Recharges in 15 s.',
                         'Ráfaga de luz: 12 bolas grandes salen en círculo, cada una pega 1,5 veces un disparo normal. Se recarga en 15 s.',
                         '光の連射：大きな光の玉12個が円状に飛び、1つ1つが通常の1.5倍のダメージ。チャージは15秒。'],
-                    ['👼', 'Divine guardian: each time you use it, a glowing copy of the paladin fights at your side for 4.5 s. Use it again and it stays longer.',
-                        'Guardián divino: cada vez que la usás aparece una copia luminosa del paladín que pelea a tu lado 4,5 s. Si la volvés a usar, se queda más.',
-                        '聖なる守護者：使うたびに、光り輝くパラディンの分身が4.5秒間となりで戦う。もう一度使うと長く残る。'],
+                    ['👼', 'Divine guardian: each time you use it, a glowing copy of the paladin fights at your side for 4.5 s. Use it again and it stays longer. When its time runs out, it explodes in divine light and hurts everything around.',
+                        'Guardián divino: cada vez que la usás aparece una copia luminosa del paladín que pelea a tu lado 4,5 s. Si la volvés a usar, se queda más. Al terminar su tiempo, explota en luz divina y daña todo lo que tenga alrededor.',
+                        '聖なる守護者：使うたびに、光り輝くパラディンの分身が4.5秒間となりで戦う。もう一度使うと長く残る。時間が終わると、聖なる光で爆発して周りにダメージを与える。'],
                 ],
             },
             {
