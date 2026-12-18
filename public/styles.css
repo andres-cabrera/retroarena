@@ -1379,6 +1379,12 @@ body.in-game .map-bar { padding-right: 64px; }
     color: #f2e6d0;
     text-shadow: 1px 1px 0 #000;
 }
+.run-stats {
+    font-size: clamp(8px, 1.2vw, 10px);
+    color: #ffcf9e;
+    text-shadow: 1px 1px 0 #000;
+}
+.run-stats:empty { display: none; }
 body.is-demo .match-hud { display: none; }
 /* el equipo (arriba a la izquierda) no se mete debajo del reloj */
 body:not(.is-demo) .gear-bar { max-width: min(calc(50% - 90px), calc(100% - var(--mm, 0px) - 28px)); }

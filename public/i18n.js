@@ -204,6 +204,7 @@
         'map.canvas.aria': { es: 'Mapa del juego', en: 'Game map' },
         'hud.time.aria': { es: 'Tiempo de partida', en: 'Match time' },
         'hud.kills.aria': { es: 'Ratas eliminadas', en: 'Rats defeated' },
+        'hud.run.aria': { es: 'DPS, daño total y experiencia de la partida', en: 'Match DPS, total damage and experience' },
         'pick.title': { es: '¡Subiste de nivel! Elegí una', en: 'Level up! Pick one' },
         'pick.legend': { es: 'Cada pieza sube hasta Lv 5 · la espada pega sola', en: 'Each piece goes up to Lv 5 · the sword swings by itself' },
         'options.title': { es: 'Opciones', en: 'Options' },

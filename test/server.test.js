@@ -2131,3 +2131,21 @@ test('pueblo del lobby: los vecinos con bandera alientan a su país con un globi
   assert.match(js, /if \(order\[index\] === 'VILLAGE' && !switching\) drawChant\(view, now, still\)/)
   assert.match(js, /const CHANT_MS = 2800/)
 })
+
+test('partida: contador de DPS promedio desde el principio, daño total y experiencia ganada bajo el reloj (Andres, v0.27)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+  assert.match(html, /<span id="run-stats" class="run-stats"/)
+  assert.match(CLIENT, /state\.run = \{ dmg: 0, xp: 0 \}/)
+  // todo el daño del caballero pasa por landHit: bolas, espada, poderes, explosión del rodar y guardián divino
+  assert.match(CLIENT, /if \(state\.run && target !== state\.player && ownerId === state\.player\?\.id && damage > 0\) state\.run\.dmg \+= damage/)
+  assert.match(CLIENT, /if \(state\.run && amount > 0\) state\.run\.xp \+= amount/)
+  assert.match(CLIENT, /const dps = t >= 1000 \? r\.dmg \/ \(t \/ 1000\) : 0/)
+  // fmtNum: miles con separador y, desde 100 mil, en k
+  const src = CLIENT.slice(CLIENT.indexOf('function fmtNum('))
+  const body = src.slice(0, src.indexOf('\n}\n') + 2)
+  const fmtNum = new Function('globalThis', `${body}; return fmtNum`)({ I18n: { locale: 'en-US' } })
+  assert.equal(fmtNum(1234.4), '1,234')
+  assert.equal(fmtNum(98765), '98,765')
+  assert.equal(fmtNum(123456), '123k')
+  assert.equal(fmtNum(2500000), '2.5M')
+})

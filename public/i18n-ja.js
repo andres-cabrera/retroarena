@@ -98,6 +98,7 @@
             "map.canvas.aria": "ゲームマップ",
             "hud.time.aria": "試合時間",
             "hud.kills.aria": "倒したネズミ",
+            "hud.run.aria": "この試合のDPS・ダメージ・経験値",
             "pick.title": "レベルアップ！1つ選んでください",
             "pick.legend": "各装備はLv 5まで上がる · 剣は自動で振る",
             "options.title": "オプション",

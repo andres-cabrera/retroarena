@@ -543,6 +543,7 @@ const dom = {
     matchTimer: $('match-timer'),
     matchHud: $('match-hud'),
     killCount: $('kill-count'),
+    runStats: $('run-stats'),
     matchEnd: $('match-end'),
     endTitle: $('match-end-title'),
     endText: $('match-end-text'),
@@ -1355,6 +1356,7 @@ function startGame(mode = 'single', ng = null) {
     clearInput()
     state.projectiles = []
     state.kills = 0
+    state.run = { dmg: 0, xp: 0 } // Andres v0.27: daño y experiencia de esta partida (contador de DPS del reloj)
     state.xp = 0
     state.food = []
     state.gems = [] // experiencia en el piso (ver gemRules)
@@ -1498,6 +1500,8 @@ const deathSound = (e) => (e.boss ? ['boss'] : e.kind && e.kind !== 'rat' ? [e.k
 function landHit(target, damage, killed, ownerId, mult, now, excellent = false) {
     const all = [state.player, ...state.enemies]
     addDamageNumber(target, damage, mult, excellent)
+    // contador de DPS: todo el daño del caballero (bolas, espada, poderes, explosión del rodar y guardián divino)
+    if (state.run && target !== state.player && ownerId === state.player?.id && damage > 0) state.run.dmg += damage
     if (target === state.player) sound?.hurt()
     else if (killed && target.foe) sound?.death?.(...deathSound(target)) // cada bicho con su sonido al morir
     else if (killed && ownerId === state.player?.id) sound?.pop()
@@ -2637,6 +2641,7 @@ function gainXp(amount) {
     const p = state.player
     if (!p || !state.practice) return
     gainMaster(amount) // el master level suma en paralelo, con la gema entera
+    if (state.run && amount > 0) state.run.xp += amount // contador de la partida
     let xp = (state.xp || 0) + amount
     let lv = p.level
     const max = maxLevelNow()
@@ -4657,6 +4662,22 @@ function updateMatchTimer(now) {
     if (dom.matchTimer.textContent !== text) dom.matchTimer.textContent = text
     const kills = m || state.demo ? `💀 ${state.kills}` : ''
     if (dom.killCount && dom.killCount.textContent !== kills) dom.killCount.textContent = kills
+    // Andres v0.27: DPS promedio desde el principio de la partida (daño total / tiempo jugado, sin pausas), el daño total al lado y la experiencia ganada
+    if (dom.runStats) {
+        const r = state.run || { dmg: 0, xp: 0 }
+        const dps = t >= 1000 ? r.dmg / (t / 1000) : 0
+        const stats = m ? `⚔ ${fmtNum(dps)} DPS · ${fmtNum(r.dmg)} · ✨ ${fmtNum(r.xp)} XP` : ''
+        if (dom.runStats.textContent !== stats) dom.runStats.textContent = stats
+    }
+}
+
+/** Números del contador: enteros con separador de miles; desde 100 mil, en k (y M), con un decimal. */
+function fmtNum(n) {
+    const locale = globalThis.I18n?.locale || 'es-UY'
+    const v = Math.max(0, Math.round(n || 0))
+    if (v < 100000) return v.toLocaleString(locale)
+    const [d, u] = v < 1e6 ? [1e3, 'k'] : [1e6, 'M']
+    return (v / d).toLocaleString(locale, { maximumFractionDigits: v / d < 100 ? 1 : 0 }) + u
 }
 
 /** Botón de prueba ⏩: adelanta el reloj hasta 5 s antes de que llegue el jefe. */
