@@ -5495,6 +5495,7 @@ function topBoxes(height, badge = true) {
     }
     if (badge) add(document.getElementById('afk-badge'))
     add(dom.gearBar)
+    add(dom.matchHud) // reloj, ratas y contador de DPS/XP (v0.27): el cartel AFK y los avisos del titán van debajo
     const m = state.minimapBox
     if (m) out.push({ left: m.x, right: m.x + m.w, bottom: m.y + m.h })
     return out
