@@ -2695,3 +2695,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     background: linear-gradient(90deg, #b3241c, #ff4a3a);
 }
 .wipe-hold-txt { position: relative; }
+/* En pantallas angostas el saldo de TC (arriba a la izquierda) y el botón de sonido (arriba a la derecha) quedaban
+   encima de las alas del logo: el logo baja lo justo para empezar debajo de los dos. En PC no cambia nada. */
+@media (max-width: 820px) {
+    body:not(.in-game):has(#select-mode.is-active) #title-mode { margin-top: 52px; }
+}
