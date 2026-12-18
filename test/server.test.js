@@ -1881,4 +1881,5 @@ test('lobby knight: nickname alone above the head, crown + master level under th
   assert.doesNotMatch(tag, /NICK_CROWN|master\.lv/, 'no crown above the head');
   const block = css.slice(css.indexOf('@media (min-width: 1600px) and (min-height: 600px)'));
   assert.doesNotMatch(block, /\.tc-pill/, 'Andres: TC stays where it was');
+  assert.match(css, /--hk-w: clamp\(225px, calc\(\(\(100vw - 900px\) \/ 2 - 30px\) \* 0\.75\), 352px\)/, 'a quarter smaller than 300-470');
 });

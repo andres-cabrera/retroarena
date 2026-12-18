@@ -2632,8 +2632,9 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 @media (min-width: 1600px) and (min-height: 600px) {
     /* medidas del paladín */
     body:not(.in-game):has(#select-mode.is-active) {
-        --hk-w: clamp(300px, calc((100vw - 900px) / 2 - 30px), 470px); /* 900: la fila de botones mide 880 */
-        --hk-h: min(78vh, calc(var(--hk-w) * 0.92));
+        /* Andres: un cuarto más chico que antes (300 a 470 px), en el mismo lugar; 900: la fila de botones mide 880 */
+        --hk-w: clamp(225px, calc(((100vw - 900px) / 2 - 30px) * 0.75), 352px);
+        --hk-h: min(58vh, calc(var(--hk-w) * 0.92));
         --hk-l: max(8px, calc(((100vw - 900px) / 2 - var(--hk-w)) / 2));
     }
     /* la columna aparece solo con un fundido: si se moviera, el paladín fijo saltaría al terminar la animación */
