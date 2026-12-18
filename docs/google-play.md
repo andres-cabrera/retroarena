@@ -5,10 +5,10 @@ Trusted Web Activity (TWA): un envoltorio que abre https://andres-cabrera.com/ti
 sin barra del navegador. Cada deploy del juego llega solo a la app; solo hace falta subir un paquete nuevo si
 cambia el ícono, el nombre o el paquete.
 
-## Lo que tenés que decidir vos
+## Lo que ya está decidido y lo que falta
 
-- **Nombre del paquete:** propuesto `com.andrescabrera.titanhorde` (sale de tu dominio). No se puede cambiar
-  nunca después de la primera subida. Está en `android/twa-manifest.json`.
+- **Nombre del paquete:** `com.andresoftgames.titanhorde` (Andres, con el nombre del estudio). No se puede
+  cambiar nunca después de la primera subida. Está en `android/twa-manifest.json`.
 - **Correo de contacto:** gamesandresoft@gmail.com (Andres). Va en la ficha de Play y ya está en la política
   de privacidad (`public/privacidad/index.html`).
 - **Público:** en "Público objetivo" de Play Console. Si marcás menores de 13, Google pide más cosas (política
