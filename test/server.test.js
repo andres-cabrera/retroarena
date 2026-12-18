@@ -2026,6 +2026,15 @@ test('v0.29: con la vida en rojo, chance chica de un pollo cerca, igual en la pa
   assert.match(js, /state\.lowHp = null\n    state\.redFoodAt = 0\n/, 'reset each match');
 });
 
+test('v0.29: imán azul y rojo con puntas grises, dibujo propio (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /const MAGNET_ART = \[\n    '\.\.oooooooo\.\.',\n    '\.ohhBBkRRro\.',/);
+  assert.match(js, /B: '#2f7fd6'[^\n]*\/\/ brazo azul/);
+  assert.match(js, /R: '#e2343a'[^\n]*\/\/ brazo rojo/);
+  assert.match(js, /G: '#b4bcc6'[^\n]*\/\/ puntas grises/);
+  assert.match(js, /glow\.addColorStop\(0, `rgba\(255, 255, 255, \$\{pulse\}\)`\)/, 'white glow, not gem blue');
+});
+
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
   assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000, rollOften: 0.45 \}/);

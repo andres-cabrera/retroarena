@@ -2406,7 +2406,7 @@ function paintMinimap(view, base, x0, y0, mw, mh, k, dotK, alpha) {
     for (const e of state.enemies) if (e.foe && !e.dead && !e.boss) dot(e.x + e.size / 2, e.y + e.size / 2, r1, 'rgba(255, 80, 70, 0.9)')
     for (const f of state.food) dot(f.x, f.y, r1 + 1, '#ffd34d')
     for (const l of state.loot) dot(l.x, l.y, r1 + 1, '#46e0e6')
-    for (const m of state.magnets || []) dot(m.x, m.y, r1 + 1, '#78c8ff')
+    for (const m of state.magnets || []) dot(m.x, m.y, r1 + 1, '#ffffff') // imán: blanco, distinto de gemas y ratas
     for (const boss of state.enemies) if (boss.boss && !boss.dead) dot(boss.x + boss.size / 2, boss.y + boss.size / 2, r1 + 2, '#c27bff')
     ctx.fillStyle = '#10141c'
     ctx.fillRect(Math.round(pcx - r1 - 2), Math.round(pcy - r1 - 2), (r1 + 2) * 2, (r1 + 2) * 2)
@@ -2792,7 +2792,7 @@ function drawGems(view) {
             }
         }
     }
-    // imán: una herradura roja con las puntas plateadas, que late y brilla
+    // imán: herradura azul y roja con las puntas grises, que late y brilla blanco
     const mu = Math.max(2, Math.round((SIZE * view.world) / 14))
     for (const m of state.magnets) {
         const x = Math.round(m.x * view.world - view.camX)
@@ -2803,34 +2803,43 @@ function drawGems(view) {
         const bob = Math.round(Math.sin(view.time / 280 + m.seed) * 1.5) * mu
         const pulse = 0.35 + 0.2 * Math.sin(view.time / 160)
         const glow = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, mu * 9)
-        glow.addColorStop(0, `rgba(120, 200, 255, ${pulse})`)
-        glow.addColorStop(1, 'rgba(120, 200, 255, 0)')
+        glow.addColorStop(0, `rgba(255, 255, 255, ${pulse})`)
+        glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
         ctx.fillStyle = glow
         ctx.fillRect(x - mu * 9, y + bob - mu * 9, mu * 18, mu * 18)
         ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.fillRect(x - mu * 3, y + mu * 5, mu * 6, mu)
+        ctx.fillRect(x - mu * 5, y + mu * 6, mu * 10, mu)
         for (let r = 0; r < MAGNET_ART.length; r++) {
             for (let c = 0; c < MAGNET_ART[r].length; c++) {
                 const ch = MAGNET_ART[r][c]
                 if (ch === '.') continue
                 ctx.fillStyle = MAGNET_COLORS[ch]
-                ctx.fillRect(x + (c - 4) * mu, y + bob + (r - 4) * mu, mu, mu)
+                ctx.fillRect(x + (c - 6) * mu, y + bob + (r - 5) * mu, mu, mu)
             }
         }
     }
 }
+// v0.29 (Andres): imán propio en pixel art, herradura con un brazo azul y el otro rojo, puntas grises y borde
+// oscuro, así no se confunde con las gemas ni con la comida
 const MAGNET_ART = [
-    '.........',
-    '.112.211.',
-    '.122.221.',
-    '.122.221.',
-    '.122.221.',
-    '.1222221.',
-    '..12221..',
-    '...111...',
-    '.........',
-].map((r, i) => (i === 1 ? '.334.433.' : r))
-const MAGNET_COLORS = { 1: '#5a0d12', 2: '#e2343a', 3: '#e8eef5', 4: '#9aa7b8' }
+    '..oooooooo..',
+    '.ohhBBkRRro.',
+    'ohBBBBRRRRro',
+    'ohBbooooRRro',
+    'ohBbo..oRRro',
+    'ohBbo..oRRro',
+    'ohBbo..oRRro',
+    'ooooo..ooooo',
+    'owGgo..owGgo',
+    'oGGgo..oGGgo',
+    'ooooo..ooooo',
+]
+const MAGNET_COLORS = {
+    o: '#24161c', // borde
+    B: '#2f7fd6', b: '#1d4f9a', h: '#8fd0ff', // brazo azul
+    R: '#e2343a', r: '#9c1d24', k: '#ff9a9a', // brazo rojo
+    G: '#b4bcc6', g: '#7c8591', w: '#eef2f6', // puntas grises
+}
 
 /** Enemigos pegados a vos: te sacan vida cada FOE.tickMs mientras te tocan (el doble los del elemento del escenario). */
 function contactRules(now) {
