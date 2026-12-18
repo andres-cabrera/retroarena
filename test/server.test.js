@@ -778,7 +778,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.equal(cards.length, 5);
   assert.match(cards[0], /data-level-start="1"/);
   assert.doesNotMatch(cards[0], /disabled/);
-  for (const c of cards.slice(1)) assert.match(c, /is-locked" type="button" disabled[\s\S]*level\.soon/);
+  for (const c of cards.slice(1)) assert.match(c, /is-locked" type="button" aria-disabled="true" data-level-locked data-aura="\w+"[\s\S]*level\.soon/);
   assert.match(cards[1], /level\.forest\.name/);
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
@@ -1708,4 +1708,22 @@ test('ranking card: lock sits next to its notice and DPS lines up with the title
   assert.match(css, /\.rank-head \{[^}]*align-items: center;/, 'DPS on the same line as the title');
   assert.match(css, /\.rank-off \{[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;/, 'lock and text centered together');
   assert.match(css, /\.rank-off > \[data-i18n\] \{ max-width: 168px; text-align: center; \}/, 'text block stays compact next to the lock');
+});
+
+test('elegir mapa: carrusel como el de las clases, con un aura por mapa', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  const screen = html.match(/<section id="select-level"[\s\S]*?<\/section>/)[0];
+  assert.match(screen, /<div class="levels maps">\s*<canvas class="map-aura" data-map-aura aria-hidden="true"><\/canvas>/);
+  const auras = [...screen.matchAll(/class="level-card[^"]*"[^>]*data-aura="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(auras, ['meadow', 'forest', 'ruins', 'volcano', 'dark']);
+  assert.doesNotMatch(screen, / disabled /, 'locked maps can be focused, they stay locked by aria-disabled');
+  for (const k of auras) assert.match(CLIENT, new RegExp(`\\n    ${k}: \\{ blobs: \\[`), `aura look for ${k}`);
+  assert.match(CLIENT, /function cardStage\(\{ screen, box, cardSel, canvas, looks, onPick \}\)/);
+  assert.match(CLIENT, /if \(i !== focusIdx\) \{ e\.stopPropagation\(\); e\.preventDefault\(\); focus\(i\); return \}/, 'first tap centers the card');
+  assert.match(CLIENT, /if \(card\.getAttribute\('aria-disabled'\) === 'true'\) \{ e\.stopPropagation\(\); e\.preventDefault\(\); return \}/, 'locked stays locked when centered');
+  assert.match(CLIENT, /g\.clip\('evenodd'\)\n\s*live\.forEach/, 'aura never under a card');
+  assert.match(css, /\.app:has\(> #select-level\.is-active\) \{ max-width: none; \}/);
+  assert.match(css, /\.levels\.maps \{[^}]*padding-left: calc\(50% - var\(--cw\) \/ 2\);[^}]*overflow-x: clip;/);
+  assert.match(css, /\.levels\.maps > \.level-card \{ transition: none; \}/, 'reduced motion: no slide');
 });

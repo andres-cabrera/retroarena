@@ -6073,6 +6073,209 @@ const menuBackground = (() => {
 // Después de Nueva partida. Por ahora solo se juega el nivel 1 (la pradera); los demás quedan bloqueados
 // como "Próximamente", de verde a rojo: 2 Bosque, 3 Ruinas del desierto, 4 Volcán, y la oscuridad como nivel
 // final (donde juega la demo, con todo al máximo). Esos niveles todavía no tienen juego. Cada tarjeta lleva una miniatura del centro de su mapa.
+/**
+ * Carrusel con auras para las tarjetas de mapa (Andres: la misma lógica que "Elegí tu clase"). El mapa que se juega
+ * va al centro y los que vienen a su derecha; tocar uno lo desliza al centro y lo enfoca. Los bloqueados siguen
+ * bloqueados: centrarlos no deja jugar. También flechas y deslizar el dedo. Cada tarjeta tiene un aura propia con
+ * el color de su mapa, en un canvas detrás de las tarjetas (nunca pasa por debajo de una tarjeta ni deja bordes
+ * rectos). Con movimiento reducido no se desliza y el aura queda quieta.
+ */
+const MAP_AURA = {
+    // Praderas: luz verde suave con luciérnagas
+    meadow: { blobs: ['120, 210, 90', '210, 255, 150'], alpha: [0.38, 0.3], add: true, mote: '230, 255, 140', motes: 12, rate: 4.5 },
+    // Bosque: niebla verde oscura con chispas claras
+    forest: { blobs: ['16, 64, 26', '46, 112, 52'], alpha: [0.85, 0.55], add: false, mote: '150, 255, 160', motes: 7, rate: 2.5 },
+    // Ruinas del desierto: polvo de arena
+    ruins: { blobs: ['232, 190, 120', '196, 146, 78'], alpha: [0.34, 0.3], add: true, mote: '255, 232, 176', motes: 8, rate: 3 },
+    // Volcán: brasas que suben
+    volcano: { blobs: ['255, 104, 36', '255, 54, 20'], alpha: [0.4, 0.34], add: true, mote: '255, 206, 90', motes: 14, rate: 6 },
+    // Oscuridad: niebla violeta, como el cartel del mapa
+    dark: { blobs: ['22, 6, 40', '106, 53, 184'], alpha: [0.92, 0.55], add: false, mote: '196, 150, 255', motes: 7, rate: 2.5 },
+}
+function cardStage({ screen, box, cardSel, canvas, looks, onPick }) {
+    const still = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    const PAD = 40 // cuánto sobresale el canvas de las tarjetas (igual que en styles.css)
+    const cards = () => [...box.querySelectorAll(cardSel)]
+    const aura = { list: [], last: 0, box: null, dpr: 1 }
+    let focusIdx = 0
+    let swallowClick = false
+    let raf = 0
+    const active = () => screen.classList.contains('is-active')
+    function size() {
+        const b = box.getBoundingClientRect?.()
+        if (!b || !b.width) return false
+        const dpr = Math.min(2, window.devicePixelRatio || 1)
+        const w = Math.round((b.width + PAD * 2) * dpr), h = Math.round((b.height + PAD * 2) * dpr)
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+        aura.dpr = dpr
+        aura.box = b
+        return true
+    }
+    function edgePoint(st) {
+        const { w, h } = st, per = 2 * (w + h)
+        let d = Math.random() * per
+        if (d < w) return { x: d, y: 0, nx: 0, ny: -1 }
+        d -= w
+        if (d < h) return { x: w, y: d, nx: 1, ny: 0 }
+        d -= h
+        if (d < w) return { x: w - d, y: h, nx: 0, ny: 1 }
+        d -= w
+        return { x: 0, y: h - d, nx: -1, ny: 0 }
+    }
+    function addPuff(st, age) {
+        const p = edgePoint(st)
+        const sp = 6 + Math.random() * 10
+        st.puffs.push({
+            x: p.x + p.nx * Math.random() * 3, y: p.y + p.ny * Math.random() * 3,
+            vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4,
+            r: 14 + Math.random() * 14, life: 2.6 + Math.random() * 1.6, age: age || 0, alt: Math.random() < 0.35,
+        })
+    }
+    function paintOne(g, st, now, dt, W, H) {
+        const look = looks[st.kind]
+        if (!look) return
+        const moving = !still()
+        // la tarjeta enfocada tiene el aura completa; las otras, más suave
+        const dim = st.el.classList.contains('is-focus') ? 1 : 0.55
+        const target = Math.round((st.w + st.h) / 3.4)
+        if (!st.puffs.length) for (let i = 0; i < target; i++) addPuff(st, Math.random() * 3)
+        if (moving) while (st.puffs.length < target) addPuff(st, 0)
+        g.save()
+        g.translate(st.x, st.y)
+        g.globalCompositeOperation = look.add ? 'lighter' : 'source-over'
+        const pulse = moving ? 0.85 + 0.15 * Math.sin(now / 900) : 1
+        st.puffs = st.puffs.filter((p) => {
+            if (moving) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
+            const k = p.age / p.life
+            if (k >= 1) return false
+            const r = p.r * (0.7 + k * 0.9)
+            const ax = st.x + p.x, ay = st.y + p.y
+            const room = Math.min(ax, ay, W - ax, H - ay)
+            const a = Math.sin(Math.PI * k) * look.alpha[p.alt ? 1 : 0] * pulse * dim * Math.max(0, Math.min(1, room / r))
+            const col = look.blobs[p.alt ? 1 : 0]
+            const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
+            grd.addColorStop(0, `rgba(${col}, ${a})`)
+            grd.addColorStop(1, `rgba(${col}, 0)`)
+            g.fillStyle = grd
+            g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill()
+            return true
+        })
+        if (moving && st.motes.length < look.motes && Math.random() < dt * look.rate) {
+            const p = edgePoint(st)
+            st.motes.push({ x: p.x + p.nx * 6, y: p.y + p.ny * 6, vx: (Math.random() - 0.5) * 8, vy: -10 - Math.random() * 10, age: 0, life: 1.4 + Math.random() })
+        }
+        st.motes = st.motes.filter((m) => {
+            if (moving) { m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt }
+            const k = m.age / m.life
+            if (k >= 1) return false
+            g.fillStyle = `rgba(${look.mote}, ${Math.sin(Math.PI * k) * 0.9 * dim})`
+            g.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 2, 2)
+            return true
+        })
+        g.restore()
+    }
+    function paint(now) {
+        if (!size()) return
+        const dt = Math.min(0.05, aura.last ? (now - aura.last) / 1000 : 0)
+        aura.last = now
+        const g = canvas.getContext('2d')
+        g.setTransform(aura.dpr, 0, 0, aura.dpr, 0, 0)
+        g.clearRect(0, 0, canvas.width, canvas.height)
+        const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
+        const list = cards()
+        // ninguna aura se dibuja debajo de una tarjeta (las bloqueadas son semitransparentes)
+        g.save()
+        g.beginPath()
+        g.rect(0, 0, W, H)
+        const live = []
+        list.forEach((el) => {
+            const r = el.getBoundingClientRect()
+            const x = r.left - aura.box.left + PAD, y = r.top - aura.box.top + PAD
+            if (g.roundRect) g.roundRect(x + 1, y + 1, r.width - 2, r.height - 2, 13)
+            else g.rect(x, y, r.width, r.height)
+            if (!el.dataset.aura || r.width <= 0) return
+            let st = aura.list.find((a) => a.el === el)
+            if (!st) { st = { el, kind: el.dataset.aura, puffs: [], motes: [] }; aura.list.push(st) }
+            st.x = x; st.y = y; st.w = r.width; st.h = r.height
+            live.push(st)
+        })
+        g.clip('evenodd')
+        live.forEach((st) => paintOne(g, st, now, dt, W, H))
+        g.restore()
+        // el borde del canvas se desvanece del todo antes del límite, sin cortes rectos
+        const F = PAD * 0.85
+        g.globalCompositeOperation = 'destination-out'
+        for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [
+            [0, 0, F, 0, 0, 0, F, H], [W, 0, W - F, 0, W - F, 0, F, H],
+            [0, 0, 0, F, 0, 0, W, F], [0, H, 0, H - F, 0, H - F, W, F],
+        ]) {
+            const grd = g.createLinearGradient(x0, y0, x1, y1)
+            grd.addColorStop(0, 'rgba(0, 0, 0, 1)')
+            grd.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            g.fillStyle = grd
+            g.fillRect(rx, ry, rw, rh)
+        }
+        g.globalCompositeOperation = 'source-over'
+    }
+    function loop() {
+        if (raf) return
+        const tick = (now) => {
+            raf = 0
+            if (!active()) { aura.last = 0; return } // fuera de la pantalla: se apaga
+            paint(now)
+            if (!still()) raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
+    }
+    function focus(i, { keyboard = false } = {}) {
+        const list = cards()
+        if (!list.length) return
+        focusIdx = Math.max(0, Math.min(list.length - 1, i))
+        const shift = list[focusIdx].offsetLeft - list[0].offsetLeft // sin contar el desplazamiento actual
+        box.style.setProperty('--shift', `${shift}px`)
+        list.forEach((el, k) => {
+            el.classList.toggle('is-focus', k === focusIdx)
+            el.setAttribute('aria-current', k === focusIdx ? 'true' : 'false')
+        })
+        if (keyboard) list[focusIdx].focus?.({ preventScroll: true })
+        loop() // el aura sigue a las tarjetas (también con movimiento reducido)
+        if (still()) setTimeout(loop, 30)
+    }
+    function open() {
+        focus(0)
+        requestAnimationFrame(loop)
+    }
+    // primero la trae al centro; ya centrada, si se puede jugar la elige (si está bloqueada, no pasa nada)
+    box.addEventListener('click', (e) => {
+        if (swallowClick) { e.stopPropagation(); e.preventDefault(); return }
+        const card = e.target.closest?.(cardSel)
+        if (!card) return
+        const i = cards().indexOf(card)
+        if (i !== focusIdx) { e.stopPropagation(); e.preventDefault(); focus(i); return }
+        if (card.getAttribute('aria-disabled') === 'true') { e.stopPropagation(); e.preventDefault(); return }
+        onPick?.(card)
+    }, true)
+    document.addEventListener('keydown', (e) => {
+        if (!active() || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return
+        e.preventDefault()
+        focus(focusIdx + (e.key === 'ArrowRight' ? 1 : -1), { keyboard: true })
+    })
+    let sx = null, sy = 0
+    box.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY })
+    box.addEventListener('pointerup', (e) => {
+        if (sx === null) return
+        const dx = e.clientX - sx, dy = e.clientY - sy
+        sx = null
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            focus(focusIdx + (dx < 0 ? 1 : -1))
+            swallowClick = true // que el soltar no cuente como toque en una tarjeta
+            setTimeout(() => { swallowClick = false }, 0)
+        }
+    })
+    window.addEventListener('resize', () => { if (active()) focus(focusIdx) })
+    return { open, focus }
+}
+
 const levelSelect = (() => {
     let drawn = false
 
@@ -6094,9 +6297,11 @@ const levelSelect = (() => {
         })
     }
 
+    let stage = null // carrusel con auras (cardStage)
     function open() {
         showScreen('level')
-        screens.level?.querySelector('[data-level-start]')?.focus?.()
+        try { stage?.open() } catch (_) { /* el carrusel es un adorno: si falla, las tarjetas siguen andando */ }
+        screens.level?.querySelector('[data-level-start]')?.focus?.({ preventScroll: true })
         requestAnimationFrame(drawThumbs) // primero se ve la pantalla; las miniaturas, un instante después
     }
 
@@ -6108,6 +6313,11 @@ const levelSelect = (() => {
         if (!screens.level) return
         screens.level.querySelectorAll('[data-level-start]').forEach((btn) => btn.addEventListener('click', () => startGame('single')))
         screens.level.querySelector('[data-level-back]')?.addEventListener('click', back)
+        const box = screens.level.querySelector('.levels.maps')
+        const canvas = screens.level.querySelector('[data-map-aura]')
+        try {
+            if (box && canvas) stage = cardStage({ screen: screens.level, box, cardSel: ':scope > .level-card', canvas, looks: MAP_AURA })
+        } catch (_) { stage = null }
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && screens.level.classList.contains('is-active')) {
                 e.preventDefault()

@@ -2392,3 +2392,45 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
     color: rgba(241, 230, 208, 0.55);
 }
 .rank-off > [data-i18n] { max-width: 168px; text-align: center; }
+
+/* Elegir mapa (Andres): el mismo carrusel que las clases. El mapa que se juega va al centro de la pantalla y los que
+   vienen a su derecha; tocar uno lo trae al centro. Cada tarjeta con un aura del color de su mapa (canvas detrás). */
+.app:has(> #select-level.is-active) { max-width: none; }
+.levels.maps {
+    --cw: clamp(130px, 17vw, 240px);
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: clamp(16px, 3vw, 40px);
+    width: 100%;
+    max-width: none;
+    padding-left: calc(50% - var(--cw) / 2);
+    overflow-x: clip;
+    touch-action: pan-y;
+}
+.map-aura {
+    position: absolute;
+    inset: -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 80px);
+    pointer-events: none;
+    z-index: 0;
+}
+.levels.maps > .level-card {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 var(--cw);
+    width: var(--cw);
+    translate: calc(var(--shift, 0px) * -1) 0;
+    transition: translate 0.55s cubic-bezier(0.22, 0.8, 0.3, 1), scale 0.35s ease, opacity 0.35s ease, filter 0.35s ease, transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.levels.maps > .level-card:not(.is-focus) { opacity: 0.62; scale: 0.94; }
+.levels.maps > .level-card.is-locked:not(.is-focus) { opacity: 0.4; }
+.levels.maps > .level-card.is-focus { scale: 1.04; }
+.levels.maps > .level-card.is-locked.is-focus { opacity: 0.72; filter: grayscale(0.55); }
+.levels.maps > .level-card.is-locked { cursor: pointer; }
+.levels.maps > .level-card.is-locked.is-focus { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+    .levels.maps > .level-card { transition: none; }
+}
