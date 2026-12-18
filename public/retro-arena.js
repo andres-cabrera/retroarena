@@ -3826,11 +3826,11 @@ const FOE = {
 // Desde el minuto 5 las ratas se ponen más duras: cada minuto suman vida y mordida (y hay más a la vez, ver HORDE)
 const TOUGH = { from: 5, hp: 0.1, dmg: 0.05 } // la mitad de antes: el caballero llega al final con menos niveles
 // v0.31: el caballero crece más lento (curva nueva y piezas de 10 niveles), así que el arranque de Praderas se
-// ablanda: al empezar, después de una mordida pasan 2,5 veces más tiempo hasta la siguiente (lo que más pesa: el
+// ablanda: al empezar, después de una mordida pasan 4 veces más tiempo hasta la siguiente (lo que más pesa: el
 // Novato se queda en el montón y cada mordida ya es de 1 o 2), muerden la mitad (y el fuego y el veneno de las
 // especiales queman la mitad) y hay 60% de las ratas que habría a la vez. Todo vuelve parejo a lo normal al
 // minuto 6 (real). Abismo, la Demo y Nueva partida+ quedan igual.
-const EARLY = { untilMin: 6, bite: 0.5, mercy: 2.5, alive: 0.6 }
+const EARLY = { untilMin: 6, bite: 0.5, mercy: 4, alive: 0.6 }
 const earlyK = (now, start) => {
     if (!state.match || state.demo || state.ng || state.mapId !== LEVEL_1.map) return 1
     const t = clamp((now - state.match.at) / 60000 / EARLY.untilMin, 0, 1)
