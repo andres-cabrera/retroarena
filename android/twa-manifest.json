@@ -13,7 +13,7 @@
   "navigationDividerColorDark": "#14060A",
   "backgroundColor": "#14060A",
   "enableNotifications": false,
-  "startUrl": "/titanhorde/",
+  "startUrl": "/titanhorde/?app=android",
   "iconUrl": "https://andres-cabrera.com/titanhorde/assets/icons/app-512.png",
   "maskableIconUrl": "https://andres-cabrera.com/titanhorde/assets/icons/app-maskable-512.png",
   "webManifestUrl": "https://andres-cabrera.com/titanhorde/manifest.webmanifest",

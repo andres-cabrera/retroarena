@@ -23,7 +23,9 @@ cambia el ícono, el nombre o el paquete.
 3. **Generar el paquete (.aab).** Dos caminos, elegí uno:
    - **PWABuilder (el más simple):** entrá a https://www.pwabuilder.com, poné
      `https://andres-cabrera.com/titanhorde/`, elegí Android → "Google Play", y en las opciones copiá lo de
-     `android/twa-manifest.json` (paquete, nombre, colores `#14060A`, pantalla completa). Te baja un .zip con
+     `android/twa-manifest.json` (paquete, nombre, colores `#14060A`, pantalla completa, y la dirección de
+     inicio `https://andres-cabrera.com/titanhorde/?app=android`, así el juego sabe que está en la app y no muestra
+     "Comprar juego" ni la recarga de Titan Coins). Te baja un .zip con
      el `.aab`, una clave de firma y un `assetlinks.json` de ejemplo.
    - **Bubblewrap (línea de comandos):** con Node y Java instalados, en esta carpeta `android/`:
      `npx @bubblewrap/cli init --manifest https://andres-cabrera.com/titanhorde/manifest.webmanifest`
