@@ -5551,6 +5551,19 @@ function placeTopBadge(now) {
         const half = `${Math.ceil(dom.matchHud.offsetWidth / 2) + 10}px`
         const host = dom.matchHud.parentElement
         if (host && host.style.getPropertyValue('--hud-half') !== half) host.style.setProperty('--hud-half', half)
+        // celular: si al lado del reloj la tira queda demasiado angosta (una columna), va debajo del reloj a lo ancho
+        const g = dom.gearBar
+        if (g && !g.hidden && host) {
+            const hb = dom.matchHud.getBoundingClientRect()
+            const hostB = host.getBoundingClientRect()
+            const below = hb.left - hostB.left - 18 < 220
+            g.classList.toggle('is-below-hud', below)
+            const top = below ? `${Math.ceil(hb.bottom - hostB.top) + 6}px` : ''
+            if (g.style.top !== top) g.style.top = top
+        }
+    } else if (dom.gearBar?.classList.contains('is-below-hud')) {
+        dom.gearBar.classList.remove('is-below-hud')
+        dom.gearBar.style.top = ''
     }
     const el = document.getElementById('afk-badge')
     if (!el || el.hidden) return

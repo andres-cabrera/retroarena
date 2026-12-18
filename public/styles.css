@@ -2850,3 +2850,4 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .afk-badge--demo.is-left { transform: none; max-width: min(92%, 420px); padding: 3px 10px 4px; background: rgba(10, 8, 20, .6); }
 .afk-badge--demo.is-left .demo-badge-title { font-size: 11px; }
 .afk-badge--demo.is-left .demo-badge-sub { white-space: normal; font-size: 6px; line-height: 1.5; text-align: center; }
+.gear-bar.is-below-hud { max-width: calc(100% - var(--mm, 0px) - 28px); } /* celular: debajo del reloj, a lo ancho */
