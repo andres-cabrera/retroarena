@@ -8,7 +8,8 @@ const fs = require('fs');
 const path = require('path');
 
 const CLIENT = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
-require('../public/i18n.js'); // globalThis.I18n: los textos en español (por defecto) y en inglés
+require('../public/i18n-ja.js'); // globalThis.I18N_JA: el japonés (v0.24), se carga antes que i18n.js como en la página
+require('../public/i18n.js'); // globalThis.I18n: los textos en español, inglés y japonés
 const I18N = globalThis.I18n;
 const EN = Object.values(I18N.TEXT).map((e) => e.en).join('\n'); // todo el HTML en inglés
 const SIZE = Number(CLIENT.match(/const SIZE = ([\d.]+)/)[1]); // tamaño del campeón (coordenadas 0..1)
@@ -680,8 +681,8 @@ test('the menu has a short How to play section with the controls and the goal', 
   const credits = html.slice(html.indexOf('<details class="howto credits">'), html.indexOf('</details>', html.indexOf('<details class="howto credits">')));
   assert.ok(credits.length > 0, 'Credits are on the menu');
   assert.equal(credits.includes(I18N.TEXT['credits.list'].es), true);
-  for (const words of ['Andrés Cabrera', 'Small Scale Interactive', 'luizmelo', 'PeriTune', 'Prairie3', 'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', '400 Sounds Pack', 'Universfield', 'Pixabay', 'Oswald', 'Open Font License'])
-    for (const lang of ['es', 'en']) assert.ok(I18N.TEXT['credits.list'][lang].includes(words), `${lang}: ${words}`);
+  for (const words of ['Andrés Cabrera', 'Small Scale Interactive', 'luizmelo', 'PeriTune', 'Prairie3', 'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', '400 Sounds Pack', 'Universfield', 'Pixabay', 'Oswald', 'Open Font License', 'DotGothic16'])
+    for (const lang of ['es', 'en', 'ja']) assert.ok(I18N.TEXT['credits.list'][lang].includes(words), `${lang}: ${words}`);
   assert.match(CLIENT, /for \(const howto of document\.querySelectorAll\('\.howto'\)\) setupHowtoOne\(howto\)/, 'Close, Esc and tapping outside close it too');
   // Andres: los créditos suben como en una película, en bucle; se frenan con el mouse o el dedo; sin animaciones, lista fija
   assert.ok(credits.includes('class="credits-roll"') && credits.includes('class="credits-track"'));
@@ -725,7 +726,7 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
   assert.match(css, /\.menu-screen \.hero-knight \{\s*flex: 1 1 0;/, 'the knight takes the space that is left and shrinks on short screens');
   assert.match(css, /\.menu-screen \.modes \{\s*grid-template-columns: none;\s*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\)/, 'the visible modes side by side');
   assert.match(css, /\.mode-card\[hidden\] \{ display: none; \}/, 'hidden modes take no room');
-  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="lang-switch menu-lang"[^]*data-lang="en"[^]*<details class="howto options-howto">[^]*data-volumes[^]*data-fullscreen[^]*data-fps-toggle[^]*<\/details>[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu; music, effects, fullscreen and FPS inside Options');
+  assert.match(html, /class="menu-settings">[^]*id="inv-button"[^]*class="lang-switch lang-drop menu-lang"[^]*data-lang="ja"[^]*<details class="howto options-howto">[^]*data-volumes[^]*data-fullscreen[^]*data-fps-toggle[^]*<\/details>[^]*class="howto"[^]*<\/details>\s*<\/div>\s*<\/section>/, 'all the settings in one block on the menu; music, effects, fullscreen and FPS inside Options');
   const menuBlock = html.slice(html.indexOf('class="menu-settings"'), html.indexOf('<details class="howto options-howto">'));
   assert.doesNotMatch(menuBlock, /data-volumes|data-fps-toggle|data-fullscreen/, 'only the language stays in sight on the menu (Andres)');
   assert.match(css, /grid-template-areas:\s*"nick knight options"\s*"howto credits lang";/, 'desktop: two rows of buttons');
@@ -744,21 +745,61 @@ test('the lightning dash is a visible trip, not a blink: the knight travels the 
   assert.match(CLIENT, /function drawDashGhosts/, 'afterimages along the path');
 });
 
-test('two languages: English by default, an ES / EN switch in the menu and in Options, saved between visits', () => {
+test('Japanese (v0.24): every line has its Japanese, in a pixel font with an open license that has every kanji the game uses', () => {
+  const dir = path.join(__dirname, '../public');
+  const css = fs.readFileSync(path.join(dir, 'styles.css'), 'utf8');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const jaSrc = fs.readFileSync(path.join(dir, 'i18n-ja.js'), 'utf8');
+  assert.match(jaSrc, /Machine translation by Claude \(v0\.24\): a native speaker still has to check it/);
+  // cada L('English', 'Español') fijo del juego tiene su japonés en la lista
+  const fixed = [...CLIENT.matchAll(/\bL\('((?:[^'\\\n]|\\.)*)', '(?:[^'\\\n]|\\.)*'\)/g)].map((m) => m[1].replace(/\\'/g, "'"));
+  assert.ok(fixed.length > 100);
+  for (const en of fixed) assert.ok(globalThis.I18N_JA.phrases[en], en);
+  // los que llevan números o nombres traen el japonés como tercer argumento
+  const withNumbers = [...CLIENT.matchAll(/\bL\(`/g)].length;
+  assert.ok(withNumbers > 50);
+  // la letra: DotGothic16 (SIL OFL 1.1), recortada, con su licencia al lado y solo para letras japonesas
+  assert.ok(fs.statSync(path.join(dir, 'assets/fonts/dotgothic16-ja.woff2')).size < 120 * 1024, 'small: only what the game uses');
+  assert.match(fs.readFileSync(path.join(dir, 'assets/fonts/OFL-DotGothic16.txt'), 'utf8'), /The DotGothic16 Project Authors[^]*SIL Open Font License, Version 1\.1/);
+  assert.match(css, /font-family: 'TH Japanese';[^}]*src: url\('\.\/assets\/fonts\/dotgothic16-ja\.woff2'\) format\('woff2'\);\s*unicode-range: U\+3000-303F, U\+3040-30FF, U\+4E00-9FFF, U\+FF00-FFEF;/);
+  assert.match(css, /--font: "Press Start 2P", "TH Japanese", ui-monospace, monospace;/, 'Latin letters stay in Press Start 2P');
+  assert.doesNotMatch(css, /'Press Start 2P', monospace/, 'every pixel text can show Japanese');
+  assert.doesNotMatch(CLIENT, /"Press Start 2P", (?:ui-)?monospace/, 'the map (canvas) too');
+  const inFont = new Set(fs.readFileSync(path.join(dir, 'assets/fonts/dotgothic16-ja.kanji.txt'), 'utf8'));
+  const used = new Set([...(jaSrc + CLIENT + html)].filter((c) => c >= '\u4e00' && c <= '\u9fff'));
+  for (const c of used) assert.ok(inFont.has(c), `the kanji ${c} is missing from the font: run scripts/build-ja-font.py`);
+});
+
+test('three languages (v0.24): browser language by default, a 🌐 dropdown with Español / English / 日本語 in the menu and in Options, saved between visits', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.equal(I18N.lang, 'en', 'English by default (Andres); a saved choice still wins');
+  const i18nSrc = fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8');
+  assert.equal(I18N.lang, 'en', 'a browser in any other language opens in English; a saved choice still wins');
+  assert.deepEqual(I18N.LANGS, ['es', 'en', 'ja']);
+  assert.deepEqual({ ...I18N.NAMES }, { es: 'Español', en: 'English', ja: '日本語' });
+  assert.match(i18nSrc, /if \(\/\^es\\b\/i\.test\(String\(first\)\)\) return 'es'\n\s*if \(\/\^ja\\b\/i\.test\(String\(first\)\)\) return 'ja'\n\s*return 'en'/, 'es* opens in Spanish, ja* in Japanese, the rest in English');
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /<script src="\.\/i18n\.js[^"]*" defer><\/script>\s*<script src="\.\/terrain\.js/, 'the texts load before the game');
-  assert.equal((html.match(/data-lang="es"/g) || []).length, 2, 'ES in the menu and in Options');
-  assert.equal((html.match(/data-lang="en"/g) || []).length, 2, 'EN in the menu and in Options');
-  // cada texto marcado en el HTML tiene su versión en los dos idiomas
+  assert.match(html, /<script src="\.\/i18n-ja\.js[^"]*" defer><\/script>\s*<script src="\.\/i18n\.js[^"]*" defer><\/script>\s*<script src="\.\/terrain\.js/, 'the texts load before the game, Japanese first');
+  assert.equal((html.match(/data-lang-drop/g) || []).length, 2, 'one dropdown in the menu and one in Options');
+  for (const l of ['es', 'en', 'ja']) assert.equal((html.match(new RegExp(`role="menuitemradio" data-lang="${l}"`, 'g')) || []).length, 2, l);
+  assert.match(html, /aria-haspopup="menu" aria-expanded="false" data-lang-toggle/);
+  assert.match(html, /var lang = \/\^es\\b\/i\.test\(first\) \? 'es' : \/\^ja\\b\/i\.test\(first\) \? 'ja' : 'en'/, 'the loading screen picks the same language before the game loads');
+  // cada texto marcado en el HTML tiene su versión en los tres idiomas
   const keys = [...html.matchAll(/data-i18n(?:-html|-aria|-content)?="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(keys.length > 30);
-  for (const k of keys) assert.ok(I18N.TEXT[k] && I18N.TEXT[k].es && I18N.TEXT[k].en, k);
-  assert.match(fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /const KEY = 'titanhorde\.lang'/, 'the choice is saved');
-  assert.match(CLIENT, /const L = \(en, es\) => \(globalThis\.I18n \? globalThis\.I18n\.L\(en, es\) : es\)/);
+  for (const k of keys) assert.ok(I18N.TEXT[k] && I18N.TEXT[k].es && I18N.TEXT[k].en && I18N.TEXT[k].ja, k);
+  assert.match(i18nSrc, /const KEY = 'titanhorde\.lang'/, 'the choice is saved');
+  assert.match(CLIENT, /const L = \(en, es, ja\) => \(globalThis\.I18n \? globalThis\.I18n\.L\(en, es, ja\) : es\)/);
   assert.match(CLIENT, /function setupLanguage\(refresh\)/);
+  assert.match(CLIENT, /if \(drop && e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); close\(drop, true\) \}/, 'Esc closes the list without touching the pause menu');
   assert.equal(I18N.L('Victory!', '¡Victoria!'), 'Victory!', 'English by default');
+  I18N.set('ja');
+  assert.equal(I18N.lang, 'ja');
+  assert.equal(I18N.L('Victory!', '¡Victoria!'), '勝利！', 'plain lines come from the Japanese list, by their English text');
+  assert.equal(I18N.L('Lv 3', 'Nv 3', 'レベル3'), 'レベル3', 'lines with numbers pass the Japanese as a third argument');
+  assert.equal(I18N.L('Not translated yet', 'Sin traducir'), 'Not translated yet', 'a missing line shows in English, never empty');
+  assert.equal(I18N.t('mode.single.name'), 'ニューゲーム');
+  assert.equal(I18N.locale, 'ja-JP');
+  I18N.set('en');
 });
 
 test('in a match the page background is the map being played, never the old fire arena', () => {
