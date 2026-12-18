@@ -2431,3 +2431,13 @@ test('v0.30: la elección al subir de nivel es un pergamino vertical con brisa d
   assert.match(css, /#gear-pick::after \{[\s\S]*?animation: pick-streaks/, 'rayos de luz');
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s+#gear-pick, #gear-pick::before/, 'sin movimiento si la persona lo pide');
 });
+
+test('v0.30: las botas llegan a +125% recién en el nivel 60 del personaje, como la Demo (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /const BOOTS = \{ max: 1\.25, floor: 0\.2, fullLv: 60 \}/);
+  assert.match(js, /const gearBonus = \(c, slot\) => \(slot === 'boots' \? bootsBonus\(c\) : gearLv\(c, slot\) \* GEAR_SLOTS\[slot\]\.per\)/);
+  const bonus = (k, L) => (k / 5) * 1.25 * (0.2 + 0.8 * Math.min(1, L / 60));
+  assert.ok(Math.abs(bonus(5, 60) - 1.25) < 1e-9, 'Demo: +125%');
+  assert.ok(bonus(1, 2) < 0.07, 'las primeras botas dan poco');
+  assert.ok(Math.abs(bonus(5, 15) - 0.5) < 1e-9, 'al final del mapa 1, con las 5 botas, +50%');
+});

@@ -150,7 +150,8 @@ const GEAR_SLOTS = {
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
         : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    // v0.29 (Andres: "botas a 125% mejor"): +25% por nivel, +125% al máximo (antes +20%, +100%)
+    // v0.29 (Andres: "botas a 125% mejor"): +125% al máximo. v0.30 (Andres: "exagerado" ganar tanto con las
+    // primeras botas): ese máximo se alcanza recién en el nivel 60 del personaje, como la Demo; ver BOOTS
     boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.25, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
@@ -184,7 +185,15 @@ const BLADES = {
 }
 const GEAR_MAX = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
-const gearBonus = (c, slot) => gearLv(c, slot) * GEAR_SLOTS[slot].per
+// Botas (v0.30, Andres: que el máximo llegue recién al nivel 60, como el personaje de la Demo): la velocidad depende
+// de las botas (lv de 5) y del nivel del personaje. Con las 5 botas: +50% al nivel 15, +68% al 26, +87% al 37,
+// +105% al 48 y +125% al 60. Las primeras botas al nivel 2 dan +6%.
+const BOOTS = { max: 1.25, floor: 0.2, fullLv: 60 }
+const bootsBonus = (c, lv = gearLv(c, 'boots')) =>
+    (lv / GEAR_MAX) * BOOTS.max * (BOOTS.floor + (1 - BOOTS.floor) * clamp((c?.level || 1) / BOOTS.fullLv, 0, 1))
+// lo que da una pieza en el nivel lv (para los textos); las botas además según el nivel del personaje
+const gearValue = (c, slot, lv) => (slot === 'boots' ? bootsBonus(c, lv) : lv * GEAR_SLOTS[slot].per)
+const gearBonus = (c, slot) => (slot === 'boots' ? bootsBonus(c) : gearLv(c, slot) * GEAR_SLOTS[slot].per)
 const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // escala de la estocada de luz con la espada del equipo
 // tajo en arco: más chico sin espada (un cuarto menos que antes; a la mitad, Nueva partida se volvía el doble de difícil) y crece en cada nivel de la espada hasta el tamaño del máximo,
 // que queda igual (Andres). El alcance del daño es el mismo que se ve.
@@ -6012,7 +6021,7 @@ function openGearPick() {
         btn.innerHTML = `<span class="gear-key">${i + 1}</span>`
             + `<span class="gear-icon">${slot.icon}</span>`
             + `<span class="gear-name">${slot.label} ${lv > 1 ? `Lv ${lv}` : ''}</span>`
-            + `<span class="gear-note">${slot.text(lv * slot.per, lv)}${lv > 1 ? L(' (upgrade)', ' (mejora)') : L(' (new)', ' (nueva)')}</span>`
+            + `<span class="gear-note">${slot.text(gearValue(p, opt.slot, lv), lv)}${lv > 1 ? L(' (upgrade)', ' (mejora)') : L(' (new)', ' (nueva)')}</span>`
         btn.addEventListener('click', () => { if (!afkOn()) pickGear(i) }) // en AFK elige el caballero
         dom.gearCards.appendChild(btn)
     })
@@ -6049,7 +6058,7 @@ function pickGear(i) {
     updateGearBar()
     const slot = GEAR_SLOTS[opt.slot]
     const lv = p.gear[opt.slot]
-    showMapMessage(`${slot.text_icon ?? slot.icon} ${slot.label}${lv > 1 ? ` Lv ${lv}` : ''}: ${slot.text(lv * slot.per, lv)}`, 3000)
+    showMapMessage(`${slot.text_icon ?? slot.icon} ${slot.label}${lv > 1 ? ` Lv ${lv}` : ''}: ${slot.text(gearValue(p, opt.slot, lv), lv)}`, 3000)
     if (state.picks) openGearPick()
 }
 
@@ -6073,7 +6082,7 @@ function updateGearBar() {
     bar.innerHTML = Object.entries(GEAR_SLOTS).filter(([id, slot]) => !slot.late || gearLv(p, id)).map(([id, slot]) => {
         const lv = gearLv(p, id)
         return lv
-            ? `<span class="gear-slot" title="${slot.label} Lv ${lv}: ${slot.text(lv * slot.per, lv)}">${slot.icon}<b>${lv}</b></span>`
+            ? `<span class="gear-slot" title="${slot.label} Lv ${lv}: ${slot.text(gearValue(p, id, lv), lv)}">${slot.icon}<b>${lv}</b></span>`
             : `<span class="gear-slot is-empty" title="${slot.label}">${slot.icon}</span>`
     }).join('') + excBadge(p)
 }
@@ -9071,9 +9080,9 @@ const WIKI = [
                     ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
                         'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
                         '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
-                    ['🥾', 'Boots Lv 5: +125% move speed.',
-                        'Botas Lv 5: +125% de velocidad al caminar.',
-                        'ブーツ Lv 5：移動速度+125%。'],
+                    ['🥾', 'Boots: up to +125% move speed with Lv 5 boots at character level 60.',
+                        'Botas: hasta +125% de velocidad al caminar, con las botas Lv 5 en el nivel 60.',
+                        'ブーツ：ブーツLv 5・キャラレベル60で移動速度最大+125%。'],
                     ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
                         'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
                         '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
