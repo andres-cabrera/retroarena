@@ -1960,7 +1960,7 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
 
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[100000, 200000\], rampMs: 90000 \}/);
+  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000 \}/);
   assert.match(js, /death: \{ showAfterMs: 1200, restartMs: 6000 \}/);
   assert.match(js, /function afkThink\(now, a = state\.afk, cfg = afkCfg\(\)\)/, 'the AFK keeps its own AI and settings');
   assert.match(js, /const c = clamp\(\(now - b\.clumsyAt\) \/ DEMO\.bot\.rampMs, 0, 1\)/);
@@ -1969,4 +1969,16 @@ test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola
   assert.match(js, /if \(ts >= d\.restartAt\) startGame\(d\.manual \? 'demoplay' : 'demo'\)/, 'restarts by itself');
   assert.match(js, /if \(state\.over && state\.demo\?\.restartAt\) demoCountdown\(ts\)/);
   assert.match(js, /if \(afkOn\(\) \|\| \(state\.demo && !state\.demo\.manual\)\) return \/\/ AFK y Demo automática/, 'touching the map does not steer the demo');
+});
+
+test('demo automática: Nivel Dios de mentira cada 60 a 90 s, solo visual (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /god: \{ everyMs: \[60000, 90000\], glow: 0\.15, maxGlow: 6 \}/);
+  assert.match(js, /name: `\$\{L\('GOD LEVEL', 'NIVEL DIOS'\)\} \$\{roman\(g\.lv\)\}`, cfg: MAP_INTRO\.GOD/);
+  assert.match(js, /const godGlow = \(\) => \(state\.demo\?\.god \?/, 'only in the demo');
+  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/** Demo automática: cuando el caballero cae'));
+  assert.doesNotMatch(rules, /maxHp|levelUp\(p|Combat\.|dmg|power/, 'no stat changes');
+  assert.match(js, /drawMapIntro\('godIntro'\)/);
+  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \} \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
+  assert.match(js, /const introHold = \(\) => Boolean\(state\.mapIntro\)/, 'the God banner does not freeze the game');
 });

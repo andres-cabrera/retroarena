@@ -107,6 +107,8 @@ const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 const MAP_INTRO = {
     MEADOW: { get sub() { return L('Map 1', 'Mapa 1') }, top: '#e9ffb0', mid: '#a6e05a', low: '#4f9a2c', edge: '#0d2610', glow: '64, 150, 52', subColor: '#e4f6cc' },
     DARK: { get sub() { return L('Auto demo', 'Demo automática') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
+    // Nivel Dios (Demo automática): dorado
+    GOD: { get sub() { return L('Beyond level 60', 'Más allá del nivel 60') }, top: '#fff7cf', mid: '#ffd23f', low: '#d8861a', edge: '#2a1400', glow: '255, 190, 70', subColor: '#fff0c4' },
     inMs: 600,
     holdMs: 2400,
     outMs: 900,
@@ -1134,12 +1136,12 @@ class Champion {
             if (this.level < from) this.ringAt = null
             else if (this.ringAt == null) this.ringAt = this.ringSeenLow ? view.time : -Infinity
             if (this.level < from) this.ringSeenLow = true
-            const boost = curseGlow(this, view.time) // con la maldición activa el anillo está aunque todavía no sea nivel 20
+            const boost = Math.max(curseGlow(this, view.time), godGlow()) // con la maldición activa el anillo está aunque todavía no sea nivel 20; Nivel Dios: brilla más
             if (!this.dead && (this.ringAt != null || boost > 0)) drawHeroRing(cx, feet - lift, s, view.time, this.ringAt != null ? clamp((view.time - this.ringAt) / HERO_RING.appearMs, 0, 1) : 1, boost)
         }
 
         // en Play el caballero no tiene aura de llamas; en la demo, según el nivel
-        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level)
+        const aura = this.dead || (state.waves && !state.demo && this === state.player) ? 0 : auraScale(state.demo ? Math.min(this.level, DEMO.lookLevel) : this.level) * (this === state.player ? 1 + godGlow() : 1) // Nivel Dios: más grande
         if (aura) drawEnergyAura(cx, feet - lift, s * vs, aura, AURA_COLORS[this.element], view.time / 1000, this.seed)
 
         // rodando: estela de polvo en cuadraditos detrás de los pies
@@ -1299,7 +1301,8 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 } } : null
+    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity } } : null
+    state.godIntro = null
     state.player.team = 'hero'
     state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
     clearInput()
@@ -2087,6 +2090,8 @@ function drawMelee(view) {
     const fade = 1 - t
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
+    const god = godGlow() // Nivel Dios: la espada brilla más (resplandor dorado alrededor del tajo)
+    if (god) { ctx.shadowColor = `rgba(255, 210, 90, ${Math.min(1, 0.5 + god) * fade})`; ctx.shadowBlur = Math.min(40, r * 0.4 * god) }
     // media luna rellena: más ancha en el medio, afinada en las puntas
     const inner = r * 0.5
     const steps = 18
@@ -2525,7 +2530,30 @@ function demoBotCfg(now) {
         panic: cfg.panic * less,
         ultNear: cfg.ultNear + 30 * c, // tira el ultimate muy tarde
         ultLateMs: cfg.ultLateMs + 2500 * c,
+        idle: 0.18 * c, // se queda quieto, tildado, en medio de la horda
+        idleMs: 900 + 900 * c,
     }
+}
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+const roman = (n) => (n > 10 ? 'X'.repeat(Math.floor(n / 10)) : '') + (ROMAN[(n % 10) - 1] || (n >= 10 && n % 10 === 0 ? '' : String(n)))
+/** Nivel Dios: cuánto más brilla el caballero de la Demo automática (0 sin Nivel Dios). Solo visual. */
+const godGlow = () => (state.demo?.god ? DEMO.god.glow * Math.min(state.demo.god.lv, DEMO.god.maxGlow) : 0)
+
+/** Demo automática: cada 60 a 90 s, un level up de mentira al Nivel Dios siguiente (cartel y sonido; no cambia stats). */
+function demoGodRules(now) {
+    const g = state.demo?.god
+    const p = state.player
+    if (!g || !p || p.dead || state.over) return
+    const gap = () => DEMO.god.everyMs[0] + Math.random() * (DEMO.god.everyMs[1] - DEMO.god.everyMs[0])
+    if (!g.nextAt) g.nextAt = now + gap()
+    if (now < g.nextAt) return
+    g.lv++
+    g.at = now
+    g.nextAt = now + gap()
+    sound?.levelUp?.()
+    p.ringAt = now // el anillo de luz vuelve a abrirse con su destello, como al subir de nivel
+    state.godIntro = { at: performance.now(), name: `${L('GOD LEVEL', 'NIVEL DIOS')} ${roman(g.lv)}`, cfg: MAP_INTRO.GOD }
 }
 
 /** Demo automática: cuando el caballero cae, un momento después la derrota (sin cofre) y luego vuelve a empezar sola. */
@@ -2751,8 +2779,12 @@ const DEMO = {
     // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
     // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
-    bot: { rank: 'expert', clumsyAt: [100000, 200000], rampMs: 90000 },
+    bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000 },
     death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
+    // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
+    // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
+    // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
+    god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -2797,6 +2829,12 @@ function afkThink(now, a = state.afk, cfg = afkCfg()) {
     }
     if (now < a.nextAt) return
     a.nextAt = now + cfg.thinkMs[0] + Math.random() * (cfg.thinkMs[1] - cfg.thinkMs[0])
+    // Demo automática torpe: a veces se queda quieto un rato, como un bot que se tildó
+    if (cfg.idle && Math.random() < cfg.idle) {
+        for (const k of ['left', 'right', 'up', 'down']) state.pressed.delete(k)
+        a.nextAt += cfg.idleMs
+        return
+    }
     let go = null
     if (Math.random() < cfg.wrong) go = Math.random() * Math.PI * 2 // se distrae
     else if (boss) { // con el jefe: se acerca a pegarle y se aleja cuando le queda poca vida, sin mirar mucho los avisos
@@ -3761,17 +3799,17 @@ function overlayBegin() {
     if (dom.intro.width !== w || dom.intro.height !== h) { dom.intro.width = w; dom.intro.height = h; introShown = true }
     if (introShown) { introCtx.clearRect(0, 0, w, h); introShown = false }
 }
-function drawMapIntro() {
+function drawMapIntro(key = 'mapIntro') {
     const ic = introCtx || ctx
-    const it = state.mapIntro
+    const it = state[key]
     if (!it) return
-    const cfg = MAP_INTRO[it.map]
-    const name = ARENAS[it.map]?.label
+    const cfg = it.cfg || MAP_INTRO[it.map] // el cartel del Nivel Dios trae su nombre y sus colores
+    const name = it.name || ARENAS[it.map]?.label
     if (!cfg || !name) return
     const t = performance.now() - it.at
     const total = MAP_INTRO.inMs + MAP_INTRO.holdMs + MAP_INTRO.outMs
     if (t < 0) return
-    if (t > total) { state.mapIntro = null; return }
+    if (t > total) { state[key] = null; return }
     introShown = true
     const a = t < MAP_INTRO.inMs ? t / MAP_INTRO.inMs : t > MAP_INTRO.inMs + MAP_INTRO.holdMs ? 1 - (t - MAP_INTRO.inMs - MAP_INTRO.holdMs) / MAP_INTRO.outMs : 1
     const { width, height } = dom.canvas
@@ -5291,6 +5329,7 @@ function gameLoop(ts) {
     updateCombat(now, dt)
     lowHpRules(now)
     demoDeathRules(now)
+    demoGodRules(now)
 
     draw()
     updateMapStatus()
@@ -5865,6 +5904,7 @@ function draw() {
     drawBossIntro()
     drawHurtNumbers(view)
     drawMapIntro()
+    drawMapIntro('godIntro') // Nivel Dios: el mismo cartel, en dorado, sin frenar la partida
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()
