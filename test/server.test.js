@@ -1590,7 +1590,10 @@ test('AFK con pericia: Novato por defecto, Aprendiz/Veterano/Experto con master 
   for (const [id, ml] of [['novice', 1], ['apprentice', 100], ['veteran', 200], ['expert', 400]]) {
     assert.match(CLIENT, new RegExp(`id: '${id}', ml: ${ml},`), `${id} en ML ${ml}`);
   }
-  assert.match(CLIENT, /id: 'novice', ml: 1,[^\n]*ai: \{\} \}/, 'el Novato es el AFK de siempre');
+  // v0.30 (Andres: el Novato no atacaba, huía de todo): se arrima a pelear, el que menos (hunt 3 < 5 < 8 < 12)
+  assert.match(CLIENT, /ai: \{ hunt: 3, dangerR: 0\.8, crowd: 1 \} \},/, 'el Novato pelea, torpe');
+  const hunts = ['novice', 'apprentice', 'veteran', 'expert'].map((id) => Number(CLIENT.slice(CLIENT.indexOf(`id: '${id}'`)).match(/hunt: (\d+)/)[1]));
+  assert.deepEqual(hunts, [3, 5, 8, 12], 'cada rango pelea más que el anterior');
   assert.match(CLIENT, /const afkCfg = \(rank = state\.afk\?\.rank\) => \(\{ \.\.\.AFK, panic: 0, panicHp: 0\.4, pickRandom: 0\.5, gemK: 1, hunt: 0, brave: 0\.45, dangerR: 0\.75, crowd: 0, wander: 1, heal: 0, \.\.\.afkRankOf\(rank\)\.ai \}\)/);
   assert.doesNotMatch(CLIENT, /\bAFK\.(thinkMs|wrong|danger|look|ultNear|ultLateMs|roll|pickMs|picks)\b/, 'el AFK lee la pericia, no los números fijos');
   assert.match(CLIENT, /rank: afkRankOf\(afkRankChoice\)\.id/, 'la partida guarda la pericia elegida');

@@ -307,9 +307,13 @@ const AFK = {
 // tapMs (v0.30, Andres): cada cuánto toca el cofre al caer (10 toques). El Experto, como antes (220 ms, ~2 s en
 // total); Veterano 400 (~4 s), Aprendiz 650 (~6,5 s), Novato 950 (~9,5 s). El cofre no se cierra solo: todos llegan.
 const AFK_RANKS = [
-    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, tapMs: 950, ai: {} },
+    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, tapMs: 950,
+        // v0.30 (Andres: "no ataca", "mejorá un poco la inteligencia de novato"): antes huía de toda rata a menos de
+        // 0,3 del mapa y la espada nunca llegaba; ahora se arrima a pelear como los demás, pero peor: se deja morder más
+        // (dangerR bajo), pelea poco (hunt 3) y no se aparta de los montones
+        ai: { hunt: 3, dangerR: 0.8, crowd: 1 } },
     { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') }, tapMs: 650,
-        ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
+        ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2, hunt: 5, dangerR: 1, gemK: 1.2 } }, // hunt (v0.30): también se arrima a pelear
     { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') }, tapMs: 400,
         ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
     { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') }, tapMs: 220,
