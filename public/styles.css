@@ -2215,29 +2215,14 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
 .menu-settings .btn-txt { min-width: 0; }
 .menu-settings .menu-lang > span { display: inline-flex; align-items: center; gap: 6px; }
 .menu-settings .menu-lang .btn-ico { font-size: 19px; }
-/* nickname: el nombre se corta con … si es muy largo; la corona con el Master level nunca se corta */
+/* nickname: solo el nombre, se corta con … si es muy largo (la corona con el Master level está debajo del paladín) */
 .menu-settings .nick-switch { text-transform: none; }
 .nick-switch .nick-name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nick-switch .ml-badge {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 7px 3px 5px;
-    color: #ffe07a;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 196, 77, 0.55);
-    border-radius: 4px;
-    white-space: nowrap;
-}
-.nick-switch .ml-crown { width: 18px; height: 14px; image-rendering: pixelated; shape-rendering: crispEdges; }
 @media (max-width: 640px) {
     .menu-settings .knight-switch,
     .menu-settings .nick-switch,
     .menu-settings .howto > summary { min-height: 42px; gap: 5px; padding: 6px 6px; }
     .menu-settings .btn-ico { font-size: 17px; }
-    .nick-switch .ml-badge { padding: 2px 5px 2px 3px; gap: 3px; }
-    .nick-switch .ml-crown { width: 14px; height: 11px; }
     .menu-settings .nick-switch { white-space: nowrap; }
 }
 /* Ventana del nickname: el texto de Jugar online entra entero, la tarjeta no cambia de alto con el idioma */
@@ -2590,24 +2575,9 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     border-radius: 5px;
 }
 .tc-pill:hover, .tc-pill:focus-visible { border-color: var(--gold, #ffd23f); outline: none; }
-/* botón del menú: con cuatro botones arriba la fila se ensancha un poco para que el apodo no se corte */
-.menu-settings {
-    width: min(880px, 100%);
-    grid-template-areas:
-        "nick nick nick knight knight knight skills skills skills tc tc tc"
-        "options options options howto howto howto credits credits credits lang lang lang";
-}
-.menu-settings .knight-switch.tc-btn { grid-area: tc; margin: 0; }
-.menu-settings .tc-btn .btn-ico.tc-coin { width: 21px; height: 21px; font-size: 21px; }
-@media (max-width: 640px) {
-    .menu-settings {
-        grid-template-areas:
-            "nick tc"
-            "knight skills"
-            "options howto"
-            "credits lang";
-    }
-}
+/* Andres: sin el botón Recargar TC (el saldo de arriba a la izquierda ya abre la recarga) quedan tres botones arriba y
+   cuatro abajo, como antes; la fila sigue un poco más ancha para que el nickname entre entero */
+.menu-settings { width: min(880px, 100%); }
 /* precio en la tarjeta Comprar juego */
 .mode-price {
     display: flex;

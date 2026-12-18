@@ -1616,19 +1616,19 @@ test('menú: el botón Inventario se destaca (dorado, brillo y pulso) porque ah�
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s*\.menu-settings \.inv-cta, \.menu-settings \.inv-cta::after \{ animation: none; \}/);
 });
 
-test('menú: nickname con corona del Master level, íconos grandes y medidas fijas en los dos idiomas', () => {
+test('menú: el botón del nickname muestra solo el usuario, íconos grandes y medidas fijas en los dos idiomas', () => {
     const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8')
     const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
     const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8')
-    assert.match(js, /className = 'ml-badge'/)
-    assert.match(js, /ml-crown/)
+    assert.match(js, /btn\.append\(ico, name\)/) // sin corona ni master level en el botón
+    assert.doesNotMatch(js, /className = 'ml-badge'/)
     assert.doesNotMatch(js, /Master \$\{master\.lv\} ✎/) // ya no dice "Master N ✎" en el botón
     assert.match(js, /name\.textContent = NICK/) // el nickname va como texto, nunca como HTML
     assert.match(js, /const menuSizes = /)
     assert.match(js, /'\.menu-screen \.modes', '\.mode-card'/)
     assert.match(js, /'\.nick-options', '\.nick-card'/)
     assert.match(css, /\.menu-settings \.btn-ico/)
-    assert.match(css, /\.nick-switch \.ml-badge/)
+    assert.doesNotMatch(css, /\.nick-switch \.ml-badge/)
     assert.match(i18n, /pueblos donde podés comunicarte con personas reales e intercambiar objetos\. Proyecto pensado a futuro\./)
     assert.match(i18n, /A project planned for the future\./)
 })
@@ -1840,7 +1840,7 @@ test('Titan Coins: 0 TC always, top-up disabled, game costs 1000 TC, no real pay
   assert.doesNotMatch(tcBlock, /localStorage|fetch\(/, 'balance is never saved or sent');
   assert.match(html, /class="tc-pill"[^>]*data-tc-open="topup"/);
   assert.match(html, /id="tc-dialog"/);
-  assert.match(html, /id="tc-button"[^>]*data-tc-open="topup"/);
+  assert.doesNotMatch(html, /id="tc-button"/); // Andres: el saldo de arriba a la izquierda ya abre la recarga
   assert.match(html, /class="mode-price"><span class="tc-coin"[^>]*><\/span>1000 TC/);
   assert.doesNotMatch(html, /https?:\/\/[^"]*(pay|checkout|stripe)/i);
   assert.match(css, /url\('\.\/tc-coin\.svg'\)/);
@@ -1848,7 +1848,6 @@ test('Titan Coins: 0 TC always, top-up disabled, game costs 1000 TC, no real pay
   I18n.set('es');
   assert.equal(I18n.t('tc.off'), '🔒 Recarga de Titan Coins deshabilitada momentáneamente');
   assert.equal(I18n.t('tc.title.topup'), 'Recarga de Titan Coins');
-  assert.equal(I18n.t('tc.button'), 'Recargar TC');
   I18n.set('en');
   assert.equal(I18n.t('tc.off'), '🔒 Titan Coins top-up temporarily disabled');
   I18n.set('es');
@@ -1871,12 +1870,15 @@ test('lobby: on wide screens (1600 px+) the knight moves to the free space on th
   assert.match(block, /animation-name: screenFade/, 'no slide, so the fixed knight does not jump');
 });
 
-test('lobby wide layout: nickname with crown above the knight, TC balance stays top-left', () => {
+test('lobby knight: nickname alone above the head, crown + master level under the feet, TC balance stays top-left', () => {
   const fs = require('fs'), path = require('path');
   const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(js, /const WIDE_HERO = window\.matchMedia\?\.\('\(min-width: 1600px\) and \(min-height: 600px\)'\)/);
-  assert.match(js, /if \(WIDE_HERO\?\.matches && NICK\) nickTag\(/);
+  assert.match(js, /if \(NICK && d >= 45\) nickTag\(cx, feet - lift - d \* 1\.2, d\)/);
+  assert.match(js, /if \(showMl\) mlBadge\(cx, Math\.round\(feet \+ d \* 0\.07 \+ 4\), d\)/);
+  const tag = js.slice(js.indexOf('function nickTag('), js.indexOf('function mlBadge('));
+  assert.doesNotMatch(tag, /NICK_CROWN|master\.lv/, 'no crown above the head');
   const block = css.slice(css.indexOf('@media (min-width: 1600px) and (min-height: 600px)'));
   assert.doesNotMatch(block, /\.tc-pill/, 'Andres: TC stays where it was');
 });

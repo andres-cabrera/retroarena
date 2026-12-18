@@ -6868,7 +6868,10 @@ const heroKnight = (() => {
         const d = Math.min(H * 0.46, W * 0.4) // un poco más chico: volando sube
         const h = d * SHEET.hK // alto del cuadro del sprite
         const cx = W / 2
-        const feet = H * 0.96
+        // Andres: la corona con el master level va debajo de los pies, así que el caballero sube un poco para dejarle lugar
+        const showMl = H >= 90
+        const mlH = showMl ? mlBadgeSize(d).h : 0
+        const feet = showMl ? H - mlH - d * 0.07 - 6 : H * 0.96
         // aura de luz animada, las alas y el caballero volando sobre su sombra
         const wings = true
         const lift = d * (FLIGHT.lift + FLIGHT.bob * Math.sin((now / 1000) * Math.PI * 2 * FLIGHT.hz))
@@ -6888,9 +6891,15 @@ const heroKnight = (() => {
             c.drawImage(img, n * SHEET.frameW, row * SHEET.frameH, SHEET.frameW, SHEET.frameH, cx - w / 2, feet - lift - h * SHEET.feet, w, h)
             c.filter = 'none'
         }
-        // Andres: en pantallas anchas (paladín a la izquierda) el nickname va arriba de su cabeza, entre las alas,
-        // con la corona y el master level abajo; sube y baja con él
-        if (WIDE_HERO?.matches && NICK) nickTag(cx, feet - lift - d * 1.2, d)
+        // Andres: arriba de la cabeza solo el nickname (sube y baja con él); la corona y el master level, quietos
+        // debajo de los pies, junto a la sombra
+        if (NICK && d >= 45) nickTag(cx, feet - lift - d * 1.2, d)
+        if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d)
+    }
+    function mlBadgeSize(d) {
+        const fs2 = Math.round(Math.max(9, Math.min(14, d * 0.065)))
+        const k = Math.max(2, Math.round(fs2 / 5))
+        return { fs2, k, h: 9 * k }
     }
     function nickTag(cx, y, d) {
         const fs = Math.round(Math.max(10, Math.min(15, d * 0.07)))
@@ -6904,28 +6913,38 @@ const heroKnight = (() => {
         c.fillStyle = '#fff6e0'
         c.strokeText(NICK, cx, y)
         c.fillText(NICK, cx, y)
-        // corona en pixel art (la misma del botón) y el número
-        const k = Math.max(1, Math.round(fs / 6))
+        c.restore()
+    }
+    /** Corona en pixel art (la misma que tenía el botón) con el master level, en una cajita oscura. */
+    function mlBadge(cx, top, d) {
+        const { fs2, k, h } = mlBadgeSize(d)
         const ml = String(master.lv)
-        const fs2 = Math.max(8, Math.round(fs * 0.8))
+        c.save()
+        c.textBaseline = 'alphabetic'
+        c.lineJoin = 'round'
         c.font = `${fs2}px "Press Start 2P", ui-monospace, monospace`
         const tw = c.measureText(ml).width
         const cw = 9 * k
-        const gap = Math.round(fs2 * 0.45)
-        const x0 = Math.round(cx - (cw + gap + tw) / 2)
-        const y0 = Math.round(y + fs * 0.55)
-        c.fillStyle = 'rgba(12, 4, 8, 0.9)'
-        c.fillRect(x0 - k, y0 - k, cw + 2 * k, 7 * k + 2 * k)
-        const px = (x, yy, ww, hh, col) => { c.fillStyle = col; c.fillRect(x0 + x * k, y0 + yy * k, ww * k, hh * k) }
+        const gap = Math.round(fs2 * 0.5)
+        const padX = 2 * k
+        const boxW = Math.round(padX + cw + gap + tw + padX)
+        const x0 = Math.round(cx - boxW / 2)
+        c.fillStyle = 'rgba(12, 4, 8, 0.82)'
+        c.fillRect(x0, top, boxW, h)
+        c.strokeStyle = 'rgba(255, 196, 77, 0.55)'
+        c.lineWidth = Math.max(1, Math.round(k / 2))
+        c.strokeRect(x0 + 0.5, top + 0.5, boxW - 1, h - 1)
+        const cx0 = x0 + padX
+        const cy0 = top + k
+        const px = (x, yy, ww, hh, col) => { c.fillStyle = col; c.fillRect(cx0 + x * k, cy0 + yy * k, ww * k, hh * k) }
         NICK_CROWN.forEach(([x, yy]) => px(x, yy, 1, 1, '#ffc44d'))
         px(0, 3, 9, 4, '#ffc44d')
         px(0, 6, 9, 1, '#b8741a')
         px(4, 4, 1, 1, '#e8433a')
-        c.textAlign = 'left'
-        c.lineWidth = Math.max(3, fs2 * 0.38)
-        c.strokeText(ml, x0 + cw + gap, y0 + 7 * k)
+        px(1, 4, 1, 1, '#ffe9a8'); px(7, 4, 1, 1, '#ffe9a8')
         c.fillStyle = '#ffd23f'
-        c.fillText(ml, x0 + cw + gap, y0 + 7 * k)
+        c.textAlign = 'left'
+        c.fillText(ml, cx0 + cw + gap, Math.round(cy0 + 7 * k - (7 * k - fs2) / 2))
         c.restore()
     }
     function loop(now) {
@@ -7052,28 +7071,7 @@ const nickDialog = (() => {
     let wrap, form, input, error, cancel
     let canCancel = false
     const label = () => `👤 ${NICK || L('Nickname', 'Nickname')} · Master ${master.lv}`
-    // corona propia en pixel art (9 x 7) para el Master level: dorada con una gema roja (Andres: un ícono que se
-    // distinga, en vez del texto "Master Lvl" que se cortaba)
-    const CROWN = [[0, 0], [4, 0], [8, 0], [0, 1], [3, 1], [4, 1], [5, 1], [8, 1], [0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [7, 2], [8, 2]]
-    function crownIcon() {
-        const NS = 'http://www.w3.org/2000/svg'
-        const svg = document.createElementNS(NS, 'svg')
-        svg.setAttribute('viewBox', '0 0 9 7')
-        svg.setAttribute('class', 'ml-crown')
-        svg.setAttribute('aria-hidden', 'true')
-        const px = (x, y, w, h, fill) => {
-            const r = document.createElementNS(NS, 'rect')
-            for (const [k, v] of Object.entries({ x, y, width: w, height: h, fill })) r.setAttribute(k, v)
-            svg.appendChild(r)
-        }
-        CROWN.forEach(([x, y]) => px(x, y, 1, 1, '#ffc44d'))
-        px(0, 3, 9, 4, '#ffc44d') // aro de la corona
-        px(0, 6, 9, 1, '#b8741a') // borde de abajo, más oscuro
-        px(4, 4, 1, 1, '#e8433a') // gema roja
-        px(1, 4, 1, 1, '#ffe9a8'); px(7, 4, 1, 1, '#ffe9a8') // brillitos
-        return svg
-    }
-    /** El botón: 👤 nickname (se corta con … si es muy largo) y al lado la corona con el número, que nunca se corta. */
+    /** El botón: 👤 nickname (se corta con … si es muy largo). */
     function fillButton(btn) {
         btn.replaceChildren()
         const ico = document.createElement('span')
@@ -7082,10 +7080,7 @@ const nickDialog = (() => {
         const name = document.createElement('span')
         name.className = 'nick-name'
         name.textContent = NICK || L('Nickname', 'Nickname')
-        const badge = document.createElement('span')
-        badge.className = 'ml-badge'
-        badge.append(crownIcon(), String(master.lv))
-        btn.append(ico, name, badge)
+        btn.append(ico, name) // Andres: acá solo el usuario; la corona con el master level está debajo del paladín
     }
     function refresh() {
         document.querySelectorAll('[data-nick-edit]').forEach((btn) => {
