@@ -2492,7 +2492,7 @@ function contactRules(now) {
         if (now < (p.mercyUntil || 0)) continue // recién mordido: un instante en que no te vuelven a morder
         e.biteAt = now + FOE.tickMs
         if (!Combat.canBeHit(p, now)) continue // rodando o recién reaparecido: no te toca
-        p.mercyUntil = now + FOE.mercyMs
+        p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
         // el daño extra de las grandes y las élites ya viene en e.dmg (RAT_TIER)
         const power = (e.boss ? BOSS.power : 1) * (e.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p))
         // en la demo el caballero está al máximo y las ratas son de nivel bajo: cada mordida saca una parte fija
@@ -3147,11 +3147,12 @@ const FOE = {
     spawn: [0.34 / CAMERA_ZOOM, 0.46 / CAMERA_ZOOM], // aparecen lejos, fuera de la pantalla (más lejos si la cámara se aleja)
     hpFactor: 0.42, // vida relativa a un campeón de su nivel: las primeras ratas (42) caen de dos espadazos de 22, no de uno
     demoHpFactor: 0.22, // en la demo, como antes (el caballero al máximo las barre de un golpe)
-    touch: 0.5, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 6 en nivel 1 (Andres; la vida no se cura sola)...
+    touch: 0.25, // cada toque de una rata saca esta fracción de un golpe normal de su nivel: 3 en nivel 1 (Andres eligió bajarla de 6 a 3 en la v0.23 para que se pueda terminar Praderas; la vida no se cura sola)...
     bossTouch: 0.13, // ...el contacto con el titán y la copia oscura, como antes
     xpK: 2, // cada bicho da el doble de experiencia: caen la mitad de rápido (dos golpes), así subís de nivel al mismo ritmo
     tickMs: 500, // ...cada medio segundo mientras te toca
-    mercyMs: 500, // y después de una mordida hay 0,5 s en que ninguna otra rata te muerde
+    mercyMs: 900, // y después de una mordida hay 0,9 s en que ninguna otra rata te muerde (era 0,5 s; v0.23, Andres)
+    demoMercyMs: 500, // en la Demo automática queda como antes, así su muerte no cambia de minuto
     puffMs: 700, // animación al morir
     far: 0.75, // si quedan más lejos que esto, reaparecen del otro lado (para que no se pierdan)
 }
@@ -3761,7 +3762,7 @@ function titanHit(b, p, frac, now) {
     const floor = state.demo && state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.from ? Math.round(p.maxHp * DEMO.hurt.tense.floor) : 0
     p.hp = Math.max(Math.min(floor, p.hp), demoGuard(now), p.hp - dmg)
     p.lastHitAt = now
-    p.mercyUntil = now + FOE.mercyMs
+    p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
     const killed = p.hp === 0
     if (killed) p.dead = true
     landHit(p, dmg, killed, b.id, Combat.ADVANTAGE, now)

@@ -578,7 +578,9 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Solo los muslos de pollo te curan/);
   assert.match(EN, /Only chicken legs heal you/);
-  assert.match(CLIENT, /mercyMs: 500,/, 'a short pause between bites since life does not heal by itself');
+  assert.match(CLIENT, /mercyMs: 900,/, 'a short pause between bites since life does not heal by itself');
+  assert.match(CLIENT, /touch: 0\.25,/, 'bite 3 at level 1 so Praderas can be finished (Andres, v0.23)');
+  assert.match(CLIENT, /demoMercyMs: 500,/, 'the demo keeps its old pause so its death time does not move');
   assert.match(CLIENT, /helmet: \{ icon: HELM_ICON,/, 'the helmet is an original pixel-art knight helm, not an emoji');
   assert.doesNotMatch(CLIENT, /⛑/);
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
@@ -1483,7 +1485,7 @@ test('Nueva partida: ratas de dos golpes que muerden 6, barras distintas con la 
   assert.match(CLIENT, /hpFactor: 0\.42,/, 'más vida a las ratas');
   assert.match(CLIENT, /demoHpFactor: 0\.22,/, 'la demo como antes');
   assert.match(CLIENT, /\(state\.demo \? FOE\.demoHpFactor : FOE\.hpFactor\)/, 'vida según el modo');
-  assert.match(CLIENT, /touch: 0\.5,/, 'mordida 6');
+  assert.match(CLIENT, /touch: 0\.25,/, 'mordida 3 (v0.23: Andres la bajó de 6 para que se pueda terminar Praderas)');
   assert.match(CLIENT, /bossTouch: 0\.13,/, 'titán y copia como antes');
   assert.match(CLIENT, /xpK: 2,/, 'doble de XP por bicho');
   assert.equal(Math.round(100 * 0.42), 42);
