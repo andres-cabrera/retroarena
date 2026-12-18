@@ -6143,9 +6143,12 @@ const classSelect = (() => {
             g.save()
             g.translate(76, 52)
             g.rotate(-0.85)
-            g.fillStyle = '#cfd8e0'; g.strokeStyle = '#5b6772'; g.lineWidth = 1 // hoja
-            g.beginPath(); g.moveTo(0, -4); g.lineTo(32, -1.5); g.lineTo(40, 0); g.lineTo(32, 1.5); g.lineTo(0, 4); g.closePath(); g.fill(); g.stroke()
-            g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(3, -1); g.lineTo(31, -0.5); g.stroke() // filo
+            g.fillStyle = '#cfd8e0'; g.strokeStyle = '#5b6772'; g.lineWidth = 1 // hoja ritual con la punta doblada (Andres)
+            g.beginPath(); g.moveTo(0, -4); g.lineTo(24, -3.5); g.quadraticCurveTo(34, -3.5, 40, -11)
+            g.quadraticCurveTo(37, -2, 26, 3.5); g.lineTo(0, 4); g.closePath(); g.fill(); g.stroke()
+            g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(3, -1.5); g.lineTo(24, -1.2); g.quadraticCurveTo(31, -1.5, 36, -6); g.stroke() // filo
+            g.strokeStyle = 'rgba(120, 230, 140, .6)'; g.lineWidth = 0.8 // runa grabada en la hoja
+            g.beginPath(); g.moveTo(8, 1.5); g.lineTo(10, -1); g.lineTo(12, 1.5); g.moveTo(15, 1.5); g.lineTo(17, -1); g.lineTo(19, 1.5); g.stroke()
             g.fillStyle = '#3a4a2e'; g.fillRect(-3, -9, 4, 18) // guarda
             g.fillStyle = '#78e68c'; g.fillRect(-2.5, -10, 3, 3); g.fillRect(-2.5, 7, 3, 3)
             g.fillStyle = '#3b2412'; g.fillRect(-17, -3, 14, 6) // mango
