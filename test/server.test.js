@@ -423,7 +423,7 @@ test('demo mode: the knight plays by itself at max level against a huge horde', 
   assert.match(CLIENT, /if \(state\.demo && !state\.demo\.manual\) afkThink\(now, state\.demo\.bot, demoBotCfg\(now\)\)/, 'the demo plays with the Expert AFK AI');
   assert.match(CLIENT, /function demoHorde/);
   assert.match(CLIENT, /if \(c\.foe\) continue \/\/ los enemigos no disparan/, 'foes never shoot');
-  assert.match(CLIENT, /has\('demo'\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/, '?demo=1 starts it once the connect screen goes');
+  assert.match(CLIENT, /if \(demoLink\(\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/, '?demo=1 starts it once the connect screen goes');
   assert.doesNotMatch(CLIENT, /function demoThink|function demoBlocked/, 'the old demo AI is gone');
   assert.match(CLIENT, /level: demo \? DEMO\.maxLevel/, 'the demo starts at max level');
   assert.match(CLIENT, /for \(const slot of Object\.keys\(GEAR_SLOTS\)\) state\.player\.gear\[slot\] = GEAR_MAX/, 'all gear maxed');
@@ -1246,7 +1246,7 @@ test('nickname: se pide al abrir, se guarda solo en el navegador y online está 
   assert.match(HTML, /<button[^>]*disabled data-i18n="nick\.soon">/);
   assert.equal((HTML.match(/data-nick-edit/g) || []).length, 2, 'change it from the menu and from Options');
   assert.match(CLIENT, /const NICK_KEY = 'titanhorde\.nick'/);
-  assert.match(CLIENT, /if \(!NICK\) open\(false\)/, 'asked first when there is none');
+  assert.match(CLIENT, /if \(!NICK && !demoLink\(\)\) open\(false\)/, 'asked first when there is none (not over the Demo link)');
   assert.doesNotMatch(CLIENT, /fetch\([^)]*nick/i, 'the nickname is not sent anywhere');
 });
 
@@ -1354,9 +1354,9 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.30'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.31'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 3, 'entry logo, menu and map');
-  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.30 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
+  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.31 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
 });
 
 test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
@@ -2340,14 +2340,15 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
   assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
-  assert.match(js, /const GAME_VERSION = '0\.30'/);
+  assert.match(js, /const GAME_VERSION = '0\.31'/);
 });
 
 test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
     assert.match(CLIENT, /function markToLobby\(\)[\s\S]{0,200}sessionStorage\.setItem\('titanhorde\.toLobby', '1'\)/)
-    assert.match(CLIENT, /menuButton\?\.addEventListener\('click', \(\) => \{ markToLobby\(\); location\.reload\(\) \}\)/)
-    assert.match(CLIENT, /leaveButton\.addEventListener\('click', \(\) => \{ markToLobby\(\);/)
+    assert.match(CLIENT, /function goToMenu\(\) \{\n\s+markToLobby\(\)\n\s+if \(demoLink\(\)\) location\.search = ''\n\s+else location\.reload\(\)/)
+    assert.match(CLIENT, /menuButton\?\.addEventListener\('click', goToMenu\)/)
+    assert.match(CLIENT, /leaveButton\.addEventListener\('click', goToMenu\)/)
     // la marca se usa una sola vez: abrir o recargar a mano sigue pidiendo el botón
     assert.match(html, /sessionStorage\.getItem\('titanhorde\.toLobby'\) === '1'; sessionStorage\.removeItem\('titanhorde\.toLobby'\)/)
     assert.match(html, /if \(back\) \{\s*boot\.connected = true/)
@@ -2381,7 +2382,7 @@ test('v0.30: con ?demo=1 la Demo arranca recién cuando se va la pantalla de con
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
   assert.match(html, /boot\.whenShown = function \(fn\) \{ if \(boot\.shown\) fn\(\); else later\.push\(fn\) \}/);
   assert.equal((html.match(/box\.classList\.add\('is-out'\)\n\s+showGame\(\)/g) || []).length, 2, 'normal y vuelta al menú');
-  assert.match(js, /has\('demo'\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/);
+  assert.match(js, /if \(demoLink\(\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/);
 });
 
 test('v0.30: los mapas que dan la vuelta se dibujan sin costura en el borde (Andres)', () => {
@@ -2448,4 +2449,12 @@ test('v0.30: las botas llegan a +125% recién en el nivel 60 del personaje, como
 test('v0.30: los números de daño recibido no quedan encima del pergamino ni de Opciones (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
   assert.match(js, /function drawHurtNumbers\(\{ world, camX, camY, time \}\) \{\n[^\n]*\n(\s*\/\/[^\n]*\n)*\s*if \(state\.choice \|\| state\.options\) return/);
+});
+
+test('v0.31: con el link de la Demo no se pide el nickname encima; al volver al menú: nickname, clase y lobby (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /const demoLink = \(\) => new URLSearchParams\(location\.search\)\.has\('demo'\)/);
+  assert.match(js, /if \(!NICK && !demoLink\(\)\) open\(false\)/, 'sin pedido encima de la Demo');
+  assert.match(js, /if \(first && !playerClass\.chosen && screens\.mode\.classList\.contains\('is-active'\)\) classSelect\.open\(\)/, 'después del nickname, la clase');
+  assert.match(js, /else if \(NICK && !playerClass\.chosen\) classSelect\.open\(\)/, 'la clase solo con el nickname puesto');
 });

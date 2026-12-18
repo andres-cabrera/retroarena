@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.30'
+const GAME_VERSION = '0.31'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -676,6 +676,14 @@ function getArenaFrames(mapId = state.mapId) {
 // (index.html) vaya directo al lobby, sin el botón "Conectar al servidor" ni la barra
 function markToLobby() {
     try { sessionStorage.setItem('titanhorde.toLobby', '1') } catch (_) { /* sin sessionStorage: sale el botón */ }
+}
+// la página se abrió con ?demo=1 (el link de la Demo)
+const demoLink = () => new URLSearchParams(location.search).has('demo')
+// volver al menú principal: sin el ?demo=1, si no la Demo arrancaba de nuevo (v0.31: también desde Opciones)
+function goToMenu() {
+    markToLobby()
+    if (demoLink()) location.search = ''
+    else location.reload()
 }
 
 function showScreen(name) {
@@ -8613,7 +8621,9 @@ const nickDialog = (() => {
         input.addEventListener('input', () => { error.hidden = true })
         document.querySelectorAll('[data-nick-edit]').forEach((btn) => btn.addEventListener('click', () => open(true)))
         refresh()
-        if (!NICK) open(false)
+        // v0.31 (Andres: con el link de la Demo, en incógnito, el pedido de nickname salía encima de la Demo andando):
+        // con ?demo=1 no se pide; se pide al volver al menú principal, y después se elige la clase, y recién el lobby
+        if (!NICK && !demoLink()) open(false)
     }
     return { init, open, refresh }
 })()
@@ -9713,7 +9723,7 @@ function init() {
     afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
-    dom.leaveButton.addEventListener('click', () => { markToLobby(); state.demo && location.search ? (location.search = '') : location.reload() })
+    dom.leaveButton.addEventListener('click', goToMenu)
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
@@ -9750,11 +9760,11 @@ function init() {
         state.message = null
         if (inArena()) updateMapStatus()
     })
-    dom.menuButton?.addEventListener('click', () => { markToLobby(); location.reload() })
+    dom.menuButton?.addEventListener('click', goToMenu)
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada; recién cuando se va la pantalla de "Conectando al
     // servidor" (v0.30, Andres), así la música, el cartel del mapa y el reloj no empiezan detrás de la barra
-    if (new URLSearchParams(location.search).has('demo')) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
+    if (demoLink()) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
     // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
     else if (NICK && !playerClass.chosen) classSelect.open()
 }
