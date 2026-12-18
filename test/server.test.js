@@ -900,11 +900,12 @@ test('a class select after New Game: only the paladin for now, necromancer and a
   const screen = html.match(/<section id="select-class"[\s\S]*?<\/section>/)[0];
   assert.equal((screen.match(/class="level-card class-card/g) || []).length, 3);
   assert.equal((screen.match(/data-class-start=/g) || []).length, 1, 'only the knight can be picked');
-  assert.equal((screen.match(/is-locked" type="button" disabled/g) || []).length, 2, 'necromancer and the mystery class are locked');
+  assert.equal((screen.match(/is-locked" type="button" aria-disabled="true" data-class-locked/g) || []).length, 2, 'necromancer and the mystery class are locked (clickable only to center them)');
   assert.ok(screen.indexOf('data-class-thumb="necro"') < screen.indexOf('data-class-thumb="mystery"'), 'paladin, necromancer, assassin');
   assert.doesNotMatch(screen + js, /sorcerer/i, 'no sorcerer anymore');
   assert.doesNotMatch(screen + js + fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /assassin|asesino|\brogue\b|pícaro/i, 'the third class is not named anywhere');
-  assert.match(js, /data-class-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => levelSelect\.open\(\)\)\)/, 'knight -> level select');
+  assert.match(js, /if \(i !== focusIdx\) \{ e\.preventDefault\(\); focusCard\(i\); return \}/, 'a card off center slides to the center first (carousel)');
+  assert.match(js, /if \(card\.hasAttribute\('data-class-start'\)\) levelSelect\.open\(\)/, 'only the knight -> level select');
   assert.match(js, /function back\(\) \{\n\s*classSelect\.open\(\)/, 'back from levels returns to the class select');
   I18n.set('en');
   assert.equal(I18n.t('class.title'), 'Choose your class');

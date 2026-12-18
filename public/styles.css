@@ -2271,3 +2271,18 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     overflow-x: clip;
 }
 .levels.classes > .class-card { flex: 0 0 var(--cw); width: var(--cw); }
+/* carrusel: la tarjeta enfocada va al centro deslizándose; un poco más grande y clara que las otras */
+.levels.classes > .class-card {
+    translate: calc(var(--shift, 0px) * -1) 0;
+    transition: translate 0.55s cubic-bezier(0.22, 0.8, 0.3, 1), scale 0.35s ease, opacity 0.35s ease, filter 0.35s ease, transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.levels.classes > .class-card:not(.is-focus) { opacity: 0.62; scale: 0.94; }
+.levels.classes > .class-card.is-locked:not(.is-focus) { opacity: 0.4; }
+.levels.classes > .class-card.is-focus { scale: 1.04; }
+.levels.classes > .class-card.is-locked.is-focus { opacity: 0.72; filter: grayscale(0.55); }
+.levels.classes > .class-card.is-locked { cursor: pointer; }
+.levels.classes > .class-card.is-locked.is-focus { cursor: not-allowed; }
+.levels.classes { touch-action: pan-y; }
+@media (prefers-reduced-motion: reduce) {
+    .levels.classes > .class-card { transition: none; }
+}

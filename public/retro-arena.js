@@ -6342,10 +6342,32 @@ const classSelect = (() => {
         })
         aura.canvas = document.querySelector('[data-class-aura]')
     }
+    // Carrusel (Andres): tocar el Nigromante o "???" desliza esa tarjeta al centro; siguen bloqueadas (no se puede
+    // jugar con ellas). Tocar el Paladín cuando no está al centro lo vuelve a centrar; al centro, elige la clase.
+    // También flechas del teclado y deslizar el dedo.
+    let focusIdx = 0
+    let swallowClick = false
+    const cards = () => [...(screens.cls?.querySelectorAll('.classes > .class-card') || [])]
+    function focusCard(i, { keyboard = false } = {}) {
+        const list = cards()
+        if (!list.length) return
+        focusIdx = Math.max(0, Math.min(list.length - 1, i))
+        const box = screens.cls.querySelector('.classes')
+        const shift = list[focusIdx].offsetLeft - list[0].offsetLeft // sin contar el desplazamiento actual
+        box.style.setProperty('--shift', `${shift}px`)
+        list.forEach((el, k) => {
+            el.classList.toggle('is-focus', k === focusIdx)
+            el.setAttribute('aria-current', k === focusIdx ? 'true' : 'false')
+        })
+        if (keyboard) list[focusIdx].focus?.({ preventScroll: true })
+        loop() // las auras siguen a las tarjetas (también con movimiento reducido)
+        if (still()) setTimeout(loop, 30)
+    }
     function open() {
         if (!screens.cls) return levelSelect.open()
         showScreen('cls')
-        screens.cls.querySelector('[data-class-start]')?.focus?.()
+        focusCard(0)
+        screens.cls.querySelector('[data-class-start]')?.focus?.({ preventScroll: true })
         requestAnimationFrame(() => { drawThumbs(); loop() })
     }
     function back() {
@@ -6354,14 +6376,37 @@ const classSelect = (() => {
     }
     function setup() {
         if (!screens.cls) return
-        screens.cls.querySelectorAll('[data-class-start]').forEach((btn) => btn.addEventListener('click', () => levelSelect.open()))
+        screens.cls.querySelectorAll('.classes > .class-card').forEach((card, i) => card.addEventListener('click', (e) => {
+            if (i !== focusIdx) { e.preventDefault(); focusCard(i); return } // primero la trae al centro
+            if (card.hasAttribute('data-class-start')) levelSelect.open() // solo el Paladín se puede jugar
+        }))
         screens.cls.querySelector('[data-class-back]')?.addEventListener('click', back)
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && screens.cls.classList.contains('is-active')) {
+            if (!screens.cls.classList.contains('is-active')) return
+            if (e.key === 'Escape') {
                 e.preventDefault()
                 back()
+            } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault()
+                focusCard(focusIdx + (e.key === 'ArrowRight' ? 1 : -1), { keyboard: true })
             }
         })
+        // deslizar con el dedo (o arrastrar con el mouse) hacia un lado
+        const box = screens.cls.querySelector('.classes')
+        let sx = null, sy = 0
+        box?.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY })
+        box?.addEventListener('pointerup', (e) => {
+            if (sx === null) return
+            const dx = e.clientX - sx, dy = e.clientY - sy
+            sx = null
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                focusCard(focusIdx + (dx < 0 ? 1 : -1))
+                swallowClick = true // que el soltar no cuente como toque en una tarjeta
+                setTimeout(() => { swallowClick = false }, 0)
+            }
+        })
+        box?.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault() } }, true)
+        window.addEventListener('resize', () => { if (screens.cls.classList.contains('is-active')) focusCard(focusIdx) })
     }
     return { open, setup, redrawKnight }
 })()
