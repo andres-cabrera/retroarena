@@ -215,8 +215,8 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // Andres (v0.25): más largo (0,26 → 0,38 del mapa) y que deje más rastro de electricidad: la estela dura más (fxMs) y
 // en el camino quedan arcos chicos y chispas que siguen chisporroteando un rato (trailMs).
 const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01,
-    // Andres (v0.25): una explosión divina al llegar. Pega la mitad que el rayo, a las ratas alrededor del caballero.
-    blastR: 0.1, blastPower: 1.2, blastMs: 750 }
+    // Andres (v0.25): una explosión divina al llegar, grande. Pega el 40% del rayo a lo que está en el círculo (el mismo que se ve).
+    blastR: 0.14, blastPower: 1, blastMs: 1100 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -1879,8 +1879,10 @@ function drawDashes(view) {
 }
 
 /**
- * Explosión divina (diseño propio): un destello blanco y dorado, un anillo de luz que se abre hasta blastR, una columna
- * de luz que baja del cielo y se afina, y rayitos dorados que salen en cruz y en diagonal.
+ * Explosión divina (diseño propio, Andres v0.25: más grande y más trabajada). Capas, de abajo hacia arriba:
+ * un sello sagrado dorado en el piso que gira (dos círculos, marcas, runas en rombo y una estrella de seis puntas),
+ * dos ondas de choque, una columna de luz que baja del cielo con rayos verticales, una corona de rayos que gira,
+ * un destello en cruz en el centro, plumas de luz que suben y chispas doradas.
  */
 function drawDashBlast(d, view, x, y) {
     const { world, time } = view
@@ -1888,48 +1890,177 @@ function drawDashBlast(d, view, x, y) {
     if (t >= 1) return
     const a = 1 - t
     const Rb = DASH.blastR * world
-    // destello del centro
-    const core = ctx.createRadialGradient(x, y, 0, x, y, Rb * (0.6 + 0.6 * t))
-    core.addColorStop?.(0, `rgba(255, 255, 245, ${0.95 * a})`)
-    core.addColorStop?.(0.35, `rgba(255, 228, 140, ${0.6 * a})`)
-    core.addColorStop?.(1, 'rgba(255, 200, 80, 0)')
-    ctx.fillStyle = core
-    ctx.fillRect(x - Rb * 1.2, y - Rb * 1.2, Rb * 2.4, Rb * 2.4)
-    // columna de luz del cielo
-    const colW = Rb * 0.45 * a
-    const col = ctx.createLinearGradient(x, y - Rb * 3, x, y)
-    col.addColorStop?.(0, 'rgba(255, 240, 190, 0)')
-    col.addColorStop?.(1, `rgba(255, 250, 225, ${0.7 * a})`)
-    ctx.fillStyle = col
-    ctx.fillRect(x - colW / 2, y - Rb * 3, colW, Rb * 3)
-    // anillo que se abre (dorado por fuera, blanco por dentro)
-    const ring = Rb * (0.25 + 0.85 * Math.sqrt(t))
-    for (const [w, c] of [[Rb * 0.16 * a + 2, `rgba(255, 205, 90, ${0.75 * a})`], [Rb * 0.05 * a + 1, `rgba(255, 255, 240, ${a})`]]) {
-        ctx.strokeStyle = c
+    const SQ = 0.6 // el piso visto en perspectiva
+    const ease = 1 - (1 - t) ** 3
+    const fadeIn = clamp(t / 0.08, 0, 1)
+    const gold = (al) => `rgba(255, 206, 92, ${al})`
+    const pale = (al) => `rgba(255, 250, 228, ${al})`
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    // brillo del piso
+    const floor = ctx.createRadialGradient(x, y, 0, x, y, Rb * 1.3)
+    floor.addColorStop?.(0, gold(0.45 * a * fadeIn))
+    floor.addColorStop?.(0.6, gold(0.18 * a * fadeIn))
+    floor.addColorStop?.(1, gold(0))
+    ctx.fillStyle = floor
+    ctx.beginPath()
+    ctx.ellipse?.(x, y, Rb * 1.3, Rb * 1.3 * SQ, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // sello sagrado: aparece de golpe, gira despacio y se apaga al final
+    const sa = fadeIn * clamp((1 - t) / 0.45, 0, 1)
+    const rot = d.seed + t * 1.4
+    const rs = Rb * (0.75 + 0.15 * ease)
+    const P = (ang, r) => [x + Math.cos(ang) * r, y + Math.sin(ang) * r * SQ]
+    ctx.strokeStyle = gold(0.9 * sa)
+    for (const [r, w] of [[rs, 2.5], [rs * 0.88, 1.5], [rs * 0.52, 1.5]]) {
         ctx.lineWidth = w
         ctx.beginPath()
-        ctx.ellipse?.(x, y, ring, ring * 0.62, 0, 0, Math.PI * 2)
+        ctx.ellipse?.(x, y, r, r * SQ, 0, 0, Math.PI * 2)
         ctx.stroke()
     }
-    // rayitos dorados en cruz y en diagonal
-    ctx.strokeStyle = `rgba(255, 236, 170, ${0.85 * a})`
-    ctx.lineWidth = 2
+    ctx.lineWidth = 1.5
     ctx.beginPath()
-    for (let k = 0; k < 8; k++) {
-        const ang = (k * Math.PI) / 4 + d.seed
-        const r0 = ring * 0.55
-        const r1 = ring * (k % 2 ? 1.05 : 1.35)
-        ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0 * 0.62)
-        ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1 * 0.62)
+    for (let k = 0; k < 24; k++) { // marcas entre los dos círculos de afuera
+        const ang = rot + (k * Math.PI) / 12
+        const [p0x, p0y] = P(ang, rs * 0.88)
+        const [p1x, p1y] = P(ang, rs * (k % 2 ? 0.95 : 1))
+        ctx.moveTo(p0x, p0y)
+        ctx.lineTo(p1x, p1y)
     }
     ctx.stroke()
-    // chispas doradas que suben
-    ctx.fillStyle = `rgba(255, 230, 150, ${a})`
-    for (let k = 0; k < 14; k++) {
-        const ang = seeded(d.seed, 200 + k) * Math.PI * 2
-        const r = ring * (0.3 + 0.8 * seeded(d.seed, 220 + k))
-        ctx.fillRect(Math.round(x + Math.cos(ang) * r), Math.round(y + Math.sin(ang) * r * 0.62 - Rb * 0.9 * t * seeded(d.seed, 240 + k)), 2, 2)
+    ctx.fillStyle = pale(0.85 * sa)
+    for (let k = 0; k < 6; k++) { // runas en rombo en el anillo del medio
+        const ang = -rot * 1.3 + (k * Math.PI) / 3
+        const [cx, cy] = P(ang, rs * 0.7)
+        const q = Rb * 0.07
+        ctx.beginPath()
+        ctx.moveTo(cx, cy - q)
+        ctx.lineTo(cx + q * 0.6, cy)
+        ctx.lineTo(cx, cy + q)
+        ctx.lineTo(cx - q * 0.6, cy)
+        ctx.closePath()
+        ctx.fill()
     }
+    ctx.strokeStyle = gold(0.8 * sa) // estrella de seis puntas: dos triángulos
+    ctx.lineWidth = 2
+    for (const off of [0, Math.PI / 3]) {
+        ctx.beginPath()
+        for (let k = 0; k <= 3; k++) {
+            const [px, py] = P(rot + off + (k * Math.PI * 2) / 3, rs * 0.52)
+            if (k) ctx.lineTo(px, py)
+            else ctx.moveTo(px, py)
+        }
+        ctx.stroke()
+    }
+    // ondas de choque
+    for (const [delay, k, col] of [[0, 1.5, pale], [0.12, 1.25, gold]]) {
+        const tt = clamp((t - delay) / (1 - delay), 0, 1)
+        if (tt <= 0 || tt >= 1) continue
+        const r = Rb * k * (1 - (1 - tt) ** 2.5)
+        ctx.strokeStyle = col(0.8 * (1 - tt))
+        ctx.lineWidth = Rb * 0.09 * (1 - tt) + 1.5
+        ctx.beginPath()
+        ctx.ellipse?.(x, y, r, r * SQ, 0, 0, Math.PI * 2)
+        ctx.stroke()
+    }
+    // columna de luz del cielo (ancha al principio, se afina), con rayos verticales que tiemblan
+    const colA = clamp((0.75 - t) / 0.75, 0, 1)
+    if (colA > 0) {
+        const H = Rb * 5
+        for (const [wk, col] of [[0.9, gold(0.35 * colA)], [0.45, pale(0.75 * colA)]]) {
+            const w = Rb * wk * (0.4 + 0.6 * colA)
+            const g = ctx.createLinearGradient(x, y - H, x, y)
+            g.addColorStop?.(0, 'rgba(255, 240, 200, 0)')
+            g.addColorStop?.(0.6, col)
+            g.addColorStop?.(1, col)
+            ctx.fillStyle = g
+            ctx.beginPath()
+            ctx.moveTo(x - w * 0.25, y - H)
+            ctx.lineTo(x + w * 0.25, y - H)
+            ctx.lineTo(x + w / 2, y)
+            ctx.lineTo(x - w / 2, y)
+            ctx.closePath()
+            ctx.fill()
+        }
+        ctx.strokeStyle = pale(0.6 * colA)
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        const jit = Math.floor(time / 50)
+        for (let k = 0; k < 5; k++) {
+            const ox = (seeded(d.seed + jit, 300 + k) - 0.5) * Rb * 0.8 * colA
+            ctx.moveTo(x + ox, y - H * (0.5 + 0.5 * seeded(d.seed, 320 + k)))
+            ctx.lineTo(x + ox * 0.6, y)
+        }
+        ctx.stroke()
+    }
+    // corona de rayos que gira (largos y cortos alternados)
+    const rayA = clamp((0.7 - t) / 0.7, 0, 1)
+    if (rayA > 0) {
+        const r0 = Rb * 0.15
+        for (let k = 0; k < 16; k++) {
+            const ang = d.seed * 2 - t * 0.9 + (k * Math.PI) / 8
+            const r1 = Rb * (k % 2 ? 0.9 : 1.5) * (0.5 + 0.5 * ease)
+            const sp = 0.06
+            const [ax, ay] = P(ang - sp, r0)
+            const [bx, by] = P(ang + sp, r0)
+            const [tx, ty] = P(ang, r1)
+            const g = ctx.createLinearGradient(x, y, tx, ty)
+            g.addColorStop?.(0, pale(0.8 * rayA))
+            g.addColorStop?.(1, gold(0))
+            ctx.fillStyle = g
+            ctx.beginPath()
+            ctx.moveTo(ax, ay)
+            ctx.lineTo(tx, ty)
+            ctx.lineTo(bx, by)
+            ctx.closePath()
+            ctx.fill()
+        }
+    }
+    // destello en cruz en el centro
+    const fl = (1 - clamp(t / 0.45, 0, 1)) ** 1.5
+    if (fl > 0) {
+        const core = ctx.createRadialGradient(x, y - Rb * 0.15, 0, x, y - Rb * 0.15, Rb * 0.7)
+        core.addColorStop?.(0, pale(fl))
+        core.addColorStop?.(0.4, gold(0.6 * fl))
+        core.addColorStop?.(1, gold(0))
+        ctx.fillStyle = core
+        ctx.fillRect(x - Rb * 0.7, y - Rb * 0.85, Rb * 1.4, Rb * 1.4)
+        ctx.fillStyle = pale(0.95 * fl)
+        const L = Rb * 1.1 * (0.6 + 0.4 * fl)
+        const w = Rb * 0.06
+        const cy = y - Rb * 0.15
+        ctx.beginPath()
+        ctx.moveTo(x - L, cy); ctx.lineTo(x, cy - w); ctx.lineTo(x + L, cy); ctx.lineTo(x, cy + w); ctx.closePath()
+        ctx.moveTo(x, cy - L * 0.8); ctx.lineTo(x + w, cy); ctx.lineTo(x, cy + L * 0.5); ctx.lineTo(x - w, cy); ctx.closePath()
+        ctx.fill()
+    }
+    // plumas de luz que suben y se abren
+    for (let k = 0; k < 12; k++) {
+        const f0 = seeded(d.seed, 400 + k)
+        const ang = f0 * Math.PI * 2
+        const dist = Rb * (0.3 + 0.9 * ease * seeded(d.seed, 420 + k))
+        const fx = x + Math.cos(ang) * dist
+        const fy = y + Math.sin(ang) * dist * SQ - Rb * 1.4 * t * (0.5 + seeded(d.seed, 440 + k))
+        const fa = a * clamp(t / 0.1, 0, 1)
+        ctx.fillStyle = pale(0.85 * fa)
+        ctx.beginPath()
+        ctx.ellipse?.(fx, fy, Rb * 0.05, Rb * 0.13, ang + t * 3, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = gold(0.9 * fa)
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(fx - Math.sin(ang + t * 3) * -Rb * 0.13, fy + Math.cos(ang + t * 3) * -Rb * 0.13)
+        ctx.lineTo(fx + Math.sin(ang + t * 3) * -Rb * 0.13, fy - Math.cos(ang + t * 3) * -Rb * 0.13)
+        ctx.stroke()
+    }
+    // chispas doradas
+    ctx.fillStyle = gold(a)
+    for (let k = 0; k < 28; k++) {
+        const ang = seeded(d.seed, 200 + k) * Math.PI * 2
+        const r = Rb * (0.2 + 1.3 * ease * seeded(d.seed, 220 + k))
+        ctx.fillRect(Math.round(x + Math.cos(ang) * r), Math.round(y + Math.sin(ang) * r * SQ - Rb * 1.1 * t * seeded(d.seed, 240 + k)), 3, 3)
+    }
+    ctx.restore()
 }
 
 /**

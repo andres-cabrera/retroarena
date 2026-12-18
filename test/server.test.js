@@ -2068,7 +2068,7 @@ test('rodada: la Demo la usa seguido desde el arranque y el salto de rayo termin
   assert.match(js, /if \(cfg\.rollOften && now >= \(p\.nextRollAt \|\| 0\) && Math\.random\(\) < cfg\.rollOften\)/);
   assert.match(js, /function dashAim\(p, foes\)/);
   // explosión al llegar: pega la mitad que el rayo, alrededor del caballero
-  assert.match(js, /blastR: 0\.1, blastPower: 1\.2, blastMs: 750/);
+  assert.match(js, /blastR: 0\.14, blastPower: 1, blastMs: 1100/);
   assert.match(js, /if \(!p\.dead\) dashBlast\(p, d, now\)/);
   assert.match(js, /powerHit\(p, e, DASH\.blastPower, now\)/);
   assert.match(js, /if \(d\.blastAt\) drawDashBlast\(d, view, x1, y1\)/);
