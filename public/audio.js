@@ -1009,6 +1009,15 @@
                 hiss(sfxBus, { at: t + 0.05, dur: 0.4, vol: 0.2, type: 'lowpass', freq: 1400, freqTo: 120 })
             }))
         },
+        /** Explosión divina al llegar del salto de rayo (diseño propio): un golpe grave, un acorde brillante que sube y un siseo de luz. */
+        holyBlast() {
+            return play('holyBlast', 200, (t) => {
+                tone(sfxBus, { type: 'sine', freq: 95, slideTo: 36, at: t, dur: 0.45, vol: 0.34, attack: 0.004 })
+                hiss(sfxBus, { at: t, dur: 0.14, vol: 0.32, type: 'lowpass', freq: 2600, freqTo: 500 })
+                ;[523, 659, 784, 1047].forEach((f, i) => tone(sfxBus, { type: 'triangle', freq: f, slideTo: f * 1.01, at: t + 0.02 + i * 0.018, dur: 0.75, vol: 0.055, attack: 0.012 }))
+                hiss(sfxBus, { at: t + 0.03, dur: 0.6, vol: 0.12, type: 'highpass', freq: 5200 })
+            })
+        },
         /** Rodada: roce de tela y armadura (soplido grave que sube) y el golpe del pie al caer. */
         roll() {
             return play('roll', 200, (t) => sample('roll', t, (t) => {

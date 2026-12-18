@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.24'
+const GAME_VERSION = '0.26'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -143,13 +143,13 @@ const GEAR_SLOTS = {
     weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
     bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`, `光の矢のダメージ+${pctOf(v - 0.2)}%`)) },
     shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
-    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`ultimate recharges ${pctOf(v)}% faster`, `la ultimate se recarga ${pctOf(v)}% más rápido`, `必殺技のチャージが${pctOf(v)}%速くなる`) },
+    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`class skill recharges ${pctOf(v)}% faster`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido`, `クラススキルのチャージが${pctOf(v)}%速くなる`) },
     armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
     gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
     pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
         : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.08, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.17, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
     blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
@@ -212,7 +212,11 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 // Con el pantalón al máximo (Lv 5) la rodada pasa a ser un salto de rayo: el caballero se teletransporta hacia
 // donde mira, deja una estela eléctrica y lastima a todas las ratas que estaban en el camino.
 // salto de rayo: recorre dist en travelMs (se ve el viaje, no es instantáneo) y lastima a las ratas por las que pasa
-const DASH = { dist: 0.26, travelMs: 280, width: 0.045, power: 2.4, fxMs: 520, shieldMs: 400, ghostEveryMs: 28 }
+// Andres (v0.25): más largo (0,26 → 0,38 del mapa) y que deje más rastro de electricidad: la estela dura más (fxMs) y
+// en el camino quedan arcos chicos y chispas que siguen chisporroteando un rato (trailMs).
+const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01,
+    // Andres (v0.25): una explosión divina al llegar, grande. Pega el 40% del rayo a lo que está en el círculo (el mismo que se ve).
+    blastR: 0.14, blastPower: 1, blastMs: 1100 }
 const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
@@ -287,13 +291,13 @@ const AFK = {
 }
 // Pericia del AFK (Andres): al elegir el modo AFK elegís qué tan bien juega tu caballero, de más torpe a más experto.
 // Novato es el AFK de siempre; los otros se desbloquean con el master level. El Experto juega casi como una persona
-// que sabe (rueda cuando lo rodean, esquiva los golpes del titán, tira el ultimate a tiempo, junta gemas e imanes),
+// que sabe (rueda cuando lo rodean, esquiva los golpes del titán, usa la habilidad de clase a tiempo, junta gemas e imanes),
 // pero no perfecto. En todos, el master level sube al 33%: jugar vos siempre rinde más.
 const AFK_RANKS = [
     { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, ai: {} },
     { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') },
         ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
-    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the ultimate on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, tira el ultimate a tiempo y junta gemas e imanes.') },
+    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') },
         ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
     { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') },
         ai: { thinkMs: [70, 140], wrong: 0, danger: 3, look: 0.34, ultNear: 3, ultLateMs: 120, roll: 0.9, panic: 0.85, panicHp: 0.7, pickRandom: 0, gemK: 2, hunt: 12, crowd: 12, dangerR: 1.35, brave: 0.8, wander: 0.4, heal: 5 } },
@@ -1344,7 +1348,7 @@ function startGame(mode = 'single', ng = null) {
     state.player = new Champion(KNIGHT.name, { id: 'you', label: demo ? L('Paladin', 'Paladín') : NICK || L('You', 'Vos'), level: demo ? DEMO.maxLevel : Math.min(testLevel(), PLAY.maxLevel) })
     Object.assign(state.player, Terrain.nearestSpot(Terrain.width() / 2 - SIZE / 2, Terrain.height() / 2 - SIZE / 2, SIZE)) // en el medio del mapa
     state.enemies = []
-    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity }, shadow: null } : null
+    state.demo = demo ? { manual: mode === 'demoplay', startAt: clock(), bot: { nextAt: 0, pickAt: 0, ultAt: 0, clumsyAt: clock() + DEMO.bot.clumsyAt[0] + Math.random() * (DEMO.bot.clumsyAt[1] - DEMO.bot.clumsyAt[0]), clumsy: 0 }, god: { lv: 0, nextAt: 0, at: -Infinity } } : null
     state.godIntro = null
     state.player.team = 'hero'
     state.afk = afk ? { nextAt: 0, pickAt: 0, ultAt: 0, rank: afkRankOf(afkRankChoice).id } : null
@@ -1363,6 +1367,11 @@ function startGame(mode = 'single', ng = null) {
     state.quake = null
     state.flash = null
     state.lowHp = null
+    state.angel?.el?.remove()
+    state.angel = null
+    state.angelCall = false
+    state.angelUntil = 0
+    state.angelShown = false
     state.hurtFlashAt = null
     state.bossIntroAt = null
     state.bossIntro = null // nombre y título de la entrada en grande (si no, los del Titán del mapa 1)
@@ -1709,7 +1718,7 @@ function bladeRules(p, now) {
 
 /** Salto de rayo: teletransporte hacia angle (frena antes de lo que no se pisa) que lastima a las ratas del camino. */
 function lightningDash(p, angle, now) {
-    const steps = 24
+    const steps = Math.ceil(DASH.dist / DASH.stepLen) // pasos cortos: no salta por encima de un arbusto o un pozo angosto
     const ux = Math.cos(angle)
     const uy = Math.sin(angle)
     const x0 = p.x
@@ -1745,11 +1754,27 @@ function dashSteer(p, now) {
         d.fx.live = false
         d.fx.at = now // la estela empieza a apagarse al llegar
         p.dash = null
+        if (!p.dead) dashBlast(p, d, now)
         return false
     }
     p.vx = d.ux * d.speed
     p.vy = d.uy * d.speed
     return true
+}
+
+/** Explosión divina al llegar del salto de rayo (diseño propio): lastima a las ratas y titanes cerca de donde cae. */
+function dashBlast(p, d, now) {
+    const c = centerOf(p)
+    d.fx.x1 = c.x
+    d.fx.y1 = c.y
+    d.fx.blastAt = now
+    for (const e of [...state.enemies]) {
+        if (e.dead || !Combat.canBeHit(e, now)) continue
+        const ec = centerOf(e)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= DASH.blastR + e.size * 0.4) powerHit(p, e, DASH.blastPower, now)
+    }
+    state.shakeAt = now
+    sound?.holyBlast?.()
 }
 
 /** Después de moverse en el salto: lastima a las ratas del tramo recorrido, alarga la estela y deja imágenes fantasma. */
@@ -1802,7 +1827,7 @@ function drawDashGhosts(d, view) {
 function drawDashes(view) {
     if (!state.dashes?.length) return
     const { world, camX, camY, time } = view
-    state.dashes = state.dashes.filter((d) => d.live || time - d.at < DASH.fxMs)
+    state.dashes = state.dashes.filter((d) => d.live || time - d.at < DASH.trailMs)
     for (const d of state.dashes) {
         const t = d.live ? 0 : clamp((time - d.at) / DASH.fxMs, 0, 1)
         const a = 1 - t
@@ -1815,6 +1840,9 @@ function drawDashes(view) {
         const nx = -(y1 - y0) / len
         const ny = (x1 - x0) / len
         const R = SIZE * world
+        drawDashResidue(d, view, { x0, y0, x1, y1, len, nx, ny, R })
+        if (d.blastAt) drawDashBlast(d, view, x1, y1)
+        if (a <= 0) continue
         // destellos en la salida y en la llegada
         for (const [x, y, k] of [[x0, y0, 0.7], [x1, y1, 1]]) {
             const glow = ctx.createRadialGradient(x, y, 0, x, y, R * 1.4)
@@ -1841,14 +1869,260 @@ function drawDashes(view) {
             pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
             ctx.stroke()
         }
-        // chispas sueltas a los costados del camino
+        // chispas sueltas a los costados del camino (más cuanto más largo es el salto)
         ctx.fillStyle = `rgba(200, 230, 255, ${a})`
-        for (let k = 0; k < 8; k++) {
+        const sparks = Math.max(8, Math.round(len / (R * 0.25)))
+        for (let k = 0; k < sparks; k++) {
             const f = seeded(d.seed, 40 + k)
             const off = (seeded(d.seed + jitter, 60 + k) - 0.5) * R * 1.6
             ctx.fillRect(Math.round(x0 + (x1 - x0) * f + nx * off), Math.round(y0 + (y1 - y0) * f + ny * off), 2, 2)
         }
     }
+}
+
+/**
+ * Explosión divina (diseño propio, Andres v0.25: más grande y más trabajada). Capas, de abajo hacia arriba:
+ * un sello sagrado dorado en el piso que gira (dos círculos, marcas, runas en rombo y una estrella de seis puntas),
+ * dos ondas de choque, una columna de luz que baja del cielo con rayos verticales, una corona de rayos que gira,
+ * un destello en cruz en el centro, plumas de luz que suben y chispas doradas.
+ */
+function drawDashBlast(d, view, x, y) {
+    const { world, time } = view
+    const t = clamp((time - d.blastAt) / DASH.blastMs, 0, 1)
+    if (t >= 1) return
+    const a = 1 - t
+    const Rb = DASH.blastR * world
+    const SQ = 0.6 // el piso visto en perspectiva
+    const ease = 1 - (1 - t) ** 3
+    const fadeIn = clamp(t / 0.08, 0, 1)
+    const gold = (al) => `rgba(255, 206, 92, ${al})`
+    const pale = (al) => `rgba(255, 250, 228, ${al})`
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    // brillo del piso
+    const floor = ctx.createRadialGradient(x, y, 0, x, y, Rb * 1.3)
+    floor.addColorStop?.(0, gold(0.45 * a * fadeIn))
+    floor.addColorStop?.(0.6, gold(0.18 * a * fadeIn))
+    floor.addColorStop?.(1, gold(0))
+    ctx.fillStyle = floor
+    ctx.beginPath()
+    ctx.ellipse?.(x, y, Rb * 1.3, Rb * 1.3 * SQ, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // sello sagrado: aparece de golpe, gira despacio y se apaga al final
+    const sa = fadeIn * clamp((1 - t) / 0.45, 0, 1)
+    const rot = d.seed + t * 1.4
+    const rs = Rb * (0.75 + 0.15 * ease)
+    const P = (ang, r) => [x + Math.cos(ang) * r, y + Math.sin(ang) * r * SQ]
+    ctx.strokeStyle = gold(0.9 * sa)
+    for (const [r, w] of [[rs, 2.5], [rs * 0.88, 1.5], [rs * 0.52, 1.5]]) {
+        ctx.lineWidth = w
+        ctx.beginPath()
+        ctx.ellipse?.(x, y, r, r * SQ, 0, 0, Math.PI * 2)
+        ctx.stroke()
+    }
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    for (let k = 0; k < 24; k++) { // marcas entre los dos círculos de afuera
+        const ang = rot + (k * Math.PI) / 12
+        const [p0x, p0y] = P(ang, rs * 0.88)
+        const [p1x, p1y] = P(ang, rs * (k % 2 ? 0.95 : 1))
+        ctx.moveTo(p0x, p0y)
+        ctx.lineTo(p1x, p1y)
+    }
+    ctx.stroke()
+    ctx.fillStyle = pale(0.85 * sa)
+    for (let k = 0; k < 6; k++) { // runas en rombo en el anillo del medio
+        const ang = -rot * 1.3 + (k * Math.PI) / 3
+        const [cx, cy] = P(ang, rs * 0.7)
+        const q = Rb * 0.07
+        ctx.beginPath()
+        ctx.moveTo(cx, cy - q)
+        ctx.lineTo(cx + q * 0.6, cy)
+        ctx.lineTo(cx, cy + q)
+        ctx.lineTo(cx - q * 0.6, cy)
+        ctx.closePath()
+        ctx.fill()
+    }
+    ctx.strokeStyle = gold(0.8 * sa) // estrella de seis puntas: dos triángulos
+    ctx.lineWidth = 2
+    for (const off of [0, Math.PI / 3]) {
+        ctx.beginPath()
+        for (let k = 0; k <= 3; k++) {
+            const [px, py] = P(rot + off + (k * Math.PI * 2) / 3, rs * 0.52)
+            if (k) ctx.lineTo(px, py)
+            else ctx.moveTo(px, py)
+        }
+        ctx.stroke()
+    }
+    // ondas de choque
+    for (const [delay, k, col] of [[0, 1.5, pale], [0.12, 1.25, gold]]) {
+        const tt = clamp((t - delay) / (1 - delay), 0, 1)
+        if (tt <= 0 || tt >= 1) continue
+        const r = Rb * k * (1 - (1 - tt) ** 2.5)
+        ctx.strokeStyle = col(0.8 * (1 - tt))
+        ctx.lineWidth = Rb * 0.09 * (1 - tt) + 1.5
+        ctx.beginPath()
+        ctx.ellipse?.(x, y, r, r * SQ, 0, 0, Math.PI * 2)
+        ctx.stroke()
+    }
+    // columna de luz del cielo (ancha al principio, se afina), con rayos verticales que tiemblan
+    const colA = clamp((0.75 - t) / 0.75, 0, 1)
+    if (colA > 0) {
+        const H = Rb * 5
+        for (const [wk, col] of [[0.9, gold(0.35 * colA)], [0.45, pale(0.75 * colA)]]) {
+            const w = Rb * wk * (0.4 + 0.6 * colA)
+            const g = ctx.createLinearGradient(x, y - H, x, y)
+            g.addColorStop?.(0, 'rgba(255, 240, 200, 0)')
+            g.addColorStop?.(0.6, col)
+            g.addColorStop?.(1, col)
+            ctx.fillStyle = g
+            ctx.beginPath()
+            ctx.moveTo(x - w * 0.25, y - H)
+            ctx.lineTo(x + w * 0.25, y - H)
+            ctx.lineTo(x + w / 2, y)
+            ctx.lineTo(x - w / 2, y)
+            ctx.closePath()
+            ctx.fill()
+        }
+        ctx.strokeStyle = pale(0.6 * colA)
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        const jit = Math.floor(time / 50)
+        for (let k = 0; k < 5; k++) {
+            const ox = (seeded(d.seed + jit, 300 + k) - 0.5) * Rb * 0.8 * colA
+            ctx.moveTo(x + ox, y - H * (0.5 + 0.5 * seeded(d.seed, 320 + k)))
+            ctx.lineTo(x + ox * 0.6, y)
+        }
+        ctx.stroke()
+    }
+    // corona de rayos que gira (largos y cortos alternados)
+    const rayA = clamp((0.7 - t) / 0.7, 0, 1)
+    if (rayA > 0) {
+        const r0 = Rb * 0.15
+        for (let k = 0; k < 16; k++) {
+            const ang = d.seed * 2 - t * 0.9 + (k * Math.PI) / 8
+            const r1 = Rb * (k % 2 ? 0.9 : 1.5) * (0.5 + 0.5 * ease)
+            const sp = 0.06
+            const [ax, ay] = P(ang - sp, r0)
+            const [bx, by] = P(ang + sp, r0)
+            const [tx, ty] = P(ang, r1)
+            const g = ctx.createLinearGradient(x, y, tx, ty)
+            g.addColorStop?.(0, pale(0.8 * rayA))
+            g.addColorStop?.(1, gold(0))
+            ctx.fillStyle = g
+            ctx.beginPath()
+            ctx.moveTo(ax, ay)
+            ctx.lineTo(tx, ty)
+            ctx.lineTo(bx, by)
+            ctx.closePath()
+            ctx.fill()
+        }
+    }
+    // destello en cruz en el centro
+    const fl = (1 - clamp(t / 0.45, 0, 1)) ** 1.5
+    if (fl > 0) {
+        const core = ctx.createRadialGradient(x, y - Rb * 0.15, 0, x, y - Rb * 0.15, Rb * 0.7)
+        core.addColorStop?.(0, pale(fl))
+        core.addColorStop?.(0.4, gold(0.6 * fl))
+        core.addColorStop?.(1, gold(0))
+        ctx.fillStyle = core
+        ctx.fillRect(x - Rb * 0.7, y - Rb * 0.85, Rb * 1.4, Rb * 1.4)
+        ctx.fillStyle = pale(0.95 * fl)
+        const L = Rb * 1.1 * (0.6 + 0.4 * fl)
+        const w = Rb * 0.06
+        const cy = y - Rb * 0.15
+        ctx.beginPath()
+        ctx.moveTo(x - L, cy); ctx.lineTo(x, cy - w); ctx.lineTo(x + L, cy); ctx.lineTo(x, cy + w); ctx.closePath()
+        ctx.moveTo(x, cy - L * 0.8); ctx.lineTo(x + w, cy); ctx.lineTo(x, cy + L * 0.5); ctx.lineTo(x - w, cy); ctx.closePath()
+        ctx.fill()
+    }
+    // plumas de luz que suben y se abren
+    for (let k = 0; k < 12; k++) {
+        const f0 = seeded(d.seed, 400 + k)
+        const ang = f0 * Math.PI * 2
+        const dist = Rb * (0.3 + 0.9 * ease * seeded(d.seed, 420 + k))
+        const fx = x + Math.cos(ang) * dist
+        const fy = y + Math.sin(ang) * dist * SQ - Rb * 1.4 * t * (0.5 + seeded(d.seed, 440 + k))
+        const fa = a * clamp(t / 0.1, 0, 1)
+        ctx.fillStyle = pale(0.85 * fa)
+        ctx.beginPath()
+        ctx.ellipse?.(fx, fy, Rb * 0.05, Rb * 0.13, ang + t * 3, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = gold(0.9 * fa)
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(fx - Math.sin(ang + t * 3) * -Rb * 0.13, fy + Math.cos(ang + t * 3) * -Rb * 0.13)
+        ctx.lineTo(fx + Math.sin(ang + t * 3) * -Rb * 0.13, fy - Math.cos(ang + t * 3) * -Rb * 0.13)
+        ctx.stroke()
+    }
+    // chispas doradas
+    ctx.fillStyle = gold(a)
+    for (let k = 0; k < 28; k++) {
+        const ang = seeded(d.seed, 200 + k) * Math.PI * 2
+        const r = Rb * (0.2 + 1.3 * ease * seeded(d.seed, 220 + k))
+        ctx.fillRect(Math.round(x + Math.cos(ang) * r), Math.round(y + Math.sin(ang) * r * SQ - Rb * 1.1 * t * seeded(d.seed, 240 + k)), 3, 3)
+    }
+    ctx.restore()
+}
+
+/**
+ * Rastro del salto de rayo (diseño propio): a lo largo de todo el camino queda un brillo celeste en el piso y arcos
+ * chiquitos en zigzag que chisporrotean (se prenden y apagan) y sueltan chispas que suben, hasta trailMs.
+ */
+function drawDashResidue(d, view, g) {
+    const { time } = view
+    const { x0, y0, x1, y1, len, nx, ny, R } = g
+    const life = d.live ? 0 : clamp((time - d.at) / DASH.trailMs, 0, 1)
+    const a = (1 - life) ** 1.3
+    if (a <= 0.01) return
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.lineCap = 'round'
+    // brillo en el piso a lo largo del camino
+    ctx.strokeStyle = `rgba(80, 150, 255, ${0.22 * a})`
+    ctx.lineWidth = R * 0.55
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x1, y1)
+    ctx.stroke()
+    // arcos que chisporrotean
+    const n = Math.max(4, Math.round(len / (R * 0.55)))
+    const tick = Math.floor(time / 70)
+    ctx.lineJoin = 'round'
+    for (let k = 0; k < n; k++) {
+        if (seeded(d.seed + tick, 200 + k) > 0.55 + 0.35 * life) continue // cada vez menos prendidos
+        const f = (k + seeded(d.seed, 300 + k)) / n
+        const cx = x0 + (x1 - x0) * f + nx * (seeded(d.seed, 400 + k) - 0.5) * R * 0.5
+        const cy = y0 + (y1 - y0) * f + ny * (seeded(d.seed, 400 + k) - 0.5) * R * 0.5
+        const ang = seeded(d.seed + tick, 500 + k) * Math.PI * 2
+        const arc = R * (0.25 + 0.25 * seeded(d.seed + tick, 600 + k))
+        const pts = [[cx - Math.cos(ang) * arc, cy - Math.sin(ang) * arc]]
+        for (let j = 1; j < 4; j++) {
+            const q = j / 4
+            const off = (seeded(d.seed + tick, 700 + k * 5 + j) - 0.5) * arc * 0.9
+            pts.push([cx + Math.cos(ang) * arc * (2 * q - 1) - Math.sin(ang) * off, cy + Math.sin(ang) * arc * (2 * q - 1) + Math.cos(ang) * off])
+        }
+        pts.push([cx + Math.cos(ang) * arc, cy + Math.sin(ang) * arc])
+        for (const [w, col] of [[R * 0.12 + 1.5, `rgba(90, 160, 255, ${0.55 * a})`], [Math.max(1, R * 0.04), `rgba(235, 248, 255, ${0.9 * a})`]]) {
+            ctx.strokeStyle = col
+            ctx.lineWidth = w
+            ctx.beginPath()
+            pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+            ctx.stroke()
+        }
+    }
+    // chispas que suben del camino y se apagan
+    ctx.fillStyle = `rgba(210, 235, 255, ${a})`
+    const sparks = Math.round(len / (R * 0.3))
+    for (let k = 0; k < sparks; k++) {
+        const born = seeded(d.seed, 800 + k) * 0.8
+        const u = (life - born) / 0.25
+        if (u < 0 || u > 1) continue
+        const f = seeded(d.seed, 900 + k)
+        const sz = Math.max(2, Math.round(R * 0.06))
+        ctx.fillRect(Math.round(x0 + (x1 - x0) * f + nx * (seeded(d.seed, 1000 + k) - 0.5) * R), Math.round(y0 + (y1 - y0) * f - u * R * 0.8), sz, sz)
+    }
+    ctx.restore()
 }
 
 /** Número pseudoaleatorio fijo para cada rayo (así el zigzag no tiembla entre cuadros). */
@@ -2561,6 +2835,7 @@ function demoBotCfg(now) {
     const c = clamp((now - b.clumsyAt) / DEMO.bot.rampMs, 0, 1)
     b.clumsy = c
     cfg.bossFood = 0.5 * (1 - c) // con los titanes encima también va a comer (el AFK no; se olvida cuando se pone torpe)
+    cfg.rollOften = DEMO.bot.rollOften * (1 - 0.5 * c) // rueda seguido desde el arranque (torpe, un poco menos)
     if (c <= 0) return cfg
     const less = 1 - c
     return {
@@ -2601,45 +2876,40 @@ function demoGodRules(now) {
 }
 
 /**
- * Alma gemela iluminada (solo en la Demo automática): en la invasión, con `DEMO.shadow.at` titanes vivos, el caballero
- * se divide y una copia suya hecha de luz sale de él y pelea contra los titanes (nada más). Al caer el último se va.
+ * Alma gemela iluminada, el "soldado ángel" (idea de Andres; diseño propio): cada vez que la vida del paladín baja a
+ * rojo (la misma zona de LOW_HP que la música Crisis y el borde rojo), el caballero se divide y una copia suya hecha de
+ * luz sale de él y lo ayuda contra lo más cercano (ratas o titanes). Pega flojo a propósito (Andres: "que no sea super
+ * fuerte para que no sea injusto"). Se va con un destello cuando la vida sale del rojo, al morir o al terminar.
  */
-function demoShadowRules(now) {
-    const d = state.demo
+function angelRules(now) {
     const p = state.player
-    const inv = state.invasion
-    const cfg = DEMO.shadow
-    if (!d || d.manual || !p) return
+    const cfg = ANGEL
+    if (!p) return
     const pc = { x: p.x + p.size / 2, y: p.y + p.size / 2 }
-    const alive = inv?.active ? inv.titans.filter((t) => !t.dead) : []
-    let sh = d.shadow
+    let sh = state.angel
     if (!sh) {
-        if (p.dead || state.over || !inv?.active || inv.spawned < DEMO.invasion.count || alive.length > cfg.at || !alive.length) return
+        // Andres (v0.25): sale al usar el Ultimate (ver castUltimate), ya no con poca vida
+        if (!state.angelCall || p.dead || state.over) return
+        state.angelCall = false
         // la división: destello de luz, el anillo que se abre y el sonido de desenvainar
         const side = Math.random() < 0.5 ? -1 : 1
-        sh = d.shadow = { at: now, x: pc.x, y: pc.y, fromX: pc.x, fromY: pc.y, side, dir: p.dir, face: p.face || 0, nextAt: now + cfg.splitMs, swingAt: -Infinity, movingUntil: 0, endAt: null, slash: null }
+        sh = state.angel = { at: now, x: pc.x, y: pc.y, fromX: pc.x, fromY: pc.y, side, dir: p.dir, face: p.face || 0, nextAt: now + cfg.splitMs, swingAt: -Infinity, movingUntil: 0, endAt: null, slash: null }
         state.flash = { at: now, ms: 600, rgb: '255, 246, 220' }
         p.ringAt = now
         sound?.unsheath?.()
-        sound?.levelUp?.()
-        showMapMessage(L('✨ Twin soul!', '✨ ¡Alma gemela!'), 2200)
+        if (!state.angelShown) showMapMessage(L('✨ Divine guardian!', '✨ ¡Guardián divino!'), 2200) // el cartel, solo la primera vez
+        state.angelShown = true
         return
     }
     if (sh.endAt != null) {
-        if (now - sh.endAt > cfg.fadeMs) d.shadow = null
+        if (now - sh.endAt > cfg.fadeMs) { sh.el?.remove(); state.angel = null }
         return
     }
-    if (!alive.length || p.dead || state.over) {
+    if (p.dead || state.over || now >= (state.angelUntil || 0)) {
         sh.endAt = now // se va con un destello (ver drawShadowKnight)
         sound?.pickup?.()
         return
     }
-    // va hacia el titán vivo más cercano, por el costado contrario al caballero
-    const t = alive.reduce((a, b) => (Math.hypot(b.x - sh.x, b.y - sh.y) < Math.hypot(a.x - sh.x, a.y - sh.y) ? b : a))
-    const tc = { x: t.x + t.size / 2, y: t.y + t.size / 2 }
-    const toT = Math.atan2(tc.y - pc.y, tc.x - pc.x)
-    const reach = MELEE.reach * slashK(p) + t.size * 0.35
-    const goal = { x: tc.x - Math.cos(toT + sh.side * 1.1) * reach * 0.7, y: tc.y - Math.sin(toT + sh.side * 1.1) * reach * 0.7 }
     if (now - sh.at < cfg.splitMs) {
         // sale del caballero hacia su costado
         const k = (now - sh.at) / cfg.splitMs
@@ -2648,6 +2918,26 @@ function demoShadowRules(now) {
         sh.x = sh.fromX + Math.cos(sideA) * cfg.side * ease
         sh.y = sh.fromY + Math.sin(sideA) * cfg.side * ease
         return
+    }
+    // va hacia el enemigo vivo más cercano al caballero (lo cuida), por el costado contrario
+    let t = null
+    let best = cfg.guard
+    for (const e of state.enemies) {
+        if (e.dead) continue
+        const d = Math.hypot(e.x + e.size / 2 - pc.x, e.y + e.size / 2 - pc.y)
+        if (d < best) { best = d; t = e }
+    }
+    let goal
+    let tc = null
+    let reach = 0
+    if (t) {
+        tc = { x: t.x + t.size / 2, y: t.y + t.size / 2 }
+        const toT = Math.atan2(tc.y - pc.y, tc.x - pc.x)
+        reach = MELEE.reach * slashK(p) + t.size * 0.35
+        goal = { x: tc.x - Math.cos(toT + sh.side * 1.1) * reach * 0.7, y: tc.y - Math.sin(toT + sh.side * 1.1) * reach * 0.7 }
+    } else {
+        const sideA = (p.face || 0) + sh.side * Math.PI / 2 // sin nadie cerca, se queda al lado del caballero
+        goal = { x: pc.x + Math.cos(sideA) * cfg.side, y: pc.y + Math.sin(sideA) * cfg.side }
     }
     const dx = goal.x - sh.x
     const dy = goal.y - sh.y
@@ -2660,9 +2950,10 @@ function demoShadowRules(now) {
         sh.movingUntil = now + 120
         sh.dir = dirRow(Math.atan2(dy, dx))
     }
+    if (!t) return
     const dT = Math.hypot(tc.x - sh.x, tc.y - sh.y)
     if (dT > reach || now < sh.nextAt || !Combat.canBeHit(t, now)) return
-    // tajo de luz: una parte del daño del espadazo del caballero, solo al titán
+    // tajo de luz: una parte chica del daño del espadazo del caballero
     const angle = Math.atan2(tc.y - sh.y, tc.x - sh.x)
     sh.nextAt = now + cfg.everyMs
     sh.swingAt = now
@@ -2680,10 +2971,10 @@ function demoShadowRules(now) {
 
 /** El alma gemela: la misma figura del caballero (alas, armadura y espada) hecha de luz blanca y dorada, translúcida. */
 function drawShadowKnight(view) {
-    const sh = state.demo?.shadow
+    const sh = state.angel
     const p = state.player
     if (!sh || !p) return
-    const cfg = DEMO.shadow
+    const cfg = ANGEL
     const t = view.time
     const s = p.size * view.world
     const vs = p.scale * SPRITE_ZOOM
@@ -3006,17 +3297,12 @@ const DEMO = {
     // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos
     // minutos (unos 3 a 6) y se nota que es un bot. Al caer: la derrota un momento, sin cofre, y la demo vuelve a empezar sola.
-    bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000 },
+    bot: { rank: 'expert', clumsyAt: [110000, 200000], rampMs: 60000, rollOften: 0.45 }, // rollOften: chance de rodar en cada decisión con la rodada lista
     death: { showAfterMs: 1200, restartMs: 6000 }, // cartel de derrota 1,2 s después de caer; reinicio 6 s después
     // Andres: "Nivel Dios" (alusión a niveles después del 60). Cada 60 a 90 s un level up de mentira con su sonido y el
     // cartel "Nivel Dios I", "II", "III"… Solo se ve: el aura, el anillo y la espada brillan más con cada uno, pero no
     // sube el daño ni la vida (así la demo sigue cayendo a los pocos minutos). Vuelve a cero cuando la demo empieza de nuevo.
     god: { everyMs: [60000, 90000], glow: 0.15, maxGlow: 6 },
-    // Alma gemela iluminada (idea de Andres; diseño propio): en la invasión de titanes, cuando quedan `at` titanes vivos
-    // (de los 5), el caballero se divide en dos: él y una copia exacta suya (armadura, alas y espada) hecha de luz,
-    // translúcida como un espíritu, blanca y dorada. Pelea a su lado, solo contra los titanes, y se desvanece con un
-    // destello al caer el último.
-    shadow: { at: 2, splitMs: 650, fadeMs: 900, everyMs: 700, power: 0.45, speed: SPEED * 1.3, side: 0.07 },
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
@@ -3139,11 +3425,42 @@ function afkThink(now, a = state.afk, cfg = afkCfg()) {
     if (dx < 0) state.pressed.add('left')
     if (dy > 0) state.pressed.add('down')
     if (dy < 0) state.pressed.add('up')
+    // Demo automática (Andres v0.25): usa la rodada seguido desde el arranque, no solo con los titanes. Con el salto
+    // de rayo apunta a la fila de ratas más larga; con la rodada común rueda hacia donde decidió ir.
+    if (cfg.rollOften && now >= (p.nextRollAt || 0) && Math.random() < cfg.rollOften) {
+        const aim = hasDash(p) ? dashAim(p, foes) : null
+        p.face = aim ?? go
+        roll()
+        return
+    }
     // pericia: con poca vida y rodeado, rueda para salir hacia donde decidió ir (el Novato no lo hace)
     if (cfg.panic && p.hp < p.maxHp * cfg.panicHp && near >= 3 && now >= (p.nextRollAt || 0) && Math.random() < cfg.panic) {
         p.face = go
         roll()
     }
+}
+
+/** Demo automática: hacia dónde tirar el salto de rayo para cruzar más ratas (null si no hay ninguna en el camino). */
+function dashAim(p, foes) {
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    let best = null
+    let most = 0
+    for (let k = 0; k < 16; k++) {
+        const ang = (k / 16) * Math.PI * 2
+        const ux = Math.cos(ang)
+        const uy = Math.sin(ang)
+        if (!Terrain.canStand(p.x + ux * 0.03, p.y + uy * 0.03, p.size)) continue // pegado a un arbusto o un pozo
+        let n = 0
+        for (const e of foes) {
+            const dx = e.x + e.size / 2 - cx
+            const dy = e.y + e.size / 2 - cy
+            const along = dx * ux + dy * uy
+            if (along > 0 && along < DASH.dist * 0.85 && Math.abs(dx * uy - dy * ux) < DASH.width + e.size * 0.4) n++
+        }
+        if (n > most) { most = n; best = ang }
+    }
+    return best
 }
 
 /** AFK: con la partida quieta eligiendo pieza, tarda un poco y elige cualquiera (ts: hora real, no la del juego). */
@@ -4964,7 +5281,7 @@ function wrapWorld() {
     }
     ;(state.floaters || []).forEach(fit)
     if (state.slash) fit(state.slash)
-    if (state.demo?.shadow) { fit(state.demo.shadow); if (state.demo.shadow.slash) fit(state.demo.shadow.slash) }
+    if (state.angel) { fit(state.angel); if (state.angel.slash) fit(state.angel.slash) }
     ;(state.stabs || []).forEach(fit)
 }
 
@@ -5534,7 +5851,7 @@ function changeMap(mapId, now, champs) {
     if (state.practice) return showMapMessage(L(`${icon} ${label} arena: ${label} rats deal double damage!`, `${icon} Arena: ${label}. ¡Las ratas de ${label.toLowerCase()} pegan el doble!`, `${icon} ${label}のアリーナ：${label}のネズミのダメージが2倍！`), 3000)
     if (mapId === 'NEUTRAL') return showMapMessage(L(`${icon} Neutral arena: no bonus for anyone.`, `${icon} Arena neutral: nadie tiene ventaja.`, `${icon} 中立のアリーナ：誰にもボーナスなし。`), 4000)
     const mine = state.player?.element === mapId ? L(' Your champion is boosted!', ' ¡Tu campeón sale reforzado!') : ''
-    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster ultimate.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y ultimate más rápida.${mine}`, `${icon} ${label}のアリーナ！${label}の英雄：ダメージ+${BONUS_PCT}%、必殺技が速くたまる。${mine}`), 4000)
+    showMapMessage(L(`${icon} ${label} arena! ${label} champions: +${BONUS_PCT}% damage, faster class skill.${mine}`, `${icon} ¡Arena: ${label}! Campeones de ${label.toLowerCase()}: +${BONUS_PCT}% de daño y habilidad de clase más rápida.${mine}`, `${icon} ${label}のアリーナ！${label}の英雄：ダメージ+${BONUS_PCT}%、クラススキルが速くたまる。${mine}`), 4000)
 }
 
 /** Las ratas (y el jefe) del elemento del escenario pegan el doble; el caballero nunca. */
@@ -5570,6 +5887,8 @@ function castUltimate(c, now) {
     if (c === state.player) {
         c.ultCd = Math.round(Combat.ULTIMATE_COOLDOWN_MS * (1 - gearBonus(c, 'helmet')))
         c.nextUltimateAt = now + c.ultCd
+        state.angelUntil = now + ANGEL.ms // el soldado ángel (Andres v0.25)
+        if (!state.angel || state.angel.endAt != null) state.angelCall = true
     }
     state.nextProjectileId += balls.length
     // Andres: con la ultimate al máximo (casco en nivel 5, y siempre en la Demo automática) las bolas salen en
@@ -5771,9 +6090,9 @@ function gameLoop(ts) {
     matchRules(now)
     updateCombat(now, dt)
     lowHpRules(now)
+    angelRules(now)
     demoDeathRules(now)
     demoGodRules(now)
-    demoShadowRules(now)
 
     draw()
     updateMapStatus()
@@ -5849,6 +6168,13 @@ const LOW_HP = {
     bigHit: 0.12, // un golpe de 12% de la vida o más: destello rojo corto en los bordes
     flashMs: 380,
 }
+// Soldado ángel (ver angelRules): cada vez que la vida baja a rojo. power: parte del espadazo del caballero que pega
+// cada tajo de luz (antes, en la demo, 0,45 cada 0,7 s; Andres: más flojo); guard: solo ataca lo que está cerca del
+// caballero; minMs: se queda al menos 3 s aunque una comida lo saque del rojo enseguida (si no, aparecía y se iba
+// en medio segundo); againMs: después de irse, espera un poco antes de poder volver.
+// Andres (v0.25): el soldado ángel sale con el Ultimate y dura ms (si tirás otro Ultimate mientras está, se queda más).
+// Pega power del espadazo del caballero cada everyMs. Flojo a propósito: con el casco al máximo el Ultimate vuelve cada ~7 s.
+const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3, ms: 4500, speed: SPEED * 1.5, side: 0.07 }
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })
@@ -6330,10 +6656,10 @@ function draw() {
     drawLoot(view)
     state.enemies.forEach((e) => e.draw('#ff8a80', view))
     drawBlades(view)
-    drawShadowKnight(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
     drawStrikes(view)
+    drawShadowKnight(view)
     drawDashes(view)
     drawMelee(view)
     drawStab(view)
@@ -8067,7 +8393,7 @@ const SKILL_TREE = [
             [{ ico: '🌙', name: ['Wide Arc', 'Arco Amplio'], fx: ['+4% slash reach', '+4% alcance del tajo'] },
                 { ico: '👑', name: ['Giant Slayer', 'Cazagigantes'], fx: ['+3% damage to titans', '+3% de daño a titanes'] }],
             [{ ico: '⚡', name: ['Bright Thrust', 'Estocada Viva'], fx: ['+5% light thrust damage', '+5% de daño de la estocada'] },
-                { ico: '💥', name: ['Last Word', 'Última Palabra'], fx: ['+3% ultimate damage', '+3% de daño del ultimate'] }],
+                { ico: '💥', name: ['Last Word', 'Última Palabra'], fx: ['+3% class skill damage', '+3% de daño de la habilidad de clase'] }],
         ],
     },
     {
@@ -8173,6 +8499,150 @@ const skillsDialog = (() => {
         $('skills-button')?.addEventListener('click', open)
         if (!wrap) return
         wrap.querySelector('[data-skills-close]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    function refresh() { if (wrap && !wrap.hidden) render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
+/**
+ * Wiki de personajes (botón 📖 del menú, v0.26; Andres): una ficha por clase con qué hace, su habilidad de clase y
+ * qué gana en su máximo esplendor. El texto sale de los números reales del juego y queda en un solo lugar para que
+ * después la Wiki de la landing use el mismo. El Nigromante muestra solo su línea de la tarjeta de clase y "???" no
+ * revela nada: los dos quedan con 🔒 Próximamente. No cambia el juego ni guarda nada.
+ */
+const WIKI = [
+    {
+        id: 'knight', name: 'class.knight.name',
+        // Andres: la cara del paladín oculta en el casco, en sombra, que parezca un guardián divino (dibujo propio)
+        portrait: './assets/icons/wiki-paladin.svg',
+        intro: ['A holy knight. The sword hits the nearest rat by itself and the shield takes the blows up close.',
+            'Caballero sagrado. La espada pega sola a la rata más cercana y el escudo aguanta los golpes de cerca.',
+            '聖なる騎士。剣は一番近いネズミを自動で攻撃し、盾が近くの攻撃を受け止める。'],
+        sections: [
+            {
+                title: ['How he fights', 'Cómo pelea', '戦い方'],
+                items: [
+                    ['⚔️', 'Sword: attacks on its own, no button needed. Some hits are excellent ✦: green number and much more damage.',
+                        'Espada: ataca sola, sin apretar nada. Algunos golpes son excelentes ✦: número verde y mucho más daño.',
+                        '剣：何も押さなくても自動で攻撃。ときどきエクセレント ✦ になり、緑の数字で大ダメージ。'],
+                    ['🌀', 'Roll (Shift): you roll where you face and nothing can hurt you while it lasts.',
+                        'Rodada (Shift): rodás hacia donde mirás y nada te lastima mientras dura.',
+                        'ローリング（Shift）：向いている方向に転がり、その間はダメージを受けない。'],
+                    ['✨', 'Light bolt: if you pick it when you level up, it shoots the nearest rat by itself.',
+                        'Rayo de luz: si lo elegís al subir de nivel, le dispara solo a la rata más cercana.',
+                        '光の矢：レベルアップで選ぶと、一番近いネズミに自動で撃つ。'],
+                ],
+            },
+            {
+                title: ['Class skill (Space or ⚡)', 'Habilidad de clase (Espacio o ⚡)', 'クラススキル（Space または ⚡）'],
+                items: [
+                    ['💥', 'Burst of light: 12 big balls fly out in a circle, each one 1.5 times a normal shot. Recharges in 15 s.',
+                        'Ráfaga de luz: 12 bolas grandes salen en círculo, cada una pega 1,5 veces un disparo normal. Se recarga en 15 s.',
+                        '光の連射：大きな光の玉12個が円状に飛び、1つ1つが通常の1.5倍のダメージ。チャージは15秒。'],
+                    ['👼', 'Divine guardian: each time you use it, a glowing copy of the paladin fights at your side for 4.5 s. Use it again and it stays longer.',
+                        'Guardián divino: cada vez que la usás aparece una copia luminosa del paladín que pelea a tu lado 4,5 s. Si la volvés a usar, se queda más.',
+                        '聖なる守護者：使うたびに、光り輝くパラディンの分身が4.5秒間となりで戦う。もう一度使うと長く残る。'],
+                ],
+            },
+            {
+                title: ['At his full splendor', 'En su máximo esplendor', '最強の姿'],
+                items: [
+                    ['helm', 'Helmet Lv 5: the class skill recharges in half the time, the balls spiral out and a curse raises all your damage 30% for 4 s.',
+                        'Casco Lv 5: la habilidad de clase se recarga en la mitad del tiempo, las bolas salen en espiral y una maldición sube todo tu daño un 30% por 4 s.',
+                        '兜 Lv 5：クラススキルのチャージ時間が半分になり、玉がらせん状に広がり、呪いで4秒間すべてのダメージが30%上がる。'],
+                    ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
+                        'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
+                        '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
+                    ['🥾', 'Boots Lv 5: +85% move speed.',
+                        'Botas Lv 5: +85% de velocidad al caminar.',
+                        'ブーツ Lv 5：移動速度+85%。'],
+                    ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
+                        'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
+                        '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
+                    ['🪽', 'Master Lv. 400: the Wings of Paladin, to fly.',
+                        'Master Lv. 400: las Wings of Paladin, para volar.',
+                        'Master Lv. 400：パラディンの翼で空を飛べる。'],
+                ],
+            },
+        ],
+    },
+    { id: 'necro', name: 'class.necro.name', intro: 'class.necro.desc', locked: true },
+    { id: 'mystery', name: 'class.mystery.name', locked: true },
+]
+
+const wikiDialog = (() => {
+    let wrap
+    let pick = 'knight'
+    const T = (t) => L(t[0], t[1], t[2])
+    const el = (tag, cls, text) => {
+        const e = document.createElement(tag)
+        if (cls) e.className = cls
+        if (text != null) e.textContent = text
+        return e
+    }
+    function render() {
+        if (!wrap) return
+        const tabs = wrap.querySelector('[data-wiki-tabs]')
+        const page = wrap.querySelector('[data-wiki-page]')
+        tabs.replaceChildren(...WIKI.map((c) => {
+            const b = el('button', `btn btn-ghost btn-sm wiki-tab${c.locked ? ' is-locked' : ''}${c.id === pick ? ' is-active' : ''}`, I18n.t(c.name))
+            b.type = 'button'
+            b.setAttribute('role', 'tab')
+            b.setAttribute('aria-selected', String(c.id === pick))
+            if (c.locked) b.append(el('span', 'wiki-tab-lock', ' 🔒'))
+            b.addEventListener('click', () => { pick = c.id; render() })
+            return b
+        }))
+        const c = WIKI.find((w) => w.id === pick) || WIKI[0]
+        const head = el('div', 'wiki-head')
+        if (c.portrait) {
+            const img = el('img', 'wiki-portrait')
+            img.src = c.portrait
+            img.alt = ''
+            img.width = img.height = 96
+            head.append(img)
+        }
+        const hText = el('div', 'wiki-head-txt')
+        hText.append(el('h3', 'wiki-name', I18n.t(c.name)))
+        if (c.intro) hText.append(el('p', 'wiki-intro', typeof c.intro === 'string' ? I18n.t(c.intro) : T(c.intro)))
+        head.append(hText)
+        const parts = [head]
+        if (c.locked) parts.push(el('p', 'wiki-soon', I18n.t('level.soon')))
+        for (const sec of c.sections || []) {
+            const box = el('section', 'wiki-sec')
+            box.append(el('h4', 'wiki-sec-title', T(sec.title)))
+            const ul = el('ul', 'wiki-list')
+            for (const [ico, ...txt] of sec.items) {
+                const li = el('li', 'wiki-item')
+                const icon = el('span', 'wiki-ico', ico === 'helm' ? null : ico)
+                if (ico === 'helm') icon.innerHTML = HELM_ICON // el casco de pixel art del juego, igual que en el equipo
+                li.append(icon, el('span', 'wiki-txt', T(txt)))
+                ul.append(li)
+            }
+            box.append(ul)
+            parts.push(box)
+        }
+        page.classList.toggle('is-locked', Boolean(c.locked))
+        page.replaceChildren(...parts)
+    }
+    function open() {
+        if (!wrap) return
+        render()
+        wrap.hidden = false
+        const boxEl = wrap.querySelector('.wiki-box')
+        wrap.querySelector('[data-wiki-close]')?.focus?.({ preventScroll: true })
+        if (boxEl) boxEl.scrollTop = 0
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('wiki-dialog')
+        $('wiki-button')?.addEventListener('click', open)
+        if (!wrap) return
+        wrap.querySelector('[data-wiki-close]')?.addEventListener('click', close)
         wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
@@ -8655,6 +9125,7 @@ function init() {
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
     try { skillsDialog.init() } catch (_) { /* es solo de muestra: si falla, el menú sigue igual */ }
+    try { wikiDialog.init() } catch (_) { /* la Wiki es solo texto: si falla, el menú sigue igual */ }
     try { tcDialog.init() } catch (_) { /* Titan Coins es solo de muestra: si falla, el menú sigue igual */ }
     try { wipeDialog.init() } catch (_) { /* si falla, Opciones sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
@@ -8677,6 +9148,7 @@ function init() {
         updateNgCard()
         invDialog.refresh()
         skillsDialog.refresh()
+        wikiDialog.refresh()
         tcDialog.refresh()
         wipeDialog.refresh()
         nickDialog.refresh()

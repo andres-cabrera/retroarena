@@ -666,8 +666,8 @@ test('sound: an original epic theme and effects made with Web Audio, starting on
 test('controls: Space is the ultimate and there is no parry anymore', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.doesNotMatch(html, /id="parry-button"/);
-  assert.match(html, /<kbd>Espacio<\/kbd> o ⚡ ultimate/);
-  assert.match(EN, /<kbd>Space<\/kbd> or ⚡ ultimate/);
+  assert.match(html, /<kbd>Espacio<\/kbd> o ⚡ habilidad de clase/);
+  assert.match(EN, /<kbd>Space<\/kbd> or ⚡ class skill/);
   assert.match(CLIENT, /if \(isSpace\(e\) && inArena\(\) && !state\.choice\) \{\n\s+e\.preventDefault\(\)\n\s+if \(!e\.repeat\) useUltimate\(\)/);
   assert.doesNotMatch(CLIENT, /const PARRY = /);
 });
@@ -738,7 +738,9 @@ test('the main menu fits in one screen with no scroll: modes, volume, language, 
 });
 
 test('the lightning dash is a visible trip, not a blink: the knight travels the path and hurts the rats as he passes', () => {
-  assert.match(CLIENT, /const DASH = \{ dist: 0\.26, travelMs: 280,/);
+  assert.match(CLIENT, /const DASH = \{ dist: 0\.38, travelMs: 340,/, 'Andres (v0.25): longer');
+  assert.match(CLIENT, /const steps = Math\.ceil\(DASH\.dist \/ DASH\.stepLen\)/, 'short steps: stops at bushes and pits');
+  assert.match(CLIENT, /function drawDashResidue\(d, view, g\)/, 'lingering electric trail along the path');
   assert.match(CLIENT, /function dashSteer\(p, now\)/);
   assert.match(CLIENT, /function dashStep\(p, now, x0, y0\)/);
   assert.match(CLIENT, /dashSteer\(p, now\)[^]*const free = p\.move\(dt\)\s*dashStep\(p, now, x0, y0\)/, 'moves every frame and hits along the way');
@@ -927,7 +929,6 @@ test('wings on the back (v0.24): facing away they go in front of the body, insid
   assert.match(js, /function drawWingsFront\(owner, before, k, cx, sy, d, size, t, dir/);
   assert.match(js, /if \(!this\.dead && !wingsInFront\(this\.dir\)\) drawWings\(ctx/, 'on the canvas only when they go behind');
   assert.match(js, /drawWingsFront\(this, tag, k,/, 'between the knight and its name tag');
-  assert.match(js, /drawWingsFront\(sh, null, k,[^\n]*blend: 'screen'/, 'the twin soul too, with light wings');
   assert.match(css, /\.map-sprite \.map-wings \{ image-rendering: pixelated; \}/);
 });
 
@@ -1351,7 +1352,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.24'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.26'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1872,7 +1873,7 @@ test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqu
   const mod = CLIENT.slice(CLIENT.indexOf('const skillsDialog'), CLIENT.indexOf('// Borrar progreso (Opciones'));
   assert.doesNotMatch(mod, /progressStore|localStorage|invBonus|state\./, 'nothing saved, nothing applied to the game');
   assert.doesNotMatch(CLIENT.slice(CLIENT.indexOf('const SKILL_TREE'), CLIENT.indexOf('const skillsDialog')), /League|Riot|Legends/i, 'own names only');
-  assert.match(css, /"nick nick nick nick knight knight knight knight skills skills skills skills"/);
+  assert.match(css, /"nick nick nick knight knight knight skills skills skills wiki wiki wiki"/);
   assert.match(css, /"knight skills"/, 'phones: Inventario and Habilidades side by side');
 });
 
@@ -2016,7 +2017,7 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
 
 test('demo automática: Experto que se pone torpe, muere y vuelve a empezar sola (Andres)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000 \}/);
+  assert.match(js, /bot: \{ rank: 'expert', clumsyAt: \[110000, 200000\], rampMs: 60000, rollOften: 0.45 \}/);
   assert.match(js, /death: \{ showAfterMs: 1200, restartMs: 6000 \}/);
   assert.match(js, /function afkThink\(now, a = state\.afk, cfg = afkCfg\(\)\)/, 'the AFK keeps its own AI and settings');
   assert.match(js, /const c = clamp\(\(now - b\.clumsyAt\) \/ DEMO\.bot\.rampMs, 0, 1\)/);
@@ -2035,7 +2036,7 @@ test('demo automática: Nivel Dios de mentira cada 60 a 90 s, solo visual (Andre
   const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/**\n * Alma gemela iluminada'));
   assert.doesNotMatch(rules, /maxHp|levelUp\(p|Combat\.|dmg|power/, 'no stat changes');
   assert.match(js, /drawMapIntro\('godIntro'\)/);
-  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \}, shadow: null \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
+  assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \} \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
   assert.match(js, /const introHold = \(\) => Boolean\(state\.mapIntro\)/, 'the God banner does not freeze the game');
 });
 
@@ -2047,11 +2048,62 @@ test('titanes y ratas rodean los pozos y arbustos en vez de quedarse en el borde
   assert.match(js, /navSteer\(a, 'bot', p\.size/, 'the demo bot goes around obstacles to reach titans');
 });
 
-test('demo automática: alma gemela iluminada en la invasión, solo contra titanes (Andres)', () => {
+test('alma gemela = soldado ángel: sale con el Ultimate, en todos los modos, y pega flojo (Andres, v0.25)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /shadow: \{ at: 2,/);
-  const rules = js.slice(js.indexOf('function demoShadowRules('), js.indexOf('/** El alma gemela:'));
-  assert.match(rules, /if \(!d \|\| d\.manual \|\| !p\) return/, 'only in Demo automática');
-  assert.match(rules, /inv\.titans\.filter/, 'only titans');
-  assert.doesNotMatch(rules, /state\.enemies/, 'never hits rats');
+  assert.match(js, /const ANGEL = \{ splitMs: 650, fadeMs: 900, everyMs: 900, power: 0\.25, guard: 0\.3, ms: 4500,/);
+  const rules = js.slice(js.indexOf('function angelRules('), js.indexOf('/** El alma gemela:'));
+  assert.doesNotMatch(rules, /lowHp/, 'no longer tied to low life');
+  assert.match(rules, /if \(!state\.angelCall \|\| p\.dead \|\| state\.over\) return/);
+  assert.doesNotMatch(rules, /state\.demo|DEMO\.|inv\.spawned/, 'not tied to the demo or to the titans left');
+  assert.match(rules, /now >= \(state\.angelUntil \|\| 0\)\) \{\n\s*sh\.endAt = now/, 'leaves when its time is up');
+  assert.match(rules, /sh\.el\?\.remove\(\)/, 'its sprite goes away, so it can come back the next time');
+  const cast = js.slice(js.indexOf('function castUltimate('), js.indexOf('function castUltimate(') + 900);
+  assert.match(cast, /state\.angelUntil = now \+ ANGEL\.ms/, 'the player\'s Ultimate calls it');
+  assert.match(js, /lowHpRules\(now\)\n\s*angelRules\(now\)/);
+  assert.match(js, /state\.angel = null\n\s*state\.angelCall = false\n\s*state\.angelUntil = 0/, 'resets on a new match');
+});
+
+test('rodada: la Demo la usa seguido desde el arranque y el salto de rayo termina en una explosión divina (Andres, v0.25)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  const audio = fs.readFileSync(path.join(__dirname, '..', 'public', 'audio.js'), 'utf8');
+  // la Demo rueda seguido (no solo con los titanes) y apunta el salto de rayo a la fila de ratas más larga
+  assert.match(js, /cfg\.rollOften = DEMO\.bot\.rollOften \* \(1 - 0\.5 \* c\)/);
+  assert.match(js, /if \(cfg\.rollOften && now >= \(p\.nextRollAt \|\| 0\) && Math\.random\(\) < cfg\.rollOften\)/);
+  assert.match(js, /function dashAim\(p, foes\)/);
+  // explosión al llegar: pega la mitad que el rayo, alrededor del caballero
+  assert.match(js, /blastR: 0\.14, blastPower: 1, blastMs: 1100/);
+  assert.match(js, /boots: \{[^\n]*per: 0\.17,/, 'boots +17% per level, +85% at max (Andres: más rápido)');
+  assert.match(js, /if \(!p\.dead\) dashBlast\(p, d, now\)/);
+  assert.match(js, /powerHit\(p, e, DASH\.blastPower, now\)/);
+  assert.match(js, /if \(d\.blastAt\) drawDashBlast\(d, view, x1, y1\)/);
+  assert.match(audio, /holyBlast\(\) \{/);
+});
+
+test('wiki de personajes (Andres, v0.26): botón en el menú, ficha del Paladín con su habilidad de clase y lo de su máximo esplendor; Nigromante y ??? bloqueados', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(html, /<button id="wiki-button" class="btn btn-ghost btn-sm knight-switch wiki-btn" type="button" data-i18n="wiki.button">/);
+  assert.match(html, /id="wiki-dialog"/);
+  assert.match(css, /"nick wiki"/, 'phones: Wiki next to the nickname');
+  assert.match(CLIENT, /const WIKI = \[/);
+  assert.match(CLIENT, /Guardián divino: cada vez que la usás/, 'the angel comes with the class skill');
+  assert.match(CLIENT, /se vuelve un salto de rayo\. Te teletransportás dejando un rastro eléctrico/, 'dash and blast');
+  assert.match(CLIENT, /\{ id: 'necro', name: 'class\.necro\.name', intro: 'class\.necro\.desc', locked: true \}/, 'necro: only its card line');
+  assert.match(CLIENT, /\{ id: 'mystery', name: 'class\.mystery\.name', locked: true \}/, '??? reveals nothing');
+  assert.match(CLIENT, /wikiDialog\.init\(\)/);
+  assert.match(CLIENT, /portrait: '\.\/assets\/icons\/wiki-paladin\.svg'/, 'paladin portrait: face hidden in the helmet');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'icons', 'wiki-paladin.svg')));
+  assert.match(CLIENT, /L\('✨ Divine guardian!', '✨ ¡Guardián divino!'\)/, 'the in-game banner matches the wiki');
+});
+
+test('"Ultimate" ya no aparece en lo que se lee: es la habilidad de clase en los tres idiomas (Andres, v0.26)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const es = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+  const ja = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n-ja.js'), 'utf8');
+  const visible = html.replace(/<!--[\s\S]*?-->/g, '').replace(/id="ultimate-button"/g, '');
+  assert.doesNotMatch(visible, /[Uu]ltimate/);
+  assert.doesNotMatch(es, /[Uu]ltimate/);
+  assert.doesNotMatch(ja, /必殺技|[Uu]ltimate/);
+  assert.doesNotMatch(CLIENT, /L\([^\n]*[Uu]ltimate[^\n]*\)/, 'no visible text with Ultimate');
+  assert.match(ja, /クラススキル/);
 });
