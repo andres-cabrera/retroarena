@@ -142,7 +142,8 @@ const pctOf = (v) => Math.round(v * 100)
 const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
     weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.075, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
-    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.1, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - GEAR_SLOTS.bolt.per)}% damage`, `rayo de luz +${pctOf(v - GEAR_SLOTS.bolt.per)}% de daño`, `光の矢のダメージ+${pctOf(v - GEAR_SLOTS.bolt.per)}%`)) },
+    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.8 / 9, // v0.31: el nivel 1 lo desbloquea; del 2 al 10 suma hasta +80%, como antes en el 5
+        text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - GEAR_SLOTS.bolt.per)}% damage`, `rayo de luz +${pctOf(v - GEAR_SLOTS.bolt.per)}% de daño`, `光の矢のダメージ+${pctOf(v - GEAR_SLOTS.bolt.per)}%`)) },
     shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.04, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
     helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.05, text: (v) => L(`class skill recharges ${pctOf(v)}% faster and the divine guardian gets stronger`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido y el guardián divino se vuelve más fuerte`, `クラススキルのチャージが${pctOf(v)}%速くなり、聖なる守護者が強くなる`) },
     armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.075, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
