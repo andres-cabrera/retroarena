@@ -1844,7 +1844,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     .level-thumb { aspect-ratio: 265 / 120; }
 }
 /* selector de clase: 3 tarjetas (caballero, y mago y arquero bloqueados) */
-.classes { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 720px; }
+.classes { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 780px; gap: clamp(12px, 3.6vw, 40px); } /* separadas, para que las auras tengan lugar (Andres) */
 .class-thumb { aspect-ratio: 109 / 78; background: radial-gradient(circle at 50% 45%, #3a1f2a, #0d0709 75%); }
 @media (max-width: 760px) { .classes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
@@ -2243,17 +2243,15 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
 /* Ventana del nickname: el texto de Jugar online entra entero, la tarjeta no cambia de alto con el idioma */
 .nick-card.is-soon .nick-hint { overflow-wrap: anywhere; }
 
-/* Nigromante: la tarjeta va dentro de un marco con humo oscuro (canvas encima, no recibe clics). El humo queda fuera
-   de la tarjeta bloqueada para que no se apague con su transparencia. */
-.necro-aura { position: relative; display: grid; isolation: isolate; }
-.necro-aura > .level-card { min-width: 0; }
-.necro-smoke {
-    position: absolute;
-    inset: -34px;
-    width: calc(100% + 68px);
-    height: calc(100% + 68px);
-    pointer-events: none;
-    z-index: 1;
-}
-/* las otras tarjetas quedan por encima del humo, así no les pasa oscuridad por arriba */
+/* Auras de las clases (Andres): luz alrededor del Paladín y esencia oscura alrededor del Nigromante. Un solo canvas
+   detrás de las tres tarjetas, así ninguna aura le pasa por arriba a otra tarjeta. */
+.classes { position: relative; }
 .classes > .class-card { position: relative; z-index: 2; }
+.class-aura {
+    position: absolute;
+    inset: -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 80px);
+    pointer-events: none;
+    z-index: 0;
+}

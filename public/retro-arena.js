@@ -6078,23 +6078,41 @@ const classSelect = (() => {
         const row = anim.row * 8 + 2 // mirando hacia abajo
         g.drawImage(img, Math.min(frame, n - 1) * fw, row * fh, fw, fh, (canvas.width - fw) / 2, 0, fw, fh)
     }
-    // Esencia oscura del nigromante: humo propio (manchas negras y violetas que nacen en el borde de la tarjeta,
-    // se alejan y se desvanecen) con alguna chispa verde como la del libro. Con movimiento reducido queda quieto.
-    const smoke = { canvas: null, puffs: [], motes: [], last: 0 }
-    const PAD = 34 // cuánto sobresale el humo de la tarjeta
-    function smokeSize() {
-        const c = smoke.canvas
+    // Auras propias alrededor de las tarjetas, en un canvas detrás de ellas: manchas que nacen en el borde de la
+    // tarjeta, se alejan y se desvanecen, con chispitas. Nigromante: esencia oscura (negro y violeta, chispas verdes
+    // como las del libro). Paladín (Andres: igual pero de luz): luz dorada y blanca cálida, chispas doradas.
+    // Con movimiento reducido quedan quietas.
+    const AURA = {
+        dark: { blobs: ['10, 2, 16', '58, 18, 84'], alpha: [0.92, 0.6], mote: '120, 230, 140', add: false, ring: '10, 0, 18' },
+        light: { blobs: ['255, 214, 120', '255, 246, 214'], alpha: [0.42, 0.34], mote: '255, 226, 140', add: true, ring: '255, 214, 120' },
+    }
+    const aura = { canvas: null, list: [], last: 0 }
+    const PAD = 40 // cuánto sobresale el canvas de las tarjetas (igual que en styles.css)
+    function auraSize() {
+        const c = aura.canvas
         const box = c.parentElement.getBoundingClientRect?.()
         if (!box || !box.width) return false
         const dpr = Math.min(2, window.devicePixelRatio || 1)
         const w = Math.round((box.width + PAD * 2) * dpr), h = Math.round((box.height + PAD * 2) * dpr)
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
-        smoke.dpr = dpr
-        smoke.w = box.width; smoke.h = box.height
+        aura.dpr = dpr
+        aura.box = box
         return true
     }
-    function edgePoint() {
-        const { w, h } = smoke, per = 2 * (w + h)
+    function auraCards() {
+        // cada tarjeta con data-aura, con su rectángulo relativo al canvas
+        const out = []
+        aura.canvas.parentElement.querySelectorAll('[data-aura]').forEach((el) => {
+            const r = el.getBoundingClientRect()
+            let st = aura.list.find((a) => a.el === el)
+            if (!st) { st = { el, kind: el.dataset.aura, puffs: [], motes: [] }; aura.list.push(st) }
+            st.x = r.left - aura.box.left + PAD; st.y = r.top - aura.box.top + PAD; st.w = r.width; st.h = r.height
+            if (st.w > 0) out.push(st)
+        })
+        return out
+    }
+    function edgePoint(st) {
+        const { w, h } = st, per = 2 * (w + h)
         let d = Math.random() * per
         if (d < w) return { x: d, y: 0, nx: 0, ny: -1 }
         d -= w
@@ -6104,73 +6122,110 @@ const classSelect = (() => {
         d -= w
         return { x: 0, y: h - d, nx: -1, ny: 0 }
     }
-    function addPuff(age) {
-        const p = edgePoint()
+    function addPuff(st, age) {
+        const p = edgePoint(st)
         const sp = 6 + Math.random() * 10
-        smoke.puffs.push({
+        st.puffs.push({
             x: p.x + p.nx * 4, y: p.y + p.ny * 4,
             vx: p.nx * sp + (Math.random() - 0.5) * 6, vy: p.ny * sp - 2 - Math.random() * 4, // sube un poco
             r: 14 + Math.random() * 14, life: 2.6 + Math.random() * 1.6, age: age || 0,
-            violet: Math.random() < 0.35,
+            alt: Math.random() < 0.35,
         })
     }
-    function paintSmoke(now) {
-        const c = smoke.canvas
-        if (!c || !smokeSize()) return
-        const dt = Math.min(0.05, smoke.last ? (now - smoke.last) / 1000 : 0)
-        smoke.last = now
-        const target = Math.round((smoke.w + smoke.h) / 3.4)
-        if (!smoke.puffs.length) for (let i = 0; i < target; i++) addPuff(Math.random() * 3)
-        if (!still()) while (smoke.puffs.length < target) addPuff(0)
-        const g = c.getContext('2d')
-        g.setTransform(smoke.dpr, 0, 0, smoke.dpr, 0, 0)
-        g.clearRect(0, 0, c.width, c.height)
-        g.translate(PAD, PAD)
-        // sombra suave que envuelve la tarjeta y late despacio
-        const pulse = still() ? 0.5 : 0.5 + 0.5 * Math.sin(now / 900)
+    function paintAura(g, st, now, dt) {
+        const look = AURA[st.kind] || AURA.dark
+        const moving = !still()
+        const target = Math.round((st.w + st.h) / 3.4)
+        if (!st.puffs.length) for (let i = 0; i < target; i++) addPuff(st, Math.random() * 3)
+        if (moving) while (st.puffs.length < target) addPuff(st, 0)
+        g.save()
+        g.translate(st.x, st.y)
+        g.globalCompositeOperation = look.add ? 'lighter' : 'source-over'
+        // halo suave que envuelve la tarjeta y late despacio
+        const pulse = moving ? 0.5 + 0.5 * Math.sin(now / 900) : 0.5
         for (const [lw, al] of [[18, 0.16], [11, 0.22], [5, 0.3]]) {
-            g.strokeStyle = `rgba(10, 0, 18, ${al * (0.8 + pulse * 0.4)})`
+            g.strokeStyle = `rgba(${look.ring}, ${al * (look.add ? 0.6 : 1) * (0.8 + pulse * 0.4)})`
             g.lineWidth = lw
-            g.strokeRect(-lw / 2 + 1, -lw / 2 + 1, smoke.w + lw - 2, smoke.h + lw - 2)
+            g.strokeRect(-lw / 2 + 1, -lw / 2 + 1, st.w + lw - 2, st.h + lw - 2)
         }
-        smoke.puffs = smoke.puffs.filter((p) => {
-            if (!still()) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
+        const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
+        st.puffs = st.puffs.filter((p) => {
+            if (moving) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99 }
             const k = p.age / p.life
             if (k >= 1) return false
             const r = p.r * (0.7 + k * 0.9)
-            // aparece y se va; cerca del borde del canvas se desvanece para que no se vea un corte recto
-            const room = Math.min(p.x + PAD, p.y + PAD, smoke.w + PAD - p.x, smoke.h + PAD - p.y)
-            const a = Math.sin(Math.PI * k) * (p.violet ? 0.6 : 0.92) * Math.max(0, Math.min(1, room / r))
+            // cerca del borde del canvas se desvanece para que no se vea un corte recto
+            const ax = st.x + p.x, ay = st.y + p.y
+            const room = Math.min(ax, ay, W - ax, H - ay)
+            const a = Math.sin(Math.PI * k) * look.alpha[p.alt ? 1 : 0] * Math.max(0, Math.min(1, room / r))
+            const col = look.blobs[p.alt ? 1 : 0]
             const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
-            const col = p.violet ? '58, 18, 84' : '10, 2, 16'
             grd.addColorStop(0, `rgba(${col}, ${a})`)
             grd.addColorStop(1, `rgba(${col}, 0)`)
             g.fillStyle = grd
             g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill()
             return true
         })
-        // chispas verdes, pocas
-        if (!still() && smoke.motes.length < 6 && Math.random() < dt * 2.5) {
-            const p = edgePoint()
-            smoke.motes.push({ x: p.x + p.nx * 6, y: p.y + p.ny * 6, vy: -10 - Math.random() * 10, age: 0, life: 1.4 + Math.random() })
+        // chispitas que suben
+        const maxMotes = st.kind === 'light' ? 10 : 6
+        if (moving && st.motes.length < maxMotes && Math.random() < dt * (st.kind === 'light' ? 4 : 2.5)) {
+            const p = edgePoint(st)
+            st.motes.push({ x: p.x + p.nx * 6, y: p.y + p.ny * 6, vy: -10 - Math.random() * 10, age: 0, life: 1.4 + Math.random() })
         }
-        smoke.motes = smoke.motes.filter((m) => {
-            m.age += dt; m.y += m.vy * dt
+        st.motes = st.motes.filter((m) => {
+            if (moving) { m.age += dt; m.y += m.vy * dt }
             const k = m.age / m.life
             if (k >= 1) return false
-            g.fillStyle = `rgba(120, 230, 140, ${Math.sin(Math.PI * k) * 0.85})`
+            g.fillStyle = `rgba(${look.mote}, ${Math.sin(Math.PI * k) * 0.9})`
             g.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 2, 2)
             return true
         })
+        g.restore()
+    }
+    function paintAuras(now) {
+        const c = aura.canvas
+        if (!c || !auraSize()) return
+        const dt = Math.min(0.05, aura.last ? (now - aura.last) / 1000 : 0)
+        aura.last = now
+        const g = c.getContext('2d')
+        g.setTransform(aura.dpr, 0, 0, aura.dpr, 0, 0)
+        g.clearRect(0, 0, c.width, c.height)
+        const W = aura.box.width + PAD * 2, H = aura.box.height + PAD * 2
+        // ninguna aura se dibuja debajo de una tarjeta (Andres: el humo pasaba sobre la del Paladín y se veía a
+        // través de las tarjetas bloqueadas, que son semitransparentes)
+        g.save()
+        g.beginPath()
+        g.rect(0, 0, W, H)
+        aura.canvas.parentElement.querySelectorAll('.class-card').forEach((el) => {
+            const r = el.getBoundingClientRect()
+            g.rect(r.left - aura.box.left + PAD, r.top - aura.box.top + PAD, r.width, r.height)
+        })
+        g.clip('evenodd')
+        auraCards().forEach((st) => paintAura(g, st, now, dt))
+        g.restore()
+        // borde del canvas: se desvanece del todo antes del límite, sin cortes rectos (Andres)
+        const F = PAD * 0.85
+        g.globalCompositeOperation = 'destination-out'
+        for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [
+            [0, 0, F, 0, 0, 0, F, H], [W, 0, W - F, 0, W - F, 0, F, H],
+            [0, 0, 0, F, 0, 0, W, F], [0, H, 0, H - F, 0, H - F, W, F],
+        ]) {
+            const grd = g.createLinearGradient(x0, y0, x1, y1)
+            grd.addColorStop(0, 'rgba(0, 0, 0, 1)')
+            grd.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            g.fillStyle = grd
+            g.fillRect(rx, ry, rw, rh)
+        }
+        g.globalCompositeOperation = 'source-over'
     }
     let raf = 0
     function loop() {
         if (raf) return
         const tick = (now) => {
             raf = 0
-            if (!screens.cls || !screens.cls.classList.contains('is-active')) { smoke.last = 0; return } // fuera de la pantalla: se apaga
+            if (!screens.cls || !screens.cls.classList.contains('is-active')) { aura.last = 0; return } // fuera de la pantalla: se apaga
             knightImgs.forEach((img, canvas) => paintKnight(canvas, img, now))
-            paintSmoke(now)
+            paintAuras(now)
             if (!still()) raf = requestAnimationFrame(tick)
         }
         raf = requestAnimationFrame(tick)
@@ -6287,7 +6342,7 @@ const classSelect = (() => {
             if (canvas.dataset.classThumb === 'knight') drawKnight(canvas)
             else drawSilhouette(canvas, canvas.dataset.classThumb)
         })
-        smoke.canvas = document.querySelector('[data-necro-smoke]')
+        aura.canvas = document.querySelector('[data-class-aura]')
     }
     function open() {
         if (!screens.cls) return levelSelect.open()
