@@ -141,18 +141,18 @@ const pctOf = (v) => Math.round(v * 100)
 // Ícono del casco en pixel art (diseño propio): yelmo cerrado de caballero, con visera en cruz y penacho rojo.
 const HELM_ICON = '<img class="pix-icon" alt="" src="./assets/icons/helmet.svg">'
 const GEAR_SLOTS = {
-    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
-    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.2, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - 0.2)}% damage`, `rayo de luz +${pctOf(v - 0.2)}% de daño`, `光の矢のダメージ+${pctOf(v - 0.2)}%`)) },
-    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.08, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
-    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.1, text: (v) => L(`class skill recharges ${pctOf(v)}% faster`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido`, `クラススキルのチャージが${pctOf(v)}%速くなる`) },
-    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.15, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
-    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.12, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
-    pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.1, text: (v, lv) => (lv >= GEAR_MAX
+    weapon: { icon: '⚔️', get label() { return L('Sword', 'Espada') }, per: 0.075, text: (v) => L(`+${pctOf(v)}% sword damage, bigger slash`, `+${pctOf(v)}% de daño de la espada y tajo más grande`, `剣のダメージ+${pctOf(v)}%、斬撃が大きくなる`) },
+    bolt: { icon: '✨', get label() { return L('Light bolt', 'Rayo de luz') }, per: 0.1, text: (v, lv) => (lv <= 1 ? L('shoots light at the nearest enemy', 'dispara luz a la rata más cercana') : L(`light bolt +${pctOf(v - GEAR_SLOTS.bolt.per)}% damage`, `rayo de luz +${pctOf(v - GEAR_SLOTS.bolt.per)}% de daño`, `光の矢のダメージ+${pctOf(v - GEAR_SLOTS.bolt.per)}%`)) },
+    shield: { icon: '🛡️', get label() { return L('Shield', 'Escudo') }, per: 0.04, text: (v) => L(`-${pctOf(v)}% damage taken`, `-${pctOf(v)}% de daño recibido`, `受けるダメージ-${pctOf(v)}%`) },
+    helmet: { icon: HELM_ICON, text_icon: '', get label() { return L('Helmet', 'Casco') }, per: 0.05, text: (v) => L(`class skill recharges ${pctOf(v)}% faster and the divine guardian gets stronger`, `la habilidad de clase se recarga ${pctOf(v)}% más rápido y el guardián divino se vuelve más fuerte`, `クラススキルのチャージが${pctOf(v)}%速くなり、聖なる守護者が強くなる`) },
+    armor: { icon: '🧥', get label() { return L('Armor', 'Armadura') }, per: 0.075, text: (v) => L(`+${pctOf(v)}% max life`, `+${pctOf(v)}% de vida máxima`, `最大HP+${pctOf(v)}%`) },
+    gloves: { icon: '🧤', get label() { return L('Gloves', 'Guantes') }, per: 0.06, text: (v) => L(`+${pctOf(v)}% attack speed`, `+${pctOf(v)}% de velocidad de ataque`, `攻撃速度+${pctOf(v)}%`) },
+    pants: { icon: '👖', get label() { return L('Pants', 'Pantalón') }, per: 0.05, text: (v, lv) => (lv >= FX_FROM
         ? L(`roll recharges ${pctOf(v)}% faster and becomes a ⚡ lightning dash`, `la rodada se recarga ${pctOf(v)}% más rápido y se vuelve un ⚡ salto de rayo`, `ローリングのチャージが${pctOf(v)}%速くなり、⚡稲妻ダッシュになる`)
-        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === GEAR_MAX - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
+        : L(`roll recharges ${pctOf(v)}% faster`, `la rodada se recarga ${pctOf(v)}% más rápido`, `ローリングのチャージが${pctOf(v)}%速くなる`) + (lv === FX_FROM - 1 ? L(' (Lv 5: ⚡ lightning dash)', ' (Lv 5: ⚡ salto de rayo)') : ''))  },
     // v0.29 (Andres: "botas a 125% mejor"): +125% al máximo. v0.30 (Andres: "exagerado" ganar tanto con las
     // primeras botas): ese máximo se alcanza recién en el nivel 60 del personaje, como la Demo; ver BOOTS
-    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.25, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
+    boots: { icon: '🥾', get label() { return L('Boots', 'Botas') }, per: 0.125, text: (v) => L(`+${pctOf(v)}% move speed`, `+${pctOf(v)}% de velocidad al caminar`, `移動速度+${pctOf(v)}%`) },
     // poderes de late game: recién aparecen en la elección desde el minuto LATE.fromMs de la partida
     sky: { icon: '🌩️', get label() { return L("Heaven's Lightning", 'Rayo celestial') }, per: 0, late: true, text: (v, lv) => L(`${SKY.bolts(lv)} bolts strike from the sky every ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${SKY.bolts(lv)} rayos caen del cielo cada ${(SKY.everyMs(lv) / 1000).toFixed(1)} s`, `${(SKY.everyMs(lv) / 1000).toFixed(1)}秒ごとに空から雷が${SKY.bolts(lv)}本落ちる`) },
     blades: { icon: '🗡️', get label() { return L('Radiant Blades', 'Espadas radiantes') }, per: 0, late: true, text: (v, lv) => L(`${BLADES.count(lv)} swords of light circle you`, `${BLADES.count(lv)} espadas de luz giran a tu alrededor`, `光の剣${BLADES.count(lv)}本があなたの周りを回る`) },
@@ -166,9 +166,10 @@ const curveMin = (ms) => (ms / 60000) * (10 / MATCH_MIN)
 // los poderes del final salen a la mitad de la partida (minuto 7,5 con 15 minutos)
 const LATE = { fromMs: (MATCH_MIN / 2) * 60 * 1000, sayMs: 6000 }
 const SKY = {
-    bolts: (lv) => 1 + lv, // 2 rayos en el nivel 1, 6 en el 5
-    everyMs: (lv) => 6000 - 600 * (lv - 1), // 6 s en el nivel 1, 3,6 s en el 5
-    power: (lv) => 1 + 0.2 * lv,
+    // v0.31: con 10 niveles por pieza, el nivel 10 es el 5 de antes
+    bolts: (lv) => 1 + Math.ceil(lv / 2), // 2 rayos en el nivel 1, 6 en el 10
+    everyMs: (lv) => Math.round(6000 - (2400 / 9) * (lv - 1)), // 6 s en el nivel 1, 3,6 s en el 10
+    power: (lv) => 1 + 0.1 * lv,
     radius: 0.075, // lo que alcanza cada rayo al caer
     range: 0.42, // solo cae sobre ratas cerca tuyo (lo que se ve en pantalla)
     delayMs: 160, // el círculo dorado avisa antes de que caiga
@@ -177,20 +178,32 @@ const SKY = {
 }
 const BLADES = {
     count: () => 3, // Andres: 3 espadas en triángulo (una arriba y una a cada lado), en todos los niveles
-    radius: (lv) => 0.08 + 0.007 * lv,
+    radius: (lv) => 0.08 + 0.0035 * lv, // v0.31: 10 niveles, mismo tamaño al máximo
     spin: 3.4, // vueltas por segundo, en radianes
-    power: (lv) => 0.2 + 0.05 * lv, // Andres: daño por espada a la mitad (antes 0.4 + 0.1·lv)
+    power: (lv) => 0.2 + 0.025 * lv, // Andres: daño por espada a la mitad (antes 0.4 + 0.1·lv); v0.31: 10 niveles
     hitMs: 400, // cada rata recibe un corte de las espadas cada 0,4 s como mucho
     touch: 0.028,
 }
-const GEAR_MAX = 5
+/**
+ * v0.31 (Andres eligió: "piezas de 10 niveles"): cada pieza sube hasta el nivel 10 y cada mejora da la mitad que
+ * antes, así la pieza 10 queda igual que el máximo de antes (y que la Demo). Con unas 80 mejoras para tener todo,
+ * el esplendor completo llega cerca del nivel 60 del personaje. Los efectos de pieza al máximo (las ráfagas de la
+ * espalda de la estocada, las puntas del tajo, las bolas de luz con puntas, la espiral y la maldición, el salto de
+ * rayo) aparecen en el nivel FX_FROM de la pieza con pocos elementos y chicos (Andres: "menos pelos de rayo") y se
+ * completan en el 10, sin saltos.
+ */
+const GEAR_MAX = 10
+const FX_FROM = 5
 const gearLv = (c, slot) => (c && c.gear && c.gear[slot]) || 0
-// Botas (v0.30, Andres: que el máximo llegue recién al nivel 60, como el personaje de la Demo): la velocidad depende
-// de las botas (lv de 5) y del nivel del personaje. Con las 5 botas: +50% al nivel 15, +68% al 26, +87% al 37,
-// +105% al 48 y +125% al 60. Las primeras botas al nivel 2 dan +6%.
-const BOOTS = { max: 1.25, floor: 0.2, fullLv: 60 }
-const bootsBonus = (c, lv = gearLv(c, 'boots')) =>
-    (lv / GEAR_MAX) * BOOTS.max * (BOOTS.floor + (1 - BOOTS.floor) * clamp((c?.level || 1) / BOOTS.fullLv, 0, 1))
+/** De 0 (pieza en FX_FROM) a 1 (pieza en el 10, y siempre en la Demo): cuánto se ve el efecto de pieza al máximo. */
+const fxK = (c, slot) => (state.demo ? 1 : clamp((gearLv(c, slot) - FX_FROM) / (GEAR_MAX - FX_FROM), 0, 1))
+const hasFx = (c, slot) => Boolean(state.demo || gearLv(c, slot) >= FX_FROM)
+/** Cuántos elementos de un efecto se dibujan (ráfagas, puntas, chispas): pocos al aparecer, todos en la pieza 10. */
+const fxCount = (full, k, min = 2, from = 0.15) => Math.max(min, Math.round(full * (from + (1 - from) * k)))
+// Botas: +12,5% por nivel de la bota, +125% con la bota 10. v0.31 (Andres eligió piezas de 10 niveles): ya no
+// dependen del nivel del personaje (v0.30), solo de su propio nivel, como el resto de las piezas.
+const BOOTS = { max: 1.25 }
+const bootsBonus = (c, lv = gearLv(c, 'boots')) => (lv / GEAR_MAX) * BOOTS.max
 // lo que da una pieza en el nivel lv (para los textos); las botas además según el nivel del personaje
 const gearValue = (c, slot, lv) => (slot === 'boots' ? bootsBonus(c, lv) : lv * GEAR_SLOTS[slot].per)
 const gearBonus = (c, slot) => (slot === 'boots' ? bootsBonus(c) : gearLv(c, slot) * GEAR_SLOTS[slot].per)
@@ -203,7 +216,7 @@ const swordK = (c) => 1 + gearLv(c, 'weapon') * MELEE.perLv // escala de la esto
 const swingSlow = (c) => 1 + MELEE.slow * (1 - (state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX)
 const slashK = (c) => MELEE.minK + (1 + GEAR_MAX * MELEE.perLv - MELEE.minK) * Math.pow((state.demo ? GEAR_MAX : gearLv(c, 'weapon')) / GEAR_MAX, MELEE.curve)
 // Espada (ataque principal en Play): tajo automático al enemigo más cercano que esté a su alcance
-const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.1, minK: 0.75, curve: 1.3, slow: 0.4 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
+const MELEE = { reach: 0.095, arc: 2.1, everyMs: 950, power: 1.3, fxMs: 260, fxR: 1.25, perLv: 0.05, minK: 0.75, curve: 1.3, slow: 0.4 } // fxR: tajo dibujado respecto al alcance (llega al cuerpo del enemigo); perLv: +10% de alcance y tamaño por nivel de la espada del equipo
 // Escala de poder (Andres: que al máximo se note, con daños de miles): encima de lo de siempre, todo tu daño y tu
 // vida crecen un 10% por nivel, hasta el 40 (donde topean las estadísticas). Las ratas, los titanes y la copia oscura
 // nacen con la escala de tu nivel en ese momento (vida y mordida), así la dificultad queda igual que antes en
@@ -228,7 +241,7 @@ const ROLL = { ms: 400, cooldownMs: [10000, 4000], speed: SPEED * 2.6 }
 const DASH = { dist: 0.38, travelMs: 340, width: 0.045, power: 2.4, fxMs: 900, trailMs: 1600, shieldMs: 400, ghostEveryMs: 24, stepLen: 0.01,
     // Andres (v0.25): una explosión divina al llegar, grande. Pega el 40% del rayo a lo que está en el círculo (el mismo que se ve).
     blastR: 0.14, blastPower: 1, blastMs: 1100 }
-const hasDash = (p) => gearLv(p, 'pants') >= GEAR_MAX
+const hasDash = (p) => hasFx(p, 'pants') // pantalón en el 5; la explosión crece hasta el 10 (fxK)
 const rollCooldown = (level) => {
     const t = clamp(((level || 1) - 1) / (maxLevelNow() - 1), 0, 1)
     return Math.round(ROLL.cooldownMs[0] - (ROLL.cooldownMs[0] - ROLL.cooldownMs[1]) * t)
@@ -1683,7 +1696,7 @@ function swordRules(p, now) {
     p.face = angle
     const slow = swingSlow(p)
     p.nextSwingAt = now + (MELEE.everyMs * slow * (Combat.shotEveryMs(p.level) / Combat.SHOT_EVERY_MS)) / (1 + gearBonus(p, 'gloves')) * (hexed(p, 'LIGHTNING', now) ? HEX.LIGHTNING.swing : 1)
-    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: slashK(p), max: Boolean(state.demo || gearLv(p, 'weapon') >= GEAR_MAX) }
+    state.slash = { at: now, angle, x: pc.x, y: pc.y, k: slashK(p), max: hasFx(p, 'weapon'), fx: fxK(p, 'weapon') }
     p.act('melee', now, angle) // tajo de espada; el rayo de luz usa 'attack' (el movimiento del escudo)
     sound?.swing()
     const power = MELEE.power * slow * powerOf(p, now, 'sword') // más lento, pero cada golpe pega más: mismo daño por segundo
@@ -1730,13 +1743,16 @@ function swordRules(p, now) {
  */
 const STAB = { ms: 460, meet: 0.55, spread: 0.8, len: 4.2, width: 0.007, power: 0.4, rays: 12, tail: 0.62, fwd: 3, fwdLen: 3.2, fwdSide: 2.5 }
 const ZAP = { segs: 10, jag: 2.2, sparks: 2 } // zigzag de cada ráfaga, cuánto se quiebra (en anchos de trazo) y chispas por ráfaga
-const stabMax = (p) => state.demo || gearLv(p, 'weapon') >= GEAR_MAX
+const stabMax = (p) => hasFx(p, 'weapon')
 function stabRays(p, angle) {
     const reach = MELEE.reach * swordK(p)
     const rays = []
     if (stabMax(p)) {
-        const n = STAB.rays
-        const len = reach * STAB.len
+        // v0.31 (Andres: "menos pelos de rayo" al principio): 2 ráfagas cortas con la espada 5, y 2 más por nivel (4, 6, 8, 10)
+        // y las 12 largas de la Demo en la 10
+        const sp = fxK(p, 'weapon')
+        const n = fxCount(STAB.rays, sp, 2)
+        const len = reach * STAB.len * (0.55 + 0.45 * sp)
         const back = angle + Math.PI
         for (let i = 0; i < n; i++) {
             const k = i / (n - 1)
@@ -1744,7 +1760,8 @@ function stabRays(p, angle) {
             rays.push({ a: back - STAB.spread / 2 + STAB.spread * k + (Math.random() - 0.5) * 0.08, len: len * (0.7 + 0.3 * mid) * (0.9 + Math.random() * 0.2), lag: Math.random() * 0.14 })
         }
         // Andres: después de cerrarse en la espalda, unas siguen hacia adelante, juntas en punta
-        for (let i = 0; i < STAB.fwd; i++) rays.push({ a: angle, len: reach * STAB.fwdLen, fwd: true, side: STAB.fwd > 1 ? (i / (STAB.fwd - 1)) * 2 - 1 : 0 })
+        const fwd = 1 + Math.round((STAB.fwd - 1) * sp)
+        for (let i = 0; i < fwd; i++) rays.push({ a: angle, len: reach * STAB.fwdLen * (0.55 + 0.45 * sp), fwd: true, side: fwd > 1 ? (i / (fwd - 1)) * 2 - 1 : 0 })
     }
     return rays
 }
@@ -1899,10 +1916,14 @@ function dashBlast(p, d, now) {
     d.fx.x1 = c.x
     d.fx.y1 = c.y
     d.fx.blastAt = now
+    // v0.31: con el pantalón 5 la explosión sale más chica y floja; en el 10, la de la Demo (se dibuja con este radio)
+    const k = 0.5 + 0.5 * fxK(p, 'pants')
+    const r = DASH.blastR * (0.6 + 0.4 * k)
+    d.blastR = r
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
         const ec = centerOf(e)
-        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= DASH.blastR + e.size * 0.4) powerHit(p, e, DASH.blastPower, now)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= r + e.size * 0.4) powerHit(p, e, DASH.blastPower * k, now)
     }
     state.shakeAt = now
     sound?.holyBlast?.()
@@ -1922,7 +1943,7 @@ function dashStep(p, now, x0, y0) {
         const dist = Math.hypot(c.x - (a.x + (b.x - a.x) * t), c.y - (a.y + (b.y - a.y) * t))
         if (dist <= DASH.width + e.size * 0.4) {
             d.hit.add(e)
-            powerHit(p, e, DASH.power, now)
+            powerHit(p, e, DASH.power * (0.5 + 0.5 * fxK(p, 'pants')), now)
         }
     }
     d.fx.x1 = b.x
@@ -2568,7 +2589,7 @@ function drawSlashArc(view, sl, pale = false) {
     ctx.beginPath()
     ctx.arc(x, y, r * 1.06, a0, a0 + sweep)
     ctx.stroke()
-    if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t)
+    if (sl.max) drawSlashSpikes(x, y, r, a0, sweep, t, sl.fx ?? 1)
     ctx.restore()
     return false
 }
@@ -2681,11 +2702,12 @@ function drawOneStab(view, st) {
  * aura con puntas): puntas doradas que salen del borde del arco y se estiran mientras se apagan, y chispas en la punta.
  */
 const SLASH_MAX = { spikes: 9, len: 0.42, sparks: 5 }
-function drawSlashSpikes(x, y, r, a0, sweep, t) {
-    const grow = Math.min(1, t * 2.2)
+function drawSlashSpikes(x, y, r, a0, sweep, t, fx = 1) {
+    const grow = Math.min(1, t * 2.2) * (0.5 + 0.5 * fx) // v0.31: menos puntas y más cortas con la espada 5; todas en la 10
     const fade = 1 - t
-    for (let i = 0; i < SLASH_MAX.spikes; i++) {
-        const k = (i + 0.5) / SLASH_MAX.spikes
+    const spikes = fxCount(SLASH_MAX.spikes, fx, 3)
+    for (let i = 0; i < spikes; i++) {
+        const k = (i + 0.5) / spikes
         if (k * MELEE.arc > sweep) break
         const a = a0 + k * MELEE.arc
         const long = i % 2 ? 0.6 : 1
@@ -2702,9 +2724,10 @@ function drawSlashSpikes(x, y, r, a0, sweep, t) {
     }
     // chispas en la punta del arco
     const tip = a0 + sweep
-    for (let i = 0; i < SLASH_MAX.sparks; i++) {
-        const d = r * (1 + 0.25 * grow * (i / SLASH_MAX.sparks + 0.3))
-        const a = tip + (i - SLASH_MAX.sparks / 2) * 0.07
+    const sparks = fxCount(SLASH_MAX.sparks, fx, 1)
+    for (let i = 0; i < sparks; i++) {
+        const d = r * (1 + 0.25 * grow * (i / sparks + 0.3))
+        const a = tip + (i - sparks / 2) * 0.07
         ctx.fillStyle = `rgba(255, 250, 220, ${fade})`
         ctx.fillRect(x + Math.cos(a) * d - 1.5, y + Math.sin(a) * d - 1.5, 3, 3)
     }
@@ -3182,7 +3205,7 @@ function angelRules(now) {
     sh.swingAt = now
     sh.dir = dirRow(angle)
     sh.slash = { at: now, angle, x: sh.x, y: sh.y, k: slashK(p), max: false }
-    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power
+    const power = MELEE.power * swingSlow(p) * powerOf(p, now, 'sword') * cfg.power * angelK(p)
     const dmg = Combat.damage(p.element, t.element, p.level, power * powerScale(p.level))
     t.hp = Math.max(0, t.hp - dmg)
     t.lastHitAt = now
@@ -3199,12 +3222,14 @@ function angelBlast(p, sh, now) {
     sh.endAt = now
     sh.died = true
     const c = { x: sh.x, y: sh.y }
+    const k = angelK(p) // v0.31: más chica y floja con el casco bajo; la de la Demo con el casco 10
+    const r = cfg.blastR * (0.6 + 0.4 * k)
     for (const e of [...state.enemies]) {
         if (e.dead || !Combat.canBeHit(e, now)) continue
         const ec = centerOf(e)
-        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= cfg.blastR + e.size * 0.4) powerHit(p, e, cfg.blastPower, now)
+        if (Math.hypot(ec.x - c.x, ec.y - c.y) <= r + e.size * 0.4) powerHit(p, e, cfg.blastPower * k, now)
     }
-    ;(state.angelBlasts ||= []).push({ x: c.x, y: c.y, blastAt: now, blastR: cfg.blastR, blastMs: cfg.blastMs, seed: Math.random() * 1000 })
+    ;(state.angelBlasts ||= []).push({ x: c.x, y: c.y, blastAt: now, blastR: r, blastMs: cfg.blastMs, seed: Math.random() * 1000 })
     state.flash = { at: now, ms: 450, rgb: '255, 244, 210' }
     state.shakeAt = now
     sound?.holyBlast?.()
@@ -6094,7 +6119,7 @@ function boosted(c, now, balls, kind = 'bolt') {
             b.pierce = true
             b.power *= BOLT_PIERCE.power
             b.radius = Combat.PROJECTILE_RADIUS * (1 + LIGHT_ORB.perLv * lv)
-            if (state.demo || lv >= GEAR_MAX) b.fancy = true
+            if (hasFx(c, 'bolt')) { b.fancy = true; b.fx = fxK(c, 'bolt') } // v0.31: desde el 5, con pocas puntas
         }
     }
     return balls
@@ -6365,13 +6390,13 @@ const hasArenaBonus = (c) => Boolean(c && c.foe && c.elite)
  * velocidad va hacia afuera (el resto del recorrido es el giro), así barren más terreno sin llegar más lejos.
  */
 const ULT_SPIRAL = { w: 2.4, out: 0.8, trailS: 0.22 }
-const ultMaxed = (c) => Boolean(state.demo || gearLv(c, 'helmet') >= GEAR_MAX)
+const ultMaxed = (c) => hasFx(c, 'helmet') // v0.31: desde el casco 5; la maldición crece hasta el 10
 // Maldición (Andres): la ultimate al máximo suena con un coro épico propio (curse.mp3), el anillo del piso se agranda
 // (x2,3, crece y vuelve suave; Andres pidió que se expanda más, solo visual) y brilla más, y todo tu daño sube un 30% por unos segundos. Con el casco en nivel 5
 // la ultimate se recarga en 7,5 s, así que la maldición dura 4 s: activa algo más de la mitad del tiempo.
 const CURSE = { dmg: 0.3, ms: 4000, grow: 2.3, inMs: 350, outMs: 700 }
 const cursed = (c, now = clock()) => c === state.player && now < (c?.curseUntil || 0)
-const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg : 1)
+const curseK = (c) => (cursed(c) ? 1 + CURSE.dmg * (0.5 + 0.5 * fxK(c, 'helmet')) : 1) // +15% con el casco 5, +30% en el 10
 /** Cuánto se nota la maldición en el anillo: sube en inMs, se queda y baja en los últimos outMs (0 a 1). */
 function curseGlow(c, now) {
     if (!cursed(c, now)) return 0
@@ -6686,6 +6711,12 @@ const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.25, guard: 0.3
     // y se llena de luz (dieMs) y explota en una explosión divina que pega a lo que esté en el círculo. blastPower 1,2
     // es un poco más que la explosión del salto de rayo (1) y casi lo mismo que un espadazo del caballero (1,3)
     dieMs: 800, blastR: 0.13, blastPower: 1.2, blastMs: 1200 }
+/**
+ * v0.31 (Andres: la explosión y el radio del clon "parecen fuertes" al principio): la fuerza del guardián divino
+ * depende del casco, la pieza de la habilidad de clase. Sin casco pega el 35% y su explosión mide el 74% del radio;
+ * crece parejo con cada nivel del casco y en el casco 10 (y en la Demo) queda como antes.
+ */
+const angelK = (p) => (state.demo ? 1 : 0.35 + 0.65 * (gearLv(p, 'helmet') / GEAR_MAX))
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })
@@ -7002,7 +7033,7 @@ function drawProjectiles({ world, camX, camY }) {
  * Bola de luz al máximo (diseño propio, en la línea del aura con puntas): núcleo blanco que late, ocho puntas que
  * giran (cuatro largas y cuatro cortas), un anillo fino y chispas que quedan atrás. Pocas líneas: no pesa.
  */
-const LIGHT_ORB = { perLv: 0.1, spin: 4.2, spikes: 8, long: 3.4, short: 2.2, sparks: 3 }
+const LIGHT_ORB = { perLv: 0.05, spin: 4.2, spikes: 8, long: 3.4, short: 2.2, sparks: 3 }
 function drawLightOrb(pr, x, y, r, rgb) {
     const t = clock() / 1000
     const pulse = 0.85 + 0.15 * Math.sin(t * 14 + pr.id)
@@ -7013,7 +7044,9 @@ function drawLightOrb(pr, x, y, r, rgb) {
     ctx.translate(x, y)
     ctx.rotate(t * LIGHT_ORB.spin + pr.id)
     ctx.fillStyle = `rgba(${rgb}, 0.75)`
-    for (let i = 0; i < LIGHT_ORB.spikes; i++) {
+    const fx = pr.fx ?? 1 // v0.31: 2 puntas con el rayo de luz 5, las 8 de la Demo en el 10
+    const spikes = Math.max(2, 2 * Math.round(fxCount(LIGHT_ORB.spikes, fx, 2) / 2))
+    for (let i = 0; i < spikes; i++) {
         const len = r * (i % 2 ? LIGHT_ORB.short : LIGHT_ORB.long) * pulse
         const w = r * (i % 2 ? 0.28 : 0.38)
         ctx.beginPath()
@@ -7022,7 +7055,7 @@ function drawLightOrb(pr, x, y, r, rgb) {
         ctx.lineTo(r * 0.7, w)
         ctx.closePath()
         ctx.fill()
-        ctx.rotate((Math.PI * 2) / LIGHT_ORB.spikes)
+        ctx.rotate((Math.PI * 2) / spikes)
     }
     ctx.restore()
     // anillo fino
@@ -7040,8 +7073,9 @@ function drawLightOrb(pr, x, y, r, rgb) {
     const sp = Math.hypot(pr.vx, pr.vy) || 1
     const bx = -pr.vx / sp
     const by = -pr.vy / sp
-    for (let i = 1; i <= LIGHT_ORB.sparks; i++) {
-        const k = (t * 3 + i / LIGHT_ORB.sparks + pr.id * 0.37) % 1
+    const sparks = fxCount(LIGHT_ORB.sparks, fx, 1)
+    for (let i = 1; i <= sparks; i++) {
+        const k = (t * 3 + i / sparks + pr.id * 0.37) % 1
         const side = Math.sin(pr.id * 7 + i * 2.3 + t * 9) * r * 1.2 * k
         const d = r * (1.5 + 4 * k)
         ctx.fillStyle = `rgba(255, 236, 170, ${0.9 * (1 - k)})`
@@ -9237,15 +9271,21 @@ const WIKI = [
             {
                 title: ['At his full splendor', 'En su máximo esplendor', '最強の姿'],
                 items: [
-                    ['helm', 'Helmet Lv 5: the class skill recharges in half the time, the balls spiral out and a curse raises all your damage 30% for 4 s.',
-                        'Casco Lv 5: la habilidad de clase se recarga en la mitad del tiempo, las bolas salen en espiral y una maldición sube todo tu daño un 30% por 4 s.',
-                        '兜 Lv 5：クラススキルのチャージ時間が半分になり、玉がらせん状に広がり、呪いで4秒間すべてのダメージが30%上がる。'],
-                    ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land.',
-                        'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina.',
-                        '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。'],
-                    ['🥾', 'Boots: up to +125% move speed with Lv 5 boots at character level 60.',
-                        'Botas: hasta +125% de velocidad al caminar, con las botas Lv 5 en el nivel 60.',
-                        'ブーツ：ブーツLv 5・キャラレベル60で移動速度最大+125%。'],
+                    ['📈', 'Each piece goes up to Lv 10. Its special effect shows up at Lv 5, small, and grows with each level until Lv 10.',
+                        'Cada pieza sube hasta el Lv 10. Su efecto especial aparece en el Lv 5, chico, y crece con cada nivel hasta el Lv 10.',
+                        '各装備はLv 10まで上がる。特殊効果はLv 5で小さく現れ、Lv 10までレベルごとに大きくなる。'],
+                    ['⚔️', 'Sword Lv 5: the thrust sends lightning gusts from behind you: 2 at first, 12 at Lv 10.',
+                        'Espada Lv 5: la estocada suelta ráfagas de rayo desde tu espalda: 2 al principio, 12 en el Lv 10.',
+                        '剣 Lv 5：突きで後ろから稲妻が出る。最初は2本、Lv 10で12本。'],
+                    ['helm', 'Helmet: each level recharges the class skill faster and makes the divine guardian stronger (hits and explosion). From Lv 5 the balls spiral out and a curse raises your damage for 4 s (+15%, +30% at Lv 10). At Lv 10 it recharges in half the time.',
+                        'Casco: cada nivel recarga más rápido la habilidad de clase y hace más fuerte al guardián divino (golpes y explosión). Desde el Lv 5 las bolas salen en espiral y una maldición sube tu daño por 4 s (+15%, +30% en el Lv 10). En el Lv 10 se recarga en la mitad del tiempo.',
+                        '兜：レベルごとにクラススキルのチャージが速くなり、聖なる守護者が強くなる（攻撃と爆発）。Lv 5から玉がらせん状に広がり、呪いで4秒間ダメージが上がる（+15%、Lv 10で+30%）。Lv 10でチャージ時間が半分になる。'],
+                    ['⚡', 'Pants Lv 5: the roll becomes a lightning dash. You teleport ahead leaving an electric trail, hurt everything in the way and a divine blast goes off where you land. The blast grows until Lv 10.',
+                        'Pantalón Lv 5: la rodada se vuelve un salto de rayo. Te teletransportás dejando un rastro eléctrico, lastimás todo lo que hay en el camino y al llegar estalla una explosión divina. La explosión crece hasta el Lv 10.',
+                        '脚甲 Lv 5：ローリングが稲妻ダッシュに変わる。電気の跡を残して瞬間移動し、通り道の敵を傷つけ、着地点で聖なる爆発が起きる。爆発はLv 10まで大きくなる。'],
+                    ['🥾', 'Boots: +12.5% move speed per level, up to +125% at Lv 10.',
+                        'Botas: +12,5% de velocidad al caminar por nivel, hasta +125% en el Lv 10.',
+                        'ブーツ：レベルごとに移動速度+12.5%、Lv 10で最大+125%。'],
                     ['🌩️', "From minute 7:30: Heaven's Lightning and Radiant Blades can show up when you level up.",
                         'Desde el minuto 7 y medio: al subir de nivel pueden salir el Rayo celestial y las Espadas radiantes.',
                         '7分30秒から：レベルアップで天の雷と光輝の剣が出ることがある。'],
