@@ -423,7 +423,7 @@ test('demo mode: the knight plays by itself at max level against a huge horde', 
   assert.match(CLIENT, /if \(state\.demo && !state\.demo\.manual\) afkThink\(now, state\.demo\.bot, demoBotCfg\(now\)\)/, 'the demo plays with the Expert AFK AI');
   assert.match(CLIENT, /function demoHorde/);
   assert.match(CLIENT, /if \(c\.foe\) continue \/\/ los enemigos no disparan/, 'foes never shoot');
-  assert.match(CLIENT, /has\('demo'\)\) startGame\('demo'\)/, '?demo=1 starts it');
+  assert.match(CLIENT, /has\('demo'\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/, '?demo=1 starts it once the connect screen goes');
   assert.doesNotMatch(CLIENT, /function demoThink|function demoBlocked/, 'the old demo AI is gone');
   assert.match(CLIENT, /level: demo \? DEMO\.maxLevel/, 'the demo starts at max level');
   assert.match(CLIENT, /for \(const slot of Object\.keys\(GEAR_SLOTS\)\) state\.player\.gear\[slot\] = GEAR_MAX/, 'all gear maxed');
@@ -1354,9 +1354,9 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.29'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.30'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 3, 'entry logo, menu and map');
-  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.29 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
+  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.30 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
 });
 
 test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
@@ -2337,7 +2337,7 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
   assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
-  assert.match(js, /const GAME_VERSION = '0\.29'/);
+  assert.match(js, /const GAME_VERSION = '0\.30'/);
 });
 
 test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
@@ -2371,4 +2371,12 @@ test('v0.29: la Demo es justa, sin vida mínima ni piso en los golpes de titán 
   assert.match(bite, /p\.hp = Math\.max\(0, p\.hp - dmg\)/);
   const hit = CLIENT.slice(CLIENT.indexOf('function titanHit('), CLIENT.indexOf('function bossRules('));
   assert.match(hit, /p\.hp = Math\.max\(0, p\.hp - dmg\)/);
+});
+
+test('v0.30: con ?demo=1 la Demo arranca recién cuando se va la pantalla de conexión (Andres)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(html, /boot\.whenShown = function \(fn\) \{ if \(boot\.shown\) fn\(\); else later\.push\(fn\) \}/);
+  assert.equal((html.match(/box\.classList\.add\('is-out'\)\n\s+showGame\(\)/g) || []).length, 2, 'normal y vuelta al menú');
+  assert.match(js, /has\('demo'\)\) \(window\.TitanBoot\?\.whenShown \?\? \(\(fn\) => fn\(\)\)\)\(\(\) => startGame\('demo'\)\)/);
 });

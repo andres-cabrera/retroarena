@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.29'
+const GAME_VERSION = '0.30'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -9724,8 +9724,9 @@ function init() {
     })
     dom.menuButton?.addEventListener('click', () => { markToLobby(); location.reload() })
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
-    // ?demo=1 en la URL arranca la demo directo, sin tocar nada
-    if (new URLSearchParams(location.search).has('demo')) startGame('demo')
+    // ?demo=1 en la URL arranca la demo directo, sin tocar nada; recién cuando se va la pantalla de "Conectando al
+    // servidor" (v0.30, Andres), así la música, el cartel del mapa y el reloj no empiezan detrás de la barra
+    if (new URLSearchParams(location.search).has('demo')) (window.TitanBoot?.whenShown ?? ((fn) => fn()))(() => startGame('demo'))
     // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
     else if (NICK && !playerClass.chosen) classSelect.open()
 }
