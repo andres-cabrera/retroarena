@@ -7315,6 +7315,137 @@ const invDialog = (() => {
     return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
 })()
 
+/**
+ * Árbol de habilidades (botón 🌳 del menú, v0.23). Andres: un menú de muestra con bonos chicos repartidos en ramas,
+ * todo deshabilitado como "Próximamente". Diseño, nombres e íconos propios. No cambia el juego ni guarda nada: los
+ * números son lo que darían cuando se habilite. Cada rama tiene una piedra de base y tres filas de dos (se elegiría una).
+ */
+const SKILL_TREE = [
+    {
+        id: 'fury', ico: '⚔️', color: '#e0473a',
+        name: ['Fury', 'Furia'],
+        key: { ico: '🔥', name: ['Oath of Wrath', 'Juramento de Ira'], fx: ['+4% damage', '+4% de daño'] },
+        rows: [
+            [{ ico: '🗡️', name: ['Keen Edge', 'Filo Templado'], fx: ['+2% damage', '+2% de daño'] },
+                { ico: '💨', name: ['Swift Hand', 'Mano Ligera'], fx: ['+3% attack speed', '+3% vel. de ataque'] }],
+            [{ ico: '🌙', name: ['Wide Arc', 'Arco Amplio'], fx: ['+4% slash reach', '+4% alcance del tajo'] },
+                { ico: '👑', name: ['Giant Slayer', 'Cazagigantes'], fx: ['+3% damage to titans', '+3% de daño a titanes'] }],
+            [{ ico: '⚡', name: ['Bright Thrust', 'Estocada Viva'], fx: ['+5% light thrust damage', '+5% de daño de la estocada'] },
+                { ico: '💥', name: ['Last Word', 'Última Palabra'], fx: ['+3% ultimate damage', '+3% de daño del ultimate'] }],
+        ],
+    },
+    {
+        id: 'bulwark', ico: '🛡️', color: '#6fa8ff',
+        name: ['Bulwark', 'Baluarte'],
+        key: { ico: '🏰', name: ['Wall of Faith', 'Muralla de Fe'], fx: ['+4% max life', '+4% de vida máxima'] },
+        rows: [
+            [{ ico: '⛓️', name: ['Iron Skin', 'Piel de Hierro'], fx: ['+2% damage reduction', '+2% menos daño recibido'] },
+                { ico: '❤️', name: ['Deep Breath', 'Hondo Aliento'], fx: ['+3% max life', '+3% de vida máxima'] }],
+            [{ ico: '🌿', name: ['Second Wind', 'Segundo Aire'], fx: ['+10% life regen', '+10% de regeneración'] },
+                { ico: '✨', name: ['Living Shield', 'Escudo Vivo'], fx: ['+4% shield bolt size', '+4% tamaño de los rayos'] }],
+            [{ ico: '🪨', name: ['Steady Feet', 'Pie Firme'], fx: ['+2% less damage from titans', '+2% menos daño de titanes'] },
+                { ico: '🕯️', name: ['Undying', 'Inquebrantable'], fx: ['+5% life on revive', '+5% de vida al revivir'] }],
+        ],
+    },
+    {
+        id: 'path', ico: '🧭', color: '#7bd88f',
+        name: ['Pilgrim', 'Peregrino'],
+        key: { ico: '🥾', name: ["Pilgrim's Stride", 'Paso del Peregrino'], fx: ['+3% move speed', '+3% de velocidad'] },
+        rows: [
+            [{ ico: '🧲', name: ['Lodestone', 'Piedra Imán'], fx: ['+5% magnet radius', '+5% radio del imán'] },
+                { ico: '💎', name: ['Keen Eye', 'Ojo Atento'], fx: ['+5% gem pickup range', '+5% alcance de gemas'] }],
+            [{ ico: '📜', name: ['Scholar', 'Erudito'], fx: ['+3% match XP', '+3% de experiencia'] },
+                { ico: '⭐', name: ['Master Path', 'Senda Maestra'], fx: ['+2% master XP', '+2% de experiencia master'] }],
+            [{ ico: '🍗', name: ['Hearty Meal', 'Buen Bocado'], fx: ['+5% chicken healing', '+5% de curación del pollo'] },
+                { ico: '🌀', name: ['Quick Roll', 'Rodada Ágil'], fx: ['−5% roll cooldown', '−5% de espera de la rodada'] }],
+        ],
+    },
+]
+
+const skillsDialog = (() => {
+    let wrap
+    const T = (pair) => L(pair[0], pair[1])
+    function node(n, cls) {
+        const li = document.createElement('li')
+        li.className = `skill-node ${cls}`
+        li.setAttribute('aria-disabled', 'true')
+        const orb = document.createElement('span')
+        orb.className = 'skill-orb'
+        orb.setAttribute('aria-hidden', 'true')
+        const ico = document.createElement('span')
+        ico.className = 'skill-ico'
+        ico.textContent = n.ico
+        const lock = document.createElement('span')
+        lock.className = 'skill-pad'
+        lock.textContent = '🔒'
+        orb.append(ico, lock)
+        const name = document.createElement('span')
+        name.className = 'skill-name'
+        name.textContent = T(n.name)
+        const fx = document.createElement('span')
+        fx.className = 'skill-fx'
+        fx.textContent = T(n.fx)
+        li.append(orb, name, fx)
+        return li
+    }
+    function render() {
+        const box = wrap?.querySelector('[data-skills-tree]')
+        if (!box) return
+        box.replaceChildren(...SKILL_TREE.map((b) => {
+            const col = document.createElement('section')
+            col.className = `skill-branch skill-${b.id}`
+            col.style.setProperty('--branch', b.color)
+            const head = document.createElement('p')
+            head.className = 'skill-head'
+            const hi = document.createElement('span')
+            hi.className = 'skill-head-ico'
+            hi.setAttribute('aria-hidden', 'true')
+            hi.textContent = b.ico
+            const hn = document.createElement('span')
+            hn.textContent = T(b.name)
+            head.append(hi, hn)
+            const list = document.createElement('ul')
+            list.className = 'skill-list'
+            list.append(node(b.key, 'is-key'))
+            for (const row of b.rows) {
+                const li = document.createElement('li')
+                li.className = 'skill-row'
+                const pair = document.createElement('ul')
+                pair.className = 'skill-pair'
+                for (const n of row) pair.append(node(n, 'is-minor'))
+                li.append(pair)
+                list.append(li)
+            }
+            const pts = document.createElement('p')
+            pts.className = 'skill-points'
+            pts.textContent = L('0 / 4 points', '0 / 4 puntos')
+            col.append(head, list, pts)
+            return col
+        }))
+    }
+    function open() {
+        if (!wrap) return
+        render()
+        wrap.hidden = false
+        const boxEl = wrap.querySelector('.skills-box')
+        wrap.querySelector('[data-skills-close]')?.focus?.({ preventScroll: true })
+        if (boxEl) boxEl.scrollTop = 0
+    }
+    function close() { if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('skills-dialog')
+        $('skills-button')?.addEventListener('click', open)
+        if (!wrap) return
+        wrap.querySelector('[data-skills-close]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    function refresh() { if (wrap && !wrap.hidden) render() }
+    return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
 function setupLanguage(refresh) {
     const i18n = globalThis.I18n
     if (!i18n) {
@@ -7591,6 +7722,7 @@ function init() {
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
+    try { skillsDialog.init() } catch (_) { /* es solo de muestra: si falla, el menú sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
     dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
@@ -7610,6 +7742,7 @@ function init() {
     setupLanguage(() => {
         updateNgCard()
         invDialog.refresh()
+        skillsDialog.refresh()
         nickDialog.refresh()
         if (state.player) updateGearBar()
         state.message = null

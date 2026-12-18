@@ -1782,3 +1782,21 @@ test('avisos de titanes y copia oscura: el texto va en la capa de arriba, sobre 
   assert.match(js, /everyMs: 90000,/, 'demo invasions repeat every 90 s after the first');
   assert.match(js, /firstMs: 45000,/, 'the first one still comes at 45 s');
 });
+
+test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqueado y sin efecto en el juego (Andres)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(html, /<button id="skills-button" class="btn btn-ghost btn-sm knight-switch skills-btn" type="button" data-i18n="skills.button">/);
+  assert.match(html, /<div id="skills-dialog" class="nick-dialog skills-dialog" role="dialog" aria-modal="true" aria-labelledby="skills-title" hidden>/);
+  assert.match(html, /data-i18n="skills.soon">Próximamente</);
+  for (const k of ['skills.button', 'skills.title', 'skills.soon', 'skills.note', 'skills.close']) {
+    assert.ok(I18n.TEXT[k]?.es && I18n.TEXT[k]?.en, `${k} in both languages`);
+  }
+  assert.match(CLIENT, /const SKILL_TREE = \[/);
+  assert.match(CLIENT, /li\.setAttribute\('aria-disabled', 'true'\)/, 'every node is locked');
+  const mod = CLIENT.slice(CLIENT.indexOf('const skillsDialog'), CLIENT.indexOf('function setupLanguage('));
+  assert.doesNotMatch(mod, /progressStore|localStorage|invBonus|state\./, 'nothing saved, nothing applied to the game');
+  assert.doesNotMatch(CLIENT.slice(CLIENT.indexOf('const SKILL_TREE'), CLIENT.indexOf('const skillsDialog')), /League|Riot|Legends/i, 'own names only');
+  assert.match(css, /"nick nick nick nick knight knight knight knight skills skills skills skills"/);
+  assert.match(css, /"knight skills"/, 'phones: Inventario and Habilidades side by side');
+});

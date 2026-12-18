@@ -2434,3 +2434,111 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
     .levels.maps > .level-card { transition: none; }
 }
+
+/* ---------- Árbol de habilidades (v0.23): botón en el menú y ventana de muestra, todo bloqueado (Próximamente) ---------- */
+/* el menú de abajo pasa a 3 + 4 botones: arriba nickname, Inventario y Habilidades; abajo Opciones, Cómo jugar,
+   Créditos e idioma (el idioma muestra 🌐 ES EN, sin la palabra, para entrar en su lugar) */
+.menu-settings {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+        "nick nick nick nick knight knight knight knight skills skills skills skills"
+        "options options options howto howto howto credits credits credits lang lang lang";
+}
+.menu-settings .knight-switch.skills-btn { grid-area: skills; margin: 0; }
+.menu-settings .menu-lang { gap: 6px; flex-wrap: nowrap; }
+.menu-settings .menu-lang .btn-txt { display: none; }
+@media (max-width: 640px) {
+    .menu-settings {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+            "nick nick"
+            "knight skills"
+            "options howto"
+            "credits lang";
+    }
+}
+.skills-box { width: min(880px, 96vw); }
+.skills-box > .btn { display: block; margin: 12px auto 0; }
+.skills-soon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: max-content;
+    max-width: 100%;
+    margin: -4px auto 14px;
+    padding: 6px 14px;
+    font-size: 10px;
+    color: #ffe08a;
+    background: rgba(0, 0, 0, 0.45);
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+}
+.skills-lock { display: block; font-size: 16px; line-height: 1; }
+.skills-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.skill-branch {
+    padding: 10px 8px 8px;
+    background: var(--panel);
+    border: 2px solid var(--panel-border);
+    border-top: 4px solid var(--branch);
+    border-radius: var(--radius);
+}
+.skill-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 11px;
+    color: var(--branch);
+    text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+}
+.skill-head-ico { display: block; font-size: 18px; line-height: 1; }
+.skill-list, .skill-pair { list-style: none; margin: 0; padding: 0; }
+.skill-list { position: relative; display: grid; gap: 10px; }
+/* la línea que une las filas de la rama, por detrás de los círculos */
+.skill-list::before {
+    content: "";
+    position: absolute;
+    left: calc(50% - 1px);
+    top: 30px;
+    bottom: 30px;
+    width: 2px;
+    background: var(--branch);
+    opacity: 0.25;
+}
+.skill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.skill-node {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 4px;
+    text-align: center;
+    cursor: not-allowed;
+}
+.skill-orb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #2c2430, #120c12 70%);
+    border: 3px solid var(--branch);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 3px 0 rgba(0, 0, 0, 0.5);
+    opacity: 0.6;
+}
+.skill-node.is-key .skill-orb { width: 66px; height: 66px; border-width: 4px; }
+.skill-ico { font-size: 22px; line-height: 1; filter: grayscale(0.85) brightness(0.8); }
+.skill-node.is-key .skill-ico { font-size: 30px; }
+.skill-pad { position: absolute; right: -6px; bottom: -4px; font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 0 #000); }
+.skill-name { font-size: 8px; line-height: 1.5; color: #d8c9b0; opacity: 0.75; }
+.skill-node.is-key .skill-name { font-size: 9px; color: var(--branch); opacity: 0.85; }
+.skill-fx { font-size: 7px; line-height: 1.6; color: var(--muted); }
+.skill-points { margin: 10px 0 0; font-size: 8px; text-align: center; color: var(--muted); }
+@media (max-width: 640px) {
+    .skills-tree { grid-template-columns: 1fr; }
+    .skill-pair { gap: 10px; }
+}
