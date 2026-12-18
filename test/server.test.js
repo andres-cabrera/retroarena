@@ -1623,3 +1623,29 @@ test('menú: nickname con corona del Master level, íconos grandes y medidas fij
     assert.match(i18n, /pueblos donde podés comunicarte con personas reales e intercambiar objetos\. Proyecto pensado a futuro\./)
     assert.match(i18n, /A project planned for the future\./)
 })
+
+test('idioma: la primera visita abre en el idioma del navegador; la elección guardada manda', () => {
+    const file = require.resolve('../public/i18n.js')
+    const run = (langs, saved) => {
+        delete require.cache[file]
+        const store = saved ? { 'titanhorde.lang': saved } : {}
+        const prev = { ls: globalThis.localStorage, nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), i18n: globalThis.I18n }
+        Object.defineProperty(globalThis, 'localStorage', { value: { length: 0, key: () => null, getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v } }, configurable: true, writable: true })
+        Object.defineProperty(globalThis, 'navigator', { value: { languages: langs, language: langs[0] }, configurable: true })
+        require(file)
+        const lang = globalThis.I18n.lang
+        Object.defineProperty(globalThis, 'localStorage', { value: prev.ls, configurable: true, writable: true })
+        if (prev.nav) Object.defineProperty(globalThis, 'navigator', prev.nav); else delete globalThis.navigator
+        globalThis.I18n = prev.i18n
+        delete require.cache[file]
+        return lang
+    }
+    assert.equal(run(['es-UY', 'en']), 'es')
+    assert.equal(run(['es-AR']), 'es')
+    assert.equal(run(['en-US', 'es']), 'en')
+    assert.equal(run(['pt-BR']), 'en')
+    assert.equal(run(['es-UY'], 'en'), 'en') // eligió EN: se respeta
+    assert.equal(run(['fr'], 'es'), 'es')
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+    assert.match(html, /navigator\.languages/) // la pantalla de carga usa el mismo idioma
+})

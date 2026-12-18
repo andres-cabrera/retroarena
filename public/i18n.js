@@ -24,11 +24,20 @@
     } catch (e) { /* sin localStorage: nada que pasar */ }
     const KEY = 'titanhorde.lang'
     const LANGS = ['es', 'en']
-    let lang = 'en' // Andres: inglés por defecto; la elección guardada manda
+    /** Idioma del navegador (Andres): el primero que tiene puesto la persona, por ejemplo en Chrome. Cualquier
+     *  español (es, es-UY, es-AR…) abre en español; cualquier otro idioma, en inglés. */
+    function browserLang() {
+        try {
+            const nav = root.navigator || {}
+            const first = (nav.languages && nav.languages[0]) || nav.language || ''
+            return /^es\b/i.test(String(first)) ? 'es' : 'en'
+        } catch (e) { return 'en' }
+    }
+    let lang = browserLang() // primera visita: el idioma del navegador; si eligió ES/EN, manda su elección
     try {
         const saved = root.localStorage && root.localStorage.getItem(KEY)
         if (LANGS.includes(saved)) lang = saved
-    } catch (e) { /* sin localStorage: queda en inglés */ }
+    } catch (e) { /* sin localStorage: queda el del navegador */ }
 
     const TEXT = {
         'meta.description': { es: 'Titan Horde: juego de combate en tiempo real contra la horda', en: 'Titan Horde: real-time battle game against the horde' },
@@ -238,6 +247,7 @@
         L,
         apply,
         set,
+        browserLang,
         onChange: (fn) => listeners.push(fn),
     }
 })(typeof globalThis !== 'undefined' ? globalThis : this)
