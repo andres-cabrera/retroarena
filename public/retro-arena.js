@@ -1485,7 +1485,7 @@ function updateCombat(now, dt) {
         }
         if (c.foe) continue // los enemigos no disparan
         if (!state.waves) Combat.regen(c, dt, now) // en Play la vida solo se recupera comiendo
-        else if (state.demo && c === state.player) demoRegen(c, dt, now)
+        // v0.29 (Andres: "que no exista"): la Demo tampoco se cura sola, solo comiendo el pollo de rescate
         Combat.chargeUltimate(c, dt, now, arenaElement()) // en la arena de su elemento carga más rápido
         // apunta adonde está el rival más cercano a tiro y la bola sigue recta (no persigue: se puede esquivar)
         const play = c === state.player
@@ -3246,15 +3246,6 @@ function demoPressure(now) {
     return clamp((now - inv.pressureAt) / DEMO.pressure.rampMs, 0, 1)
 }
 
-/** Demo: tras un rato sin recibir golpes, el caballero se va curando solo. */
-function demoRegen(p, dt, now) {
-    // en la invasión no se cura solo: los titanes lo van gastando hasta la zona roja, donde aparece comida (DEMO.rescue)
-    if (state.invasion?.active) return
-    if (p.dead || p.hp >= p.maxHp || now - (p.lastHitAt ?? -Infinity) < DEMO.hurt.regenDelayMs) return
-    const slow = 1 - (1 - DEMO.pressure.regen) * demoPressure(now) // después de una invasión se cura más lento
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * slow * dt)
-}
-
 // ================= EFECTOS DE LAS RATAS ESPECIALES =================
 /** La mordida de una rata especial deja el efecto de su elemento (volver a morder lo renueva). */
 function applyHex(p, element, now) {
@@ -3368,27 +3359,25 @@ const DEMO = {
     foeHp: 2,
     colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo sus mordidas no congelan ni queman)
     // aunque esté al máximo, el caballero recibe daño de verdad: la barra baja cuando lo rodean y mucho con los
-    // titanes. Se cura comiendo la comida que aparece cerca con la barra en rojo, y de a poco cuando no le pegan.
+    // titanes. Solo se cura comiendo la comida que aparece cerca con la barra en rojo.
     // Andres: ahora puede morir (ver DEMO.bot), sin segundo aire ni vida mínima
     hurt: {
         bite: 0.03, // cada mordida saca 3% de su vida máxima (1,8% con el escudo al máximo)
         titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
-        regenDelayMs: 2500, // tras 2,5 s sin recibir golpes...
-        regen: 0.025, // ...se cura 2,5% de su vida por segundo
-        // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
-        // solo, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
+        // v0.29 (Andres: "que no exista"): sacada la curación sola de 2,5% por segundo tras 2,5 s sin golpes
+        // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
         // rojos) hasta que come la comida que aparece cerca (DEMO.rescue).
         // v0.29 (Andres: "no salves al personaje"): ya no hay vida mínima. Antes un golpe de titán lo dejaba en 6%
         // como mucho (1611 de 26.857) y antes de ponerse torpe no bajaba de 1; ahora el daño entra entero y si llega a 0 muere
         tense: { titan: 2.7 },
     },
     // Andres: que después de cada guerra de titanes se complique. Durante un rato las manadas salen más seguido,
-    // las mordidas pegan más y se cura más lento, así la barra baja a amarilla y a veces a roja; después afloja y se
+    // las mordidas pegan más, así la barra baja a amarilla y a veces a roja; después afloja y se
     // recupera. La presión sube de a poco (rampMs) y termina de golpe al cumplirse ms.
     // comida de rescate (Andres: en vez de subirle la vida de la nada): con la barra en rojo aparece un pollo a unos pasos
     // y va a buscarlo. Uno a la vez y cada 15 s como mucho
     rescue: { near: [0.1, 0.16], heal: 0.35, cooldownMs: 15000 },
-    pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200, regen: 0.6 },
+    pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200 },
     // Andres: que la Demo automática pueda morir. Juega con la IA del AFK Experto, pero a partir de un momento
     // distinto en cada demo (clumsyAt, desde que arranca) se va poniendo torpe durante rampMs: se distrae, va para
     // cualquier lado, se mete en los montones, deja de comer, de rodar y tira el ultimate tarde. Así cae a los pocos

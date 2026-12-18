@@ -1234,7 +1234,8 @@ test('demo: el caballero recibe daño de verdad y puede morir (Andres)', () => {
   assert.match(CLIENT, /\* \(state\.demo \? \(state\.invasion\?\.active \? DEMO\.hurt\.tense\.titan : DEMO\.hurt\.titan\) : 1\)/, 'titans hit the demo knight (harder during an invasion)');
   assert.doesNotMatch(CLIENT, /demoSecondWind/, 'no second wind: the demo knight can die');
   assert.match(CLIENT, /const killed = p\.hp === 0\n/);
-  assert.match(CLIENT, /else if \(state\.demo && c === state\.player\) demoRegen\(c, dt, now\)/, 'heals when left alone');
+  assert.doesNotMatch(CLIENT, /demoRegen|regenDelayMs/, 'v0.29 (Andres): no passive regen in the demo, only the rescue chicken heals');
+  assert.match(CLIENT, /rescue: \{ near: \[0\.1, 0\.16\], heal: 0\.35, cooldownMs: 15000 \}/, 'rescue chicken stays');
 });
 
 test('nickname: se pide al abrir, se guarda solo en el navegador y online está deshabilitado', () => {
@@ -2007,8 +2008,8 @@ test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en ve
   assert.match(js, /rescue: \{ near: \[0\.1, 0\.16\], heal: 0\.35, cooldownMs: 15000 \}/);
   assert.match(js, /if \(state\.food\.some\(\(f\) => f\.rescue\)\) return/, 'one rescue food at a time');
   assert.match(js, /if \(meal\) go = Math\.atan2\(meal\.y - cy, meal\.x - cx\)/, 'the demo knight goes to eat, titans or not');
-  // en la invasión no se cura solo
-  assert.match(js, /if \(state\.invasion\?\.active\) return/);
+  // v0.29 (Andres): no se cura solo nunca, ni en la invasión ni fuera
+  assert.doesNotMatch(js, /function demoRegen/);
   // presión después de cada invasión, ratas más duras
   assert.match(js, /inv\.pressureUntil = now \+ DEMO\.pressure\.ms/);
   assert.match(js, /foeHp: 2,/);
