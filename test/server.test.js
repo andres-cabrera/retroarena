@@ -2149,3 +2149,16 @@ test('partida: contador de DPS promedio desde el principio, daño total y experi
   assert.equal(fmtNum(123456), '123k')
   assert.equal(fmtNum(2500000), '2.5M')
 })
+
+test('firma de estudio: Andresoft Games en el pie y en los créditos, en los tres idiomas (Andres, v0.27)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
+  const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8')
+  const ja = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n-ja.js'), 'utf8')
+  assert.match(html, /data-i18n="footer">Hecho por Andresoft Games</)
+  assert.match(i18n, /'footer': \{ es: 'Hecho por Andresoft Games', en: 'Made by Andresoft Games' \}/)
+  assert.match(ja, /"footer": "制作：Andresoft Games"/)
+  for (const s of [html, i18n, ja]) assert.doesNotMatch(s, /andres-cabrera/)
+  assert.match(i18n, /Titan Horde, a game by<\/b> Andresoft Games/)
+  // la voz del Titán sigue siendo de Andrés (es un crédito de persona)
+  assert.match(i18n, /Voz de los titanes:<\/b> Andrés Cabrera/)
+})

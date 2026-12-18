@@ -171,7 +171,7 @@
         'credits.title': { es: '🎖️ Créditos', en: '🎖️ Credits' },
         'credits.list': {
             es: [
-                '<li><b>Titan Horde, un juego de</b> Andrés Cabrera.</li>',
+                '<li><b>Titan Horde, un juego de</b> Andresoft Games.</li>',
                 '<li><b>Paladín y Titán:</b> sprites del pack "2D HD Character Knight" de Small Scale Interactive (licencia comercial), modificados y recoloreados para el juego.</li>',
                 '<li><b>Bichos:</b> ratas, murciélagos, slimes y mímicos del pack "Monsters Creatures Fantasy 2" de <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
                 '<li><b>Música:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" de PeriTune, con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (pasada a 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" y "Gothic Dark" de <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, del pack "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>".</li>',
@@ -182,7 +182,7 @@
                 '<li>¡Gracias a todos por compartir su trabajo!</li>',
             ].join(''),
             en: [
-                '<li><b>Titan Horde, a game by</b> Andrés Cabrera.</li>',
+                '<li><b>Titan Horde, a game by</b> Andresoft Games.</li>',
                 '<li><b>Paladin and Titan:</b> sprites from the "2D HD Character Knight" pack by Small Scale Interactive (commercial license), modified and recolored for the game.</li>',
                 '<li><b>Creatures:</b> rats, bats, slimes and mimics from the "Monsters Creatures Fantasy 2" pack by <a href="https://luizmelo.itch.io/" target="_blank" rel="noopener">luizmelo</a> (CC0).</li>',
                 '<li><b>Music:</b> "<a href="https://peritune.com/blog/2018/01/26/prairie3/" target="_blank" rel="noopener">Prairie3</a>" by PeriTune, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (converted to 128 kbps). "Epic", "Epic Battle", "BattleField4", "Crisis" and "Gothic Dark" by <a href="https://peritune.com/" target="_blank" rel="noopener">PeriTune</a>, from the "<a href="https://peritune.itch.io/battle-tracks-jrpg-battle-music-collection" target="_blank" rel="noopener">Battle Tracks - JRPG Battle Music Collection</a>" pack.</li>',
@@ -249,7 +249,7 @@
             es: 'Flechas / WASD (en el celular, arrastrá el dedo) para moverte · la espada ataca sola · <kbd>Espacio</kbd> o ⚡ habilidad de clase · <kbd>Shift</kbd> o 🌀 rodada · <kbd>M</kbd> o 🔊 sonido · al subir de nivel elegís equipo (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 solo los muslos de pollo te curan · las ratas de color dejan efectos (el hielo congela, el fuego quema)',
             en: 'Arrows / WASD (on a phone, drag your finger) to move · the sword attacks by itself · <kbd>Space</kbd> or ⚡ class skill · <kbd>Shift</kbd> or 🌀 roll · <kbd>M</kbd> or 🔊 sound · level up to pick gear (<kbd>1</kbd>-<kbd>3</kbd>) · 🍗 only chicken legs heal you · colored rats leave effects (ice freezes, fire burns)',
         },
-        'footer': { es: 'Hecho por andres-cabrera', en: 'Powered by andres-cabrera' },
+        'footer': { es: 'Hecho por Andresoft Games', en: 'Made by Andresoft Games' }, // Andres v0.27: firma de estudio
     }
 
     // el japonés de cada texto del HTML se suma a TEXT, así todo lo que recorre TEXT (por ejemplo el alto fijo de
