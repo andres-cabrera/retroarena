@@ -2663,7 +2663,7 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     /* la columna aparece solo con un fundido: si se moviera, el paladín fijo saltaría al terminar la animación */
     body:not(.in-game) #select-mode.is-active { animation-name: screenFade; }
     body:not(.in-game) #select-mode .hero-knight {
-        --hk-w: clamp(290px, calc((100vw - 780px) / 2 - 24px), 560px);
+        --hk-w: clamp(290px, calc((100vw - 780px) / 2 - 40px), 470px);
         position: fixed;
         z-index: 2;
         top: 50%;
