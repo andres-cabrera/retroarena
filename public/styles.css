@@ -2183,6 +2183,41 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     color: var(--gold);
     text-shadow: 2px 2px 0 var(--red-dark), 0 0 12px rgba(255, 196, 77, 0.35);
 }
+/* v0.28 (Andres): pista bajo el botón, "© 2026 Andresoft Games" abajo (dorado, como el pie del menú) y la versión
+   chica en la esquina. La pista se va al conectar; el pie y la versión quedan hasta que se va la pantalla */
+.boot-hint {
+    margin: -6px 0 0;
+    font-size: clamp(7px, 1.5vw, 9px);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    opacity: 0.8;
+}
+.boot-screen:not(.is-waiting) .boot-hint { display: none; }
+.boot-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    margin: 0;
+    text-align: center;
+    font-size: clamp(9px, 1.8vw, 12px);
+    letter-spacing: 1px;
+    color: #f3d9a4;
+    opacity: 0.92;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000, 0 0 6px rgba(255, 190, 90, 0.35);
+}
+.boot-version {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    font-size: 8px;
+    color: var(--muted);
+    opacity: 0.7;
+}
+@media (max-width: 520px) {
+    .boot-footer { bottom: max(30px, env(safe-area-inset-bottom)); }
+    .boot-version { right: 0; left: 0; text-align: center; bottom: max(12px, env(safe-area-inset-bottom)); }
+}
 /* v0.28 (Andres): antes de cargar, solo el botón "Conectar al servidor"; al apretarlo aparecen el texto y la barra */
 .boot-screen.is-waiting .boot-title,
 .boot-screen.is-waiting .boot-bar,

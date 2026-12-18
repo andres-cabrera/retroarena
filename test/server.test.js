@@ -2288,3 +2288,14 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
   assert.match(js, /const GAME_VERSION = '0\.28'/);
 });
+
+test('v0.28: la pantalla de conectar muestra © 2026 Andresoft Games, la versión y una pista (Andres)', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const box = html.slice(html.indexOf('<div id="boot-screen"'), html.indexOf('<script>', html.indexOf('<div id="boot-screen"')));
+  assert.match(box, /<p class="boot-footer">© 2026 Andresoft Games<\/p>/);
+  const ver = CLIENT.match(/const GAME_VERSION = '([\d.]+)'/)[1];
+  assert.ok(box.includes(`<span class="boot-version" aria-hidden="true">v${ver} alpha</span>`), 'la versión de la pantalla es la del juego');
+  assert.match(html, /hint: 'Clic o Enter', tap: 'Tocá para conectar'/);
+  assert.match(html, /hint: 'クリックまたはEnter', tap: 'タップして接続'/);
+});
