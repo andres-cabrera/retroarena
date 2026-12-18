@@ -18,6 +18,8 @@
             "mode.ng.locked": "ニューゲームをクリアすると解放",
             "mode.ng.open": "手ごわい群れ",
             "class.title": "クラスを選ぼう",
+            "class.change": "クラス変更",
+            "run.title": "ゲームを選ぼう",
             "class.knight.name": "🛡️ パラディン",
             "class.knight.desc": "剣と盾と光の矢。接近戦で攻撃に耐える。",
             "class.necro.name": "💀 ネクロマンサー",

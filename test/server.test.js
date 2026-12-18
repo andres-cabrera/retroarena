@@ -833,7 +833,7 @@ test('New Game opens a level select: level 1 playable, forest, ruins and volcano
   assert.match(cards[2], /level\.ruins\.name/);
   assert.match(cards[3], /level\.volcano\.name/);
   assert.match(cards[4], /data-level-thumb="DARK"[\s\S]*level\.final\.name/);
-  assert.match(js, /btn\.dataset\.mode === 'single' \? classSelect\.open\(\) : btn\.dataset\.mode === 'afk' && screens\.afk \? afkSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
+  assert.match(js, /btn\.dataset\.mode === 'single' \? runSelect\.open\(\) : btn\.dataset\.mode === 'afk' && screens\.afk \? afkSelect\.open\(\)\n\s*: btn\.dataset\.mode === 'demoplay' \? \(ENABLE_DEMO_PLAY && secretDemo\.tap\(btn\)\) : btn\.dataset\.mode === 'buy' \? buyCard\.tap\(btn\) : btn\.dataset\.mode === 'ngplus' && btn\.classList\.contains\('is-locked'\) \? ngLockedCard\.tap\(btn\) : btn\.dataset\.mode === 'full' && ENABLE_FULL_MODE \? secretFull\.tap\(btn\) : startGame\(btn\.dataset\.mode\)/);
   assert.match(js, /\[data-level-start\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', \(\) => startGame\('single'\)\)\)/);
   I18n.set('en');
   assert.equal(I18n.t('level.soon'), '🔒 Coming soon');
@@ -967,8 +967,8 @@ test('a class select after New Game: only the paladin for now, necromancer and a
   assert.doesNotMatch(screen + js, /sorcerer/i, 'no sorcerer anymore');
   assert.doesNotMatch(screen + js + fs.readFileSync(path.join(__dirname, '../public/i18n.js'), 'utf8'), /assassin|asesino|\brogue\b|pícaro/i, 'the third class is not named anywhere');
   assert.match(js, /if \(i !== focusIdx\) \{ e\.preventDefault\(\); focusCard\(i\); return \}/, 'a card off center slides to the center first (carousel)');
-  assert.match(js, /if \(card\.hasAttribute\('data-class-start'\)\) \{ playerClass\.set\('paladin'\); levelSelect\.open\(\) \}/, 'only the knight -> level select');
-  assert.match(js, /function back\(\) \{\n\s*classSelect\.open\(\)/, 'back from levels returns to the class select');
+  assert.match(js, /if \(card\.hasAttribute\('data-class-start'\)\) \{ playerClass\.set\('paladin'\); refreshButton\(\); back\(\) \}/, 'only the knight; picking it saves it and goes back to the lobby');
+  assert.match(js, /function back\(\) \{\n\s*runSelect\.open\(\)/, 'back from levels returns to New Game / New Game+');
   I18n.set('en');
   assert.equal(I18n.t('class.title'), 'Choose your class');
   assert.equal(I18n.t('class.necro.name'), '💀 Necromancer');
@@ -2190,7 +2190,30 @@ test('lobby: el personaje muestra el set equipado y la clase guardada (Andres, v
   assert.match(CLIENT, /const CLASS_KEY = 'titanhorde\.class'/, 'clase guardada con el progreso');
   assert.match(CLIENT, /const CLASS_IDS = \['paladin'\]/, 'por ahora solo Paladín');
   assert.match(CLIENT, /const knightSkin = \(\) => playerClass\.id/);
-  assert.match(CLIENT, /playerClass\.set\('paladin'\); levelSelect\.open\(\)/, 'se guarda al elegir la clase');
+  assert.match(CLIENT, /playerClass\.set\('paladin'\); refreshButton\(\)/, 'se guarda al elegir la clase');
   assert.match(CLIENT, /heroKnight\.repaint\(\) \/\/ las alas en el caballero del lobby/, 'se actualiza al poner o sacar las alas');
   assert.equal(I18N.TEXT['hero.aria'].es, 'Tu paladín con el equipo que tenés puesto');
+});
+
+test('Nueva partida: partida nueva o Nueva partida+ con candado, y la clase solo la primera vez o desde el lobby (Andres, v0.27)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const lobby = html.match(/<section id="select-mode"[\s\S]*?<\/section>/)[0];
+  const run = html.match(/<section id="select-run"[\s\S]*?<\/section>/)[0];
+  assert.doesNotMatch(lobby, /data-mode="ngplus"/, 'Nueva partida+ ya no está en el lobby');
+  assert.match(lobby, /data-mode="single"/);
+  assert.match(run, /data-run="single"[\s\S]*mode\.single\.name/, 'partida nueva');
+  assert.match(run, /class="mode-card is-locked" data-mode="ngplus" type="button" aria-disabled="true"/, 'Nueva partida+ sigue con candado');
+  assert.match(run, /data-run-back/);
+  assert.ok(html.indexOf('id="select-run"') < html.indexOf('id="select-class"'));
+  // el lobby: botón de la clase debajo del personaje
+  assert.ok(lobby.indexOf('id="hero-knight"') < lobby.indexOf('data-class-change') && lobby.indexOf('data-class-change') < lobby.indexOf('class="modes"'));
+  assert.match(CLIENT, /btn\.dataset\.mode === 'single' \? runSelect\.open\(\)/, 'Nueva partida abre la elección de partida, no la de clase');
+  assert.match(CLIENT, /\[data-run="single"\]'\)\?\.addEventListener\('click', \(\) => levelSelect\.open\(\)\)/, 'partida nueva -> niveles, sin elegir clase');
+  assert.match(CLIENT, /const n = ENABLE_FULL_MODE \? ngUnlocked\(\) : 0/, 'ganarle al Titán no la desbloquea');
+  assert.match(CLIENT, /querySelectorAll\('\[data-class-change\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click', open\)\)/, 'el botón del lobby abre las clases');
+  assert.match(CLIENT, /get chosen\(\) \{ return chosen \}/);
+  assert.match(CLIENT, /else if \(NICK && !playerClass\.chosen\) classSelect\.open\(\)/, 'primera vez con nickname: elegir clase');
+  assert.match(CLIENT, /if \(first && !playerClass\.chosen && screens\.mode\.classList\.contains\('is-active'\)\) classSelect\.open\(\)/, 'primera vez: después del nickname, la clase');
+  assert.equal(I18N.TEXT['run.title'].es, 'Elegí la partida');
+  assert.equal(I18N.TEXT['class.change'].en, 'Change class');
 });

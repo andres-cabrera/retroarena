@@ -2800,3 +2800,34 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     .wiki-item, .wiki-intro { font-size: 9px; }
     .wiki-portrait { width: 64px; height: 64px; }
 }
+
+/* ---------- Clase debajo de tu personaje (v0.27, Andres) ---------- */
+/* botón chico con tu clase guardada; tocarlo abre la pantalla de clases para cambiarla */
+.class-switch {
+    flex-shrink: 0;
+    align-self: center;
+    margin: calc(clamp(6px, 1.5vh, 16px) * -0.5) auto 0;
+    padding: 6px 12px;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    color: #ffe9a8;
+    background: rgba(12, 4, 8, 0.72);
+    border: 2px solid rgba(255, 196, 77, 0.55);
+    text-transform: none;
+}
+.class-switch:hover, .class-switch:focus-visible { color: #fff; border-color: var(--gold); background: rgba(40, 14, 18, 0.9); }
+@media (max-height: 520px) { .class-switch { padding: 4px 10px; font-size: 8px; } }
+@media (min-width: 1600px) and (min-height: 600px) {
+    /* el paladín queda fijo a la izquierda: el botón va pegado debajo de él */
+    body:not(.in-game) #select-mode .class-switch {
+        position: fixed;
+        z-index: 2;
+        top: calc(50% + var(--hk-h) / 2 + 6px);
+        left: calc(var(--hk-l) + var(--hk-w) / 2);
+        transform: translateX(-50%);
+        margin: 0;
+    }
+}
+
+/* ---------- Partida nueva o Nueva partida+ (después de Nueva partida, v0.27) ---------- */
+.run-screen .run-modes { max-width: 560px; }

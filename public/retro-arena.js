@@ -479,12 +479,16 @@ const CLASS_KEY = 'titanhorde.class'
 const CLASS_IDS = ['paladin']
 const playerClass = (() => {
     const saved = progressStore.load(CLASS_KEY)
-    let id = saved && CLASS_IDS.includes(saved.id) ? saved.id : CLASS_IDS[0]
+    let chosen = Boolean(saved && CLASS_IDS.includes(saved.id))
+    let id = chosen ? saved.id : CLASS_IDS[0]
     return {
         get id() { return id },
+        /** false la primera vez (nunca eligió clase): ahí se abre sola la pantalla de clases. */
+        get chosen() { return chosen },
         set(next) {
             if (!CLASS_IDS.includes(next)) return
             id = next
+            chosen = true
             progressStore.save(CLASS_KEY, { id })
         },
     }
@@ -534,8 +538,9 @@ const dirRow = (angle) => (((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8)
 const $ = (id) => document.getElementById(id)
 const screens = {
     mode: $('select-mode'),
-    cls: $('select-class'), // después de Nueva partida: elegir la clase
-    level: $('select-level'), // ...y después el nivel
+    run: $('select-run'), // después de Nueva partida: partida nueva o Nueva partida+
+    cls: $('select-class'), // la clase: la primera vez y desde el botón debajo de tu personaje
+    level: $('select-level'), // el nivel, después de elegir partida nueva
     afk: $('select-afk'), // después del modo AFK: la pericia del caballero
     map: $('see-map'),
 }
@@ -7468,7 +7473,7 @@ const levelSelect = (() => {
     }
 
     function back() {
-        classSelect.open() // vuelve a elegir la clase
+        runSelect.open() // vuelve a partida nueva / Nueva partida+
     }
 
     function setup() {
@@ -7491,7 +7496,34 @@ const levelSelect = (() => {
     return { open, setup }
 })()
 
-// Selector de clase (después de Nueva partida, antes del nivel): por ahora solo el caballero; el hechicero y el
+// Después de Nueva partida (Andres v0.27): partida nueva o Nueva partida+ (con candado hasta que se desbloquee;
+// tocarla recuerda cómo). Partida nueva sigue al selector de niveles; la clase ya no se elige acá.
+const runSelect = (() => {
+    function open() {
+        if (!screens.run) return levelSelect.open()
+        updateNgCard()
+        showScreen('run')
+        screens.run.querySelector('[data-run="single"]')?.focus?.({ preventScroll: true })
+    }
+    function back() {
+        showScreen('mode')
+        document.querySelector('[data-mode="single"]')?.focus?.()
+    }
+    function setup() {
+        if (!screens.run) return
+        screens.run.querySelector('[data-run="single"]')?.addEventListener('click', () => levelSelect.open())
+        screens.run.querySelector('[data-run-back]')?.addEventListener('click', back)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && screens.run.classList.contains('is-active')) {
+                e.preventDefault()
+                back()
+            }
+        })
+    }
+    return { open, setup }
+})()
+
+// Selector de clase (la primera vez y desde el botón debajo de tu personaje): por ahora solo el caballero; el hechicero y el
 // nigromante se ven bloqueados como Próximamente, con una silueta dibujada acá (sin assets nuevos).
 // Pantalla de pericia del AFK: una tarjeta por rango; los bloqueados muestran el master level que piden.
 const afkSelect = (() => {
@@ -7858,7 +7890,7 @@ const classSelect = (() => {
         if (still()) setTimeout(loop, 30)
     }
     function open() {
-        if (!screens.cls) return levelSelect.open()
+        if (!screens.cls) return
         showScreen('cls')
         focusCard(0)
         screens.cls.querySelector('[data-class-start]')?.focus?.({ preventScroll: true })
@@ -7866,13 +7898,15 @@ const classSelect = (() => {
     }
     function back() {
         showScreen('mode')
-        document.querySelector('[data-mode="single"]')?.focus?.()
+        document.querySelector('[data-class-change]')?.focus?.()
     }
     function setup() {
+        document.querySelectorAll('[data-class-change]').forEach((btn) => btn.addEventListener('click', open))
+        refreshButton()
         if (!screens.cls) return
         screens.cls.querySelectorAll('.classes > .class-card').forEach((card, i) => card.addEventListener('click', (e) => {
             if (i !== focusIdx) { e.preventDefault(); focusCard(i); return } // primero la trae al centro
-            if (card.hasAttribute('data-class-start')) { playerClass.set('paladin'); levelSelect.open() } // solo el Paladín se puede jugar
+            if (card.hasAttribute('data-class-start')) { playerClass.set('paladin'); refreshButton(); back() } // solo el Paladín se puede jugar; vuelve al lobby
         }))
         screens.cls.querySelector('[data-class-back]')?.addEventListener('click', back)
         document.addEventListener('keydown', (e) => {
@@ -7902,8 +7936,19 @@ const classSelect = (() => {
         box?.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault() } }, true)
         window.addEventListener('resize', () => { if (screens.cls.classList.contains('is-active')) focusCard(focusIdx) })
     }
-    return { open, setup, redrawKnight }
+    /** El botón debajo de tu personaje en el lobby: tu clase guardada; tocarlo abre esta pantalla para cambiarla. */
+    function refreshButton() {
+        const name = I18n.t(`class.${CLASS_THUMB[playerClass.id] || 'knight'}.name`)
+        document.querySelectorAll('[data-class-change]').forEach((btn) => {
+            btn.textContent = `${name} ▾`
+            btn.setAttribute('aria-label', `${I18n.t('class.change')}: ${name.replace(/^\S+\s/u, '')}`)
+            btn.title = I18n.t('class.change')
+        })
+    }
+    return { open, setup, redrawKnight, refreshButton }
 })()
+// clase guardada -> nombre de su tarjeta en la pantalla de clases (data-class-thumb / class.<x>.name)
+const CLASS_THUMB = { paladin: 'knight' }
 
 // ================= CABALLERO DEL MENÚ =================
 // En la pantalla de inicio (Andres v0.27): tu personaje con el set que tenés puesto en el Inventario y tu clase
@@ -8197,8 +8242,10 @@ const nickDialog = (() => {
         NICK = v
         try { localStorage.setItem(NICK_KEY, v) } catch (err) { /* sin localStorage: vale por esta visita */ }
         if (state.player && !state.demo) state.player.label = v
+        const first = !canCancel // primera vez: después del nickname se elige la clase (Andres v0.27)
         refresh()
         close()
+        if (first && !playerClass.chosen && screens.mode.classList.contains('is-active')) classSelect.open()
     }
     function init() {
         wrap = $('nick-dialog')
@@ -9306,10 +9353,11 @@ function init() {
     heroKnight.start()
     menuBackground.start()
     setupControls()
-    // Nueva partida abre el selector de niveles; New Game+ y Demo arrancan directo
-    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? classSelect.open() : btn.dataset.mode === 'afk' && screens.afk ? afkSelect.open()
+    // Nueva partida abre partida nueva / Nueva partida+ (y después los niveles); Demo arranca directo
+    dom.modeButtons.forEach((btn) => btn.addEventListener('click', () => (btn.dataset.mode === 'single' ? runSelect.open() : btn.dataset.mode === 'afk' && screens.afk ? afkSelect.open()
         : btn.dataset.mode === 'demoplay' ? (ENABLE_DEMO_PLAY && secretDemo.tap(btn)) : btn.dataset.mode === 'buy' ? buyCard.tap(btn) : btn.dataset.mode === 'ngplus' && btn.classList.contains('is-locked') ? ngLockedCard.tap(btn) : btn.dataset.mode === 'full' && ENABLE_FULL_MODE ? secretFull.tap(btn) : startGame(btn.dataset.mode))))
     levelSelect.setup()
+    runSelect.setup()
     classSelect.setup()
     afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
@@ -9346,6 +9394,7 @@ function init() {
         tcDialog.refresh()
         wipeDialog.refresh()
         nickDialog.refresh()
+        classSelect.refreshButton()
         if (state.player) updateGearBar()
         state.message = null
         if (inArena()) updateMapStatus()
@@ -9354,6 +9403,8 @@ function init() {
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada
     if (new URLSearchParams(location.search).has('demo')) startGame('demo')
+    // la primera vez (Andres v0.27): con el nickname ya puesto y sin clase guardada, se elige la clase antes del lobby
+    else if (NICK && !playerClass.chosen) classSelect.open()
 }
 
 init()

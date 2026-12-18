@@ -60,6 +60,8 @@
         'mode.ng.locked': { es: 'Se desbloquea al terminar una Nueva partida', en: 'Unlocks after finishing a New Game' },
         'mode.ng.open': { es: 'Hordas más duras', en: 'Tougher hordes' },
         'class.title': { es: 'Elegí tu clase', en: 'Choose your class' },
+        'class.change': { es: 'Cambiar clase', en: 'Change class' },
+        'run.title': { es: 'Elegí la partida', en: 'Choose your game' },
         'class.knight.name': { es: '🛡️ Paladín', en: '🛡️ Paladin' },
         'class.knight.desc': { es: 'Espada, escudo y rayo de luz. Aguanta los golpes de cerca.', en: 'Sword, shield and light bolt. Takes hits up close.' },
         'class.necro.name': { es: '💀 Nigromante', en: '💀 Necromancer' },
