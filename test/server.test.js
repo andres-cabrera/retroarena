@@ -2484,4 +2484,5 @@ test('v0.31: el arranque de Praderas se ablanda (mordida y ratas a la vez) hasta
     assert.match(js, /if \(!state\.match \|\| state\.demo \|\| state\.ng \|\| state\.mapId !== LEVEL_1\.map\) return 1/)
     assert.match(js, /FOE\.touch \* earlyK\(now, EARLY\.bite\)/)
     assert.match(js, /HORDE\.maxAlive\(m\) \* earlyK\(now, EARLY\.alive\)/)
+    assert.match(js, /p\.maxHp \* h\.pct \* earlyK\(now, EARLY\.bite\)/)
 })

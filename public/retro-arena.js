@@ -3487,7 +3487,7 @@ function hexRules(now) {
         const h = HEX[element]
         if (!hexed(p, element, now) || now < (p.hex[key] || 0)) continue
         p.hex[key] = now + h.tickMs
-        const dmg = Math.max(1, Math.round(p.maxHp * h.pct))
+        const dmg = Math.max(1, Math.round(p.maxHp * h.pct * earlyK(now, EARLY.bite))) // el arranque de Praderas también quema y envenena menos
         p.hp = Math.max(0, p.hp - dmg)
         const killed = p.hp === 0
         if (killed) p.dead = true
@@ -3826,7 +3826,7 @@ const FOE = {
 // Desde el minuto 5 las ratas se ponen más duras: cada minuto suman vida y mordida (y hay más a la vez, ver HORDE)
 const TOUGH = { from: 5, hp: 0.1, dmg: 0.05 } // la mitad de antes: el caballero llega al final con menos niveles
 // v0.31: el caballero crece más lento (curva nueva y piezas de 10 niveles), así que el arranque de Praderas se
-// ablanda: al empezar las ratas muerden 30% y hay 60% de las que habría a la vez; las dos cosas vuelven
+// ablanda: al empezar las ratas muerden 30% (y el fuego y el veneno de las especiales queman 30%) y hay 60% de las que habría a la vez; las dos cosas vuelven
 // parejo a lo normal al minuto 6 (real). Abismo, la Demo y Nueva partida+ quedan igual.
 const EARLY = { untilMin: 6, bite: 0.3, alive: 0.6 }
 const earlyK = (now, start) => {
