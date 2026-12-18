@@ -2236,7 +2236,7 @@ test('la Demo muestra el reloj de 15:00 con DPS y XP, y el cartel DEMO va abajo 
     const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
     assert.doesNotMatch(CSS, /body\.is-demo \.match-hud \{ display: none; \}/)
     assert.match(CSS, /\.afk-badge--demo\.is-bottom \{ top: auto; bottom: 10px;/)
-    assert.match(CSS, /\.run-stats \{\n    font-size: 10px;/)
+    assert.match(CSS, /\.run-stats \{\n    font-size: 9px;/)
 })
 
 test('las tarjetas de pericia del AFK quedan centradas, mismo alto, con el requisito abajo (Andres, v0.27)', () => {
@@ -2261,7 +2261,12 @@ test('el guardián divino muere con la voz de Andrés y explota; el panel del re
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'sfx', 'clone-death.mp3')))
     assert.match(I18N.TEXT['credits.list'].es, /guardián divino:<\/b> Andrés Cabrera/)
     const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8')
-    assert.match(CSS, /width: 380px;\n    max-width: calc\(100% - 16px\);/)
+    // v3 de la voz: menos ruido y un cántico divino sintetizado de fondo (sin samples)
+    const BUILD = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'build-clone-voice.sh'), 'utf8')
+    assert.match(BUILD, /afftdn sn start/)
+    assert.match(BUILD, /build-choir\.py/)
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'build-choir.py')))
+    assert.match(CSS, /width: 340px;\n    max-width: calc\(100% - 16px\);/)
     // no se mete debajo del minimapa en celular
-    assert.match(CSS, /left: clamp\(198px, 50%, calc\(100% - var\(--mm, 0px\) - 202px\)\)/)
+    assert.match(CSS, /left: clamp\(178px, 50%, calc\(100% - var\(--mm, 0px\) - 182px\)\)/)
 })

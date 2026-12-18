@@ -1366,46 +1366,47 @@ body.in-game .map-bar { padding-right: 64px; }
     position: absolute;
     top: 8px;
     /* centrado, pero si el minimapa le queda encima (celular) se corre a la izquierda hasta no tocarlo */
-    left: clamp(198px, 50%, calc(100% - var(--mm, 0px) - 202px));
+    left: clamp(178px, 50%, calc(100% - var(--mm, 0px) - 182px));
     transform: translateX(-50%);
     z-index: 4;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 5px 12px 6px;
-    background: rgba(10, 6, 14, 0.72);
-    border: 2px solid rgba(255, 216, 107, 0.55);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+    gap: 2px;
+    padding: 3px 8px 4px;
+    /* Andres v0.27: más chico y con el fondo más transparente */
+    background: rgba(10, 6, 14, 0.42);
+    border: 2px solid rgba(255, 216, 107, 0.4);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
     pointer-events: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     /* Andres v0.27: tamaño fijo, que no se agrande ni se achique cuando cambian los números (la letra pixel es de
        ancho fijo y entra hasta "⚔ 99.999 DPS · 99,9M · ✨ 99.999 XP") */
     box-sizing: border-box;
-    width: 380px;
+    width: 340px;
     max-width: calc(100% - 16px);
-    min-height: 74px;
+    min-height: 58px;
     justify-content: center;
 }
 .match-hud[hidden] { display: none; }
 .match-timer {
-    font-size: clamp(14px, 2.4vw, 20px);
+    font-size: clamp(12px, 1.8vw, 16px);
     color: #ffd86b;
     text-shadow: 2px 2px 0 #000;
 }
 .kill-count {
-    font-size: 11px;
+    font-size: 10px;
     color: #f2e6d0;
     text-shadow: 1px 1px 0 #000;
 }
 .run-stats {
-    font-size: 10px; /* entero: con tamaños como 8,6 px la letra pixel se borroneaba (el 8 parecía &) */
+    font-size: 9px; /* entero: con tamaños como 8,6 px la letra pixel se borroneaba (el 8 parecía &) */
     color: #ffcf9e;
     text-shadow: 1px 1px 0 #000;
 }
 .run-stats:empty { display: none; }
-@media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } .match-hud { width: 300px; min-height: 60px; left: clamp(158px, 50%, calc(100% - var(--mm, 0px) - 162px)); } }
+@media (max-width: 640px) { .run-stats { font-size: 8px; } .kill-count { font-size: 9px; } .match-hud { width: 300px; min-height: 52px; left: clamp(158px, 50%, calc(100% - var(--mm, 0px) - 162px)); } }
 /* el equipo (arriba a la izquierda) no se mete debajo del reloj (v0.27: también en la Demo) */
 .gear-bar { max-width: min(calc(50% - var(--hud-half, 90px)), calc(100% - var(--mm, 0px) - 28px)); }
 .match-end { z-index: 6; }
