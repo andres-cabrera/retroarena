@@ -9824,6 +9824,12 @@ const PERF = (() => {
             }
         }
     }
+    // ?skip=drawWingFx,drawStab (solo para medir): esas funciones de dibujo no hacen nada
+    const skip = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('skip') || '').split(',').filter(Boolean) : []
+    for (const name of skip) {
+        if (name === 'enemies' || name === 'player') { (name === 'enemies' ? Foe : Champion).prototype.draw = function () {}; continue }
+        if (typeof globalThis[name] === 'function') globalThis[name] = function () {}
+    }
     return { on, add, report }
 })()
 
