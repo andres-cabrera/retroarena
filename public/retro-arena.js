@@ -2696,7 +2696,7 @@ function angelRules(now) {
         if (now - sh.endAt > cfg.fadeMs) { sh.el?.remove(); state.angel = null; state.angelReadyAt = now + cfg.againMs }
         return
     }
-    if (!red) {
+    if (p.dead || state.over || (!red && now - sh.at >= cfg.minMs)) {
         sh.endAt = now // se va con un destello (ver drawShadowKnight)
         sound?.pickup?.()
         return
@@ -5928,8 +5928,9 @@ const LOW_HP = {
 }
 // Soldado ángel (ver angelRules): cada vez que la vida baja a rojo. power: parte del espadazo del caballero que pega
 // cada tajo de luz (antes, en la demo, 0,45 cada 0,7 s; Andres: más flojo); guard: solo ataca lo que está cerca del
-// caballero; againMs: después de irse, espera un poco antes de poder volver (si la vida rebota en el borde del rojo).
-const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.3, guard: 0.3, againMs: 2500, speed: SPEED * 1.5, side: 0.07 }
+// caballero; minMs: se queda al menos 3 s aunque una comida lo saque del rojo enseguida (si no, aparecía y se iba
+// en medio segundo); againMs: después de irse, espera un poco antes de poder volver.
+const ANGEL = { splitMs: 650, fadeMs: 900, everyMs: 900, power: 0.3, guard: 0.3, againMs: 2500, minMs: 3000, speed: SPEED * 1.5, side: 0.07 }
 function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })

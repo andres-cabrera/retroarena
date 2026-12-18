@@ -2054,7 +2054,7 @@ test('alma gemela = soldado ángel: aparece cada vez que la vida baja a rojo, en
   const rules = js.slice(js.indexOf('function angelRules('), js.indexOf('/** El alma gemela:'));
   assert.match(rules, /const red = Boolean\(state\.lowHp\?\.on\)/, 'same red zone as Crisis and the red border');
   assert.doesNotMatch(rules, /state\.demo|DEMO\.|inv\.spawned/, 'not tied to the demo or to the titans left');
-  assert.match(rules, /if \(!red\) \{\n\s*sh\.endAt = now/, 'leaves when the life is out of the red');
+  assert.match(rules, /\(!red && now - sh\.at >= cfg\.minMs\)\) \{\n\s*sh\.endAt = now/, 'leaves when the life is out of the red (after at least minMs)');
   assert.match(rules, /sh\.el\?\.remove\(\)/, 'its sprite goes away, so it can come back the next time');
   assert.match(js, /lowHpRules\(now\)\n\s*angelRules\(now\)/);
   assert.match(js, /state\.angel = null\n\s*state\.angelReadyAt = 0/, 'resets on a new match');
