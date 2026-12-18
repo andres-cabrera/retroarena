@@ -94,6 +94,15 @@
         'tc.buy.item': { es: 'Juego completo', en: 'Full game' },
         'tc.note': { es: 'Titan Coins (TC) es la moneda del juego.', en: "Titan Coins (TC) is the game's currency." },
         'tc.back': { es: '← Volver', en: '← Back' },
+        // Borrar progreso (Opciones; Andres): todo lo guardado en este navegador, con nickname y botón mantenido
+        'wipe.button': { es: '🗑️ Borrar progreso', en: '🗑️ Delete progress' },
+        'wipe.title': { es: '🗑️ Borrar progreso', en: '🗑️ Delete progress' },
+        'wipe.desc': { es: 'Borra tu nickname, Master Level, inventario y opciones guardadas en este navegador. No se puede deshacer.', en: 'Deletes your nickname, Master Level, inventory and saved options in this browser. This cannot be undone.' },
+        'wipe.ask': { es: 'Escribí tu nickname para confirmar', en: 'Type your nickname to confirm' },
+        'wipe.askWord': { es: 'Escribí BORRAR para confirmar', en: 'Type DELETE to confirm' },
+        'wipe.word': { es: 'BORRAR', en: 'DELETE' },
+        'wipe.hold': { es: 'Mantené apretado 3 s para borrar', en: 'Hold for 3 s to delete' },
+        'wipe.cancel': { es: '← Volver', en: '← Back' },
         // modo completo: apagado por ahora (ENABLE_FULL_MODE en retro-arena.js); no se muestra en el juego
         'mode.full.name': { es: 'Modo completo (VIP)', en: 'Full game (VIP)' },
         'mode.full.desc': { es: 'Solo para jugadores que compraron el juego', en: 'Only for players who bought the game' },

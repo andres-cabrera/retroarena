@@ -6897,8 +6897,9 @@ const heroKnight = (() => {
         if (showMl) mlBadge(cx, Math.round(feet + d * 0.07 + 4), d)
     }
     function mlBadgeSize(d) {
-        const fs2 = Math.round(Math.max(9, Math.min(14, d * 0.065)))
-        const k = Math.max(2, Math.round(fs2 / 5))
+        // Andres: más grande (1,6 veces lo de antes)
+        const fs2 = Math.round(Math.max(14, Math.min(22, d * 0.104)))
+        const k = Math.max(3, Math.round(fs2 / 5))
         return { fs2, k, h: 9 * k }
     }
     function nickTag(cx, y, d) {
@@ -7605,6 +7606,89 @@ const tcDialog = (() => {
     return { init, open, refresh, isOpen: () => Boolean(wrap && !wrap.hidden) }
 })()
 
+// Borrar progreso (Opciones; Andres): como abrir el juego por primera vez. No hay cuenta en un servidor: borra solo
+// lo que el juego guarda en este navegador (claves titanhorde.* y las viejas retroarena.*, que si no se volverían a
+// copiar), nada de otros sitios. Seguro: escribir el nickname exacto (o BORRAR si no tiene) y mantener apretado 3 s.
+const WIPE = { holdMs: 3000, prefixes: ['titanhorde.', 'retroarena.'] }
+function wipeSaved(ls = globalThis.localStorage) {
+    if (!ls) return 0
+    const keys = []
+    for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i)
+        if (k && WIPE.prefixes.some((p) => k.startsWith(p))) keys.push(k)
+    }
+    keys.forEach((k) => ls.removeItem(k))
+    return keys.length
+}
+const wipeDialog = (() => {
+    let wrap, input, hold, fill
+    let holding = null
+    const word = () => (NICK ? NICK : I18n.t('wipe.word'))
+    const ok = () => Boolean(input && input.value.trim() === word())
+    function render() {
+        if (!wrap) return
+        wrap.querySelector('[data-wipe-ask]').textContent = I18n.t(NICK ? 'wipe.ask' : 'wipe.askWord')
+        hold.disabled = !ok()
+    }
+    function setFill(k) { fill.style.setProperty('--fill', String(k)) }
+    function stop() {
+        if (holding) cancelAnimationFrame(holding.raf)
+        holding = null
+        hold.classList.remove('is-holding')
+        setFill(0)
+    }
+    function start(e) {
+        if (!ok() || holding) return
+        e?.preventDefault?.()
+        hold.classList.add('is-holding')
+        const at = performance.now()
+        const tick = (now) => {
+            if (!holding) return
+            const k = Math.min(1, (now - at) / WIPE.holdMs)
+            setFill(k)
+            if (k >= 1) { holding = null; done(); return }
+            holding.raf = requestAnimationFrame(tick)
+        }
+        holding = { raf: requestAnimationFrame(tick) }
+    }
+    function done() {
+        try { wipeSaved() } catch (_) { /* sin localStorage: no hay nada guardado */ }
+        location.reload()
+    }
+    function open() {
+        if (!wrap) return
+        document.querySelectorAll('.howto[open]').forEach((d) => d.removeAttribute('open'))
+        input.value = ''
+        stop()
+        render()
+        wrap.hidden = false
+        input.focus?.({ preventScroll: true })
+    }
+    function close() { stop(); if (wrap) wrap.hidden = true }
+    function init() {
+        wrap = $('wipe-dialog')
+        if (!wrap) return
+        input = wrap.querySelector('[data-wipe-input]')
+        hold = wrap.querySelector('[data-wipe-hold]')
+        fill = wrap.querySelector('.wipe-fill')
+        document.querySelectorAll('[data-wipe-open]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); open() }))
+        input.addEventListener('input', () => { stop(); render() })
+        hold.addEventListener('pointerdown', (e) => { hold.setPointerCapture?.(e.pointerId); start(e) })
+        for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) hold.addEventListener(ev, stop)
+        hold.addEventListener('contextmenu', (e) => e.preventDefault()) // mantener el dedo no abre el menú del celular
+        hold.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) start(e) })
+        hold.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop() })
+        hold.addEventListener('blur', stop)
+        hold.addEventListener('click', (e) => e.preventDefault()) // un clic suelto no borra: hay que mantener
+        wrap.querySelector('[data-wipe-cancel]')?.addEventListener('click', close)
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) close() })
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wrap.hidden) { e.stopPropagation(); close() }
+        }, true)
+    }
+    return { init, refresh: render, isOpen: () => Boolean(wrap && !wrap.hidden) }
+})()
+
 function setupLanguage(refresh) {
     const i18n = globalThis.I18n
     if (!i18n) {
@@ -7883,6 +7967,7 @@ function init() {
     invDialog.init()
     try { skillsDialog.init() } catch (_) { /* es solo de muestra: si falla, el menú sigue igual */ }
     try { tcDialog.init() } catch (_) { /* Titan Coins es solo de muestra: si falla, el menú sigue igual */ }
+    try { wipeDialog.init() } catch (_) { /* si falla, Opciones sigue igual */ }
     dom.reviveChest?.addEventListener('click', reviveTap)
     dom.againButton?.addEventListener('click', () => dom.againButton.dataset.revive === '1' ? revivePlayer() : startGame(state.afk ? 'afk' : state.full ? 'full' : 'single', Number(dom.againButton.dataset.ng) || 0))
     updateNgCard()
@@ -7904,6 +7989,7 @@ function init() {
         invDialog.refresh()
         skillsDialog.refresh()
         tcDialog.refresh()
+        wipeDialog.refresh()
         nickDialog.refresh()
         if (state.player) updateGearBar()
         state.message = null

@@ -1243,7 +1243,8 @@ test('master level: persistente, hasta 1000, en paralelo con la XP y no en la de
   assert.match(CLIENT, /const MASTER_KEY = 'titanhorde\.master'/);
   assert.match(CLIENT, /localStorage\.setItem\(key, raw\)/, 'progress is saved in the browser (Andres)');
   assert.match(CLIENT, /localStorage\.getItem\(key\)/, 'and loaded back on reload');
-  assert.doesNotMatch(CLIENT, /localStorage\.removeItem\('retroarena\.master'|removeItem\(k\)/, 'saved progress is not wiped');
+  const noWipe = CLIENT.slice(0, CLIENT.indexOf('const WIPE = {')) + CLIENT.slice(CLIENT.indexOf('const wipeDialog'));
+  assert.doesNotMatch(noWipe, /localStorage\.removeItem\('retroarena\.master'|removeItem\(k\)/, 'saved progress is only wiped by Borrar progreso');
   assert.match(CLIENT, /const saveMaster = \(\) => progressStore\.save\(MASTER_KEY/, 'one place to plug a database in later');
   assert.match(CLIENT, /const MASTER = \{ max: 1000, base: 200, k: 4, pow: 0\.75, afk: 0\.33 \}/, 'curve and AFK share');
   assert.match(CLIENT, /gainMaster\(amount\) \/\/ el master level suma en paralelo/, 'every gem also counts for master');
@@ -1794,7 +1795,7 @@ test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqu
   }
   assert.match(CLIENT, /const SKILL_TREE = \[/);
   assert.match(CLIENT, /li\.setAttribute\('aria-disabled', 'true'\)/, 'every node is locked');
-  const mod = CLIENT.slice(CLIENT.indexOf('const skillsDialog'), CLIENT.indexOf('function setupLanguage('));
+  const mod = CLIENT.slice(CLIENT.indexOf('const skillsDialog'), CLIENT.indexOf('// Borrar progreso (Opciones'));
   assert.doesNotMatch(mod, /progressStore|localStorage|invBonus|state\./, 'nothing saved, nothing applied to the game');
   assert.doesNotMatch(CLIENT.slice(CLIENT.indexOf('const SKILL_TREE'), CLIENT.indexOf('const skillsDialog')), /League|Riot|Legends/i, 'own names only');
   assert.match(css, /"nick nick nick nick knight knight knight knight skills skills skills skills"/);
@@ -1835,7 +1836,7 @@ test('Titan Coins: 0 TC always, top-up disabled, game costs 1000 TC, no real pay
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(js, /const TC = Object\.freeze\(\{ balance: 0, gamePrice: 1000 \}\)/);
   assert.match(js, /const buyCard = \{ tap: \(\) => tcDialog\.open\('buy'\) \}/);
-  const tcBlock = js.slice(js.indexOf('const TC = Object.freeze'), js.indexOf('function setupLanguage('));
+  const tcBlock = js.slice(js.indexOf('const TC = Object.freeze'), js.indexOf('// Borrar progreso (Opciones'));
   assert.ok(tcBlock.length > 200);
   assert.doesNotMatch(tcBlock, /localStorage|fetch\(/, 'balance is never saved or sent');
   assert.match(html, /class="tc-pill"[^>]*data-tc-open="topup"/);
@@ -1882,4 +1883,37 @@ test('lobby knight: nickname alone above the head, crown + master level under th
   const block = css.slice(css.indexOf('@media (min-width: 1600px) and (min-height: 600px)'));
   assert.doesNotMatch(block, /\.tc-pill/, 'Andres: TC stays where it was');
   assert.match(css, /--hk-w: clamp\(225px, calc\(\(\(100vw - 900px\) \/ 2 - 30px\) \* 0\.75\), 352px\)/, 'a quarter smaller than 300-470');
+});
+
+test('options: delete progress wipes only the game keys, after typing the nickname and holding 3 s', () => {
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.match(html, /class="howto-box options-box"[\s\S]*?data-wipe-open[\s\S]*?howto-close/);
+  assert.match(html, /id="wipe-dialog"[\s\S]*?data-wipe-input[\s\S]*?data-wipe-hold disabled/);
+  assert.match(js, /const WIPE = \{ holdMs: 3000, prefixes: \['titanhorde\.', 'retroarena\.'\] \}/);
+  assert.match(js, /const ok = \(\) => Boolean\(input && input\.value\.trim\(\) === word\(\)\)/);
+  assert.match(js, /hold\.addEventListener\('click', \(e\) => e\.preventDefault\(\)\)/, 'a plain click never wipes');
+  // the wipe itself: a fake localStorage with game keys and another site's keys
+  const src = js.slice(js.indexOf('const WIPE = {'), js.indexOf('const wipeDialog'));
+  const wipeSaved = new Function(src + '; return wipeSaved')();
+  const data = { 'titanhorde.nick': 'Andres', 'titanhorde.master': '{}', 'titanhorde.lang': 'es', 'titanhorde.migrated': '1', 'retroarena.nick': 'old', 'site.theme': 'dark', 'other': 'x' };
+  const ls = { get length() { return Object.keys(data).length; }, key: (i) => Object.keys(data)[i], removeItem: (k) => { delete data[k]; } };
+  assert.equal(wipeSaved(ls), 5);
+  assert.deepEqual(Object.keys(data).sort(), ['other', 'site.theme']);
+  I18n.set('es');
+  assert.equal(I18n.t('wipe.desc'), 'Borra tu nickname, Master Level, inventario y opciones guardadas en este navegador. No se puede deshacer.');
+  I18n.set('en');
+  assert.equal(I18n.t('wipe.button'), '🗑️ Delete progress');
+  I18n.set('es');
+});
+
+test('corners: bigger TC balance and sound button, same style; bigger crown badge under the knight', () => {
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../public/retro-arena.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /\.tc-pill \{[^}]*height: 52px/);
+  assert.match(css, /\.sound-button \{[^}]*width: 54px;\s*height: 52px/);
+  assert.match(css, /body\.in-game \.map-bar \{ padding-right: 64px; \}/);
+  assert.match(js, /const fs2 = Math\.round\(Math\.max\(14, Math\.min\(22, d \* 0\.104\)\)\)/);
 });

@@ -1308,25 +1308,27 @@ body.is-demo .level-test { display: none !important; }
     top: 8px;
     right: 8px;
     z-index: 20;
-    width: 34px;
-    height: 34px;
+    /* Andres: más grande y fácil de encontrar para silenciar rápido; mismo estilo que el saldo de TC de la otra esquina */
+    width: 54px;
+    height: 52px;
     padding: 0;
-    font-size: 16px;
+    font-size: 26px;
     line-height: 1;
     color: var(--text);
     cursor: pointer;
-    background: linear-gradient(180deg, rgba(59, 29, 36, 0.85), rgba(34, 9, 15, 0.85));
-    border: 2px solid #000;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 0 rgba(0, 0, 0, 0.6);
-    opacity: 0.75;
+    background: linear-gradient(180deg, rgba(59, 29, 36, 0.9), rgba(34, 9, 15, 0.9));
+    border: 2px solid rgba(255, 196, 77, 0.55);
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    opacity: 1;
     touch-action: manipulation;
 }
 .sound-button:hover,
-.sound-button:focus-visible { opacity: 1; outline: none; }
+.sound-button:focus-visible { opacity: 1; outline: none; border-color: var(--gold, #ffd23f); }
 .sound-button:active { transform: translateY(2px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .sound-button[hidden] { display: none; }
 /* en la partida, la barra de arriba deja lugar al botón */
-body.in-game .map-bar { padding-right: 40px; }
+body.in-game .map-bar { padding-right: 64px; }
 
 
 /* ---------- Partida de 10 minutos ---------- */
@@ -2540,6 +2542,7 @@ body:not(.in-game) .app::-webkit-scrollbar { display: none; }
 }
 /* saldo arriba a la izquierda, solo en el menú principal (como el ranking): 🪙 0 TC [+] */
 .tc-pill { display: none; }
+/* Andres: 1,5 veces más grande que antes (34 px de alto), en el mismo lugar */
 body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     position: fixed;
     top: 8px;
@@ -2547,32 +2550,32 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     z-index: 20;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 34px;
-    padding: 0 4px 0 8px;
+    gap: 9px;
+    height: 52px;
+    padding: 0 7px 0 12px;
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 16px;
     color: #ffe07a;
     cursor: pointer;
     background: linear-gradient(180deg, rgba(59, 29, 36, 0.9), rgba(34, 9, 15, 0.9));
     border: 2px solid rgba(255, 196, 77, 0.55);
-    border-radius: 8px;
+    border-radius: 10px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
     animation: screenIn 0.45s ease-out;
 }
-.tc-pill .tc-coin { width: 18px; height: 18px; }
+.tc-pill .tc-coin { width: 27px; height: 27px; }
 .tc-pill .tc-unit { color: #ffd23f; }
 .tc-pill .tc-plus {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
-    margin-left: 2px;
-    font-size: 13px;
+    width: 34px;
+    height: 34px;
+    margin-left: 3px;
+    font-size: 20px;
     line-height: 1;
     color: #2a1406;
     background: linear-gradient(180deg, #ffe27a, #e09a1c);
-    border-radius: 5px;
+    border-radius: 7px;
 }
 .tc-pill:hover, .tc-pill:focus-visible { border-color: var(--gold, #ffd23f); outline: none; }
 /* Andres: sin el botón Recargar TC (el saldo de arriba a la izquierda ya abre la recarga) quedan tres botones arriba y
@@ -2654,3 +2657,40 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
         pointer-events: none;
     }
 }
+
+/* ---------- Borrar progreso (Opciones) ---------- */
+.options-box .wipe-open {
+    display: block;
+    margin: 14px auto 4px;
+    color: #ffb3a8;
+    background: rgba(120, 18, 18, 0.35);
+    border: 2px solid rgba(230, 70, 60, 0.7);
+}
+.options-box .wipe-open:hover, .options-box .wipe-open:focus-visible { background: rgba(160, 24, 24, 0.5); color: #fff; }
+.wipe-box { width: min(440px, 94vw); border-color: #d8443a; }
+.wipe-box .nick-title { color: #ff8a7a; }
+.wipe-desc { margin: 0 0 14px; font-size: 10px; line-height: 1.8; color: var(--text); }
+.wipe-label { display: grid; gap: 8px; font-size: 9px; line-height: 1.6; color: var(--muted); }
+.wipe-hold {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    width: 100%;
+    margin: 14px 0 10px;
+    padding: 14px 10px;
+    color: #fff;
+    background: #5a1010;
+    border: 2px solid #ff5a4a;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.wipe-hold:disabled { opacity: 0.45; cursor: not-allowed; border-color: #7a3a36; }
+.wipe-hold .wipe-fill {
+    position: absolute;
+    inset: 0;
+    width: calc(var(--fill, 0) * 100%);
+    background: linear-gradient(90deg, #b3241c, #ff4a3a);
+}
+.wipe-hold-txt { position: relative; }
