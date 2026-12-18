@@ -1547,6 +1547,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     flex: 1;
     min-height: 0;
     justify-content: center;
+    justify-content: safe center; /* si no entra (celular bajito), que sobre por abajo y se desplace, sin cortar el logo arriba */
     gap: clamp(6px, 1.5vh, 16px);
 }
 .menu-screen .game-title {
