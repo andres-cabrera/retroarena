@@ -9306,6 +9306,7 @@ const TIPS = [
     () => L('Every match adds Master Lv. XP, which unlocks items in the Inventory.', 'Cada partida suma XP de Master Lv., que desbloquea cosas del Inventario.', '毎試合 Master Lv. の経験値が増え、インベントリのアイテムが解放される。'),
 ]
 const TIP = { inMs: 700, holdMs: 4200, readPxS: 55, outMs: 700, gapMs: 400 }
+const TIP_EMO = /((?:\p{Extended_Pictographic}|[\u2600-\u27BF\u2B50])\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu
 function startTips() {
     const el = document.getElementById('tips-text')
     const track = el?.parentElement
@@ -9317,7 +9318,7 @@ function startTips() {
         clearTimeout(timer)
         const w = track.clientWidth
         if (!w) { timer = setTimeout(next, 1000); return } // la partida no está a la vista: espera
-        el.innerHTML = TIPS[i % TIPS.length]()
+        el.innerHTML = TIPS[i % TIPS.length]().replace(TIP_EMO, '<span class="tips-emo">$1</span>') // íconos más grandes (Andres)
         i++
         const tw = el.scrollWidth
         const rest = tw <= w ? Math.round((w - tw) / 2) : 0 // si entra, queda centrado

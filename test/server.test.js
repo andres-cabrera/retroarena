@@ -2217,3 +2217,12 @@ test('Nueva partida: partida nueva o Nueva partida+ con candado, y la clase solo
   assert.equal(I18N.TEXT['run.title'].es, 'Elegí la partida');
   assert.equal(I18N.TEXT['class.change'].en, 'Change class');
 });
+
+test('consejos con texto e íconos más grandes (Andres, v0.27)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.match(css, /#see-map \.tips \{[^}]*font-size: 12px/, 'texto más grande que los 9px de antes');
+  assert.match(css, /\.tips-icon \{[^}]*font-size: 1\.7em/);
+  assert.match(css, /\.tips-emo \{[^}]*font-size: 1\.45em/);
+  assert.match(css, /@media \(max-width: 640px\), \(max-height: 520px\) \{ #see-map \.tips \{ font-size: 10px/, 'en celular sigue entrando');
+  assert.match(CLIENT, /\.replace\(TIP_EMO, '<span class="tips-emo">\$1<\/span>'\)/);
+});

@@ -987,9 +987,12 @@ body.in-game #see-map {
     max-width: 100%;
 }
 /* consejos que se desplazan (v0.27): uno por vez, entra por la derecha, se queda a la vista y sale por la izquierda */
-#see-map .tips { display: flex; align-items: center; gap: 8px; text-overflow: clip; width: 100%; max-width: 860px; margin: 0 auto; align-self: center; font-size: 9px; }
-.tips-icon { flex: none; }
-.tips-track { position: relative; flex: 1; min-width: 0; height: 1.7em; overflow: hidden; }
+/* Andres: texto e íconos más grandes (antes 9px); en celular un poco menos para que siga entrando */
+#see-map .tips { display: flex; align-items: center; gap: 10px; text-overflow: clip; width: 100%; max-width: 980px; margin: 0 auto; align-self: center; font-size: 12px; line-height: 1.4; }
+.tips-icon { flex: none; font-size: 1.7em; line-height: 1; }
+.tips-emo { font-size: 1.45em; line-height: 1; vertical-align: -0.12em; }
+.tips-track { position: relative; flex: 1; min-width: 0; height: 2.2em; overflow: hidden; }
+@media (max-width: 640px), (max-height: 520px) { #see-map .tips { font-size: 10px; gap: 8px; } }
 .tips-text { position: absolute; left: 0; top: 50%; white-space: nowrap; transform: translate(-200vw, -50%); will-change: transform; }
 .tips-text kbd { font-size: 0.9em; }
 
