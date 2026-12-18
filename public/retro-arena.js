@@ -4291,6 +4291,7 @@ function endTrial(now) {
 
 /** Fin de la partida (ganada o perdida): se congela y muestra el resultado. */
 function endMatch(now, won) {
+    state.bigMap = false
     const m = state.match
     state.over = true
     state.picks = 0
@@ -5936,10 +5937,10 @@ function setupControls() {
             else openOptions()
             return
         }
-        // Tab en la partida: agranda el minimapa mientras se mantiene (y no mueve el foco de la página)
+        // Tab en la partida: un toque agranda el minimapa y queda; otro toque lo achica (no mueve el foco de la página)
         if (e.key === 'Tab' && inArena() && !state.options && !state.choice) { // con las opciones abiertas, Tab recorre sus botones
             e.preventDefault()
-            state.bigMap = true
+            if (!e.repeat) state.bigMap = !state.bigMap // mantener Tab no lo hace parpadear
             return
         }
         // con las opciones abiertas, las teclas no mueven al caballero
@@ -5982,7 +5983,6 @@ function setupControls() {
         state.pressed.add(dir)
     })
     window.addEventListener('keyup', (e) => {
-        if (e.key === 'Tab') state.bigMap = false
         if (isSpace(e) && inArena()) e.preventDefault()
         const dir = KEY_DIRS[e.key]
         if (dir) state.pressed.delete(dir)
