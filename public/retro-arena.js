@@ -106,7 +106,8 @@ const LEVEL_1 = { map: 'MEADOW' } // mapa fijo del nivel 1
 // brillo (r, g, b); sub: color del texto chico.
 const MAP_INTRO = {
     MEADOW: { get sub() { return L('Map 1', 'Mapa 1') }, top: '#e9ffb0', mid: '#a6e05a', low: '#4f9a2c', edge: '#0d2610', glow: '64, 150, 52', subColor: '#e4f6cc' },
-    DARK: { get sub() { return L('Demo', 'Demo') }, top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
+    // Andres v0.27: al iniciar la Demo solo el nombre del mapa, sin la línea "Demo" abajo (el cartel DEMO ya lo dice)
+    DARK: { sub: '', top: '#f1dcff', mid: '#b67cf2', low: '#6a35b8', edge: '#14081f', glow: '120, 64, 200', subColor: '#e6d6fa' },
     // Nivel Dios (Demo automática): dorado
     GOD: { get sub() { return L('Beyond level 60', 'Más allá del nivel 60') }, top: '#fff7cf', mid: '#ffd23f', low: '#d8861a', edge: '#2a1400', glow: '255, 190, 70', subColor: '#fff0c4' },
     inMs: 600,
@@ -4507,8 +4508,10 @@ function drawMapIntro(key = 'mapIntro') {
     band.addColorStop(0.5, 'rgba(0, 0, 0, .55)')
     band.addColorStop(1, `rgba(${cfg.glow}, 0)`)
     ic.fillStyle = band
-    const bandTop = y - big * 1.05
-    const bandH = big * 2.2
+    // sin texto chico la banda se achica y queda pareja alrededor del nombre
+    const hasSub = !!cfg.sub
+    const bandTop = hasSub ? y - big * 1.05 : y - big * 0.8
+    const bandH = hasSub ? big * 2.2 : big * 1.6
     ic.fillRect(0, bandTop, width, bandH)
     const edgeLine = ic.createLinearGradient(0, 0, width, 0)
     edgeLine.addColorStop(0, `rgba(${cfg.glow}, 0)`)
@@ -4533,6 +4536,7 @@ function drawMapIntro(key = 'mapIntro') {
     ic.restore()
     ic.drawImage(art.canvas, x0, y0)
     // texto chico con rayitas a los costados, en el tono del mapa
+    if (!hasSub) { ic.restore(); return }
     const small = Math.max(10, Math.round(big * 0.32))
     const sy = y + big * 0.95
     ic.translate(Math.round(slide(subIn)), 0)

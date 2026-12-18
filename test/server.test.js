@@ -1338,7 +1338,7 @@ test('modo AFK: juega torpe toda la partida, XP de partida completa y 33% de mas
 test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
   assert.match(CLIENT, /MEADOW: \{ icon: '🌳', get label\(\) \{ return L\('Meadows', 'Praderas'\) \} \}/);
   assert.match(CLIENT, /MEADOW: \{ get sub\(\) \{ return L\('Map 1', 'Mapa 1'\) \}, top: '#e9ffb0'/, 'map colors (Andres)');
-  assert.match(CLIENT, /DARK: \{ get sub\(\) \{ return L\('Demo', 'Demo'\) \}, top: '#f1dcff'/);
+  assert.match(CLIENT, /DARK: \{ sub: '', top: '#f1dcff'/, 'Abismo: only the map name (Andres v0.27)');
   assert.match(CLIENT, /const slide = \(k\) => -\(\(1 - k\) \*\* 3\) \* width \* 0\.6 \+ outK \*\* 2 \* width \* 0\.35/, 'slides in from the left (Andres)');
   assert.match(CLIENT, /function mapIntroArt\(name, px, tw, pad, cfg, t\)/);
   assert.match(CLIENT, /state\.mapIntro = \{ at: performance\.now\(\) \+ MAP_INTRO\.delayMs, map: state\.mapId \}/);
@@ -2244,6 +2244,11 @@ test('las tarjetas de pericia del AFK quedan centradas, mismo alto, con el requi
     assert.match(CSS, /\.levels\.afk-ranks \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); max-width: 960px; margin: 0 auto; align-items: stretch; \}/)
     assert.match(CSS, /\.afk-rank \.level-soon \{ margin-top: auto;/)
     assert.match(CSS, /\.levels\.afk-ranks \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); max-width: 460px; \}/)
+})
+
+test('el cartel del Abismo al iniciar la Demo muestra solo el nombre del mapa (Andres, v0.27)', () => {
+    assert.match(CLIENT, /DARK: \{ sub: '', top:/)
+    assert.match(CLIENT, /if \(!hasSub\) \{ ic\.restore\(\); return \}/)
 })
 
 test('el guardián divino muere con la voz de Andrés y explota; el panel del reloj tiene tamaño fijo (Andres, v0.27)', () => {
