@@ -7940,7 +7940,7 @@ const classSelect = (() => {
     function refreshButton() {
         const name = I18n.t(`class.${CLASS_THUMB[playerClass.id] || 'knight'}.name`)
         document.querySelectorAll('[data-class-change]').forEach((btn) => {
-            btn.textContent = `${name} ▾`
+            btn.textContent = `${name} 🔄` // la letra pixel no tiene ▾
             btn.setAttribute('aria-label', `${I18n.t('class.change')}: ${name.replace(/^\S+\s/u, '')}`)
             btn.title = I18n.t('class.change')
         })

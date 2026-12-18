@@ -2830,4 +2830,12 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 }
 
 /* ---------- Partida nueva o Nueva partida+ (después de Nueva partida, v0.27) ---------- */
-.run-screen .run-modes { max-width: 560px; }
+
+/* tarjetas más grandes que las del lobby (acá son solo dos) y la de candado legible sobre el pueblo */
+.run-screen .run-modes { max-width: 620px; }
+.run-screen .mode-card { padding: clamp(14px, 4vh, 34px) 16px; gap: clamp(6px, 1.4vh, 14px); }
+.run-screen .mode-icon { font-size: clamp(28px, 6vh, 52px); }
+.run-screen .mode-name { font-size: clamp(12px, 2.4vh, 18px); }
+.run-screen .mode-desc { font-size: 10px; }
+.run-screen .mode-card.is-locked { opacity: 0.72; background: linear-gradient(180deg, rgba(34, 14, 18, 0.94), rgba(14, 5, 8, 0.97)); }
+@media (max-width: 640px) { .run-screen .mode-card { padding: 12px; } .run-screen .mode-desc { font-size: 8px; } }
