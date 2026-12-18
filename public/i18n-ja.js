@@ -197,6 +197,7 @@
             "AFK mode: your knight plays alone the whole match (33% of Master Lv. XP). Esc for the menu": "AFKモード：騎士が試合中ずっと一人で戦う（Master Lv.経験値の33%）。Escでメニュー",
             "🧲 Magnet! Every gem is coming to you": "🧲 磁石！すべての宝石があなたに集まる",
             "GOD LEVEL": "神レベル",
+            "✨ Twin soul!": "✨ 魂の分身！",
             "The paladin fell": "パラディンが倒れた",
             "Watch again": "もう一度見る",
             "Polished steel armor!": "磨かれた鋼の鎧！",

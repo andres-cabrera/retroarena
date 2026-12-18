@@ -2033,7 +2033,7 @@ test('demo automática: Nivel Dios de mentira cada 60 a 90 s, solo visual (Andre
   assert.match(js, /god: \{ everyMs: \[60000, 90000\], glow: 0\.15, maxGlow: 6 \}/);
   assert.match(js, /name: `\$\{L\('GOD LEVEL', 'NIVEL DIOS'\)\} \$\{roman\(g\.lv\)\}`, cfg: MAP_INTRO\.GOD/);
   assert.match(js, /const godGlow = \(\) => \(state\.demo\?\.god \?/, 'only in the demo');
-  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/** Demo automática: antes de que empiece la torpeza'));
+  const rules = js.slice(js.indexOf('function demoGodRules('), js.indexOf('/**\n * Alma gemela iluminada'));
   assert.doesNotMatch(rules, /maxHp|levelUp\(p|Combat\.|dmg|power/, 'no stat changes');
   assert.match(js, /drawMapIntro\('godIntro'\)/);
   assert.match(js, /god: \{ lv: 0, nextAt: 0, at: -Infinity \} \} : null\n\s*state\.godIntro = null/, 'resets when the demo starts again');
@@ -2048,7 +2048,14 @@ test('titanes y ratas rodean los pozos y arbustos en vez de quedarse en el borde
   assert.match(js, /navSteer\(a, 'bot', p\.size/, 'the demo bot goes around obstacles to reach titans');
 });
 
-test('sin alma gemela: Andres pidió quitar el clon iluminado de la demo (v0.25)', () => {
+test('alma gemela = soldado ángel: aparece cada vez que la vida baja a rojo, en todos los modos, y pega flojo (Andres, v0.25)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.doesNotMatch(js, /demoShadowRules|drawShadowKnight|DEMO\.shadow|twin-knight|Twin soul/);
+  assert.match(js, /const ANGEL = \{ splitMs: 650, fadeMs: 900, everyMs: 900, power: 0\.3,/);
+  const rules = js.slice(js.indexOf('function angelRules('), js.indexOf('/** El alma gemela:'));
+  assert.match(rules, /const red = Boolean\(state\.lowHp\?\.on\)/, 'same red zone as Crisis and the red border');
+  assert.doesNotMatch(rules, /state\.demo|DEMO\.|inv\.spawned/, 'not tied to the demo or to the titans left');
+  assert.match(rules, /if \(!red\) \{\n\s*sh\.endAt = now/, 'leaves when the life is out of the red');
+  assert.match(rules, /sh\.el\?\.remove\(\)/, 'its sprite goes away, so it can come back the next time');
+  assert.match(js, /lowHpRules\(now\)\n\s*angelRules\(now\)/);
+  assert.match(js, /state\.angel = null\n\s*state\.angelReadyAt = 0/, 'resets on a new match');
 });
