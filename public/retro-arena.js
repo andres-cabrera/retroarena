@@ -3540,9 +3540,11 @@ const touchDist = (e, p) => (e.size + p.size) / 2 * 0.62
 const MAP_LEVELS = [15, 26, 37, 48, 60]
 // Experiencia: cada nivel pide XP_CURVE.grow veces más que el anterior (las hordas crecen mucho al final), así el
 // mapa 1 termina cerca de MAP_LEVELS[0]. Las ratas suben de nivel a FOE_LEVEL_K de la curva de antes (1 a 27).
-// v0.31 (Andres: el AFK Novato llegaba al nivel 10 en el minuto 3, "sube muy rápido"): first 30 → 210. Con la horda
-// de Praderas se sube cerca de un nivel por minuto: nivel 2 al minuto 1, 5 al 4, 9 al 8, 12 al 11 y 15 al terminar.
-const XP_CURVE = { first: 210, grow: 1.23 }
+// v0.31 (Andres: el AFK Novato llegaba al nivel 10 en el minuto 3, "sube muy rápido"): first 30 → 60 y grow
+// 1,23 → 1,36. Los primeros niveles siguen llegando pronto (con 210 fijo el Novato moría en el nivel 1 antes del
+// minuto 1, sin ninguna pieza) y después se sube cerca de un nivel por minuto: 3 al minuto 1, 5 al 2, 10 al 7 y
+// 15 cerca del minuto 14, al terminar Praderas.
+const XP_CURVE = { first: 60, grow: 1.36 }
 const FOE_LEVEL_K = 0.35
 const PLAY = {
     maxLevel: 30,
