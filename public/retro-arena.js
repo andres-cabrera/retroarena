@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.28'
+const GAME_VERSION = '0.29'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -2851,7 +2851,7 @@ function contactRules(now) {
         const dmg = state.demo
             ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
             : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
-        p.hp = Math.max(demoGuard(now), p.hp - dmg)
+        p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
         const killed = p.hp === 0
         if (killed) p.dead = true
@@ -3166,9 +3166,6 @@ function drawShadowKnight(view) {
     drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
 
-/** Demo automática: antes de que empiece la torpeza el Experto no cae (queda en 1 de vida); muere cuando ya está torpe. */
-const demoGuard = (now) => (state.demo && !state.demo.manual && now < state.demo.bot.clumsyAt ? 1 : 0)
-
 /** Demo automática: cuando el caballero cae, un momento después la derrota (sin cofre) y luego vuelve a empezar sola. */
 function demoDeathRules(now) {
     const d = state.demo
@@ -3381,8 +3378,9 @@ const DEMO = {
         // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
         // solo, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
         // rojos) hasta que come la comida que aparece cerca (DEMO.rescue).
-        // from/floor: con más de 12%, un golpe lo deja en 6% como mucho
-        tense: { titan: 2.7, from: 0.12, floor: 0.06 },
+        // v0.29 (Andres: "no salves al personaje"): ya no hay vida mínima. Antes un golpe de titán lo dejaba en 6%
+        // como mucho (1611 de 26.857) y antes de ponerse torpe no bajaba de 1; ahora el daño entra entero y si llega a 0 muere
+        tense: { titan: 2.7 },
     },
     // Andres: que después de cada guerra de titanes se complique. Durante un rato las manadas salen más seguido,
     // las mordidas pegan más y se cura más lento, así la barra baja a amarilla y a veces a roja; después afloja y se
@@ -4221,9 +4219,8 @@ function titanHit(b, p, frac, now) {
     if (!Combat.canBeHit(p, now)) return false
     const k = (b.enraged ? BOSS.rage.hit : 1) * (b.dmg || 1) * (1 - gearBonus(p, 'shield')) * (1 - invRed(p)) * (state.demo ? (state.invasion?.active ? DEMO.hurt.tense.titan : DEMO.hurt.titan) : 1)
     const dmg = Math.max(1, Math.round(p.maxHp * frac * k))
-    // demo en invasión: un golpe solo no lo tira de golpe a cero si estaba bien (queda con poca vida, momento tenso)
-    const floor = state.demo && state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.from ? Math.round(p.maxHp * DEMO.hurt.tense.floor) : 0
-    p.hp = Math.max(Math.min(floor, p.hp), demoGuard(now), p.hp - dmg)
+    // v0.29 (Andres: que la Demo sea justa): sin piso de vida, el golpe entra entero también en la Demo
+    p.hp = Math.max(0, p.hp - dmg)
     p.lastHitAt = now
     p.mercyUntil = now + (state.demo ? FOE.demoMercyMs : FOE.mercyMs)
     const killed = p.hp === 0

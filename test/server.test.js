@@ -1353,7 +1353,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.28'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.29'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -2286,7 +2286,7 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
   assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
-  assert.match(js, /const GAME_VERSION = '0\.28'/);
+  assert.match(js, /const GAME_VERSION = '0\.29'/);
 });
 
 test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
@@ -2308,4 +2308,16 @@ test('v0.28: la pantalla de conectar muestra © 2026 Andresoft Games, la versió
   assert.ok(box.includes(`<span class="boot-version" aria-hidden="true">v${ver} alpha</span>`), 'la versión de la pantalla es la del juego');
   assert.match(html, /hint: 'Clic o Enter', tap: 'Tocá para conectar'/);
   assert.match(html, /hint: 'クリックまたはEnter', tap: 'タップして接続'/);
+});
+
+test('v0.29: la Demo es justa, sin vida mínima ni piso en los golpes de titán (Andres)', () => {
+  // antes: demoGuard dejaba al caballero en 1 de vida hasta ponerse torpe, y un golpe de titán en la invasión no lo
+  // bajaba de 6% (1611 de 26.857). Ahora el daño entra entero y si llega a 0 muere y la Demo reinicia.
+  assert.doesNotMatch(CLIENT, /demoGuard/);
+  assert.doesNotMatch(CLIENT, /tense\.floor|tense\.from/);
+  assert.match(CLIENT, /tense: \{ titan: 2\.7 \}/);
+  const bite = CLIENT.slice(CLIENT.indexOf('const dmg = state.demo'), CLIENT.indexOf('const killed = p.hp === 0', CLIENT.indexOf('const dmg = state.demo')));
+  assert.match(bite, /p\.hp = Math\.max\(0, p\.hp - dmg\)/);
+  const hit = CLIENT.slice(CLIENT.indexOf('function titanHit('), CLIENT.indexOf('function bossRules('));
+  assert.match(hit, /p\.hp = Math\.max\(0, p\.hp - dmg\)/);
 });
