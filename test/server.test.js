@@ -560,7 +560,7 @@ test('gear: each level up pauses Play and offers 3 pieces; each piece gives a st
   assert.match(CLIENT, /const GEAR_CHOICES = 3/);
   for (const slot of ['weapon', 'shield', 'helmet', 'armor', 'gloves', 'pants', 'boots']) assert.match(CLIENT, new RegExp(`${slot}: \\{ icon`));
   assert.match(CLIENT, /queueGearPicks\(gained\)/, 'one pick per level gained');
-  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| introHold\(\) \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,900}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
+  assert.match(CLIENT, /if \(state\.choice \|\| state\.options \|\| state\.over \|\| introHold\(\) \|\| ts < \(state\.hitstopUntil \|\| 0\)\) \{\n[\s\S]{0,1100}?\n\s+state\.pausedMs \+=/, 'the game is paused while picking');
   assert.match(CLIENT, /const GEAR_MAX = 5/);
   assert.match(CLIENT, /bolt: \{ icon: '✨', get label\(\) \{ return L\('Light bolt', 'Rayo de luz'\) \}/, 'the light bolt is a gear piece');
   assert.match(CLIENT, /function swordRules/, 'the sword swings by itself');
@@ -2413,4 +2413,20 @@ test('v0.30: árboles y pozos a 3 celdas de pasto o más entre sí, para no atas
     assert.deepEqual(bad, [], `${id}: pasillos de 1 celda`);
   }
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'terrain.js'), 'utf8'), /const TREE_GAP = \{ min: 3, merge: 3, nudge: 3 \}/);
+});
+
+test('v0.30: el AFK toca el cofre más rápido cuanto más pericia; el Experto como antes (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  const ms = ['novice', 'apprentice', 'veteran', 'expert'].map((id) => Number(js.match(new RegExp(`id: '${id}'[^\\n]*?tapMs: (\\d+)|id: '${id}'[^\\n]*\\n[^\\n]*?tapMs: (\\d+)`)).slice(1).find(Boolean)));
+  assert.deepEqual(ms, [950, 650, 400, 220]);
+  assert.match(js, /state\.afkTapAt = ts \+ afkRankOf\(state\.afk\?\.rank\)\.tapMs \* \(1 \+ \(Math\.random\(\) \* 2 - 1\) \* REVIVE\.tapJitter\)/);
+});
+
+test('v0.30: la elección al subir de nivel es un pergamino vertical con brisa de poder (Andres)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(css, /#gear-pick \.gear-pick-cards \{\n\s+grid-template-columns: 1fr;/, 'una debajo de la otra');
+  assert.match(css, /animation: scroll-open 0\.42s steps\(7, end\) both, scroll-sway/, 'se desenrolla y se mece');
+  assert.match(css, /#gear-pick::before \{[\s\S]*?animation: pick-breeze/, 'chispas con viento');
+  assert.match(css, /#gear-pick::after \{[\s\S]*?animation: pick-streaks/, 'rayos de luz');
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s+#gear-pick, #gear-pick::before/, 'sin movimiento si la persona lo pide');
 });

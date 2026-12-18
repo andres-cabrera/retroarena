@@ -295,13 +295,15 @@ const AFK = {
 // Novato es el AFK de siempre; los otros se desbloquean con el master level. El Experto juega casi como una persona
 // que sabe (rueda cuando lo rodean, esquiva los golpes del titán, usa la habilidad de clase a tiempo, junta gemas e imanes),
 // pero no perfecto. En todos, el master level sube al 33%: jugar vos siempre rinde más.
+// tapMs (v0.30, Andres): cada cuánto toca el cofre al caer (10 toques). El Experto, como antes (220 ms, ~2 s en
+// total); Veterano 400 (~4 s), Aprendiz 650 (~6,5 s), Novato 950 (~9,5 s). El cofre no se cierra solo: todos llegan.
 const AFK_RANKS = [
-    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, ai: {} },
-    { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') },
+    { id: 'novice', ml: 1, icon: '🌱', get name() { return L('Novice', 'Novato') }, get desc() { return L('Clumsy: gets distracted, reacts late and rarely rolls.', 'Torpe: se distrae, reacciona tarde y casi no rueda.') }, tapMs: 950, ai: {} },
+    { id: 'apprentice', ml: 100, icon: '📘', get name() { return L('Apprentice', 'Aprendiz') }, get desc() { return L('Keeps away from the horde better and rolls when cornered.', 'Se aleja mejor de la horda y rueda cuando lo rodean.') }, tapMs: 650,
         ai: { thinkMs: [150, 300], wrong: 0.04, danger: 1.4, look: 0.26, ultNear: 4, ultLateMs: 500, roll: 0.55, panic: 0.35, panicHp: 0.45, pickRandom: 0.3, crowd: 4, wander: 0.8, heal: 2 } },
-    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') },
+    { id: 'veteran', ml: 200, icon: '⚔️', get name() { return L('Veteran', 'Veterano') }, get desc() { return L('Reacts fast, goes for loose rats, uses the class skill on time and picks up gems and magnets.', 'Reacciona rápido, va por las ratas sueltas, usa la habilidad de clase a tiempo y junta gemas e imanes.') }, tapMs: 400,
         ai: { thinkMs: [100, 200], wrong: 0.015, danger: 2.2, look: 0.3, ultNear: 3, ultLateMs: 250, roll: 0.8, panic: 0.6, panicHp: 0.55, pickRandom: 0.12, gemK: 1.5, hunt: 8, crowd: 8, dangerR: 1.2, brave: 0.7, wander: 0.6, heal: 3 } },
-    { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') },
+    { id: 'expert', ml: 400, icon: '👑', get name() { return L('Expert', 'Experto') }, get desc() { return L('Plays almost like a person: fights at the edge of the sword, avoids crowds, eats when hurt and dodges the Titan.', 'Juega casi como una persona: pelea al borde de la espada, esquiva los montones, come cuando está herido y le esquiva al titán.') }, tapMs: 220,
         ai: { thinkMs: [70, 140], wrong: 0, danger: 3, look: 0.34, ultNear: 3, ultLateMs: 120, roll: 0.9, panic: 0.85, panicHp: 0.7, pickRandom: 0, gemK: 2, hunt: 12, crowd: 12, dangerR: 1.35, brave: 0.8, wander: 0.4, heal: 5 } },
 ]
 const AFK_RANK_KEY = 'titanhorde.afkRank'
@@ -5174,7 +5176,7 @@ function endMatch(now, won) {
 // las dos primeras caídas de la partida; la tercera es derrota de verdad (sin cofre, con Reintentar). Volvés con la vida llena, 3 s sin que te toquen (parpadeando)
 // y una onda que espanta a las ratas de alrededor (caen sin dar experiencia). En AFK el caballero toca el cofre
 // solo (juega por vos); en la demo no hay cofre (tiene su segundo aire).
-const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, afkTapMs: 220 }
+const REVIVE = { max: 2, taps: 10, shieldMs: 3000, clear: 0.18, heartMs: 900, tapJitter: 0.15 } // tapJitter: los toques del AFK no son de reloj (±15%)
 
 function reviveOffer(won) {
     if (!dom.revive) return
@@ -6389,7 +6391,8 @@ function gameLoop(ts) {
         }
         if (state.over && state.demo?.restartAt) demoCountdown(ts)
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
-            state.afkTapAt = ts + REVIVE.afkTapMs
+            // v0.30 (Andres): más rápido cuanto más pericia (tapMs de cada rango), con un poco de desparejo
+            state.afkTapAt = ts + afkRankOf(state.afk?.rank).tapMs * (1 + (Math.random() * 2 - 1) * REVIVE.tapJitter)
             reviveTap()
         }
         state.pausedMs += ts - state.lastFrame

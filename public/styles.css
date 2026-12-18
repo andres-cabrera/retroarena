@@ -2958,3 +2958,175 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 .gear-pick.is-god .gear-pick-title { color: #ffd23f; text-shadow: 0 0 10px rgba(255, 190, 70, .6); }
 .gear-pick.is-god .gear-pick-legend { display: none; }
 .gear-pick.is-god .gear-card { border-color: rgba(255, 210, 63, .7); }
+
+/* v0.30 (Andres: "que se vea mucho más atractivo, no tan estático"): la elección al subir de nivel (y la de Nivel
+   Dios, que usa la misma ventana) es un pergamino que se desenrolla, con las mejoras una debajo de la otra, y
+   alrededor una brisa de poder: chispas que suben en diagonal, rayos de luz que pasan y un brillo que late.
+   Dibujo propio, todo con CSS. Opciones y fin de partida (también .gear-pick) quedan como estaban. */
+#gear-pick {
+    --breeze: 255, 214, 120;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 50% 50%, rgba(var(--breeze), 0.22), rgba(var(--breeze), 0) 55%),
+        rgba(8, 2, 4, 0.76);
+    animation: pick-glow 2.4s ease-in-out infinite;
+}
+#gear-pick.is-god { --breeze: 255, 196, 60; }
+/* chispas: tres capas de puntitos cuadrados que viajan a distinta velocidad, como llevadas por el viento */
+#gear-pick::before {
+    content: "";
+    position: absolute;
+    inset: -40px;
+    pointer-events: none;
+    background-image:
+        radial-gradient(rgba(var(--breeze), 0.95) 1.5px, transparent 2px),
+        radial-gradient(rgba(255, 255, 255, 0.7) 1px, transparent 1.5px),
+        radial-gradient(rgba(var(--breeze), 0.55) 2px, transparent 2.5px);
+    background-size: 97px 83px, 61px 71px, 151px 127px;
+    background-position: 0 0, 30px 40px, 70px 10px;
+    image-rendering: pixelated;
+    animation: pick-breeze 6s linear infinite;
+}
+/* rayos de luz en diagonal que cruzan la pantalla */
+#gear-pick::after {
+    content: "";
+    position: absolute;
+    inset: -50%;
+    pointer-events: none;
+    background: repeating-linear-gradient(115deg,
+        rgba(var(--breeze), 0) 0 70px,
+        rgba(var(--breeze), 0.09) 70px 78px,
+        rgba(var(--breeze), 0) 78px 150px,
+        rgba(255, 255, 255, 0.06) 150px 153px,
+        rgba(var(--breeze), 0) 153px 260px);
+    animation: pick-streaks 3.2s linear infinite;
+}
+@keyframes pick-breeze {
+    from { background-position: 0 0, 30px 40px, 70px 10px; }
+    to { background-position: 194px -166px, 152px -244px, 221px -244px; }
+}
+@keyframes pick-streaks {
+    from { transform: translate3d(-120px, 0, 0); }
+    to { transform: translate3d(140px, 0, 0); }
+}
+@keyframes pick-glow {
+    0%, 100% { background-color: rgba(8, 2, 4, 0.76); }
+    50% { background-color: rgba(20, 8, 4, 0.7); }
+}
+
+/* el pergamino: papel viejo con manchas y bordes quemados, y dos varillas de madera arriba y abajo */
+#gear-pick .gear-pick-box {
+    position: relative;
+    z-index: 1;
+    width: min(400px, 100%);
+    max-height: calc(100% - 28px);
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 16px 14px;
+    color: #3a2410;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(150, 100, 40, 0.18) 0 18px, transparent 19px),
+        radial-gradient(circle at 82% 70%, rgba(150, 100, 40, 0.14) 0 26px, transparent 27px),
+        radial-gradient(circle at 60% 12%, rgba(150, 100, 40, 0.1) 0 12px, transparent 13px),
+        linear-gradient(90deg, #b98d4c 0 4px, #dcbf86 4px 10px, transparent 10px calc(100% - 10px), #dcbf86 calc(100% - 10px) calc(100% - 4px), #b98d4c calc(100% - 4px)),
+        linear-gradient(180deg, #f3e2b6, #ead2a0 45%, #e2c58e);
+    border: 0;
+    box-shadow: 0 0 0 2px #2a1606, 0 10px 0 -2px rgba(0, 0, 0, 0.45), 0 0 40px rgba(var(--breeze), 0.35);
+    transform-origin: 50% 50%;
+    animation: scroll-open 0.42s steps(7, end) both, scroll-sway 4s ease-in-out 0.42s infinite;
+}
+#gear-pick .gear-pick-box::before,
+#gear-pick .gear-pick-box::after {
+    content: "";
+    position: absolute;
+    left: -14px;
+    right: -14px;
+    height: 14px;
+    /* varilla redonda: franjas de luz y sombra; las puntas son perillas doradas */
+    background:
+        linear-gradient(90deg, #ffd86b 0 6px, #8a5a14 6px 8px, transparent 8px calc(100% - 8px), #8a5a14 calc(100% - 8px) calc(100% - 6px), #ffd86b calc(100% - 6px)),
+        linear-gradient(180deg, #2a1606 0 2px, #9b6634 2px 4px, #c98b4c 4px 6px, #8a5328 6px 10px, #5a3416 10px 12px, #2a1606 12px);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+#gear-pick .gear-pick-box::before { top: -9px; }
+#gear-pick .gear-pick-box::after { bottom: -9px; }
+#gear-pick .gear-pick-title {
+    margin: 2px 0 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #7a1414;
+    text-shadow: 1px 1px 0 rgba(255, 240, 200, 0.9);
+}
+#gear-pick.is-god .gear-pick-title { color: #8a4a00; text-shadow: 1px 1px 0 #fff3c4, 0 0 8px rgba(255, 196, 60, 0.8); }
+#gear-pick .gear-pick-legend { color: #5a3a1a; opacity: 1; }
+/* las mejoras, una debajo de la otra: renglones escritos en el pergamino */
+#gear-pick .gear-pick-cards {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    min-height: 0;
+    overflow: auto;
+    padding: 2px;
+}
+#gear-pick .gear-card {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 14px;
+    min-height: 62px;
+    padding: 8px 12px 8px 26px;
+    text-align: left;
+    color: #2e1a08;
+    background: linear-gradient(90deg, rgba(var(--el-rgb), 0.32), rgba(var(--el-rgb), 0.08) 60%, rgba(255, 255, 255, 0.18));
+    border: 2px solid #6b4318;
+    border-left: 6px solid rgb(var(--el-rgb));
+    box-shadow: 0 3px 0 rgba(58, 36, 16, 0.55);
+    animation: card-in 0.36s steps(6, end) both;
+}
+#gear-pick .gear-card:nth-child(1) { animation-delay: 0.3s; }
+#gear-pick .gear-card:nth-child(2) { animation-delay: 0.42s; }
+#gear-pick .gear-card:nth-child(3) { animation-delay: 0.54s; }
+#gear-pick .gear-card:nth-child(4) { animation-delay: 0.66s; }
+#gear-pick .gear-card .gear-name { flex: 1; font-size: 10px; }
+#gear-pick .gear-card .gear-note { flex: 2; font-size: 8px; opacity: 0.85; }
+#gear-pick .gear-card .gear-icon { font-size: 28px; filter: drop-shadow(1px 2px 0 rgba(58, 36, 16, 0.5)); }
+#gear-pick .gear-key {
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 9px;
+    color: #7a1414;
+    opacity: 1;
+}
+#gear-pick .gear-card:hover,
+#gear-pick .gear-card:focus-visible {
+    filter: none;
+    transform: translateX(4px);
+    background: linear-gradient(90deg, rgba(var(--el-rgb), 0.55), rgba(var(--el-rgb), 0.18) 60%, rgba(255, 255, 255, 0.3));
+    box-shadow: 0 3px 0 rgba(58, 36, 16, 0.55), 0 0 0 2px rgba(var(--el-rgb), 0.9), 0 0 16px rgba(var(--el-rgb), 0.7);
+}
+#gear-pick .gear-card:active { transform: translateX(4px) translateY(2px); }
+#gear-pick.is-god .gear-card { border-color: #8a5a14; border-left-color: #ffb020; }
+#gear-pick.is-god .gear-pick-box { box-shadow: 0 0 0 2px #2a1606, 0 10px 0 -2px rgba(0, 0, 0, 0.45), 0 0 60px rgba(255, 196, 60, 0.6); }
+@keyframes scroll-open {
+    from { transform: scaleY(0.06); }
+    to { transform: scaleY(1); }
+}
+@keyframes scroll-sway {
+    0%, 100% { transform: translateY(0) rotate(-0.4deg); }
+    50% { transform: translateY(-3px) rotate(0.4deg); }
+}
+@keyframes card-in {
+    from { opacity: 0; transform: translateX(-18px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+/* celular angosto: el texto de la mejora va abajo del nombre */
+@media (max-width: 520px) {
+    #gear-pick .gear-card { flex-wrap: wrap; gap: 4px 12px; }
+    #gear-pick .gear-card .gear-note { flex-basis: calc(100% - 52px); margin-left: 52px; }
+    #gear-pick .gear-card .gear-icon { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #gear-pick, #gear-pick::before, #gear-pick::after,
+    #gear-pick .gear-pick-box, #gear-pick .gear-card { animation: none; }
+}
