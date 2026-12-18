@@ -5962,7 +5962,8 @@ function setPlayerLevel(level, reason) {
 const menuBackground = (() => {
     const canvas = $('bg-arena')
     // los mapas que se juegan hoy y un pueblito (Andres: adelanto de los Pueblos que vienen); las arenas viejas por elemento ya no
-    const order = globalThis.VillageArt ? ['MEADOW', 'DARK', 'VILLAGE'] : ['MEADOW', 'DARK']
+    // Andres: arranca por el pueblo, después Praderas (mapa 1) y después la oscuridad, y vuelve a empezar
+    const order = globalThis.VillageArt ? ['VILLAGE', 'MEADOW', 'DARK'] : ['MEADOW', 'DARK']
     const SHOW_MS = 6000
     const SWITCH_MS = 1200
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')

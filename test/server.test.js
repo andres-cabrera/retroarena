@@ -765,7 +765,7 @@ test('in a match the page background is the map being played, never the old fire
   assert.match(js, /if \(bg && inGame\(\)\) paintGame\(\)/);
   assert.match(js, /menuBackground\.refresh\(\) \/\/ el fondo de la página pasa a ser el mapa de la partida/);
   // el menú ya no pasa por las arenas viejas por elemento: solo la pradera y la oscuridad
-  assert.match(js, /const order = globalThis\.VillageArt \? \['MEADOW', 'DARK', 'VILLAGE'\] : \['MEADOW', 'DARK'\]/);
+  assert.match(js, /const order = globalThis\.VillageArt \? \['VILLAGE', 'MEADOW', 'DARK'\] : \['MEADOW', 'DARK'\]/);
   assert.doesNotMatch(js, /order = \['NEUTRAL', 'FIRE'/);
 });
 
@@ -1807,7 +1807,7 @@ test('lobby: un pueblo propio se suma a Praderas y Oscuridad en el fondo animado
   assert.equal(typeof VillageArt.draw, 'function');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<script src="\.\/village-art\.js\?v=\d+" defer><\/script>/);
-  assert.match(CLIENT, /\['MEADOW', 'DARK', 'VILLAGE'\]/, 'third scene in the menu background');
+  assert.match(CLIENT, /\['VILLAGE', 'MEADOW', 'DARK'\]/, 'village first, then map 1, then the dark');
   assert.match(CLIENT, /VillageArt\.draw\(/);
   const art = fs.readFileSync(path.join(__dirname, '../public/village-art.js'), 'utf8');
   assert.doesNotMatch(art, /\.png|\.jpg|\.gif|Image\(/, 'drawn in code, no third-party assets');
