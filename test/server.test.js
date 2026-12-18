@@ -1353,7 +1353,7 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.27'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.28'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 2, 'menu and map');
 });
 
@@ -1662,7 +1662,7 @@ test('todos los scripts del juego cargan sin errores de sintaxis', () => {
 
 test('al abrir: pantalla "Conectando al servidor" con barra que sigue la carga real (Andres)', () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(html, /<div id="boot-screen" class="boot-screen"/, 'la pantalla va primero en el body');
+  assert.match(html, /<div id="boot-screen" class="boot-screen[ "]/, 'la pantalla va primero en el body');
   assert.ok(html.indexOf('id="boot-screen"') < html.indexOf('id="bg-arena"'), 'tapa el menú desde el primer momento');
   assert.match(html, /CONECTANDO AL SERVIDOR/);
   assert.match(html, /CONNECTING TO SERVER/);
@@ -2270,3 +2270,21 @@ test('el guardián divino muere con la voz de Andrés y explota; el panel del re
     // no se mete debajo del minimapa en celular
     assert.match(CSS, /left: clamp\(178px, 50%, calc\(100% - var\(--mm, 0px\) - 182px\)\)/)
 })
+
+test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" antes de arrancar el juego (Andres)', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  const audio = fs.readFileSync(path.join(__dirname, '..', 'public', 'audio.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.match(html, /class="boot-screen is-waiting"/, 'arranca esperando');
+  assert.match(html, /<button class="boot-connect" type="button" data-boot-connect>/);
+  assert.match(html, /connect: 'CONECTAR AL SERVIDOR'/);
+  assert.match(html, /connect: 'CONNECT TO SERVER'/);
+  assert.match(html, /connect: 'サーバーに接続'/);
+  assert.match(html, /e\.key !== 'Enter' && e\.key !== ' '/, 'también con Enter o Espacio');
+  assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
+  assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
+  assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
+  assert.match(js, /const GAME_VERSION = '0\.28'/);
+});
