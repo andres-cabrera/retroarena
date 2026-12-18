@@ -2167,6 +2167,8 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     transition: opacity 0.45s ease;
 }
 .boot-screen.is-out { opacity: 0; pointer-events: none; }
+/* volver al menú desde el juego (v0.28): sin botón ni barra, solo el logo un instante hasta que aparece el lobby */
+.boot-screen.is-back .boot-title, .boot-screen.is-back .boot-bar, .boot-screen.is-back .boot-info { display: none; }
 .boot-box {
     width: min(460px, 88vw);
     display: flex;
@@ -2182,6 +2184,81 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     letter-spacing: 0.08em;
     color: var(--gold);
     text-shadow: 2px 2px 0 var(--red-dark), 0 0 12px rgba(255, 196, 77, 0.35);
+}
+/* v0.28 (Andres): pista bajo el botón, "© 2026 Andresoft Games" abajo (dorado, como el pie del menú) y la versión
+   chica en la esquina. La pista se va al conectar; el pie y la versión quedan hasta que se va la pantalla */
+.boot-hint {
+    margin: -6px 0 0;
+    font-size: clamp(7px, 1.5vw, 9px);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    opacity: 0.8;
+}
+.boot-screen:not(.is-waiting) .boot-hint { display: none; }
+.boot-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    margin: 0;
+    text-align: center;
+    font-size: clamp(9px, 1.8vw, 12px);
+    letter-spacing: 1px;
+    color: #f3d9a4;
+    opacity: 0.92;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000, 0 0 6px rgba(255, 190, 90, 0.35);
+}
+.boot-version {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    font-size: 8px;
+    color: var(--muted);
+    opacity: 0.7;
+}
+@media (max-width: 520px) {
+    .boot-footer { bottom: max(30px, env(safe-area-inset-bottom)); }
+    .boot-version { right: 0; left: 0; text-align: center; bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+/* v0.28 (Andres): antes de cargar, solo el botón "Conectar al servidor"; al apretarlo aparecen el texto y la barra */
+.boot-screen.is-waiting .boot-title,
+.boot-screen.is-waiting .boot-bar,
+.boot-screen.is-waiting .boot-info { display: none; }
+.boot-screen:not(.is-waiting) .boot-connect { display: none; }
+.boot-connect {
+    position: relative;
+    margin: 6px 0 0;
+    padding: 16px 22px 14px;
+    min-height: 52px;
+    font-family: var(--font);
+    font-size: clamp(11px, 2.6vw, 16px);
+    letter-spacing: 0.08em;
+    color: #2a0c12;
+    background: linear-gradient(#ffe08a 0 12%, var(--gold) 12% 78%, #f0a52c 78%);
+    border: 3px solid var(--gold-dark);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 246, 210, 0.55), 0 0 18px rgba(255, 196, 77, 0.35);
+    cursor: pointer;
+    overflow: hidden;
+    animation: boot-connect-glow 1.8s ease-in-out infinite;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+.boot-connect::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 30%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+    animation: boot-shine 2.4s linear infinite;
+    pointer-events: none;
+}
+.boot-connect:hover, .boot-connect:focus-visible { filter: brightness(1.08); outline: 3px solid #fff3c4; outline-offset: 3px; }
+.boot-connect:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 246, 210, 0.55); }
+@keyframes boot-connect-glow {
+    0%, 100% { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 246, 210, 0.55), 0 0 12px rgba(255, 196, 77, 0.25); }
+    50% { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 246, 210, 0.55), 0 0 26px rgba(255, 196, 77, 0.6); }
 }
 .boot-screen.is-done .boot-title { color: var(--win); text-shadow: 2px 2px 0 #0d3a1f, 0 0 12px rgba(89, 214, 138, 0.45); }
 /* tres puntos que aparecen de a uno, como "esperando respuesta" */
@@ -2229,7 +2306,7 @@ body.is-admin .game-version--logo { color: rgba(255, 210, 63, .8); border-color:
     color: var(--muted);
 }
 @media (prefers-reduced-motion: reduce) {
-    .boot-dots::after, .boot-fill::after { animation: none; }
+    .boot-dots::after, .boot-fill::after, .boot-connect, .boot-connect::after { animation: none; }
     .boot-screen { transition: none; }
 }
 

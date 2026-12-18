@@ -1229,6 +1229,8 @@
     // gesto hasta que el audio esté corriendo de verdad.
     const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
     const first = () => {
+        // con la pantalla de entrada, el sonido espera al botón "Conectar al servidor" (v0.28): ese toque lo arranca
+        if (root.TitanBoot && !root.TitanBoot.connected) return
         if (!muted) unlock()
         else ensure()
         if (ac && ac.state === 'running') {

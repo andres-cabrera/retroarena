@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.27'
+const GAME_VERSION = '0.28'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -650,6 +650,12 @@ function getArenaFrames(mapId = state.mapId) {
         }
     }
     return arenaFrames
+}
+
+// Volver al menú (v0.28, Andres): antes de recargar deja una marca de un solo uso para que la pantalla de entrada
+// (index.html) vaya directo al lobby, sin el botón "Conectar al servidor" ni la barra
+function markToLobby() {
+    try { sessionStorage.setItem('titanhorde.toLobby', '1') } catch (_) { /* sin sessionStorage: sale el botón */ }
 }
 
 function showScreen(name) {
@@ -9055,6 +9061,7 @@ const wipeDialog = (() => {
     }
     function done() {
         try { wipeSaved() } catch (_) { /* sin localStorage: no hay nada guardado */ }
+        markToLobby()
         location.reload()
     }
     function open() {
@@ -9494,7 +9501,7 @@ function init() {
     afkSelect.setup()
     dom.levelDown.addEventListener('click', () => stepLevel(-1))
     dom.levelUp.addEventListener('click', () => stepLevel(1))
-    dom.leaveButton.addEventListener('click', () => (state.demo && location.search ? (location.search = '') : location.reload()))
+    dom.leaveButton.addEventListener('click', () => { markToLobby(); state.demo && location.search ? (location.search = '') : location.reload() })
     dom.skipButton?.addEventListener('click', skipAhead)
     // Inventario: armaduras, espada, escudo y alas que se desbloquean con el master level (reemplaza al botón Paladín / Clásica)
     invDialog.init()
@@ -9531,7 +9538,7 @@ function init() {
         state.message = null
         if (inArena()) updateMapStatus()
     })
-    dom.menuButton?.addEventListener('click', () => location.reload())
+    dom.menuButton?.addEventListener('click', () => { markToLobby(); location.reload() })
     startTips() // consejos que se desplazan abajo del mapa (v0.27)
     // ?demo=1 en la URL arranca la demo directo, sin tocar nada
     if (new URLSearchParams(location.search).has('demo')) startGame('demo')
@@ -9539,4 +9546,6 @@ function init() {
     else if (NICK && !playerClass.chosen) classSelect.open()
 }
 
-init()
+// arranca cuando la persona aprieta "Conectar al servidor" (v0.28, Andres); sin esa pantalla, enseguida
+if (window.TitanBoot) window.TitanBoot.start(init)
+else init()
