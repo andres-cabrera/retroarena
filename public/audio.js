@@ -554,7 +554,7 @@
         // "Gothic Dark" (intro y loop) queda guardada para el mapa 2: todavía no suena en ningún lado.
         // gothic: { intro: './assets/music/gothic-dark-intro.ogg', loop: './assets/music/gothic-dark-loop.ogg', src: './assets/music/gothic-dark.mp3', vol: 0.28 },
         // Andres: "BattleField4" en lugar de Crisis en el mapa de la oscuridad. Viene ~2,7 dB más fuerte que Prairie3.
-        dark: { src: './assets/music/battlefield4.mp3', vol: 0.23 },
+        dark: { src: './assets/music/battlefield4.mp3', vol: 0.32 },
         // Andres: Crisis cuando al caballero le queda poca vida (ver music.crisis). Viene ~1 dB más baja que Prairie3.
         crisis: { src: './assets/music/crisis.mp3', vol: 0.34 },
     }

@@ -1245,7 +1245,10 @@ class Champion {
         // barra de vida debajo del nombre: verde, amarilla bajo la mitad, roja bajo un cuarto
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         bar.firstChild.style.width = `${ratio * 100}%`
-        bar.dataset.level = ratio > 0.5 ? 'high' : ratio > 0.25 ? 'mid' : 'low'
+        // la del caballero se queda roja mientras dura la zona de poca vida (los 4 s mínimos de LOW_HP), así la barra,
+        // la música de Crisis y el borde rojo cambian siempre juntos
+        const low = this === state.player && state.lowHp ? state.lowHp.on : ratio <= 0.25
+        bar.dataset.level = low ? 'low' : ratio > 0.5 ? 'high' : 'mid'
         const hpNow = hpNum(this.dead ? 0 : Math.ceil(this.hp))
         if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
@@ -2471,7 +2474,7 @@ function contactRules(now) {
         // en la demo el caballero está al máximo y las ratas son de nivel bajo: cada mordida saca una parte fija
         // de su vida, así la barra baja de verdad cuando lo rodean
         const dmg = state.demo
-            ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
+            ? Math.max(1, Math.round(p.maxHp * DEMO.hurt.bite * (1 + (DEMO.pressure.bite - 1) * demoPressure(now)) * (e.dmg || 1) * (1 - gearBonus(p, 'shield'))))
             : Math.max(1, Math.round(Combat.damage(e.element, p.element, e.level, power * (e.pw || 1)) * (e.boss ? FOE.bossTouch : FOE.touch)))
         p.hp = Math.max(0, p.hp - dmg)
         p.lastHitAt = now
@@ -2485,26 +2488,66 @@ function contactRules(now) {
 }
 
 /**
- * Demo: el caballero no muere. Cuando un golpe lo dejaría en cero, se levanta con parte de su vida y un
- * momento de escudo (así se ve que la pasó mal, pero la demo sigue sola).
- * @returns {boolean} true si se levantó
+ * Demo: el caballero no muere, pero tampoco se cura de la nada (Andres). Si un golpe lo dejaría en cero, queda con 1 de
+ * vida (no se ve ningún salto en la barra) y aparece comida cerca para que vaya a comerla (ver demoRescueRules).
+ * @returns {boolean} true si se salvó
  */
 function demoSecondWind(p, now) {
     if (!state.demo || p.hp > 0) return false
-    p.hp = Math.round(p.maxHp * DEMO.hurt.rise)
-    p.shieldUntil = now + DEMO.hurt.riseShieldMs
-    state.demo.rises = (state.demo.rises || 0) + 1
-    state.flash = { at: now, ms: 400, rgb: '255, 230, 150' }
-    showMapMessage(L('✨ The knight gets back up!', '✨ ¡El caballero se levanta!'), 2200)
+    p.hp = 1
+    state.demo.saves = (state.demo.saves || 0) + 1
+    demoRescueFood(p, now, true)
     return true
+}
+
+/** Demo: deja un pollo a unos pasos del caballero (no debajo de él), uno solo a la vez. */
+function demoRescueFood(p, now, force = false) {
+    const cfg = DEMO.rescue
+    if (state.food.some((f) => f.rescue)) return
+    if (!force && now < (state.demo.rescueAt || 0)) return
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const a0 = Math.random() * Math.PI * 2
+    for (let i = 0; i < 16; i++) {
+        const a = a0 + i * 2.4
+        const r = cfg.near[0] + Math.random() * (cfg.near[1] - cfg.near[0])
+        const x = cx + Math.cos(a) * r
+        const y = cy + Math.sin(a) * r
+        if (!Terrain.canStand(x - SIZE / 2, y - SIZE / 2, SIZE) && i < 15) continue
+        state.food.push({ x, y, at: now, seed: Math.random() * 10, rescue: true })
+        state.demo.rescueAt = now + cfg.cooldownMs
+        state.demo.foods = (state.demo.foods || 0) + 1
+        return
+    }
+}
+
+/** Demo: con la barra en rojo aparece comida cerca; el caballero va a buscarla y se cura al comerla. */
+function demoRescueRules(now) {
+    const p = state.player
+    if (!p || p.dead) return
+    if (state.lowHp?.on) demoRescueFood(p, now)
+    const cx = p.x + p.size / 2
+    const cy = p.y + p.size / 2
+    const got = state.food.find((f) => Math.hypot(f.x - cx, f.y - cy) < FOOD.pick)
+    if (!got) return
+    state.food = state.food.filter((f) => f !== got)
+    eatFood(now, DEMO.rescue.heal)
+}
+
+/** Demo: cuánto aprieta la horda después de una invasión, de 0 (nada) a 1 (DEMO.pressure al máximo). */
+function demoPressure(now) {
+    const inv = state.invasion
+    if (!state.demo || !inv || inv.active || !(now < (inv.pressureUntil || 0))) return 0
+    return clamp((now - inv.pressureAt) / DEMO.pressure.rampMs, 0, 1)
 }
 
 /** Demo: tras un rato sin recibir golpes, el caballero se va curando solo. */
 function demoRegen(p, dt, now) {
-    // en la invasión no se cura mientras está bien: los titanes lo van gastando hasta la zona de poca vida (ver DEMO.hurt.tense)
-    if (state.invasion?.active && p.hp > p.maxHp * DEMO.hurt.tense.healBelow) return
+    // en la invasión no se cura solo: los titanes lo van gastando hasta la zona roja, donde aparece comida (DEMO.rescue)
+    if (state.invasion?.active) return
     if (p.dead || p.hp >= p.maxHp || now - (p.lastHitAt ?? -Infinity) < DEMO.hurt.regenDelayMs) return
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * dt)
+    const slow = 1 - (1 - DEMO.pressure.regen) * demoPressure(now) // después de una invasión se cura más lento
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * DEMO.hurt.regen * slow * dt)
 }
 
 // ================= EFECTOS DE LAS RATAS ESPECIALES =================
@@ -2615,29 +2658,37 @@ const DEMO = {
     ring: 28,
     foeLevel: 20, // nivel de las ratas: caen en pocos golpes, pero aguantan lo justo para que algunas lleguen a morder
     foeMinute: 8, // corren como en el minuto 8 de una partida
+    // Andres: que también le cuesten los bichos comunes. Con la vida de antes caían antes de llegar a morderlo y la
+    // barra solo se movía con los titanes; con más vida algunas llegan y la barra baja también fuera de las invasiones
+    foeHp: 2,
     colored: 0.3, // 30% de ratas de colores (sin efectos: en la demo sus mordidas no congelan ni queman)
     // aunque esté al máximo, el caballero recibe daño de verdad: la barra baja cuando lo rodean y mucho con los
-    // titanes. No muere: si llega a cero se levanta (demoSecondWind) y se cura solo cuando no le pegan
+    // titanes. No muere (demoSecondWind lo deja en 1) y se cura comiendo la comida que aparece cerca con la barra en rojo,
+    // y de a poco cuando no le pegan
     hurt: {
         bite: 0.03, // cada mordida saca 3% de su vida máxima (1,8% con el escudo al máximo)
         titan: 1.6, // los golpes de los titanes pegan 1,6 veces los del mapa 1 (con el escudo al máximo: tajo 19%, embestida 17%, onda 13%)
         regenDelayMs: 2500, // tras 2,5 s sin recibir golpes...
         regen: 0.025, // ...se cura 2,5% de su vida por segundo
-        rise: 0.5, // si llega a cero, se levanta con la mitad de la vida
-        riseShieldMs: 2500, // y un momento de escudo
         // Andres: que la demo tenga momentos tensos. Durante la invasión los titanes le pegan más fuerte y no se cura
-        // hasta bajar de 25%, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven
-        // los bordes rojos).
-        // Nunca muere (sigue el segundo aire) y al terminar la invasión vuelve la cura normal.
-        // healBelow: en la invasión solo se cura por debajo de 25%. from/floor: con más de 12%, un golpe lo deja en 6% como mucho
-        tense: { titan: 2.7, healBelow: 0.25, from: 0.12, floor: 0.06 },
+        // solo, así en la mayoría de las invasiones pasa unos segundos con poca vida (suena Crisis y se ven los bordes
+        // rojos) hasta que come la comida que aparece cerca (DEMO.rescue). Nunca muere.
+        // from/floor: con más de 12%, un golpe lo deja en 6% como mucho
+        tense: { titan: 2.7, from: 0.12, floor: 0.06 },
     },
+    // Andres: que después de cada guerra de titanes se complique. Durante un rato las manadas salen más seguido,
+    // las mordidas pegan más y se cura más lento, así la barra baja a amarilla y a veces a roja; después afloja y se
+    // recupera. La presión sube de a poco (rampMs) y termina de golpe al cumplirse ms.
+    // comida de rescate (Andres: en vez de subirle la vida de la nada): con la barra en rojo aparece un pollo a unos pasos
+    // y va a buscarlo. Uno a la vez y cada 15 s como mucho; si un golpe lo dejaría en cero, aparece al toque
+    rescue: { near: [0.1, 0.16], heal: 0.35, cooldownMs: 15000 },
+    pressure: { ms: 45000, rampMs: 15000, bite: 1.8, hp: 1.3, packEveryMs: 200, regen: 0.6 },
     ultClose: 4, // usa el ultimate cuando tiene al menos 4 ratas cerca
     // invasión de titanes: cada tanto se avisa (cuerno, tambores, pantalla roja que late, la tierra tiembla) y van
     // llegando varios titanes como el del mapa 1, un poco más chicos y con menos vida, de a uno. El caballero al
     // máximo los enfrenta; cuando cae el último, se vuelve a la horda y a la música de siempre.
     invasion: {
-        firstMs: 45000, // la primera, a los 45 s de demo
+        firstMs: 25000, // la primera, a los 25 s de demo (Andres: que lleguen antes)
         everyMs: 90000, // después, una cada 90 s (contando desde que termina la anterior; Andres: más seguido)
         warnMs: 5500, // el aviso dura lo que el sonido del cuerno y los tambores
         voiceMs: 1300, // la voz del Titán entra 1,3 s después del cuerno (termina antes de que lleguen)
@@ -2829,8 +2880,10 @@ function demoThink(now) {
         ai.checkY = p.y
     }
     const magnet = state.magnets?.[0]
-    if (magnet && ai.target !== magnet) ai.target = magnet // va a buscar el imán para que se vea
-    if (!magnet && ai.target?.magnet) ai.target = null
+    const meal = state.food.find((f) => f.rescue)
+    if (meal) ai.target = meal // con poca vida va primero a comer
+    else if (magnet && ai.target !== magnet) ai.target = magnet // va a buscar el imán para que se vea
+    if ((!magnet && ai.target?.magnet) || (ai.target?.rescue && !meal)) ai.target = null
     if (!ai.target || ai.target.dead) {
         ai.target = alive.reduce((best, d) => (!best || Math.hypot(d.x - p.x, d.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? d : best), null)
         ai.wander = Math.random() < 0.5 ? 1 : -1 // sentido en el que da vueltas
@@ -2842,12 +2895,14 @@ function demoThink(now) {
         vx = Math.cos(ai.dodge)
         vy = Math.sin(ai.dodge)
     } else if (ai.target) {
-        const dx = ai.target.x - p.x
-        const dy = ai.target.y - p.y
+        const eat = Boolean(ai.target.rescue) // la comida se guarda por su centro
+        const dx = ai.target.x - (eat ? p.x + p.size / 2 : p.x)
+        const dy = ai.target.y - (eat ? p.y + p.size / 2 : p.y)
         const dist = Math.hypot(dx, dy) || 1
-        const towards = clamp((dist - (ai.target.magnet ? 0 : DEMO.orbit)) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea (al imán, hasta pisarlo)
-        vx = (dx / dist) * towards + (-dy / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
-        vy = (dy / dist) * towards + (dx / dist) * ai.wander * (1 - Math.abs(towards) * 0.6)
+        const towards = clamp((dist - (ai.target.magnet || eat ? 0 : DEMO.orbit)) / 0.05, -1, 1) // se acerca o se aleja hasta la distancia de pelea (al imán y la comida, hasta pisarlos)
+        const circle = eat ? 0 : ai.wander * (1 - Math.abs(towards) * 0.6) // a la comida va derecho, sin dar vueltas
+        vx = (dx / dist) * towards + (-dy / dist) * circle
+        vy = (dy / dist) * towards + (dx / dist) * circle
         // ultimate cuando tiene varias ratas cerca
         const close = alive.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < 0.2).length
         if (close >= DEMO.ultClose && Combat.canUltimate(p, now)) castUltimate(p, now)
@@ -3027,6 +3082,7 @@ class Foe {
         const tough = toughness()
         this.pw = powerScale(state.player?.level) // nace con la escala de tu nivel (vida y mordida)
         this.maxHp = Math.round(this.pw * Combat.maxHp(level) * (state.demo ? FOE.demoHpFactor : FOE.hpFactor) * (t ? t.hp : special ? SPECIAL.hp : 1) * ng.hp * (1 + TOUGH.hp * tough))
+        if (state.demo) this.maxHp = Math.round(this.maxHp * DEMO.foeHp * (1 + (DEMO.pressure.hp - 1) * demoPressure(clock())))
         this.hp = this.maxHp
         this.xp = t ? t.xp : special ? SPECIAL.xp : 1
         this.speed = SPEED * HORDE.speedK(state.match ? Math.min(10, curveMin(clock() - state.match.at)) : state.demo ? DEMO.foeMinute : 0) * ng.speed * (t ? t.speed : 1) * (0.92 + Math.random() * 0.16)
@@ -4471,7 +4527,10 @@ function waveRules(now, dt) {
     const crowd = state.enemies.filter((e) => e.foe && !e.dead)
     for (const e of crowd) e.think(now, dt, crowd)
     hordeNoise(now, crowd)
-    if (state.demo) return demoHorde(now, w, crowd)
+    if (state.demo) {
+        demoRescueRules(now)
+        return demoHorde(now, w, crowd)
+    }
     // manadas: cada vez más seguido (la mitad con el jefe en el mapa)
     const m = curveMin(now - state.match.at)
     if (now >= w.nextAt) {
@@ -4529,7 +4588,7 @@ function demoHorde(now, w, crowd) {
     }
     let room = DEMO.horde - crowd.length
     if (now >= w.nextAt && room > 0) {
-        w.nextAt = now + DEMO.packEveryMs
+        w.nextAt = now + DEMO.packEveryMs - (DEMO.packEveryMs - DEMO.pressure.packEveryMs) * demoPressure(now) // más seguido tras una invasión
         const at = spotNear(spawnRange(), [])
         const element = kind()
         for (let i = 0; i < Math.min(room, DEMO.pack); i++) {
@@ -4618,6 +4677,8 @@ function invaderDefeated(now) {
     inv.active = false
     inv.warnAt = null
     inv.nextAt = now + DEMO.invasion.everyMs
+    inv.pressureAt = now // empieza la presión de después (DEMO.pressure)
+    inv.pressureUntil = now + DEMO.pressure.ms
     sound?.music?.play?.(themeOf(DEMO.map) === 'SHADOW' ? 'dark' : 'level1') // vuelve la música de la demo
     sound?.fanfare?.()
     showMapMessage(L('⚔️ Titan invasion repelled!', '⚔️ ¡Invasión de titanes rechazada!'), 4000)
@@ -4734,11 +4795,11 @@ function maybeDropFood(victim, now) {
 }
 
 /** Comida juntada: cura FOOD.heal de la vida máxima (sin pasarse). */
-function eatFood(now) {
+function eatFood(now, heal = FOOD.heal) {
     const p = state.player
     if (!p) return
     const before = p.hp
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * FOOD.heal)
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * heal)
     const healed = Math.round(p.hp - before)
     sound?.pickup()
     if (healed > 0) addHealNumber(p, healed, now)
@@ -5321,8 +5382,9 @@ function addDamageNumber(target, damage, mult, excellent = false) {
  * ni durante el aviso de una invasión.
  */
 const LOW_HP = {
-    enter: 0.25,
-    leave: 0.4,
+    enter: 0.25, // la barra de vida se pone roja con 25% o menos (Andres: Crisis y el borde rojo van con el color de la barra)
+    leave: 0.25, // y deja de ser roja (amarilla) arriba de 25%
+    jump: 0.35, // si se cura de golpe (comida) por encima de 35%, sale al toque sin esperar minMs
     minMs: 4000,
     deep: 0.05, // con 5% de vida el rojo llega lo más adentro
     clear: 0.34, // hueco limpio alrededor del caballero (fracción de media pantalla: ~un tercio del alto queda limpio)
@@ -5333,8 +5395,8 @@ function lowHpRules(now) {
     const p = state.player
     const lo = (state.lowHp ??= { on: false, since: 0 })
     const hp = p && !state.over && !p.dead ? p.hp / p.maxHp : 1
-    if (!lo.on && hp < LOW_HP.enter) { lo.on = true; lo.since = now }
-    else if (lo.on && (hp > LOW_HP.leave || state.over) && (now - lo.since >= LOW_HP.minMs || state.over)) lo.on = false
+    if (!lo.on && hp <= LOW_HP.enter) { lo.on = true; lo.since = now }
+    else if (lo.on && (hp > LOW_HP.leave || state.over) && (now - lo.since >= LOW_HP.minMs || hp > LOW_HP.jump || state.over)) lo.on = false
     const music = sound?.music
     if (!music?.crisis) return
     const titan = Boolean(state.match?.boss) // llegó el Paladín Titán del mapa 1 (hasta que termina la partida)

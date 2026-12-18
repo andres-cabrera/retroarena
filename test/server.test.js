@@ -573,7 +573,8 @@ test('food: the only way to heal in Play, rare, a little more likely with low li
   assert.match(CLIENT, /lowHp: 0\.3,/);
   assert.match(CLIENT, /if \(p\.hp < p\.maxHp \* FOOD\.lowHp\) chance \+= FOOD\.lowBonus/, 'a small extra chance with low life');
   assert.match(CLIENT, /if \(killer && killer === state\.player && victim\.foe && state\.waves && !state\.demo\) \{ maybeDropFood\(victim, now\); maybeDropExcellent\(victim, now\) \}/, 'rats can drop food and, rarely, Excellent pieces');
-  assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* FOOD\.heal\)/, 'never above max');
+  assert.match(CLIENT, /p\.hp = Math\.min\(p\.maxHp, p\.hp \+ p\.maxHp \* heal\)/, 'never above max');
+  assert.match(CLIENT, /function eatFood\(now, heal = FOOD\.heal\)/, 'Play food heals FOOD.heal');
   assert.match(CLIENT, /function drawFood/);
   assert.match(html, /Solo los muslos de pollo te curan/);
   assert.match(EN, /Only chicken legs heal you/);
@@ -1158,7 +1159,7 @@ test('menú: ícono propio de la demo, fondo que pasea y cambio de armadura sin 
 
 test('demo: invasión de titanes con aviso, solo en la Demo automática', () => {
   const audio = fs.readFileSync(path.join(__dirname, '../public/audio.js'), 'utf8');
-  assert.match(CLIENT, /invasion: \{\s*firstMs: 45000,/, 'first invasion 45 s into the demo');
+  assert.match(CLIENT, /invasion: \{\s*firstMs: 25000,/, 'first invasion 25 s into the demo (Andres: earlier)');
   assert.match(CLIENT, /state\.invasion = demo && mode !== 'demoplay' \?/, 'only in the auto demo');
   assert.match(CLIENT, /sound\?\.titan\?\.\('warning'\)/, 'the warning plays its own sound');
   assert.match(CLIENT, /if \(victim\.boss\) \(victim\.copy \? copyDefeated\(now\) : victim\.invader \? invaderDefeated\(now\) : bossDefeated\(now\)\)/, 'an invader or the dark copy does not end the match');
@@ -1784,7 +1785,7 @@ test('avisos de titanes y copia oscura: el texto va en la capa de arriba, sobre 
   assert.doesNotMatch(bar, /bossIntroAt/, 'the big intro left the boss bar');
   assert.match(js, /overlayBegin\(\)[^\n]*\n    drawBossBar\(\)\n    drawBossIntro\(\)\n    drawHurtNumbers\(view\)/, 'the top layer is cleared before the warnings draw on it');
   assert.match(js, /everyMs: 90000,/, 'demo invasions repeat every 90 s after the first');
-  assert.match(js, /firstMs: 45000,/, 'the first one still comes at 45 s');
+  assert.match(js, /firstMs: 25000,/, 'the first one comes at 25 s');
 });
 
 test('árbol de habilidades: botón en el menú y ventana de muestra, todo bloqueado y sin efecto en el juego (Andres)', () => {
@@ -1919,4 +1920,26 @@ test('corners: bigger TC balance and sound button, same style; bigger crown badg
   assert.match(css, /\.sound-button \{[^}]*width: 54px;\s*height: 52px/);
   assert.match(css, /body\.in-game \.map-bar \{ padding-right: 64px; \}/);
   assert.match(js, /const fs2 = Math\.round\(Math\.max\(14, Math\.min\(22, d \* 0\.104\)\)\)/);
+});
+
+test('demo: la barra, Crisis y el borde rojo van juntos; comida de rescate en vez de curarse de la nada (Andres)', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  const audio = fs.readFileSync(path.join(__dirname, '..', 'public', 'audio.js'), 'utf8');
+  // misma frontera que la barra roja (25%)
+  assert.match(js, /enter: 0\.25,[^\n]*\n\s*leave: 0\.25,/);
+  assert.match(js, /if \(!lo\.on && hp <= LOW_HP\.enter\)/);
+  assert.match(js, /const low = this === state\.player && state\.lowHp \? state\.lowHp\.on : ratio <= 0\.25/, 'the knight bar stays red while Crisis plays');
+  // sin salto de vida: queda en 1 y aparece comida cerca
+  assert.match(js, /function demoSecondWind\(p, now\) \{\s*if \(!state\.demo \|\| p\.hp > 0\) return false\s*p\.hp = 1\b/);
+  assert.doesNotMatch(js, /gets back up|se levanta!/);
+  assert.match(js, /rescue: \{ near: \[0\.1, 0\.16\], heal: 0\.35, cooldownMs: 15000 \}/);
+  assert.match(js, /if \(state\.food\.some\(\(f\) => f\.rescue\)\) return/, 'one rescue food at a time');
+  assert.match(js, /if \(meal\) ai\.target = meal/, 'the demo knight goes to eat');
+  // en la invasión no se cura solo
+  assert.match(js, /if \(state\.invasion\?\.active\) return/);
+  // presión después de cada invasión, ratas más duras
+  assert.match(js, /inv\.pressureUntil = now \+ DEMO\.pressure\.ms/);
+  assert.match(js, /foeHp: 2,/);
+  // BattleField4 un poco más fuerte
+  assert.match(audio, /battlefield4\.mp3', vol: 0\.32 \}/);
 });
