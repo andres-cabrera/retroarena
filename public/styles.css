@@ -987,7 +987,7 @@ body.in-game #see-map {
     max-width: 100%;
 }
 /* consejos que se desplazan (v0.27): uno por vez, entra por la derecha, se queda a la vista y sale por la izquierda */
-#see-map .tips { display: flex; align-items: center; gap: 8px; text-overflow: clip; width: 100%; align-self: stretch; font-size: 9px; }
+#see-map .tips { display: flex; align-items: center; gap: 8px; text-overflow: clip; width: 100%; max-width: 860px; margin: 0 auto; align-self: center; font-size: 9px; }
 .tips-icon { flex: none; }
 .tips-track { position: relative; flex: 1; min-width: 0; height: 1.7em; overflow: hidden; }
 .tips-text { position: absolute; left: 0; top: 50%; white-space: nowrap; transform: translate(-200vw, -50%); will-change: transform; }
