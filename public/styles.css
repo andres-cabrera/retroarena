@@ -1596,6 +1596,9 @@ body.in-game .map-bar { padding-right: 64px; }
     border-radius: 4px;
     pointer-events: none;
     font-variant-numeric: tabular-nums;
+    /* v0.33: su propia capa: al cambiar el texto (2 veces por segundo) no hace repintar el mapa de abajo */
+    contain: layout paint;
+    will-change: transform;
 }
 .fps-meter.is-mid { color: #ffd86b; }
 .fps-meter.is-low { color: #ff6b6b; }

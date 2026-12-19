@@ -1547,6 +1547,7 @@ function startGame(mode = 'single', ng = null) {
     // música: el tema del mapa (pradera: Prairie3; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
     sound?.music?.play?.(themeOf(demo ? DEMO.map : LEVEL_1.map) === 'SHADOW' ? 'dark' : 'level1')
     sound?.music?.intensity?.(demo ? 1 : 0)
+    quality.grace() // v0.33: los primeros segundos de la partida no cuentan para la calidad
     sound?.unsheath?.() // arranca la partida: desenvainás la espada
     // Demo: la oscuridad grande (luce más para mostrar). New Game: la pradera grande. Las dos dan la vuelta.
     setArena(demo ? DEMO.map : LEVEL_1.map)
@@ -6755,7 +6756,7 @@ function gameStep(ts) {
         return
     }
     const now = ts - state.pausedMs
-    quality.frame(ts - state.lastFrame) // v0.31: en el celular, si va lento, baja los brillos (ver QUALITY)
+    quality.frame(ts - state.lastFrame, ts) // v0.31: en el celular, si va lento, baja los brillos (ver QUALITY)
     const dt = Math.min((ts - state.lastFrame) / 1000, 0.05)
     state.lastFrame = ts
     const t0 = PERF.on ? performance.now() : 0
@@ -9884,7 +9885,11 @@ function setupHowtoOne(howto) {
 //   del caballero, los rayos, los bordes); 2) los rayos de la estocada sin el halo azul ancho y con menos chispas;
 //   3) 30 cuadros por segundo parejos, que se ven mejor que saltar entre 30 y 60. Queda así hasta recargar la página.
 // ?quality=low o ?quality=high fuerzan la calidad; ?fpscap=0, 30 o 60 fuerzan el tope (también en la compu).
-const QUALITY = { sampleMs: 700, minFrames: 8, slowMs: 19.5, verySlowK: 1.8, strikes: 2, capMs: 1000 / 60, lowCapMs: 1000 / 30, slackMs: 3 }
+// v0.33 (Andres, Poco): también vuelve a subir. Si anduvo holgado goodMs seguidos (o, en el tope de 30, pasaron probeMs),
+// prueba un escalón más arriba; si en trialMs vuelve a ir lento, baja otra vez y espera el doble antes de reintentar
+// (hasta maxWaitMs). Al empezar una partida no cuenta graceMs (el cartel del mapa y lo que se carga al principio).
+const QUALITY = { sampleMs: 700, minFrames: 8, slowMs: 19.5, verySlowK: 1.8, strikes: 2, capMs: 1000 / 60, lowCapMs: 1000 / 30, slackMs: 3,
+    goodK: 1.08, goodMs: 8000, probeMs: 8000, trialMs: 4000, maxWaitMs: 60000, graceMs: 2500 }
 const quality = (() => {
     let level = 0
     let sum = 0
@@ -9918,6 +9923,36 @@ const quality = (() => {
         level = Math.max(level, lv)
         mark()
     }
+    // para volver a subir: cuánto espera cada escalón antes de probar el de arriba (se duplica si la prueba falla)
+    const floor = forced === 'low' ? 1 : 0
+    const wait = [0, QUALITY.goodMs, QUALITY.goodMs, QUALITY.probeMs]
+    let good = 0 // ms seguidos holgado en este escalón
+    let trial = null // { from, until }: probando un escalón más arriba
+    let probeAt = Infinity // en el tope de 30 no se puede medir si sobra tiempo: se prueba a esta hora
+    let graceUntil = 0
+    const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+    function down(lv, now) {
+        if (trial && now < trial.until) wait[trial.from] = Math.min(wait[trial.from] * 2, QUALITY.maxWaitMs) // la prueba falló
+        trial = null
+        stepTo(lv)
+        good = 0
+        if (level >= 3) probeAt = now + wait[3]
+    }
+    function up(now) {
+        if (level <= floor) return
+        const from = level
+        level -= 1
+        if (level < 1) setLow(false)
+        mark()
+        trial = { from, until: now + QUALITY.trialMs }
+        good = 0
+        strikes = 0
+        sum = 0
+        n = 0
+        tickMin = Infinity
+    }
+    /** Al empezar una partida: unos segundos sin medir (el cartel del mapa y lo que se carga al principio). */
+    function grace(now = clock()) { graceUntil = now + QUALITY.graceMs; sum = 0; n = 0; strikes = 0 }
     /** Solo para ?bench=1: pone la calidad en un escalón y puede volver atrás. */
     function benchLevel(lv) {
         if ((lv >= 1) !== (level >= 1)) setLow(lv >= 1)
@@ -9946,8 +9981,14 @@ const quality = (() => {
         return false
     }
     /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
-    function frame(ms) {
-        if (level >= 3 || forced === 'high' || bench || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+    function frame(ms, ts) {
+        if (forced === 'high' || bench || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+        const now = ts ?? clock() // ts: la hora del cuadro (la misma escala que performance.now)
+        if (now < graceUntil) return
+        if (level >= 3) { // a 30 los cuadros siempre tardan 33 ms: no se sabe si sobra, así que de vez en cuando prueba 60
+            if (now >= probeAt) up(now)
+            return
+        }
         sum += ms
         // v0.33: muestras por tiempo (0,7 s), no por cantidad de cuadros: a 11 cuadros por segundo, 60 cuadros eran
         // más de 5 s y tardaba demasiado en reaccionar
@@ -9961,16 +10002,22 @@ const quality = (() => {
         const late = due * (QUALITY.slowMs / (1000 / 60))
         const avg = sum / n
         strikes = avg > late ? strikes + 1 : 0
+        const took = sum
         sum = 0
         n = 0
         if (strikes >= QUALITY.strikes) {
             strikes = 0
             // muy lento (más del doble de lo que debería): baja dos escalones de una, pero a 30 solo desde el 2
-            stepTo(Math.min(level < 2 && avg > late * QUALITY.verySlowK ? level + 2 : level + 1, level >= 2 ? 3 : 2))
+            down(Math.min(level < 2 && avg > late * QUALITY.verySlowK ? level + 2 : level + 1, level >= 2 ? 3 : 2), now)
+            return
         }
+        if (trial && now >= trial.until) trial = null // la prueba salió bien: se queda en este escalón
+        // holgado: cada cuadro llega a tiempo (con un margen chico); después de wait[level] así, prueba el de arriba
+        good = avg <= due * QUALITY.goodK ? good + took : 0
+        if (level > floor && good >= wait[level]) up(now)
     }
     const label = () => (level >= 1 ? ` · LOW${level >= 2 ? '+' : ''}` : '') + (capMs() >= QUALITY.lowCapMs - 1 ? ' · 30' : '')
-    return { frame, skip, label, benchLevel, get low() { return level >= 1 }, get level() { return level } }
+    return { frame, skip, label, benchLevel, grace, get low() { return level >= 1 }, get level() { return level } }
 })()
 // ================= FPS =================
 // Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
