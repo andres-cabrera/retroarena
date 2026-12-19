@@ -1417,7 +1417,9 @@ class Champion {
             img.style.backgroundImage = `url(${this.sheet})`
         }
         // brillo de la armadura y, si una rata especial te mordió, el color de su efecto (hielo, fuego…)
-        const glow = [knightGlow(stage), this === state.player ? hexFilter(this, view.time) : ''].filter(Boolean).join(' ')
+        let glow = [knightGlow(stage), this === state.player ? hexFilter(this, view.time) : ''].filter(Boolean).join(' ')
+        // v0.33: con la calidad baja (celular que no da) sin el brillo difuminado alrededor, como en el lienzo
+        if (quality.low) glow = glow.replace(/drop-shadow\([^()]*(\([^()]*\)[^()]*)*\)/g, '').trim()
         if (img.style.filter !== glow) img.style.filter = glow
         // el cuadro de la hoja se escala para que el caballero mida lo mismo que los campeones de antes,
         // con los pies apoyados en el suelo y centrado
@@ -3383,6 +3385,7 @@ function drawShadowKnight(view) {
     img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
     img.style.transformOrigin = '50% 81%'
     const glow = `sepia(0.55) saturate(1.6) brightness(${(1.75 + 1.8 * dk).toFixed(2)}) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 ${Math.round(8 + 14 * dk)}px rgba(255, 210, 110, 0.85))`
+        .replace(quality.low ? / drop-shadow.*$/ : /$^/, '') // v0.33: calidad baja, sin los brillos difuminados
     if (img.style.filter !== glow) img.style.filter = glow
     img.style.opacity = ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
     // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
@@ -6550,6 +6553,7 @@ function resizeCanvas() {
         for (let el = wrap.nextElementSibling; el; el = el.nextElementSibling) if (!el.hidden) below += el.offsetHeight + 6
         free = window.innerHeight - wrap.getBoundingClientRect().top - below - 12 - 6 // 6: bordes del mapa
     }
+    const rk = state.renderK || 1 // ?bench=1: prueba con menos resolución (el lienzo se estira a su tamaño de siempre)
     dom.canvas.height = Math.max(200, Math.floor(free))
     // en la compu, en ventana, el mapa llega hasta las líneas amarillas de Andres (VIEW.maxAspect): más angosto y centrado.
     const wide = Math.floor(window.innerWidth - 30)
@@ -6560,6 +6564,15 @@ function resizeCanvas() {
     const full = Boolean(document.fullscreenElement) || Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches)
         || (window.outerHeight >= (window.screen?.height ?? Infinity) - 1 && window.outerWidth >= (window.screen?.width ?? Infinity) - 1)
     dom.canvas.width = Math.max(240, touch || full ? wide : Math.min(wide, Math.round(dom.canvas.height * VIEW.maxAspect)))
+    if (rk !== 1) {
+        dom.canvas.style.width = `${dom.canvas.width}px`
+        dom.canvas.style.height = `${dom.canvas.height}px`
+        dom.canvas.width = Math.round(dom.canvas.width * rk)
+        dom.canvas.height = Math.round(dom.canvas.height * rk)
+    } else if (dom.canvas.style.width) {
+        dom.canvas.style.width = ''
+        dom.canvas.style.height = ''
+    }
     // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
     // pantalla completa y celulares quedan igual
     state.camK = touch || full ? 1 : VIEW.windowK
@@ -6614,6 +6627,14 @@ function gameLoop(ts) {
         state.rafId = requestAnimationFrame(gameLoop)
         return
     }
+    if (BENCH.on) {
+        const t0 = performance.now()
+        try { gameStep(ts) } finally { BENCH.frame(ts, performance.now() - t0) }
+        return
+    }
+    gameStep(ts)
+}
+function gameStep(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
     if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
@@ -9745,7 +9766,8 @@ const quality = (() => {
     let lastRun = -1e9
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams()
     const forced = q.get('quality')
-    const forcedCap = q.has('fpscap') ? Number(q.get('fpscap')) : null
+    const bench = /[?&]bench=1\b/.test(typeof location !== 'undefined' ? location.search : '') // medición: sin tope ni escalones
+    const forcedCap = q.has('fpscap') ? Number(q.get('fpscap')) : bench ? 0 : null
     const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
     function setLow() {
         // los dibujos siguen pidiendo su brillo, pero el lienzo lo ignora (sin tocar cada función de dibujo)
@@ -9781,7 +9803,7 @@ const quality = (() => {
     }
     /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
     function frame(ms) {
-        if (level >= 3 || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+        if (level >= 3 || forced === 'high' || bench || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
         sum += ms
         // v0.33: muestras por tiempo (0,7 s), no por cantidad de cuadros: a 11 cuadros por segundo, 60 cuadros eran
         // más de 5 s y tardaba demasiado en reaccionar
@@ -9972,6 +9994,77 @@ const PERF = (() => {
     return { on, add, report }
 })()
 
+// ?bench=1 (solo para medir en un celular): corre la Demo y cada 3 s apaga una parte (efectos, ratas, números, el
+// caballero de la página, el piso, los carteles de arriba), con la partida completa entre medio para comparar. Al
+// final muestra cuánto tardó el cuadro en cada caso (ms) y cuánto de eso fue JavaScript. Sin tope de cuadros.
+const BENCH = (() => {
+    const on = typeof location !== 'undefined' && /[?&]bench=1\b/.test(location.search)
+    if (!on) return { on }
+    const FX = ['drawStab', 'drawDashes', 'drawBursts', 'drawWingFx', 'drawMelee', 'drawStrikes', 'drawProjectiles', 'drawBlades', 'drawShadowKnight']
+    const parts = {
+        efectos: FX,
+        ratas: ['enemies'],
+        numeros: ['drawDamageNumbers', 'drawHurtNumbers'],
+        piso: ['drawArena', 'drawOutside'],
+        caballero: ['dom:sprites'],
+        carteles: ['dom:hud'],
+        'media resolucion': ['res'],
+    }
+    const order = ['todo', 'efectos', 'todo', 'ratas', 'todo', 'numeros', 'todo', 'caballero', 'todo', 'piso', 'todo', 'carteles', 'todo', 'media resolucion', 'todo']
+    const PHASE_MS = 3000
+    const SETTLE_MS = 600
+    const saved = new Map()
+    const res = []
+    let i = -1, at = 0, sum = 0, js = 0, n = 0, last = 0
+    function hud(off) {
+        const wrap = dom.canvas?.parentElement
+        if (!wrap) return
+        for (const el of wrap.children) {
+            if (el === dom.canvas || el.id === 'map-intro' || el.id === 'fps-meter' || el === dom.sprites) continue
+            el.style.visibility = off ? 'hidden' : ''
+        }
+    }
+    function apply(name, off) {
+        for (const k of parts[name] || []) {
+            if (k === 'dom:sprites') { if (dom.sprites) dom.sprites.style.display = off ? 'none' : ''; continue }
+            if (k === 'dom:hud') { hud(off); continue }
+            if (k === 'res') { state.renderK = off ? 0.5 : 1; resizeCanvas(); continue }
+            if (k === 'enemies') {
+                if (off) { saved.set(k, Foe.prototype.draw); Foe.prototype.draw = function () {} } else if (saved.has(k)) Foe.prototype.draw = saved.get(k)
+                continue
+            }
+            if (off) { saved.set(k, globalThis[k]); globalThis[k] = function () {} } else if (saved.has(k)) globalThis[k] = saved.get(k)
+        }
+    }
+    function next(ts) {
+        if (i >= 0) {
+            apply(order[i], false)
+            res.push({ name: order[i], ms: n ? sum / n : 0, js: n ? js / n : 0 })
+        }
+        i++
+        at = ts
+        sum = js = n = 0
+        if (i < order.length) apply(order[i], true)
+    }
+    /** Lo llama la partida en cada cuadro que dibuja: ts (del cuadro) y cuánto JavaScript llevó. */
+    function frame(ts, jsMs) {
+        if (i >= order.length || !state.demo || state.over || introHold()) { last = ts; return }
+        if (i < 0 || ts - at >= PHASE_MS) next(ts)
+        if (i >= order.length) return
+        if (ts - at > SETTLE_MS && last) { sum += ts - last; js += jsMs; n++ }
+        last = ts
+    }
+    function report() {
+        if (i < order.length) return `bench ${Math.max(0, i + 1)}/${order.length}: ${order[i] === 'todo' || order[i] === 'media resolucion' ? order[i] : 'sin ' + order[i]}`
+        const base = res.filter((r) => r.name === 'todo')
+        const b = base.reduce((a, r) => a + r.ms, 0) / (base.length || 1)
+        const bj = base.reduce((a, r) => a + r.js, 0) / (base.length || 1)
+        const rows = res.filter((r) => r.name !== 'todo').map((r) => `${r.name === 'media resolucion' ? '' : 'sin '}${r.name}: ${r.ms.toFixed(1)} ms (js ${r.js.toFixed(1)})`)
+        return [`BENCH todo: ${b.toFixed(1)} ms (js ${bj.toFixed(1)})`, ...rows].join('\n')
+    }
+    return { on, frame, report, get done() { return i >= order.length } }
+})()
+
 const fpsMeter = (() => {
     let on = false
     let raf = null
@@ -9996,7 +10089,8 @@ const fpsMeter = (() => {
         const fps = Math.round((frames * 1000) / dt)
         const el = meter()
         if (el) {
-            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + quality.label() + (PERF.on ? ` · ${PERF.report(frames)}` : '')
+            el.textContent = BENCH.on ? `${fps} FPS · ${Math.round(worst)} ms\n${BENCH.report()}` : `${fps} FPS · ${Math.round(worst)} ms` + quality.label() + (PERF.on ? ` · ${PERF.report(frames)}` : '')
+            if (BENCH.on) el.style.whiteSpace = 'pre'
             el.classList.toggle('is-mid', fps >= 30 && fps < 50)
             el.classList.toggle('is-low', fps < 30)
         }
@@ -10026,7 +10120,7 @@ const fpsMeter = (() => {
     function init() {
         let saved = false
         try { saved = localStorage.getItem(FPS_KEY) === 'on' } catch (e) { /* sin localStorage */ }
-        const fromUrl = new URLSearchParams(location.search).get('fps') === '1' || PERF.on
+        const fromUrl = new URLSearchParams(location.search).get('fps') === '1' || PERF.on || BENCH.on
         document.querySelectorAll('[data-fps-toggle]').forEach((box) => box.addEventListener('change', () => set(box.checked)))
         set(saved || fromUrl, false)
     }
