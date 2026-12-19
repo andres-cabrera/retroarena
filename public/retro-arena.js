@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.32'
+const GAME_VERSION = '0.33'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -1045,19 +1045,35 @@ function wingSprite(size, step) {
         }
         return hit
     }
-    // qué pluma (la de más arriba) cubre cada píxel
+    // qué pluma (la de más arriba) cubre cada píxel. v0.33: por filas (los cruces de cada fila con el borde de la pluma)
+    // y no píxel por píxel contra cada pluma: el mismo resultado, unas 10 veces más rápido (al empezar una partida se
+    // armaban las 24 poses del aleteo y el celular se trababa un par de segundos)
     const label = new Int16Array(w * h).fill(-1)
-    for (const f of feathers) {
-        f.box = f.pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity])
-    }
-    for (let py = 0; py < h; py++) {
-        for (let px = 0; px < w; px++) {
-            const x = px + ox + 0.5
+    const xs = []
+    for (let f = 0; f < feathers.length; f++) { // en orden: la de más arriba (la última) pisa a las de abajo
+        const pts = feathers[f].pts
+        let y0 = Infinity, y1 = -Infinity
+        for (const pt of pts) { y0 = Math.min(y0, pt[1]); y1 = Math.max(y1, pt[1]) }
+        const r0 = Math.max(0, Math.floor(y0 - oy - 0.5))
+        const r1 = Math.min(h - 1, Math.ceil(y1 - oy - 0.5))
+        for (let py = r0; py <= r1; py++) {
             const y = py + oy + 0.5
-            for (let f = feathers.length - 1; f >= 0; f--) {
-                const [x0, y0, x1, y1] = feathers[f].box
-                if (x < x0 || x > x1 || y < y0 || y > y1) continue
-                if (inside(feathers[f].pts, x, y)) { label[py * w + px] = f; break }
+            xs.length = 0
+            for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                const [xi, yi] = pts[i]
+                const [xj, yj] = pts[j]
+                if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi)
+            }
+            if (!xs.length) continue
+            xs.sort((a, b) => a - b)
+            // adentro si la cantidad de cruces a la derecha del centro del píxel (x < cruce) es impar
+            let k = 0 // cruces <= x
+            const p0 = Math.max(0, Math.floor(xs[0] - ox - 0.5))
+            const p1 = Math.min(w - 1, Math.ceil(xs[xs.length - 1] - ox - 0.5))
+            for (let px = p0; px <= p1; px++) {
+                const x = px + ox + 0.5
+                while (k < xs.length && xs[k] <= x) k++
+                if ((xs.length - k) & 1) label[py * w + px] = f
             }
         }
     }
@@ -1072,15 +1088,14 @@ function wingSprite(size, step) {
         for (let px = 0; px < w; px++) {
             const f = label[py * w + px]
             if (f < 0) continue
-            const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
-                const qx = px + dx
-                const qy = py + dy
-                return qx < 0 || qy < 0 || qx >= w || qy >= h ? -1 : label[qy * w + qx]
-            })
+            const nr = px + 1 < w ? label[py * w + px + 1] : -1
+            const nl = px > 0 ? label[py * w + px - 1] : -1
+            const nd = py + 1 < h ? label[(py + 1) * w + px] : -1
+            const nu = py > 0 ? label[(py - 1) * w + px] : -1
             // contorno de afuera: rojo donde le da la luz (arriba), casi negro en el resto, como el sprite
-            if (n[3] === -1) { put(px, py, edge); continue }
-            if (n.includes(-1)) { put(px, py, WING_COLORS.outline); continue }
-            if (n.some((m) => m !== f)) { put(px, py, WING_COLORS.gap); continue } // separación entre plumas
+            if (nu === -1) { put(px, py, edge); continue }
+            if (nr === -1 || nl === -1 || nd === -1) { put(px, py, WING_COLORS.outline); continue }
+            if (nr !== f || nl !== f || nd !== f || nu !== f) { put(px, py, WING_COLORS.gap); continue } // separación entre plumas
             const { root, tip } = feathers[f]
             const vx = tip[0] - root[0]
             const vy = tip[1] - root[1]
@@ -2617,6 +2632,7 @@ function drawOneStab(view, st) {
     const start = MELEE.reach * st.k * 0.25 * world
     const w = Math.max(2, STAB.width * world)
     let gusts = false
+    const lite = quality.level >= 2 // v0.33: celular que no da: sin el halo ancho y con menos chispas (ver QUALITY)
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.lineCap = 'round'
@@ -2662,9 +2678,11 @@ function drawOneStab(view, st) {
             for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
         }
         path()
-        ctx.strokeStyle = `rgba(90, 170, 255, ${0.35 * fade})` // halo
-        ctx.lineWidth = w * 2.6
-        ctx.stroke()
+        if (!lite) {
+            ctx.strokeStyle = `rgba(90, 170, 255, ${0.35 * fade})` // halo
+            ctx.lineWidth = w * 2.6
+            ctx.stroke()
+        }
         ctx.strokeStyle = `rgba(170, 225, 255, ${0.7 * fade})`
         ctx.lineWidth = w * 1.2
         ctx.stroke()
@@ -2673,7 +2691,7 @@ function drawOneStab(view, st) {
         ctx.stroke()
         // chispitas que saltan de la corriente
         ctx.fillStyle = `rgba(225, 245, 255, ${0.9 * fade})`
-        for (let k = 0; k < ZAP.sparks; k++) {
+        for (let k = 0; k < (lite ? Math.ceil(ZAP.sparks / 2) : ZAP.sparks); k++) {
             const q = pts[1 + Math.floor(Math.random() * (pts.length - 1))]
             const sz = w * (0.5 + Math.random() * 0.6)
             ctx.fillRect(q[0] + (Math.random() - 0.5) * w * 4 - sz / 2, q[1] + (Math.random() - 0.5) * w * 4 - sz / 2, sz, sz)
@@ -4024,7 +4042,7 @@ class Foe {
             }
         }
         // separación: cada vecino muy pegado lo empuja un poco para afuera
-        for (const o of crowdNear(crowd, cx, cy)) {
+        for (const o of crowdNear(crowd, cx, cy, this.size)) {
             if (o === this || o.dead) continue
             const ox = cx - (o.x + o.size / 2)
             const oy = cy - (o.y + o.size / 2)
@@ -5550,17 +5568,23 @@ function navClear(size, x0, y0, x1, y1) {
     }
     return true
 }
-/** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs). */
+/** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs).
+ * v0.33 (rendimiento): como mucho uno se rehace por cuadro (cada tamaño de rata tiene el suyo y antes se rehacían todos
+ * juntos en el mismo cuadro: era el tirón más grande en el celular); los demás usan el anterior un cuadro más. El
+ * recorrido es el mismo de siempre, solo que sin crear la cola cada vez ni calcular la vuelta del mapa en cada paso. */
 function navField(tag, size, tx, ty, now) {
     const { g, pass } = navPass(size)
     const key = `${tag}|${navKey(size)}`
     const [tc, tr] = navCell(g, tx, ty)
     let f = navCache.fields.get(key)
     if (f && f.pass === pass && ((f.tc === tc && f.tr === tr) || now - f.at < NAV.refreshMs)) return f
-    const n = g.rows * g.cols
+    if (f && f.pass === pass && navCache.builtAt === now) return f // ya se rehízo otro en este cuadro
+    navCache.builtAt = now
+    const { cols, rows, wrap } = g
+    const n = rows * cols
     const dist = f?.dist?.length === n ? f.dist : new Int32Array(n)
     dist.fill(-1)
-    const q = new Int32Array(n)
+    const q = navCache.queue?.length === n ? navCache.queue : (navCache.queue = new Int32Array(n))
     let head = 0
     let tail = 0
     // el objetivo puede estar en una celda que este cuerpo no pisa (al lado de un pozo): arranca de las pisables de al lado
@@ -5569,26 +5593,30 @@ function navField(tag, size, tx, ty, now) {
             for (let dc = -rad; dc <= rad; dc++) {
                 let c = tc + dc
                 let r = tr + dr
-                if (g.wrap) { c = navMod(c, g.cols); r = navMod(r, g.rows) } else if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) continue
-                const i = r * g.cols + c
+                if (wrap) { c = navMod(c, cols); r = navMod(r, rows) } else if (c < 0 || r < 0 || c >= cols || r >= rows) continue
+                const i = r * cols + c
                 if (pass[i] && dist[i] < 0) { dist[i] = 0; q[tail++] = i }
             }
     while (head < tail) {
         const i = q[head++]
-        const c = i % g.cols
-        const r = (i - c) / g.cols
-        for (let dr = -1; dr <= 1; dr++)
+        const c = i % cols
+        const r = (i - c) / cols
+        const d1 = dist[i] + 1
+        for (let dr = -1; dr <= 1; dr++) {
+            let nr = r + dr
+            if (nr < 0) { if (!wrap) continue; nr = rows - 1 } else if (nr >= rows) { if (!wrap) continue; nr = 0 }
+            const rowN = nr * cols
             for (let dc = -1; dc <= 1; dc++) {
                 if (!dc && !dr) continue
                 let nc = c + dc
-                let nr = r + dr
-                if (g.wrap) { nc = navMod(nc, g.cols); nr = navMod(nr, g.rows) } else if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) continue
-                const j = nr * g.cols + nc
+                if (nc < 0) { if (!wrap) continue; nc = cols - 1 } else if (nc >= cols) { if (!wrap) continue; nc = 0 }
+                const j = rowN + nc
                 if (!pass[j] || dist[j] >= 0) continue
-                if (dc && dr && !(pass[r * g.cols + nc] && pass[nr * g.cols + c])) continue // en diagonal, sin cortar la esquina
-                dist[j] = dist[i] + 1
+                if (dc && dr && !(pass[r * cols + nc] && pass[rowN + c])) continue // en diagonal, sin cortar la esquina
+                dist[j] = d1
                 q[tail++] = j
             }
+        }
     }
     f = { pass, dist, tc, tr, at: now, g }
     navCache.fields.set(key, f)
@@ -5719,21 +5747,32 @@ function hordeNoise(now, crowd) {
  * La celda mide lo que el bicho más grande, así nadie que lo pueda empujar queda afuera: se mueven igual que antes.
  */
 function crowdGrid(crowd) {
+    if (crowd.length < 24) return null // pocos: más rápido compararlos a todos
+    // v0.33: la celda mide lo que la rata más grande, sin contar a los titanes (antes un titán agrandaba la celda a su
+    // tamaño y en una invasión todos volvían a compararse con todos). Los grandes van aparte y todos los miran.
+    const sizes = crowd.map((e) => e.size).sort((a, b) => a - b)
+    const typical = sizes[Math.floor(sizes.length * 0.9)]
     let cell = 0
-    for (const e of crowd) cell = Math.max(cell, e.size)
-    if (!cell || crowd.length < 24) return null // pocos: más rápido compararlos a todos
+    const big = []
+    for (const e of crowd) {
+        if (e.size > typical * 1.6) big.push(e)
+        else cell = Math.max(cell, e.size)
+    }
+    if (!cell) return null
     const map = new Map()
     for (const e of crowd) {
+        if (e.size > cell) continue
         const k = Math.floor((e.x + e.size / 2) / cell) * 65536 + Math.floor((e.y + e.size / 2) / cell)
         const list = map.get(k)
         if (list) list.push(e)
         else map.set(k, [e])
     }
-    return { cell, map, out: [] }
+    return { cell, map, big, out: [] }
 }
-function crowdNear(crowd, cx, cy) {
+/** Los que pueden empujar a alguien de tamaño `size` con el centro en (cx, cy): los de su zona y los grandes. */
+function crowdNear(crowd, cx, cy, size = 0) {
     const g = crowd.grid
-    if (!g) return crowd
+    if (!g || size > g.cell) return crowd // un titán mira a todos (son pocos)
     const ix = Math.floor(cx / g.cell)
     const iy = Math.floor(cy / g.cell)
     const out = g.out
@@ -5743,6 +5782,7 @@ function crowdNear(crowd, cx, cy) {
             const list = g.map.get(x * 65536 + y)
             if (list) for (const e of list) out.push(e)
         }
+    for (const e of g.big) out.push(e)
     return out
 }
 
@@ -6559,6 +6599,11 @@ function pauseMap() {
 }
 
 function gameLoop(ts) {
+    // v0.33: en el celular, como mucho 60 cuadros por segundo (o 30 si no da), parejos (ver QUALITY)
+    if (quality.skip(ts)) {
+        state.rafId = requestAnimationFrame(gameLoop)
+        return
+    }
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
     if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
@@ -7138,12 +7183,37 @@ function drawOutside(view) {
     const { width, height } = dom.canvas
     ctx.fillStyle = '#0d0a12'
     ctx.fillRect(0, 0, width, height)
-    ctx.fillStyle = `rgba(${ArenaArt.ACCENT[themeOf(state.mapId)]}, 0.07)`
+    // v0.33: los puntitos del vacío salen de un mosaico guardado (un solo dibujo) y no de unos 1.200 cuadraditos por
+    // cuadro, que en el celular era de lo que más pesaba; se ven igual
     const step = 24
     const ox = ((-view.camX % step) + step) % step
     const oy = ((-view.camY % step) + step) % step
-    for (let y = oy - step; y < height; y += step)
-        for (let x = ox - step + ((Math.round((y - oy) / step) & 1) * step) / 2; x < width; x += step) ctx.fillRect(x, y, 6, 6)
+    const pat = outsideDots(ArenaArt.ACCENT[themeOf(state.mapId)], step)
+    if (!pat) return
+    ctx.save()
+    ctx.translate(ox, oy)
+    ctx.fillStyle = pat
+    ctx.fillRect(-ox, -oy, width, height)
+    ctx.restore()
+}
+/** Mosaico de los puntitos del vacío: un punto en (0, 0) y otro corrido media celda en la fila de abajo. */
+const outsideDotTiles = new Map()
+function outsideDots(rgb, step) {
+    const key = `${rgb}|${step}`
+    if (outsideDotTiles.has(key)) return outsideDotTiles.get(key)
+    let pat = null
+    try {
+        const c = document.createElement('canvas')
+        c.width = step
+        c.height = step * 2
+        const g = c.getContext('2d')
+        g.fillStyle = `rgba(${rgb}, 0.07)`
+        g.fillRect(0, 0, 6, 6)
+        g.fillRect(step / 2, step, 6, 6)
+        pat = ctx.createPattern(c, 'repeat')
+    } catch (e) { pat = null }
+    outsideDotTiles.set(key, pat)
+    return pat
 }
 
 // Borde de la arena: una línea del color del elemento marca hasta dónde se puede caminar.
@@ -7223,6 +7293,7 @@ function drawArena(view) {
 }
 
 function draw() {
+    state.drawCount = (state.drawCount || 0) + 1 // el contador de FPS cuenta estos (ver fpsMeter)
     const { width, height } = dom.canvas
     const p = state.player
     const world = state.world || worldScale(width, height, undefined, state.camK || 1, Boolean(state.camFree))
@@ -9632,40 +9703,80 @@ function setupHowtoOne(howto) {
 }
 
 
-// ================= CALIDAD AUTOMÁTICA (v0.31) =================
-// Andres: en el celular a veces cae a 20 FPS. Solo en pantallas táctiles: si durante la partida los cuadros tardan
-// en promedio más de 24 ms (menos de ~42 FPS) dos veces seguidas (unos 3 s), se apagan los brillos difuminados del
-// lienzo (shadowBlur: el aro del caballero, los rayos, los bordes), que en el celular es de lo que más cuesta, y
-// queda así hasta que se recargue la página. En la compu nunca cambia nada. ?quality=low o ?quality=high lo fuerzan.
-const QUALITY = { sampleFrames: 90, slowMs: 24, strikes: 2 }
+// ================= CALIDAD Y RITMO AUTOMÁTICOS (v0.31, v0.33) =================
+// Solo en pantallas táctiles (en la compu nunca cambia nada):
+// - Ritmo (v0.33): la partida dibuja como mucho 60 cuadros por segundo. En las pantallas de 120 Hz (como el Poco M7
+//   Pro de Andres) el juego intentaba 120 y, cuando un cuadro no llegaba a tiempo, el celular saltaba a 60 o a 30:
+//   el contador iba de 120 a 60 a 30. Con el tope de 60 va parejo y gasta la mitad.
+// - Calidad: si aun así los cuadros tardan en promedio más de 19,5 ms (menos de ~51 por segundo) dos veces seguidas
+//   (unos 2 s cada vez), baja un escalón, y así hasta tres: 1) sin brillos difuminados del lienzo (shadowBlur: el aro
+//   del caballero, los rayos, los bordes); 2) los rayos de la estocada sin el halo azul ancho y con menos chispas;
+//   3) 30 cuadros por segundo parejos, que se ven mejor que saltar entre 30 y 60. Queda así hasta recargar la página.
+// ?quality=low o ?quality=high fuerzan la calidad; ?fpscap=0, 30 o 60 fuerzan el tope (también en la compu).
+const QUALITY = { sampleFrames: 60, slowMs: 19.5, strikes: 2, capMs: 1000 / 60, lowCapMs: 1000 / 30, slackMs: 3 }
 const quality = (() => {
-    let low = false
+    let level = 0
     let sum = 0
     let n = 0
     let strikes = 0
-    const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null
+    let lastRun = -1e9
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams()
+    const forced = q.get('quality')
+    const forcedCap = q.has('fpscap') ? Number(q.get('fpscap')) : null
     const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
     function setLow() {
-        if (low) return
-        low = true
         // los dibujos siguen pidiendo su brillo, pero el lienzo lo ignora (sin tocar cada función de dibujo)
         for (const c of [ctx, introCtx]) {
             if (!c) continue
             try { Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} }) } catch (e) { /* sin cambio */ }
         }
     }
-    if (forced === 'low') setLow()
+    function stepTo(lv) {
+        if (lv >= 1 && level < 1) setLow()
+        level = Math.max(level, lv)
+    }
+    if (forced === 'low') stepTo(1)
+    /** Cada cuántos ms dibuja la partida (0: en cada cuadro de la pantalla, como siempre en la compu). */
+    function capMs() {
+        if (forcedCap !== null) return forcedCap > 0 ? 1000 / forcedCap : 0
+        if (!touch()) return 0
+        return level >= 3 ? QUALITY.lowCapMs : QUALITY.capMs
+    }
+    /** true: este cuadro de la pantalla se saltea (llegó antes de tiempo para el tope). */
+    let lastTick = 0
+    let tickMin = Infinity // el cuadro más corto de la pantalla en esta muestra: cada cuánto refresca (60, 90, 120 Hz)
+    let refreshMs = 1000 / 60
+    function skip(ts) {
+        const d = ts - lastTick
+        lastTick = ts
+        if (d > 4 && d < 50) tickMin = Math.min(tickMin, d)
+        const cap = capMs()
+        if (!cap) return false
+        if (ts - lastRun < cap - QUALITY.slackMs) return true
+        lastRun = ts
+        return false
+    }
     /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
     function frame(ms) {
-        if (low || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+        if (level >= 3 || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
         sum += ms
         if (++n < QUALITY.sampleFrames) return
-        strikes = sum / n > QUALITY.slowMs ? strikes + 1 : 0
+        refreshMs = Math.min(refreshMs, tickMin) // el más corto que se vio (con el juego trabado los cuadros llegan tarde)
+        tickMin = Infinity
+        // lo que tardaría un cuadro si llega a tiempo: con el tope de 60 en una pantalla de 90 Hz son 2 refrescos (22 ms),
+        // eso no es lento; lento es pasarse de eso (slowMs es para 60 Hz: 16,7 ms → 19,5 ms)
+        const cap = capMs()
+        const due = cap ? Math.max(refreshMs, Math.ceil((cap - QUALITY.slackMs) / refreshMs - 0.05) * refreshMs) : refreshMs
+        strikes = sum / n > due * (QUALITY.slowMs / (1000 / 60)) ? strikes + 1 : 0
         sum = 0
         n = 0
-        if (strikes >= QUALITY.strikes) setLow()
+        if (strikes >= QUALITY.strikes) {
+            strikes = 0
+            stepTo(level + 1)
+        }
     }
-    return { frame, get low() { return low } }
+    const label = () => (level >= 1 ? ` · LOW${level >= 2 ? '+' : ''}` : '') + (capMs() >= QUALITY.lowCapMs - 1 ? ' · 30' : '')
+    return { frame, skip, label, get low() { return level >= 1 }, get level() { return level } }
 })()
 // ================= FPS =================
 // Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
@@ -9841,8 +9952,13 @@ const fpsMeter = (() => {
     let prev = 0
     let worst = 0
     const meter = () => document.getElementById('fps-meter')
+    let drawn = -1
     function tick(now) {
         raf = requestAnimationFrame(tick)
+        // v0.33: en la partida cuenta los cuadros que dibujó el juego (con el tope de 60, una pantalla de 120 Hz
+        // dibuja uno de cada dos), no los de la pantalla
+        if (state.rafId && state.drawCount === drawn) return
+        drawn = state.drawCount
         if (prev) worst = Math.max(worst, now - prev)
         prev = now
         frames++
@@ -9852,7 +9968,7 @@ const fpsMeter = (() => {
         const fps = Math.round((frames * 1000) / dt)
         const el = meter()
         if (el) {
-            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + (quality.low ? ' · LOW' : '') + (PERF.on ? ` · ${PERF.report(frames)}` : '')
+            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + quality.label() + (PERF.on ? ` · ${PERF.report(frames)}` : '')
             el.classList.toggle('is-mid', fps >= 30 && fps < 50)
             el.classList.toggle('is-low', fps < 30)
         }
