@@ -10042,16 +10042,27 @@ const BENCH = (() => {
             res.push({ name: order[i], ms: n ? sum / n : 0, js: n ? js / n : 0 })
         }
         i++
-        at = ts
+        at = 0
         sum = js = n = 0
         if (i < order.length) apply(order[i], true)
     }
     /** Lo llama la partida en cada cuadro que dibuja: ts (del cuadro) y cuánto JavaScript llevó. */
+    // el tiempo de cada parte cuenta solo mientras se juega: si el caballero muere y la Demo vuelve a empezar, la
+    // medición se pausa (la caída, el cartel del mapa) y sigue después, con la misma parte apagada
     function frame(ts, jsMs) {
-        if (i >= order.length || !state.demo || state.over || introHold()) { last = ts; return }
-        if (i < 0 || ts - at >= PHASE_MS) next(ts)
+        // durante la medición el caballero no muere (Andres: en el celular moría antes de terminar): si baja de 60% de
+        // vida, se cura entero
+        const p = state.player
+        if (i < order.length && p && !p.dead && p.hp < p.maxHp * 0.6) p.hp = p.maxHp
+        const playing = state.demo && !state.over && !introHold() && !state.player?.dead
+        if (i >= order.length || !playing) { last = 0; return }
+        if (i < 0 || at >= PHASE_MS) next(ts)
         if (i >= order.length) return
-        if (ts - at > SETTLE_MS && last) { sum += ts - last; js += jsMs; n++ }
+        if (last) {
+            const d = ts - last
+            at += d
+            if (at > SETTLE_MS) { sum += d; js += jsMs; n++ }
+        }
         last = ts
     }
     function report() {
