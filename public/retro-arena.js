@@ -78,7 +78,7 @@ const ARENA_FOE = { power: 2 } // solo para el cartel del cambio de arena (las a
 const BONUS_PCT = Math.round((ARENA_FOE.power - 1) * 100)
 // Versión del juego que se ve en el menú y, muy tenue, en la partida. Sube el número de después del punto con cada
 // PR que se publica (PR 17 = 0.17, PR 18 = 0.18…).
-const GAME_VERSION = '0.32'
+const GAME_VERSION = '0.33'
 // Navidad (Andres): cartel "¡Feliz Navidad!" bajo el título del menú y nieve suave detrás. Sale solo del 1 de
 // diciembre al 6 de enero (Reyes); para apagarlo antes, enabled: false.
 // lights: luces de colores en los arbustos de Praderas, solo en esas fechas (Andres: más adelante las va a querer sacar;
@@ -891,11 +891,14 @@ function drawHeroRing(cx, feet, s, time, t = 1, boost = 0) {
         const [bx, by] = at(a, R * 0.97)
         const tx = bx + Math.cos(a) * len
         const ty = by + Math.sin(a) * len * RING.tilt
-        const g = ctx.createLinearGradient(bx, by, tx, ty)
-        g.addColorStop(0, `rgba(255, 240, 200, ${0.45 + 0.25 * wave})`)
-        g.addColorStop(0.5, `rgba(${rgb}, ${0.4 + 0.2 * wave})`)
-        g.addColorStop(1, `rgba(${rgb}, 0.05)`)
-        ctx.fillStyle = g
+        if (quality.low) ctx.fillStyle = `rgba(${rgb}, ${0.3 + 0.15 * wave})` // v0.33: calidad baja, color parejo
+        else {
+            const g = ctx.createLinearGradient(bx, by, tx, ty)
+            g.addColorStop(0, `rgba(255, 240, 200, ${0.45 + 0.25 * wave})`)
+            g.addColorStop(0.5, `rgba(${rgb}, ${0.4 + 0.2 * wave})`)
+            g.addColorStop(1, `rgba(${rgb}, 0.05)`)
+            ctx.fillStyle = g
+        }
         ctx.beginPath()
         ctx.moveTo(x0, y0)
         ctx.lineTo(tx, ty)
@@ -920,7 +923,7 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed, g2 = ctx) {
     const ry = h * 0.5
     const shape = (scale, phase) => {
         g2.beginPath()
-        const n = 48
+        const n = quality.low ? 24 : 48 // v0.33: con la calidad baja, la mitad de puntos (se ve casi igual)
         for (let i = 0; i <= n; i++) {
             const a = (i / n) * Math.PI * 2
             const up = Math.max(0, -Math.sin(a)) // 1 arriba, 0 en los costados y abajo
@@ -1045,19 +1048,35 @@ function wingSprite(size, step) {
         }
         return hit
     }
-    // qué pluma (la de más arriba) cubre cada píxel
+    // qué pluma (la de más arriba) cubre cada píxel. v0.33: por filas (los cruces de cada fila con el borde de la pluma)
+    // y no píxel por píxel contra cada pluma: el mismo resultado, unas 10 veces más rápido (al empezar una partida se
+    // armaban las 24 poses del aleteo y el celular se trababa un par de segundos)
     const label = new Int16Array(w * h).fill(-1)
-    for (const f of feathers) {
-        f.box = f.pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity])
-    }
-    for (let py = 0; py < h; py++) {
-        for (let px = 0; px < w; px++) {
-            const x = px + ox + 0.5
+    const xs = []
+    for (let f = 0; f < feathers.length; f++) { // en orden: la de más arriba (la última) pisa a las de abajo
+        const pts = feathers[f].pts
+        let y0 = Infinity, y1 = -Infinity
+        for (const pt of pts) { y0 = Math.min(y0, pt[1]); y1 = Math.max(y1, pt[1]) }
+        const r0 = Math.max(0, Math.floor(y0 - oy - 0.5))
+        const r1 = Math.min(h - 1, Math.ceil(y1 - oy - 0.5))
+        for (let py = r0; py <= r1; py++) {
             const y = py + oy + 0.5
-            for (let f = feathers.length - 1; f >= 0; f--) {
-                const [x0, y0, x1, y1] = feathers[f].box
-                if (x < x0 || x > x1 || y < y0 || y > y1) continue
-                if (inside(feathers[f].pts, x, y)) { label[py * w + px] = f; break }
+            xs.length = 0
+            for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                const [xi, yi] = pts[i]
+                const [xj, yj] = pts[j]
+                if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi)
+            }
+            if (!xs.length) continue
+            xs.sort((a, b) => a - b)
+            // adentro si la cantidad de cruces a la derecha del centro del píxel (x < cruce) es impar
+            let k = 0 // cruces <= x
+            const p0 = Math.max(0, Math.floor(xs[0] - ox - 0.5))
+            const p1 = Math.min(w - 1, Math.ceil(xs[xs.length - 1] - ox - 0.5))
+            for (let px = p0; px <= p1; px++) {
+                const x = px + ox + 0.5
+                while (k < xs.length && xs[k] <= x) k++
+                if ((xs.length - k) & 1) label[py * w + px] = f
             }
         }
     }
@@ -1072,15 +1091,14 @@ function wingSprite(size, step) {
         for (let px = 0; px < w; px++) {
             const f = label[py * w + px]
             if (f < 0) continue
-            const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
-                const qx = px + dx
-                const qy = py + dy
-                return qx < 0 || qy < 0 || qx >= w || qy >= h ? -1 : label[qy * w + qx]
-            })
+            const nr = px + 1 < w ? label[py * w + px + 1] : -1
+            const nl = px > 0 ? label[py * w + px - 1] : -1
+            const nd = py + 1 < h ? label[(py + 1) * w + px] : -1
+            const nu = py > 0 ? label[(py - 1) * w + px] : -1
             // contorno de afuera: rojo donde le da la luz (arriba), casi negro en el resto, como el sprite
-            if (n[3] === -1) { put(px, py, edge); continue }
-            if (n.includes(-1)) { put(px, py, WING_COLORS.outline); continue }
-            if (n.some((m) => m !== f)) { put(px, py, WING_COLORS.gap); continue } // separación entre plumas
+            if (nu === -1) { put(px, py, edge); continue }
+            if (nr === -1 || nl === -1 || nd === -1) { put(px, py, WING_COLORS.outline); continue }
+            if (nr !== f || nl !== f || nd !== f || nu !== f) { put(px, py, WING_COLORS.gap); continue } // separación entre plumas
             const { root, tip } = feathers[f]
             const vx = tip[0] - root[0]
             const vy = tip[1] - root[1]
@@ -1161,7 +1179,7 @@ function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, 
     const parent = before ? before.parentNode : owner.el
     if (el.parentNode !== parent || el.nextSibling !== before) parent.insertBefore(el, before || null)
     if (!size || !wingsInFront(dir)) {
-        el.hidden = true
+        if (!el.hidden) el.hidden = true
         return false
     }
     const span = Math.max(1, size)
@@ -1169,20 +1187,28 @@ function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, 
     const H = Math.ceil(d * 2 * span)
     const left = Math.round(cx - W / 2)
     const top = Math.round(sy - H * 0.6)
-    if (el.width !== W) el.width = W
-    if (el.height !== H) el.height = H
-    const g = el.getContext('2d')
-    if (!g) return false
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.clearRect(0, 0, W, H)
-    g.globalAlpha = alpha
-    g.setTransform(1, 0, 0, 1, -left, -top)
-    drawWings(g, cx, sy, d, size, t, dir)
-    el.hidden = false
-    el.style.width = `${W * k}px`
-    el.style.height = `${H * k}px`
-    el.style.transform = `translate(${left * k}px, ${top * k}px)`
-    if (el.style.mixBlendMode !== blend) el.style.mixBlendMode = blend
+    // v0.33: el dibujo queda fijo dentro de su lienzo (corrido a píxeles enteros) y solo se rehace cuando cambia el
+    // aleteo, el tamaño o la dirección: el resto de los cuadros solo se mueve el lienzo (antes, se redibujaba siempre)
+    const rx = Math.round(cx - left)
+    const ry = Math.round(sy - top)
+    const step = (Math.floor(t * WING_FPS) + (WING_BACK ? WING_STEPS / 2 : 0)) % WING_STEPS
+    const key = `${W}|${H}|${rx}|${ry}|${step}|${size}|${dir}|${Math.round(d * 10)}|${alpha}`
+    if (el._key !== key || el.width !== W || el.height !== H) {
+        if (el.width !== W) el.width = W
+        if (el.height !== H) el.height = H
+        const g = el.getContext('2d')
+        if (!g) return false
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.clearRect(0, 0, W, H)
+        g.globalAlpha = alpha
+        drawWings(g, rx, ry, d, size, t, dir)
+        el._key = key
+    }
+    if (el.hidden) el.hidden = false
+    setCss(el, 'width', `${W * k}px`)
+    setCss(el, 'height', `${H * k}px`)
+    setCss(el, 'transform', `translate(${left * k}px, ${top * k}px)`)
+    setCss(el, 'mixBlendMode', blend)
     return true
 }
 
@@ -1390,7 +1416,7 @@ class Champion {
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
-        this.el.dataset.frame = view.frame
+        this.el._frame = view.frame // v0.33: propiedad de JS (un atributo obligaba a recalcular estilos en cada cuadro)
         const d = s * vs // tamaño de referencia del personaje
         const k = view.cssScale
         const img = this.el.firstChild
@@ -1402,25 +1428,27 @@ class Champion {
             img.style.backgroundImage = `url(${this.sheet})`
         }
         // brillo de la armadura y, si una rata especial te mordió, el color de su efecto (hielo, fuego…)
-        const glow = [knightGlow(stage), this === state.player ? hexFilter(this, view.time) : ''].filter(Boolean).join(' ')
-        if (img.style.filter !== glow) img.style.filter = glow
+        let glow = [knightGlow(stage), this === state.player ? hexFilter(this, view.time) : ''].filter(Boolean).join(' ')
+        // v0.33: con la calidad baja (celular que no da) sin el brillo difuminado alrededor, como en el lienzo
+        if (quality.low) glow = glow.replace(/drop-shadow\([^()]*(\([^()]*\)[^()]*)*\)/g, '').trim()
+        setCss(img, 'filter', glow)
         // el cuadro de la hoja se escala para que el caballero mida lo mismo que los campeones de antes,
         // con los pies apoyados en el suelo y centrado
         const h = d * SHEET.hK
         const w = h * (SHEET.frameW / SHEET.frameH)
         const z = h / SHEET.frameH // escala de la hoja
-        img.style.width = `${w * k}px`
-        img.style.height = `${h * k}px`
-        img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
-        img.style.backgroundPosition = `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`
-        img.style.transform = `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - lift - h * SHEET.feet) * k}px)`
+        setCss(img, 'width', `${w * k}px`)
+        setCss(img, 'height', `${h * k}px`)
+        setCss(img, 'backgroundSize', `${SHEET.frameW * SHEET.frames * z * k}px auto`)
+        setCss(img, 'backgroundPosition', `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`)
+        setCss(img, 'transform', `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - lift - h * SHEET.feet) * k}px)`)
         // parpadea mientras tiene el escudo de reaparición
         const rolling = view.time < (this.rollUntil || 0)
         const shielded = !rolling && (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
-        img.style.opacity = shielded ? 0.4 : 1
+        setCss(img, 'opacity', shielded ? '0.4' : '1')
         const tag = this.el.lastChild
         drawWingsFront(this, tag, k, cx, wingY + d * 0.04, d, this.dead ? 0 : lookWings(this.level), view.time / 1000, this.dir, { alpha: shielded ? 0.4 : 1 })
-        tag.hidden = this.dead
+        if (tag.hidden !== this.dead) tag.hidden = this.dead
         const [label, bar, skills] = tag.children
         const [rollBar, ult] = skills.children
         // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
@@ -1433,27 +1461,27 @@ class Champion {
                 Object.assign(document.createElement('span'), { className: 'tag-sub', textContent: sub }),
             )
         }
-        label.style.color = color
-        tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
+        setCss(label, 'color', color)
+        setCss(tag, 'fontSize', `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`)
         // barra de vida debajo del nombre: verde, amarilla bajo la mitad, roja bajo un cuarto
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
-        bar.firstChild.style.width = `${ratio * 100}%`
+        setFill(bar.firstChild, ratio)
         // la del caballero se queda roja mientras dura la zona de poca vida (los 4 s mínimos de LOW_HP), así la barra,
         // la música de Crisis y el borde rojo cambian siempre juntos
         const low = this === state.player && state.lowHp ? state.lowHp.on : ratio <= 0.25
-        bar.dataset.level = low ? 'low' : ratio > 0.5 ? 'high' : 'mid'
+        setData(bar, 'level', low ? 'low' : ratio > 0.5 ? 'high' : 'mid')
         const hpNow = hpNum(this.dead ? 0 : Math.ceil(this.hp))
         if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
-        ult.lastChild.firstChild.style.width = `${charge * 100}%`
-        ult.classList.toggle('is-ready', charge >= 1)
+        setFill(ult.lastChild.firstChild, charge)
+        setClass(ult, 'is-ready', charge >= 1)
         // barrita amarilla de la rodada: se va llenando mientras se recarga (también en la demo)
         const rollCd = this.rollCd || rollCooldown(this.level)
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
-        rollBar.lastChild.firstChild.style.width = `${rollCharge * 100}%`
-        rollBar.classList.toggle('is-ready', rollCharge >= 1)
-        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`
+        setFill(rollBar.lastChild.firstChild, rollCharge)
+        setClass(rollBar, 'is-ready', rollCharge >= 1)
+        setCss(tag, 'transform', `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`)
     }
 
     overlaps(other) {
@@ -1465,6 +1493,46 @@ class Champion {
             this.y + pad > other.y + other.size - pad
         )
     }
+}
+
+/** v0.33: escribe un estilo del DOM solo si cambió. El navegador reescribe el texto (filtros, colores), así que
+ *  comparar con el.style no sirve: se guarda lo último escrito. Cada escritura le cuesta al celular repintar. */
+function setCss(el, prop, v) {
+    const c = el._css || (el._css = {})
+    if (c[prop] === v) return
+    c[prop] = v
+    el.style[prop] = v
+}
+function setData(el, key, v) { if (el.dataset[key] !== v) el.dataset[key] = v }
+function setClass(el, name, on) { if (el.classList.contains(name) !== on) el.classList.toggle(name, on) }
+
+/** v0.33: llena una barrita (vida, rodada, ultimate) con transform, en pasos de 1% (sin escribir si no cambió). */
+function setFill(el, ratio) {
+    if (!el) return
+    const v = (Math.round(clamp(ratio, 0, 1) * 100) / 100).toString()
+    if (el.style.getPropertyValue('--fill') !== v) el.style.setProperty('--fill', v)
+}
+
+/** v0.33: sombra de las ratas (el mismo óvalo negro al 35%), una imagen por tamaño en px. */
+const footShadows = new Map()
+function footShadow(s) {
+    const key = Math.round(s)
+    let c = footShadows.get(key)
+    if (c !== undefined) return c
+    c = null
+    try {
+        const rx = key * 0.42, ry = key * 0.09
+        c = document.createElement('canvas')
+        c.width = Math.ceil(rx * 2) + 2
+        c.height = Math.ceil(ry * 2) + 2
+        const g = c.getContext('2d')
+        g.fillStyle = 'rgba(0,0,0,.35)'
+        g.beginPath()
+        g.ellipse(c.width / 2, c.height / 2, rx, ry, 0, 0, Math.PI * 2)
+        g.fill()
+    } catch (e) { c = null }
+    footShadows.set(key, c)
+    return c
 }
 
 // ================= 2. PARTIDA =================
@@ -1479,6 +1547,7 @@ function startGame(mode = 'single', ng = null) {
     // música: el tema del mapa (pradera: Prairie3; oscuridad, o sea la demo: Crisis), en la demo a toda intensidad
     sound?.music?.play?.(themeOf(demo ? DEMO.map : LEVEL_1.map) === 'SHADOW' ? 'dark' : 'level1')
     sound?.music?.intensity?.(demo ? 1 : 0)
+    quality.grace() // v0.33: los primeros segundos de la partida no cuentan para la calidad
     sound?.unsheath?.() // arranca la partida: desenvainás la espada
     // Demo: la oscuridad grande (luce más para mostrar). New Game: la pradera grande. Las dos dan la vuelta.
     setArena(demo ? DEMO.map : LEVEL_1.map)
@@ -1541,6 +1610,7 @@ function startGame(mode = 'single', ng = null) {
     state.trial = demo || state.full ? null : {}
     state.wingFx = 0
     hideMatchEnd()
+    state.hudAt = null // el reloj y los números de arriba se escriben ya, sin esperar los 200 ms
     updateMatchTimer(now)
     updateGearBar()
     for (const c of [state.player, ...state.enemies]) {
@@ -2330,15 +2400,17 @@ function drawStrikes(view) {
                 const jag = k === 0 || k === segs ? 0 : (seeded(s.seed, k) - 0.5) * R * 1.1
                 pts.push([x + jag + (seeded(s.seed, 50) - 0.5) * R * 2 * (1 - f), top + (y - top) * f])
             }
-            const path = (list) => { ctx.beginPath(); ctx.moveTo(list[0][0], list[0][1]); for (const q of list.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke() }
+            const path = (list) => { ctx.beginPath(); ctx.moveTo(list[0][0], list[0][1]); for (let i = 1; i < list.length; i++) ctx.lineTo(list[i][0], list[i][1]); ctx.stroke() }
             ctx.lineCap = 'round'
             ctx.lineJoin = 'round'
             ctx.strokeStyle = `rgba(255, 200, 80, ${0.35 * a})`
             ctx.lineWidth = 12
             path(pts)
-            ctx.strokeStyle = `rgba(255, 236, 160, ${0.8 * a})`
-            ctx.lineWidth = 5
-            path(pts)
+            if (!quality.low) { // v0.33: con la calidad baja, el brillo ancho y el centro blanco alcanzan
+                ctx.strokeStyle = `rgba(255, 236, 160, ${0.8 * a})`
+                ctx.lineWidth = 5
+                path(pts)
+            }
             ctx.strokeStyle = `rgba(255, 255, 255, ${a})`
             ctx.lineWidth = 2
             path(pts)
@@ -2617,6 +2689,7 @@ function drawOneStab(view, st) {
     const start = MELEE.reach * st.k * 0.25 * world
     const w = Math.max(2, STAB.width * world)
     let gusts = false
+    const lite = quality.level >= 2 // v0.33: celular que no da: sin el halo ancho y con menos chispas (ver QUALITY)
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.lineCap = 'round'
@@ -2662,9 +2735,11 @@ function drawOneStab(view, st) {
             for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
         }
         path()
-        ctx.strokeStyle = `rgba(90, 170, 255, ${0.35 * fade})` // halo
-        ctx.lineWidth = w * 2.6
-        ctx.stroke()
+        if (!lite) {
+            ctx.strokeStyle = `rgba(90, 170, 255, ${0.35 * fade})` // halo
+            ctx.lineWidth = w * 2.6
+            ctx.stroke()
+        }
         ctx.strokeStyle = `rgba(170, 225, 255, ${0.7 * fade})`
         ctx.lineWidth = w * 1.2
         ctx.stroke()
@@ -2673,7 +2748,7 @@ function drawOneStab(view, st) {
         ctx.stroke()
         // chispitas que saltan de la corriente
         ctx.fillStyle = `rgba(225, 245, 255, ${0.9 * fade})`
-        for (let k = 0; k < ZAP.sparks; k++) {
+        for (let k = 0; k < (lite ? Math.ceil(ZAP.sparks / 2) : ZAP.sparks); k++) {
             const q = pts[1 + Math.floor(Math.random() * (pts.length - 1))]
             const sz = w * (0.5 + Math.random() * 0.6)
             ctx.fillRect(q[0] + (Math.random() - 0.5) * w * 4 - sz / 2, q[1] + (Math.random() - 0.5) * w * 4 - sz / 2, sz, sz)
@@ -3343,7 +3418,7 @@ function drawShadowKnight(view) {
         sh.el.appendChild(document.createElement('div')).className = 'map-knight'
     }
     if (!sh.el.isConnected) dom.sprites.appendChild(sh.el)
-    sh.el.dataset.frame = view.frame
+    sh.el._frame = view.frame
     const img = sh.el.firstChild
     const sheet = sheetOf(lookStage(p.level))
     if (img.dataset.sheet !== sheet) { img.dataset.sheet = sheet; img.style.backgroundImage = `url(${sheet})` }
@@ -3358,15 +3433,16 @@ function drawShadowKnight(view) {
     const w = h * (SHEET.frameW / SHEET.frameH)
     const z = h / SHEET.frameH
     const grow = 1 + 0.14 * dk + 0.25 * gone // al irse (o al morir) se agranda un poco mientras se apaga
-    img.style.width = `${w * k}px`
-    img.style.height = `${h * k}px`
-    img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
-    img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
-    img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
-    img.style.transformOrigin = '50% 81%'
+    setCss(img, 'width', `${w * k}px`)
+    setCss(img, 'height', `${h * k}px`)
+    setCss(img, 'backgroundSize', `${SHEET.frameW * SHEET.frames * z * k}px auto`)
+    setCss(img, 'backgroundPosition', `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`)
+    setCss(img, 'transform', `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`)
+    setCss(img, 'transformOrigin', '50% 81%')
     const glow = `sepia(0.55) saturate(1.6) brightness(${(1.75 + 1.8 * dk).toFixed(2)}) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 ${Math.round(8 + 14 * dk)}px rgba(255, 210, 110, 0.85))`
-    if (img.style.filter !== glow) img.style.filter = glow
-    img.style.opacity = ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+        .replace(quality.low ? / drop-shadow.*$/ : /$^/, '') // v0.33: calidad baja, sin los brillos difuminados
+    setCss(img, 'filter', glow)
+    setCss(img, 'opacity', ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(2)) // translúcida, late despacio como un espíritu
     // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
     drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
@@ -4024,7 +4100,7 @@ class Foe {
             }
         }
         // separación: cada vecino muy pegado lo empuja un poco para afuera
-        for (const o of crowdNear(crowd, cx, cy)) {
+        for (const o of crowdNear(crowd, cx, cy, this.size)) {
             if (o === this || o.dead) continue
             const ox = cx - (o.x + o.size / 2)
             const oy = cy - (o.y + o.size / 2)
@@ -4077,44 +4153,75 @@ class Foe {
 
     /** Rata: corre hacia vos, muerde cuando está pegada, se sacude al recibir un golpe y cae al morir. */
     drawRat(view, s, px, py, cx, feet, u, rgb) {
-        const cfg = MONSTER[this.kind] || RAT
-        const img = this.kind === 'rat' ? ratSheet(this.element) : monsterSheet(this.kind)
-        const p = state.player
-        if (p && !this.dead) this.faceLeft = p.x + p.size / 2 < this.x + this.size / 2
-        const angry = hasArenaBonus(this)
-        let anim = 'run'
-        let t = view.time + this.seed * 1000
-        if (this.dead) { anim = 'die'; t = view.time - this.diedAt }
-        else if (view.time - this.hitAt < 180) { anim = 'hurt'; t = view.time - this.hitAt }
-        else if (p && !p.dead && Math.hypot(p.x - this.x, p.y - this.y) < touchDist(this, p) * 1.15) anim = 'bite'
-        const [row, count, ms] = cfg.rows[anim]
-        const frame = anim === 'run' || anim === 'bite' ? Math.floor(t / ms) % count : Math.min(count - 1, Math.floor(t / ms))
-        const fade = this.dead ? clamp(1 - (view.time - this.diedAt - 450) / (FOE.puffMs - 450), 0, 1) : 1
+        const pass = foePass
+        // v0.33: lo que se calcula de cada rata (cuadro de la animación, tamaño…) se hace una vez por cuadro, en la
+        // pasada de las sombras, y las otras dos pasadas lo reusan
+        let r = this.rd
+        if (pass === 'shadow' || pass === 'all' || !r || r.f !== view.frame) {
+            const cfg = MONSTER[this.kind] || RAT
+            const img = this.kind === 'rat' ? ratSheet(this.element) : monsterSheet(this.kind)
+            const p = state.player
+            if (p && !this.dead) this.faceLeft = p.x + p.size / 2 < this.x + this.size / 2
+            const angry = hasArenaBonus(this)
+            let anim = 'run'
+            let t = view.time + this.seed * 1000
+            if (this.dead) { anim = 'die'; t = view.time - this.diedAt }
+            else if (view.time - this.hitAt < 180) { anim = 'hurt'; t = view.time - this.hitAt }
+            else if (p && !p.dead && Math.hypot(p.x - this.x, p.y - this.y) < touchDist(this, p) * 1.15) anim = 'bite'
+            const [row, count, ms] = cfg.rows[anim]
+            const frame = anim === 'run' || anim === 'bite' ? Math.floor(t / ms) % count : Math.min(count - 1, Math.floor(t / ms))
+            const fade = this.dead ? clamp(1 - (view.time - this.diedAt - 450) / (FOE.puffMs - 450), 0, 1) : 1
+            const w = Math.round(s * cfg.drawK * (this.kind === 'rat' ? 1 : this.size / SIZE))
+            const h = Math.round(w * cfg.fh / cfg.fw)
+            const k = w / cfg.fw
+            // el murciélago va en el aire: su sombra queda en el piso y él flota arriba, subiendo y bajando
+            const lift = cfg.hover && !this.dead ? Math.round(s * cfg.hover * (1 + 0.15 * Math.sin(view.time / 160 + this.seed))) : 0
+            r = this.rd = { f: view.frame, cfg, img, angry, row, frame, fade, w, h, k, lift }
+        }
+        const { cfg, img, angry, row, frame, fade, w, h, k, lift } = r
         if (fade <= 0) return
-        const w = Math.round(s * cfg.drawK * (this.kind === 'rat' ? 1 : this.size / SIZE))
-        const h = Math.round(w * cfg.fh / cfg.fw)
-        const k = w / cfg.fw
-        // el murciélago va en el aire: su sombra queda en el piso y él flota arriba, subiendo y bajando
-        const lift = cfg.hover && !this.dead ? Math.round(s * cfg.hover * (1 + 0.15 * Math.sin(view.time / 160 + this.seed))) : 0
-        if (angry && !this.dead) {
-            // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
-            const glow = ctx.createRadialGradient(cx, feet - h * 0.4, 0, cx, feet - h * 0.4, s * 0.85)
-            glow.addColorStop(0, 'rgba(255, 60, 40, 0.55)')
-            glow.addColorStop(1, 'rgba(255, 60, 40, 0)')
-            ctx.fillStyle = glow
-            ctx.fillRect(cx - s, feet - s * 1.2, s * 2, s * 1.6)
-            ctx.strokeStyle = `rgba(255, 90, 60, ${0.6 + 0.4 * Math.sin(view.time / 100)})`
-            ctx.lineWidth = u * 1.5
-            ctx.beginPath()
-            ctx.ellipse(cx, feet, s * 0.6, s * 0.16, 0, 0, Math.PI * 2)
-            ctx.stroke()
+        // v0.33: las ratas se dibujan en tres pasadas (ver drawFoes): primero todas las sombras y los brillos de las
+        // élite, después todos los cuerpos y al final todas las barritas de vida. El celular junta en un solo dibujo
+        // las que usan la misma imagen; antes, sombra-cuerpo-barra rata por rata, no podía juntar nada.
+        if (pass === 'shadow' || pass === 'all') {
+            if (angry && !this.dead) {
+                // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
+                const glow = ctx.createRadialGradient(cx, feet - h * 0.4, 0, cx, feet - h * 0.4, s * 0.85)
+                glow.addColorStop(0, 'rgba(255, 60, 40, 0.55)')
+                glow.addColorStop(1, 'rgba(255, 60, 40, 0)')
+                ctx.fillStyle = glow
+                ctx.fillRect(cx - s, feet - s * 1.2, s * 2, s * 1.6)
+                ctx.strokeStyle = `rgba(255, 90, 60, ${0.6 + 0.4 * Math.sin(view.time / 100)})`
+                ctx.lineWidth = u * 1.5
+                ctx.beginPath()
+                ctx.ellipse(cx, feet, s * 0.6, s * 0.16, 0, 0, Math.PI * 2)
+                ctx.stroke()
+            }
+            const shade = footShadow(s) // v0.33: la sombra es una imagen guardada (antes, un óvalo nuevo por rata y cuadro)
+            ctx.globalAlpha = fade
+            if (shade) ctx.drawImage(shade, cx - shade.width / 2, feet - shade.height / 2)
+            else {
+                ctx.fillStyle = 'rgba(0,0,0,.35)'
+                ctx.beginPath()
+                ctx.ellipse(cx, feet, s * 0.42, s * 0.09, 0, 0, Math.PI * 2)
+                ctx.fill()
+            }
+            ctx.globalAlpha = 1
+            if (pass === 'shadow') return
+        }
+        if (pass === 'bar') return this.drawRatBar(view, s, cx, feet, u, h, angry)
+        if (pass === 'body' && foeBase && img && img.complete && img.naturalWidth) {
+            // en la pasada de los cuerpos, sin guardar y restaurar el lienzo por cada rata (drawFoes lo hace una vez)
+            ctx.globalAlpha = fade
+            const b = foeBase, sx = this.faceLeft ? -1 : 1
+            ctx.setTransform(b.a * sx, b.b * sx, b.c, b.d, b.a * cx + b.c * feet + b.e, b.b * cx + b.d * feet + b.f)
+            ctx.drawImage(img, frame * cfg.fw, row * cfg.fh, cfg.fw, cfg.fh, Math.round(-cfg.footX * k), Math.round(-cfg.footY * k) - lift, w, h)
+            ctx.setTransform(b)
+            ctx.globalAlpha = 1
+            return
         }
         ctx.save()
         ctx.globalAlpha = fade
-        ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.beginPath()
-        ctx.ellipse(cx, feet, s * 0.42, s * 0.09, 0, 0, Math.PI * 2)
-        ctx.fill()
         if (img && img.complete && img.naturalWidth) {
             ctx.imageSmoothingEnabled = false
             ctx.translate(cx, feet)
@@ -4125,6 +4232,11 @@ class Foe {
             ctx.fillRect(cx - s * 0.35, feet - s * 0.35, s * 0.7, s * 0.35)
         }
         ctx.restore()
+        if (pass !== 'all') return
+        this.drawRatBar(view, s, cx, feet, u, h, angry)
+    }
+
+    drawRatBar(view, s, cx, feet, u, h, angry) {
         if (this.dead) return
         // vida arriba (con muchos en pantalla, solo los heridos, los grandes y los que pegan doble).
         // El elemento no lleva ícono: se nota en el color de la rata.
@@ -5045,10 +5157,15 @@ function matchRules(now) {
     if (m.winAt && now >= m.winAt) return state.trial ? endTrial(now) : endMatch(now, true)
 }
 
+const HUD_EVERY_MS = 200
 /** Reloj de la partida: cuenta para arriba hasta el final (cuando llega el jefe) y abajo, las ratas eliminadas. */
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
+    // v0.33: los números de arriba cambian 5 veces por segundo, no en cada cuadro (en el celular, cada cambio de texto
+    // obligaba a acomodar y pintar el cartel de nuevo)
+    if (Math.abs(now - (state.hudAt ?? -1e9)) < HUD_EVERY_MS) return
+    state.hudAt = now
     // Andres v0.27: la Demo también muestra el reloj (15:00, ver DEMO.matchMs), las ratas y el DPS/XP
     const d = !m && state.demo && !state.demo.manual ? state.demo : null
     if (dom.matchHud) dom.matchHud.hidden = !m && !state.demo
@@ -5550,17 +5667,33 @@ function navClear(size, x0, y0, x1, y1) {
     }
     return true
 }
-/** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs). */
+/** v0.33: arma de a uno por cuadro los mapas de por dónde pasa cada tamaño de rata (se usaban recién al llegar las
+ * ratas, en el primer segundo de la partida, y en el celular eso era un tirón). */
+const NAV_WARM_SIZES = [0.05, 0.06, 0.07, 0.08, 0.09, 0.1]
+function navWarm() {
+    try {
+        const map = Terrain.currentMap()
+        if (navCache.warmMap !== map) { navCache.warmMap = map; navCache.warmI = 0 }
+        if (navCache.warmI < NAV_WARM_SIZES.length) navPass(NAV_WARM_SIZES[navCache.warmI++])
+    } catch (e) { /* sin mapa todavía */ }
+}
+/** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs).
+ * v0.33 (rendimiento): como mucho uno se rehace por cuadro (cada tamaño de rata tiene el suyo y antes se rehacían todos
+ * juntos en el mismo cuadro: era el tirón más grande en el celular); los demás usan el anterior un cuadro más. El
+ * recorrido es el mismo de siempre, solo que sin crear la cola cada vez ni calcular la vuelta del mapa en cada paso. */
 function navField(tag, size, tx, ty, now) {
     const { g, pass } = navPass(size)
     const key = `${tag}|${navKey(size)}`
     const [tc, tr] = navCell(g, tx, ty)
     let f = navCache.fields.get(key)
     if (f && f.pass === pass && ((f.tc === tc && f.tr === tr) || now - f.at < NAV.refreshMs)) return f
-    const n = g.rows * g.cols
+    if (f && f.pass === pass && navCache.builtAt === now) return f // ya se rehízo otro en este cuadro
+    navCache.builtAt = now
+    const { cols, rows, wrap } = g
+    const n = rows * cols
     const dist = f?.dist?.length === n ? f.dist : new Int32Array(n)
     dist.fill(-1)
-    const q = new Int32Array(n)
+    const q = navCache.queue?.length === n ? navCache.queue : (navCache.queue = new Int32Array(n))
     let head = 0
     let tail = 0
     // el objetivo puede estar en una celda que este cuerpo no pisa (al lado de un pozo): arranca de las pisables de al lado
@@ -5569,26 +5702,30 @@ function navField(tag, size, tx, ty, now) {
             for (let dc = -rad; dc <= rad; dc++) {
                 let c = tc + dc
                 let r = tr + dr
-                if (g.wrap) { c = navMod(c, g.cols); r = navMod(r, g.rows) } else if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) continue
-                const i = r * g.cols + c
+                if (wrap) { c = navMod(c, cols); r = navMod(r, rows) } else if (c < 0 || r < 0 || c >= cols || r >= rows) continue
+                const i = r * cols + c
                 if (pass[i] && dist[i] < 0) { dist[i] = 0; q[tail++] = i }
             }
     while (head < tail) {
         const i = q[head++]
-        const c = i % g.cols
-        const r = (i - c) / g.cols
-        for (let dr = -1; dr <= 1; dr++)
+        const c = i % cols
+        const r = (i - c) / cols
+        const d1 = dist[i] + 1
+        for (let dr = -1; dr <= 1; dr++) {
+            let nr = r + dr
+            if (nr < 0) { if (!wrap) continue; nr = rows - 1 } else if (nr >= rows) { if (!wrap) continue; nr = 0 }
+            const rowN = nr * cols
             for (let dc = -1; dc <= 1; dc++) {
                 if (!dc && !dr) continue
                 let nc = c + dc
-                let nr = r + dr
-                if (g.wrap) { nc = navMod(nc, g.cols); nr = navMod(nr, g.rows) } else if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows) continue
-                const j = nr * g.cols + nc
+                if (nc < 0) { if (!wrap) continue; nc = cols - 1 } else if (nc >= cols) { if (!wrap) continue; nc = 0 }
+                const j = rowN + nc
                 if (!pass[j] || dist[j] >= 0) continue
-                if (dc && dr && !(pass[r * g.cols + nc] && pass[nr * g.cols + c])) continue // en diagonal, sin cortar la esquina
-                dist[j] = dist[i] + 1
+                if (dc && dr && !(pass[r * cols + nc] && pass[rowN + c])) continue // en diagonal, sin cortar la esquina
+                dist[j] = d1
                 q[tail++] = j
             }
+        }
     }
     f = { pass, dist, tc, tr, at: now, g }
     navCache.fields.set(key, f)
@@ -5719,21 +5856,32 @@ function hordeNoise(now, crowd) {
  * La celda mide lo que el bicho más grande, así nadie que lo pueda empujar queda afuera: se mueven igual que antes.
  */
 function crowdGrid(crowd) {
+    if (crowd.length < 24) return null // pocos: más rápido compararlos a todos
+    // v0.33: la celda mide lo que la rata más grande, sin contar a los titanes (antes un titán agrandaba la celda a su
+    // tamaño y en una invasión todos volvían a compararse con todos). Los grandes van aparte y todos los miran.
+    const sizes = crowd.map((e) => e.size).sort((a, b) => a - b)
+    const typical = sizes[Math.floor(sizes.length * 0.9)]
     let cell = 0
-    for (const e of crowd) cell = Math.max(cell, e.size)
-    if (!cell || crowd.length < 24) return null // pocos: más rápido compararlos a todos
+    const big = []
+    for (const e of crowd) {
+        if (e.size > typical * 1.6) big.push(e)
+        else cell = Math.max(cell, e.size)
+    }
+    if (!cell) return null
     const map = new Map()
     for (const e of crowd) {
+        if (e.size > cell) continue
         const k = Math.floor((e.x + e.size / 2) / cell) * 65536 + Math.floor((e.y + e.size / 2) / cell)
         const list = map.get(k)
         if (list) list.push(e)
         else map.set(k, [e])
     }
-    return { cell, map, out: [] }
+    return { cell, map, big, out: [] }
 }
-function crowdNear(crowd, cx, cy) {
+/** Los que pueden empujar a alguien de tamaño `size` con el centro en (cx, cy): los de su zona y los grandes. */
+function crowdNear(crowd, cx, cy, size = 0) {
     const g = crowd.grid
-    if (!g) return crowd
+    if (!g || size > g.cell) return crowd // un titán mira a todos (son pocos)
     const ix = Math.floor(cx / g.cell)
     const iy = Math.floor(cy / g.cell)
     const out = g.out
@@ -5743,6 +5891,7 @@ function crowdNear(crowd, cx, cy) {
             const list = g.map.get(x * 65536 + y)
             if (list) for (const e of list) out.push(e)
         }
+    for (const e of g.big) out.push(e)
     return out
 }
 
@@ -5947,7 +6096,7 @@ function topClear(width, height, halfW) {
 const BADGE_TOP = 52
 let badgeAt = 0
 function placeTopBadge(now) {
-    if (now - badgeAt < 200) return
+    if (now - badgeAt < 400) return // v0.33: mide la página (caro en el celular), con 2-3 veces por segundo alcanza
     badgeAt = now
     // la tira de equipo (arriba a la izquierda) no se mete debajo del panel del reloj, que es más ancho con números grandes
     if (dom.matchHud && !dom.matchHud.hidden) {
@@ -6500,6 +6649,7 @@ function resizeCanvas() {
         for (let el = wrap.nextElementSibling; el; el = el.nextElementSibling) if (!el.hidden) below += el.offsetHeight + 6
         free = window.innerHeight - wrap.getBoundingClientRect().top - below - 12 - 6 // 6: bordes del mapa
     }
+    const rk = state.renderK || 1 // ?bench=1: prueba con menos resolución (el lienzo se estira a su tamaño de siempre)
     dom.canvas.height = Math.max(200, Math.floor(free))
     // en la compu, en ventana, el mapa llega hasta las líneas amarillas de Andres (VIEW.maxAspect): más angosto y centrado.
     const wide = Math.floor(window.innerWidth - 30)
@@ -6510,8 +6660,18 @@ function resizeCanvas() {
     const full = Boolean(document.fullscreenElement) || Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches)
         || (window.outerHeight >= (window.screen?.height ?? Infinity) - 1 && window.outerWidth >= (window.screen?.width ?? Infinity) - 1)
     dom.canvas.width = Math.max(240, touch || full ? wide : Math.min(wide, Math.round(dom.canvas.height * VIEW.maxAspect)))
+    if (rk !== 1) {
+        dom.canvas.style.width = `${dom.canvas.width}px`
+        dom.canvas.style.height = `${dom.canvas.height}px`
+        dom.canvas.width = Math.round(dom.canvas.width * rk)
+        dom.canvas.height = Math.round(dom.canvas.height * rk)
+    } else if (dom.canvas.style.width) {
+        dom.canvas.style.width = ''
+        dom.canvas.style.height = ''
+    }
     // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
     // pantalla completa y celulares quedan igual
+    state.cssAt = null // v0.33: la escala de la página se vuelve a medir en el próximo cuadro
     state.camK = touch || full ? 1 : VIEW.windowK
     // en la compu se ve lo mismo del mapa con cualquier zoom del navegador (nadie gana viendo más alejando el zoom)
     state.camFree = !touch
@@ -6559,6 +6719,19 @@ function pauseMap() {
 }
 
 function gameLoop(ts) {
+    // v0.33: en el celular, como mucho 60 cuadros por segundo (o 30 si no da), parejos (ver QUALITY)
+    if (quality.skip(ts)) {
+        state.rafId = requestAnimationFrame(gameLoop)
+        return
+    }
+    if (BENCH.on) {
+        const t0 = performance.now()
+        try { gameStep(ts) } finally { BENCH.frame(ts, performance.now() - t0) }
+        return
+    }
+    gameStep(ts)
+}
+function gameStep(ts) {
     // eligiendo una pieza: la partida queda quieta (el reloj del juego no avanza) y solo se redibuja
     // cartel del mapa al empezar: igual, quieta hasta que termina (introHold)
     if (state.choice || state.options || state.over || introHold() || ts < (state.hitstopUntil || 0)) {
@@ -6570,6 +6743,7 @@ function gameLoop(ts) {
             if (r.match === state.match) reviveReady()
         }
         if (state.over && state.demo?.restartAt) demoCountdown(ts)
+        if (introHold()) navWarm() // v0.33: mientras está el cartel del mapa, arma los mapas de caminos de antemano
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
             // v0.30 (Andres): más rápido cuanto más pericia (tapMs de cada rango), con un poco de desparejo
             state.afkTapAt = ts + afkRankOf(state.afk?.rank).tapMs * (1 + (Math.random() * 2 - 1) * REVIVE.tapJitter)
@@ -6582,7 +6756,7 @@ function gameLoop(ts) {
         return
     }
     const now = ts - state.pausedMs
-    quality.frame(ts - state.lastFrame) // v0.31: en el celular, si va lento, baja los brillos (ver QUALITY)
+    quality.frame(ts - state.lastFrame, ts) // v0.31: en el celular, si va lento, baja los brillos (ver QUALITY)
     const dt = Math.min((ts - state.lastFrame) / 1000, 0.05)
     state.lastFrame = ts
     const t0 = PERF.on ? performance.now() : 0
@@ -6867,9 +7041,21 @@ try {
 // v0.31 (rendimiento en el celular): cada número se dibuja una sola vez en un lienzo chico (borde, degradé y el
 // cartelito EXCELENTE) y después, cuadro a cuadro, solo se pega esa imagen. Antes cada número escribía su texto con
 // borde y degradé en todos los cuadros de su vida (unos 60): con cientos de números en pantalla era lo que más pesaba
-// del dibujo. Los lienzos se reusan (DMG_POOL). Se ve igual: mismo tamaño, color, subida y desvanecido.
-const DMG_POOL = []
-const dmgCanvas = () => DMG_POOL.pop() || document.createElement('canvas')
+// del dibujo. v0.33: se guardan en DMG_CACHE. Se ve igual: mismo tamaño, color, subida y desvanecido.
+const dmgCanvas = () => document.createElement('canvas') // v0.33: cada imagen queda en DMG_CACHE (ya no vuelven al pozo)
+// v0.33: el mismo número con el mismo color sale muchas veces (cada golpe de una misma fuente pega lo mismo): se
+// guarda una imagen por número, color y tamaño y se reusa, en vez de armar un lienzo nuevo por cada número
+const DMG_CACHE = new Map()
+const DMG_CACHE_MAX = 240
+function damageCached(f, style, size) {
+    const key = `${f.damage}|${style.top}|${style.bottom}|${size}|${f.excellent ? L('EXCELLENT', 'EXCELENTE') : ''}|${f.heal ? 1 : 0}`
+    let b = DMG_CACHE.get(key)
+    if (b) { DMG_CACHE.delete(key); DMG_CACHE.set(key, b); return b } // al final: el más usado queda
+    b = damageBitmap(f, style, size)
+    DMG_CACHE.set(key, b)
+    if (DMG_CACHE.size > DMG_CACHE_MAX) DMG_CACHE.delete(DMG_CACHE.keys().next().value)
+    return b
+}
 function damageBitmap(f, style, size) {
     const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
     const lw = Math.max(2, size * 0.15) // borde negro fino
@@ -6914,7 +7100,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
     const keep = []
     for (const f of state.floaters) {
         if (time - f.at < FLOAT_MS) keep.push(f)
-        else if (f.bmp) { DMG_POOL.length < 400 && DMG_POOL.push(f.bmp.cv); f.bmp = null }
+        else f.bmp = null
     }
     state.floaters = keep
     if (!state.floaters.length || !damageFont.ready) return
@@ -6927,7 +7113,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
         const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
         const size = Math.round(base * style.size)
-        if (!f.bmp || f.bmp.size !== size) { if (f.bmp) DMG_POOL.push(f.bmp.cv); f.bmp = damageBitmap(f, style, size) }
+        if (!f.bmp || f.bmp.size !== size) f.bmp = damageCached(f, style, size)
         const b = f.bmp
         const x = Math.round(f.x * world - camX)
         const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
@@ -7138,12 +7324,37 @@ function drawOutside(view) {
     const { width, height } = dom.canvas
     ctx.fillStyle = '#0d0a12'
     ctx.fillRect(0, 0, width, height)
-    ctx.fillStyle = `rgba(${ArenaArt.ACCENT[themeOf(state.mapId)]}, 0.07)`
+    // v0.33: los puntitos del vacío salen de un mosaico guardado (un solo dibujo) y no de unos 1.200 cuadraditos por
+    // cuadro, que en el celular era de lo que más pesaba; se ven igual
     const step = 24
     const ox = ((-view.camX % step) + step) % step
     const oy = ((-view.camY % step) + step) % step
-    for (let y = oy - step; y < height; y += step)
-        for (let x = ox - step + ((Math.round((y - oy) / step) & 1) * step) / 2; x < width; x += step) ctx.fillRect(x, y, 6, 6)
+    const pat = outsideDots(ArenaArt.ACCENT[themeOf(state.mapId)], step)
+    if (!pat) return
+    ctx.save()
+    ctx.translate(ox, oy)
+    ctx.fillStyle = pat
+    ctx.fillRect(-ox, -oy, width, height)
+    ctx.restore()
+}
+/** Mosaico de los puntitos del vacío: un punto en (0, 0) y otro corrido media celda en la fila de abajo. */
+const outsideDotTiles = new Map()
+function outsideDots(rgb, step) {
+    const key = `${rgb}|${step}`
+    if (outsideDotTiles.has(key)) return outsideDotTiles.get(key)
+    let pat = null
+    try {
+        const c = document.createElement('canvas')
+        c.width = step
+        c.height = step * 2
+        const g = c.getContext('2d')
+        g.fillStyle = `rgba(${rgb}, 0.07)`
+        g.fillRect(0, 0, 6, 6)
+        g.fillRect(step / 2, step, 6, 6)
+        pat = ctx.createPattern(c, 'repeat')
+    } catch (e) { pat = null }
+    outsideDotTiles.set(key, pat)
+    return pat
 }
 
 // Borde de la arena: una línea del color del elemento marca hasta dónde se puede caminar.
@@ -7223,6 +7434,7 @@ function drawArena(view) {
 }
 
 function draw() {
+    state.drawCount = (state.drawCount || 0) + 1 // el contador de FPS cuenta estos (ver fpsMeter)
     const { width, height } = dom.canvas
     const p = state.player
     const world = state.world || worldScale(width, height, undefined, state.camK || 1, Boolean(state.camFree))
@@ -7239,7 +7451,7 @@ function draw() {
         world, camX: camX + shake, camY: camY - shake,
         time: clock(),
         frame: ++state.frame,
-        cssScale: dom.canvas.clientWidth / width || 1,
+        cssScale: cssScaleNow(width, performance.now()), // v0.33: medida al cambiar el tamaño y cada 1 s (leerla en cada cuadro obligaba a acomodar la página)
     }
     drawOutside(view)
     drawArena(view)
@@ -7248,7 +7460,7 @@ function draw() {
     drawFood(view)
     drawGems(view)
     drawLoot(view)
-    state.enemies.forEach((e) => e.draw('#ff8a80', view))
+    drawFoes(view)
     drawBlades(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
@@ -7272,8 +7484,39 @@ function draw() {
     drawMapIntro('godIntro') // Nivel Dios: el mismo cartel, en dorado, sin frenar la partida
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
-        if (el.dataset.frame !== String(view.frame)) el.remove()
+        if (el._frame !== view.frame) el.remove()
     }
+}
+
+// v0.33: las ratas en tres pasadas (sombras, cuerpos, barritas); los jefes y titanes (su propio dibujo), una vez
+/** v0.33: px de la página por px del lienzo. Medirlo obliga al navegador a acomodar la página, así que se mide
+ *  al cambiar el tamaño (resizeCanvas) y después como mucho una vez por segundo, por si cambió sin avisar. */
+function cssScaleNow(width, now) {
+    if (state.cssAt == null || now - state.cssAt > 1000 || now < state.cssAt) {
+        const cw = dom.canvas.clientWidth
+        if (cw) { state.cssScale = cw / width; state.cssAt = now }
+    }
+    return state.cssScale || 1
+}
+let foeBase = null // v0.33: la posición del lienzo al empezar la pasada de los cuerpos
+let foePass = 'all'
+function drawFoes(view) {
+    const plain = []
+    for (const e of state.enemies) {
+        if (e.draw === Foe.prototype.draw) plain.push(e)
+    }
+    try {
+        foePass = 'shadow'
+        for (const e of plain) e.draw('#ff8a80', view)
+        foePass = 'body'
+        ctx.save()
+        ctx.imageSmoothingEnabled = false
+        foeBase = ctx.getTransform()
+        for (const e of state.enemies) e.draw('#ff8a80', view) // los titanes y el jefe van acá, en su orden de siempre
+        ctx.restore()
+        foePass = 'bar'
+        for (const e of plain) e.draw('#ff8a80', view)
+    } finally { foePass = 'all' }
 }
 
 // Controles
@@ -9632,40 +9875,149 @@ function setupHowtoOne(howto) {
 }
 
 
-// ================= CALIDAD AUTOMÁTICA (v0.31) =================
-// Andres: en el celular a veces cae a 20 FPS. Solo en pantallas táctiles: si durante la partida los cuadros tardan
-// en promedio más de 24 ms (menos de ~42 FPS) dos veces seguidas (unos 3 s), se apagan los brillos difuminados del
-// lienzo (shadowBlur: el aro del caballero, los rayos, los bordes), que en el celular es de lo que más cuesta, y
-// queda así hasta que se recargue la página. En la compu nunca cambia nada. ?quality=low o ?quality=high lo fuerzan.
-const QUALITY = { sampleFrames: 90, slowMs: 24, strikes: 2 }
+// ================= CALIDAD Y RITMO AUTOMÁTICOS (v0.31, v0.33) =================
+// Solo en pantallas táctiles (en la compu nunca cambia nada):
+// - Ritmo (v0.33): la partida dibuja como mucho 60 cuadros por segundo. En las pantallas de 120 Hz (como el Poco M7
+//   Pro de Andres) el juego intentaba 120 y, cuando un cuadro no llegaba a tiempo, el celular saltaba a 60 o a 30:
+//   el contador iba de 120 a 60 a 30. Con el tope de 60 va parejo y gasta la mitad.
+// - Calidad: si aun así los cuadros tardan en promedio más de 19,5 ms (menos de ~51 por segundo) dos veces seguidas
+//   (unos 2 s cada vez), baja un escalón, y así hasta tres: 1) sin brillos difuminados del lienzo (shadowBlur: el aro
+//   del caballero, los rayos, los bordes); 2) los rayos de la estocada sin el halo azul ancho y con menos chispas;
+//   3) 30 cuadros por segundo parejos, que se ven mejor que saltar entre 30 y 60. Queda así hasta recargar la página.
+// ?quality=low o ?quality=high fuerzan la calidad; ?fpscap=0, 30 o 60 fuerzan el tope (también en la compu).
+// v0.33 (Andres, Poco): también vuelve a subir. Si anduvo holgado goodMs seguidos (o, en el tope de 30, pasaron probeMs),
+// prueba un escalón más arriba; si en trialMs vuelve a ir lento, baja otra vez y espera el doble antes de reintentar
+// (hasta maxWaitMs). Al empezar una partida no cuenta graceMs (el cartel del mapa y lo que se carga al principio).
+const QUALITY = { sampleMs: 700, minFrames: 8, slowMs: 19.5, verySlowK: 1.8, strikes: 2, capMs: 1000 / 60, lowCapMs: 1000 / 30, slackMs: 3,
+    goodK: 1.08, goodMs: 8000, probeMs: 8000, trialMs: 4000, maxWaitMs: 60000, graceMs: 2500 }
 const quality = (() => {
-    let low = false
+    let level = 0
     let sum = 0
     let n = 0
     let strikes = 0
-    const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null
+    let lastRun = -1e9
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams()
+    const forced = q.get('quality')
+    const bench = /[?&]bench=1\b/.test(typeof location !== 'undefined' ? location.search : '') // medición: sin tope ni escalones
+    const forcedCap = q.has('fpscap') ? Number(q.get('fpscap')) : bench ? 0 : null
     const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
-    function setLow() {
-        if (low) return
-        low = true
+    function setLow(on = true) {
         // los dibujos siguen pidiendo su brillo, pero el lienzo lo ignora (sin tocar cada función de dibujo)
         for (const c of [ctx, introCtx]) {
             if (!c) continue
-            try { Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} }) } catch (e) { /* sin cambio */ }
+            try {
+                if (on) Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} })
+                else delete c.shadowBlur // ?bench=1: vuelve al brillo normal para medirlo
+            } catch (e) { /* sin cambio */ }
         }
     }
-    if (forced === 'low') setLow()
-    /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
-    function frame(ms) {
-        if (low || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
-        sum += ms
-        if (++n < QUALITY.sampleFrames) return
-        strikes = sum / n > QUALITY.slowMs ? strikes + 1 : 0
+    // v0.33: la página también se entera (html.q-low, html.q-lite) para apagar sus brillos animados (ver styles.css)
+    function mark() {
+        const html = typeof document !== 'undefined' ? document.documentElement : null
+        if (!html?.classList) return
+        html.classList.toggle('q-low', level >= 1)
+        html.classList.toggle('q-lite', level >= 2)
+    }
+    function stepTo(lv) {
+        if (lv >= 1 && level < 1) setLow()
+        level = Math.max(level, lv)
+        mark()
+    }
+    // para volver a subir: cuánto espera cada escalón antes de probar el de arriba (se duplica si la prueba falla)
+    const floor = forced === 'low' ? 1 : 0
+    const wait = [0, QUALITY.goodMs, QUALITY.goodMs, QUALITY.probeMs]
+    let good = 0 // ms seguidos holgado en este escalón
+    let trial = null // { from, until }: probando un escalón más arriba
+    let probeAt = Infinity // en el tope de 30 no se puede medir si sobra tiempo: se prueba a esta hora
+    let graceUntil = 0
+    const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+    function down(lv, now) {
+        if (trial && now < trial.until) wait[trial.from] = Math.min(wait[trial.from] * 2, QUALITY.maxWaitMs) // la prueba falló
+        trial = null
+        stepTo(lv)
+        good = 0
+        if (level >= 3) probeAt = now + wait[3]
+    }
+    function up(now) {
+        if (level <= floor) return
+        const from = level
+        level -= 1
+        if (level < 1) setLow(false)
+        mark()
+        trial = { from, until: now + QUALITY.trialMs }
+        good = 0
+        strikes = 0
         sum = 0
         n = 0
-        if (strikes >= QUALITY.strikes) setLow()
+        tickMin = Infinity
     }
-    return { frame, get low() { return low } }
+    /** Al empezar una partida: unos segundos sin medir (el cartel del mapa y lo que se carga al principio). */
+    function grace(now = clock()) { graceUntil = now + QUALITY.graceMs; sum = 0; n = 0; strikes = 0 }
+    /** Solo para ?bench=1: pone la calidad en un escalón y puede volver atrás. */
+    function benchLevel(lv) {
+        if ((lv >= 1) !== (level >= 1)) setLow(lv >= 1)
+        level = lv
+        mark()
+    }
+    if (forced === 'low') stepTo(1)
+    /** Cada cuántos ms dibuja la partida (0: en cada cuadro de la pantalla, como siempre en la compu). */
+    function capMs() {
+        if (forcedCap !== null) return forcedCap > 0 ? 1000 / forcedCap : 0
+        if (!touch()) return 0
+        return level >= 3 ? QUALITY.lowCapMs : QUALITY.capMs
+    }
+    /** true: este cuadro de la pantalla se saltea (llegó antes de tiempo para el tope). */
+    let lastTick = 0
+    let tickMin = Infinity // el cuadro más corto de la pantalla en esta muestra: cada cuánto refresca (60, 90, 120 Hz)
+    let refreshMs = 1000 / 60
+    function skip(ts) {
+        const d = ts - lastTick
+        lastTick = ts
+        if (d > 4 && d < 50) tickMin = Math.min(tickMin, d)
+        const cap = capMs()
+        if (!cap) return false
+        if (ts - lastRun < cap - QUALITY.slackMs) return true
+        lastRun = ts
+        return false
+    }
+    /** Lo llama la partida en cada cuadro que avanza, con cuánto tardó desde el anterior. */
+    function frame(ms, ts) {
+        if (forced === 'high' || bench || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
+        const now = ts ?? clock() // ts: la hora del cuadro (la misma escala que performance.now)
+        if (now < graceUntil) return
+        if (level >= 3) { // a 30 los cuadros siempre tardan 33 ms: no se sabe si sobra, así que de vez en cuando prueba 60
+            if (now >= probeAt) up(now)
+            return
+        }
+        sum += ms
+        // v0.33: muestras por tiempo (0,7 s), no por cantidad de cuadros: a 11 cuadros por segundo, 60 cuadros eran
+        // más de 5 s y tardaba demasiado en reaccionar
+        if (++n < QUALITY.minFrames || sum < QUALITY.sampleMs) return
+        refreshMs = Math.min(refreshMs, tickMin) // el más corto que se vio (con el juego trabado los cuadros llegan tarde)
+        tickMin = Infinity
+        // lo que tardaría un cuadro si llega a tiempo: con el tope de 60 en una pantalla de 90 Hz son 2 refrescos (22 ms),
+        // eso no es lento; lento es pasarse de eso (slowMs es para 60 Hz: 16,7 ms → 19,5 ms)
+        const cap = capMs()
+        const due = cap ? Math.max(refreshMs, Math.ceil((cap - QUALITY.slackMs) / refreshMs - 0.05) * refreshMs) : refreshMs
+        const late = due * (QUALITY.slowMs / (1000 / 60))
+        const avg = sum / n
+        strikes = avg > late ? strikes + 1 : 0
+        const took = sum
+        sum = 0
+        n = 0
+        if (strikes >= QUALITY.strikes) {
+            strikes = 0
+            // muy lento (más del doble de lo que debería): baja dos escalones de una, pero a 30 solo desde el 2
+            down(Math.min(level < 2 && avg > late * QUALITY.verySlowK ? level + 2 : level + 1, level >= 2 ? 3 : 2), now)
+            return
+        }
+        if (trial && now >= trial.until) trial = null // la prueba salió bien: se queda en este escalón
+        // holgado: cada cuadro llega a tiempo (con un margen chico); después de wait[level] así, prueba el de arriba
+        good = avg <= due * QUALITY.goodK ? good + took : 0
+        if (level > floor && good >= wait[level]) up(now)
+    }
+    const label = () => (level >= 1 ? ` · LOW${level >= 2 ? '+' : ''}` : '') + (capMs() >= QUALITY.lowCapMs - 1 ? ' · 30' : '')
+    return { frame, skip, label, benchLevel, grace, get low() { return level >= 1 }, get level() { return level } }
 })()
 // ================= FPS =================
 // Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
@@ -9824,7 +10176,98 @@ const PERF = (() => {
             }
         }
     }
+    // ?skip=drawWingFx,drawStab (solo para medir): esas funciones de dibujo no hacen nada
+    const skip = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('skip') || '').split(',').filter(Boolean) : []
+    for (const name of skip) {
+        if (name === 'enemies' || name === 'player') { (name === 'enemies' ? Foe : Champion).prototype.draw = function () {}; continue }
+        if (typeof globalThis[name] === 'function') globalThis[name] = function () {}
+    }
     return { on, add, report }
+})()
+
+// ?bench=1 (solo para medir en un celular): corre la Demo y cada 3 s apaga una parte (efectos, ratas, números, el
+// caballero de la página, el piso, los carteles de arriba), con la partida completa entre medio para comparar. Al
+// final muestra cuánto tardó el cuadro en cada caso (ms) y cuánto de eso fue JavaScript. Sin tope de cuadros.
+const BENCH = (() => {
+    const on = typeof location !== 'undefined' && /[?&]bench=1\b/.test(location.search)
+    if (!on) return { on }
+    const FX = ['drawStab', 'drawDashes', 'drawBursts', 'drawWingFx', 'drawMelee', 'drawStrikes', 'drawProjectiles', 'drawBlades', 'drawShadowKnight']
+    const parts = {
+        efectos: FX,
+        ratas: ['enemies'],
+        numeros: ['drawDamageNumbers', 'drawHurtNumbers'],
+        piso: ['drawArena', 'drawOutside'],
+        caballero: ['dom:sprites'],
+        carteles: ['dom:hud'],
+        'media resolucion': ['res'],
+        'con brillos': ['glow'],
+    }
+    const order = ['todo', 'efectos', 'todo', 'ratas', 'todo', 'numeros', 'todo', 'caballero', 'todo', 'piso', 'todo', 'carteles', 'todo', 'media resolucion', 'todo', 'con brillos', 'todo']
+    const PHASE_MS = 3000
+    const SETTLE_MS = 600
+    const saved = new Map()
+    const res = []
+    let i = -1, at = 0, sum = 0, js = 0, n = 0, last = 0
+    function hud(off) {
+        const wrap = dom.canvas?.parentElement
+        if (!wrap) return
+        for (const el of wrap.children) {
+            if (el === dom.canvas || el.id === 'map-intro' || el.id === 'fps-meter' || el === dom.sprites) continue
+            el.style.visibility = off ? 'hidden' : ''
+        }
+    }
+    function apply(name, off) {
+        for (const k of parts[name] || []) {
+            if (k === 'dom:sprites') { if (dom.sprites) dom.sprites.style.display = off ? 'none' : ''; continue }
+            if (k === 'dom:hud') { hud(off); continue }
+            if (k === 'res') { state.renderK = off ? 0.5 : 1; resizeCanvas(); continue }
+            if (k === 'glow') { quality.benchLevel(off ? 0 : 1); continue }
+            if (k === 'enemies') {
+                if (off) { saved.set(k, Foe.prototype.draw); Foe.prototype.draw = function () {} } else if (saved.has(k)) Foe.prototype.draw = saved.get(k)
+                continue
+            }
+            if (off) { saved.set(k, globalThis[k]); globalThis[k] = function () {} } else if (saved.has(k)) globalThis[k] = saved.get(k)
+        }
+    }
+    function next(ts) {
+        if (i >= 0) {
+            apply(order[i], false)
+            res.push({ name: order[i], ms: n ? sum / n : 0, js: n ? js / n : 0 })
+        }
+        i++
+        at = 0
+        sum = js = n = 0
+        if (i === 0) quality.benchLevel(1) // la prueba mide con la calidad que usa un celular que no da (LOW)
+        if (i < order.length) apply(order[i], true)
+    }
+    /** Lo llama la partida en cada cuadro que dibuja: ts (del cuadro) y cuánto JavaScript llevó. */
+    // el tiempo de cada parte cuenta solo mientras se juega: si el caballero muere y la Demo vuelve a empezar, la
+    // medición se pausa (la caída, el cartel del mapa) y sigue después, con la misma parte apagada
+    function frame(ts, jsMs) {
+        // durante la medición el caballero no muere (Andres: en el celular moría antes de terminar): si baja de 60% de
+        // vida, se cura entero
+        const p = state.player
+        if (i < order.length && p && !p.dead && p.hp < p.maxHp * 0.6) p.hp = p.maxHp
+        const playing = state.demo && !state.over && !introHold() && !state.player?.dead
+        if (i >= order.length || !playing) { last = 0; return }
+        if (i < 0 || at >= PHASE_MS) next(ts)
+        if (i >= order.length) return
+        if (last) {
+            const d = ts - last
+            at += d
+            if (at > SETTLE_MS) { sum += d; js += jsMs; n++ }
+        }
+        last = ts
+    }
+    function report() {
+        if (i < order.length) return `bench ${Math.max(0, i + 1)}/${order.length}: ${order[i] === 'todo' || order[i] === 'media resolucion' || order[i] === 'con brillos' ? order[i] : 'sin ' + order[i]}`
+        const base = res.filter((r) => r.name === 'todo')
+        const b = base.reduce((a, r) => a + r.ms, 0) / (base.length || 1)
+        const bj = base.reduce((a, r) => a + r.js, 0) / (base.length || 1)
+        const rows = res.filter((r) => r.name !== 'todo').map((r) => `${r.name === 'media resolucion' || r.name === 'con brillos' ? '' : 'sin '}${r.name}: ${r.ms.toFixed(1)} ms (js ${r.js.toFixed(1)})`)
+        return [`BENCH todo (LOW): ${b.toFixed(1)} ms (js ${bj.toFixed(1)})`, ...rows].join('\n')
+    }
+    return { on, frame, report, get done() { return i >= order.length } }
 })()
 
 const fpsMeter = (() => {
@@ -9835,8 +10278,13 @@ const fpsMeter = (() => {
     let prev = 0
     let worst = 0
     const meter = () => document.getElementById('fps-meter')
+    let drawn = -1
     function tick(now) {
         raf = requestAnimationFrame(tick)
+        // v0.33: en la partida cuenta los cuadros que dibujó el juego (con el tope de 60, una pantalla de 120 Hz
+        // dibuja uno de cada dos), no los de la pantalla
+        if (state.rafId && state.drawCount === drawn) return
+        drawn = state.drawCount
         if (prev) worst = Math.max(worst, now - prev)
         prev = now
         frames++
@@ -9846,7 +10294,8 @@ const fpsMeter = (() => {
         const fps = Math.round((frames * 1000) / dt)
         const el = meter()
         if (el) {
-            el.textContent = `${fps} FPS · ${Math.round(worst)} ms` + (quality.low ? ' · LOW' : '') + (PERF.on ? ` · ${PERF.report(frames)}` : '')
+            el.textContent = BENCH.on ? `${fps} FPS · ${Math.round(worst)} ms\n${BENCH.report()}` : `${fps} FPS · ${Math.round(worst)} ms` + quality.label() + (PERF.on ? ` · ${PERF.report(frames)}` : '')
+            if (BENCH.on) el.style.whiteSpace = 'pre'
             el.classList.toggle('is-mid', fps >= 30 && fps < 50)
             el.classList.toggle('is-low', fps < 30)
         }
@@ -9876,7 +10325,7 @@ const fpsMeter = (() => {
     function init() {
         let saved = false
         try { saved = localStorage.getItem(FPS_KEY) === 'on' } catch (e) { /* sin localStorage */ }
-        const fromUrl = new URLSearchParams(location.search).get('fps') === '1' || PERF.on
+        const fromUrl = new URLSearchParams(location.search).get('fps') === '1' || PERF.on || BENCH.on
         document.querySelectorAll('[data-fps-toggle]').forEach((box) => box.addEventListener('change', () => set(box.checked)))
         set(saved || fromUrl, false)
     }

@@ -1354,9 +1354,9 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.32'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.33'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 3, 'entry logo, menu and map');
-  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.32 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
+  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.33 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
 });
 
 test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
@@ -2340,7 +2340,7 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
   assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
-  assert.match(js, /const GAME_VERSION = '0\.32'/);
+  assert.match(js, /const GAME_VERSION = '0\.33'/);
 });
 
 test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
@@ -2471,11 +2471,11 @@ test('v0.31 rendimiento: arenas en segundo plano, precarga durante la barra, nú
   assert.match(js, /return ready \/\/ la barra/, 'y la devuelve a la barra de carga');
   assert.match(js, /arenaPrep\('MEADOW'\), arenaPrep\('DARK'\)/, 'Praderas y Abismo se arman antes');
   assert.match(html, /if \(r && typeof r\.then === 'function'\) r\.then\(ready, ready\); else ready\(\)/, 'la barra espera la promesa');
-  assert.match(js, /f\.bmp = damageBitmap\(f, style, size\)/, 'cada número se dibuja una vez');
+  assert.match(js, /b = damageBitmap\(f, style, size\)/, 'cada número se dibuja una vez');
   assert.match(js, /pixelSprite\(GEM_ART/, 'gemas pegadas como imagen');
-  assert.match(js, /for \(const o of crowdNear\(crowd, cx, cy\)\)/, 'separación solo con los vecinos');
+  assert.match(js, /for \(const o of crowdNear\(crowd, cx, cy, this\.size\)\)/, 'separación solo con los vecinos');
   assert.match(js, /const touch = \(\) => Boolean\(window\.matchMedia\?\.\('\(pointer: coarse\)'\)\.matches\)/, 'la calidad automática es solo para pantallas táctiles');
-  assert.match(js, /quality\.frame\(ts - state\.lastFrame\)/);
+  assert.match(js, /quality\.frame\(ts - state\.lastFrame, ts\)/);
 });
 
 test('v0.31: el arranque de Praderas se ablanda (mordida y ratas a la vez) hasta el minuto 6, solo en Praderas', () => {
@@ -2503,4 +2503,30 @@ test('v0.32 (Andres, Google Play): Press Start 2P servida desde el sitio y sin c
   assert.match(html, /sessionStorage\.setItem\('titanhorde\.android', '1'\)/, 'only this tab, not Chrome on the same phone');
   assert.match(css, /\.android-app \.mode-buy,\n\.android-app \.tc-plus \{\n    display: none !important;/);
   assert.match(js, /if \(!wrap \|\| androidApp\(\)\) return/, 'the TC dialog never opens in the app');
+});
+
+test('v0.33 (Andres, celular): ritmo parejo, calidad por escalones y menos trabajo por cuadro', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
+  assert.match(js, /const GAME_VERSION = '0\.33'/);
+  assert.match(js, /const QUALITY = \{ sampleMs: 700, minFrames: 8, slowMs: 19\.5, verySlowK: 1\.8, strikes: 2, capMs: 1000 \/ 60, lowCapMs: 1000 \/ 30, slackMs: 3,\s+goodK: 1\.08, goodMs: 8000, probeMs: 8000, trialMs: 4000, maxWaitMs: 60000, graceMs: 2500 \}/);
+  // la calidad también vuelve a subir (con espera que se duplica si la prueba falla) y no mide el arranque de la partida
+  assert.match(js, /if \(level > floor && good >= wait\[level\]\) up\(now\)/);
+  assert.match(js, /if \(now >= probeAt\) up\(now\)/);
+  assert.match(js, /quality\.grace\(\)/);
+  assert.match(js, /f\.bmp = damageCached\(f, style, size\)/, "una imagen por número repetido");
+  assert.match(js, /if \(introHold\(\)\) navWarm\(\)/, "mapas de caminos durante el cartel");
+  assert.match(js, /function gameLoop\(ts\) \{\n    \/\/ v0\.33[^\n]*\n    if \(quality\.skip\(ts\)\) \{/, 'tope de cuadros antes de todo');
+  assert.match(js, /if \(!touch\(\)\) return 0/, 'en la compu sin tope');
+  assert.match(js, /if \(state\.rafId && state\.drawCount === drawn\) return/, 'el contador cuenta los cuadros del juego');
+  assert.match(js, /const lite = quality\.level >= 2/, 'escalón 2: rayos más livianos');
+  assert.match(js, /if \(f && f\.pass === pass && navCache\.builtAt === now\) return f/, 'un mapa de caminos por cuadro');
+  assert.match(js, /if \(!g \|\| size > g\.cell\) return crowd/, 'los titanes no agrandan la grilla');
+  assert.match(js, /const pat = outsideDots\(/, 'puntitos del vacío como mosaico');
+  assert.match(js, /if \(\(xs\.length - k\) & 1\) label\[py \* w \+ px\] = f/, 'alas por filas');
+  // tercera ronda: sin leer el tamaño de la página en cada cuadro, estilos del DOM solo si cambian, ratas más livianas
+  assert.match(js, /cssScale: cssScaleNow\(width, performance\.now\(\)\)/);
+  assert.match(js, /function setCss\(el, prop, v\)/);
+  assert.match(js, /el\._frame !== view\.frame/);
+  assert.match(js, /r = this\.rd = \{ f: view\.frame/);
+  assert.match(js, /const n = quality\.low \? 24 : 48/);
 });
