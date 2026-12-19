@@ -1454,7 +1454,7 @@ class Champion {
         tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
         // barra de vida debajo del nombre: verde, amarilla bajo la mitad, roja bajo un cuarto
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
-        bar.firstChild.style.width = `${ratio * 100}%`
+        setFill(bar.firstChild, ratio)
         // la del caballero se queda roja mientras dura la zona de poca vida (los 4 s mínimos de LOW_HP), así la barra,
         // la música de Crisis y el borde rojo cambian siempre juntos
         const low = this === state.player && state.lowHp ? state.lowHp.on : ratio <= 0.25
@@ -1463,12 +1463,12 @@ class Champion {
         if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
-        ult.lastChild.firstChild.style.width = `${charge * 100}%`
+        setFill(ult.lastChild.firstChild, charge)
         ult.classList.toggle('is-ready', charge >= 1)
         // barrita amarilla de la rodada: se va llenando mientras se recarga (también en la demo)
         const rollCd = this.rollCd || rollCooldown(this.level)
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
-        rollBar.lastChild.firstChild.style.width = `${rollCharge * 100}%`
+        setFill(rollBar.lastChild.firstChild, rollCharge)
         rollBar.classList.toggle('is-ready', rollCharge >= 1)
         tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`
     }
@@ -1482,6 +1482,35 @@ class Champion {
             this.y + pad > other.y + other.size - pad
         )
     }
+}
+
+/** v0.33: llena una barrita (vida, rodada, ultimate) con transform, en pasos de 1% (sin escribir si no cambió). */
+function setFill(el, ratio) {
+    if (!el) return
+    const v = (Math.round(clamp(ratio, 0, 1) * 100) / 100).toString()
+    if (el.style.getPropertyValue('--fill') !== v) el.style.setProperty('--fill', v)
+}
+
+/** v0.33: sombra de las ratas (el mismo óvalo negro al 35%), una imagen por tamaño en px. */
+const footShadows = new Map()
+function footShadow(s) {
+    const key = Math.round(s)
+    let c = footShadows.get(key)
+    if (c !== undefined) return c
+    c = null
+    try {
+        const rx = key * 0.42, ry = key * 0.09
+        c = document.createElement('canvas')
+        c.width = Math.ceil(rx * 2) + 2
+        c.height = Math.ceil(ry * 2) + 2
+        const g = c.getContext('2d')
+        g.fillStyle = 'rgba(0,0,0,.35)'
+        g.beginPath()
+        g.ellipse(c.width / 2, c.height / 2, rx, ry, 0, 0, Math.PI * 2)
+        g.fill()
+    } catch (e) { c = null }
+    footShadows.set(key, c)
+    return c
 }
 
 // ================= 2. PARTIDA =================
@@ -1558,6 +1587,7 @@ function startGame(mode = 'single', ng = null) {
     state.trial = demo || state.full ? null : {}
     state.wingFx = 0
     hideMatchEnd()
+    state.hudAt = null // el reloj y los números de arriba se escriben ya, sin esperar los 200 ms
     updateMatchTimer(now)
     updateGearBar()
     for (const c of [state.player, ...state.enemies]) {
@@ -4132,10 +4162,14 @@ class Foe {
         }
         ctx.save()
         ctx.globalAlpha = fade
-        ctx.fillStyle = 'rgba(0,0,0,.35)'
-        ctx.beginPath()
-        ctx.ellipse(cx, feet, s * 0.42, s * 0.09, 0, 0, Math.PI * 2)
-        ctx.fill()
+        const shade = footShadow(s) // v0.33: la sombra es una imagen guardada (antes, un óvalo nuevo por rata y cuadro)
+        if (shade) ctx.drawImage(shade, cx - shade.width / 2, feet - shade.height / 2)
+        else {
+            ctx.fillStyle = 'rgba(0,0,0,.35)'
+            ctx.beginPath()
+            ctx.ellipse(cx, feet, s * 0.42, s * 0.09, 0, 0, Math.PI * 2)
+            ctx.fill()
+        }
         if (img && img.complete && img.naturalWidth) {
             ctx.imageSmoothingEnabled = false
             ctx.translate(cx, feet)
@@ -5066,10 +5100,15 @@ function matchRules(now) {
     if (m.winAt && now >= m.winAt) return state.trial ? endTrial(now) : endMatch(now, true)
 }
 
+const HUD_EVERY_MS = 200
 /** Reloj de la partida: cuenta para arriba hasta el final (cuando llega el jefe) y abajo, las ratas eliminadas. */
 function updateMatchTimer(now) {
     const m = state.match
     if (!dom.matchTimer) return
+    // v0.33: los números de arriba cambian 5 veces por segundo, no en cada cuadro (en el celular, cada cambio de texto
+    // obligaba a acomodar y pintar el cartel de nuevo)
+    if (Math.abs(now - (state.hudAt ?? -1e9)) < HUD_EVERY_MS) return
+    state.hudAt = now
     // Andres v0.27: la Demo también muestra el reloj (15:00, ver DEMO.matchMs), las ratas y el DPS/XP
     const d = !m && state.demo && !state.demo.manual ? state.demo : null
     if (dom.matchHud) dom.matchHud.hidden = !m && !state.demo

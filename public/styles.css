@@ -465,7 +465,11 @@ button:focus-visible {
     width: 100%;
     border-radius: 2px;
     background: linear-gradient(#7af08a, #2fae45);
-    transition: width 0.15s ease-out, background-color 0.2s;
+    /* v0.33: se achica con transform (no con el ancho): el celular no vuelve a acomodar la página en cada cuadro */
+    transform-origin: left center;
+    transform: scaleX(var(--fill, 1));
+    will-change: transform;
+    transition: transform 0.15s ease-out, background-color 0.2s;
 }
 
 .hp-bar[data-level="mid"] > div {
@@ -525,8 +529,11 @@ button:focus-visible {
 
 .skill-track > div {
     height: 100%;
-    width: 0;
+    width: 100%;
     border-radius: 2px;
+    transform-origin: left center; /* v0.33: se llena con transform, no con el ancho */
+    transform: scaleX(var(--fill, 0));
+    will-change: transform;
 }
 
 .ult-bar .skill-track > div {
@@ -3188,3 +3195,6 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
     #gear-pick .gear-pick-box::before, #gear-pick .gear-pick-box::after { animation: none; }
 }
 
+/* v0.33 (rendimiento en el celular): los carteles que están encima del mapa van en capas propias, así un número
+   que cambia no obliga a volver a pintar todo lo de arriba del mapa */
+.match-hud, .gear-bar, #afk-badge, .dpad-btn { will-change: transform; contain: layout style; }
