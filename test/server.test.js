@@ -2520,7 +2520,7 @@ test('v0.33 (Andres, celular): ritmo parejo, calidad por escalones y menos traba
   assert.match(js, /const pat = outsideDots\(/, 'puntitos del vacío como mosaico');
   assert.match(js, /if \(\(xs\.length - k\) & 1\) label\[py \* w \+ px\] = f/, 'alas por filas');
   // tercera ronda: sin leer el tamaño de la página en cada cuadro, estilos del DOM solo si cambian, ratas más livianas
-  assert.match(js, /cssScale: state\.cssScale \|\| 1/);
+  assert.match(js, /cssScale: cssScaleNow\(width, performance\.now\(\)\)/);
   assert.match(js, /function setCss\(el, prop, v\)/);
   assert.match(js, /el\._frame !== view\.frame/);
   assert.match(js, /r = this\.rd = \{ f: view\.frame/);

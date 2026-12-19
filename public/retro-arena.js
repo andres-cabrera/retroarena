@@ -6670,7 +6670,7 @@ function resizeCanvas() {
     }
     // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
     // pantalla completa y celulares quedan igual
-    state.cssScale = (dom.canvas.clientWidth || dom.canvas.width) / dom.canvas.width
+    state.cssAt = null // v0.33: la escala de la página se vuelve a medir en el próximo cuadro
     state.camK = touch || full ? 1 : VIEW.windowK
     // en la compu se ve lo mismo del mapa con cualquier zoom del navegador (nadie gana viendo más alejando el zoom)
     state.camFree = !touch
@@ -7450,7 +7450,7 @@ function draw() {
         world, camX: camX + shake, camY: camY - shake,
         time: clock(),
         frame: ++state.frame,
-        cssScale: state.cssScale || 1, // v0.33: se mide al cambiar el tamaño (leerlo en cada cuadro obligaba a acomodar la página)
+        cssScale: cssScaleNow(width, performance.now()), // v0.33: medida al cambiar el tamaño y cada 1 s (leerla en cada cuadro obligaba a acomodar la página)
     }
     drawOutside(view)
     drawArena(view)
@@ -7488,6 +7488,15 @@ function draw() {
 }
 
 // v0.33: las ratas en tres pasadas (sombras, cuerpos, barritas); los jefes y titanes (su propio dibujo), una vez
+/** v0.33: px de la página por px del lienzo. Medirlo obliga al navegador a acomodar la página, así que se mide
+ *  al cambiar el tamaño (resizeCanvas) y después como mucho una vez por segundo, por si cambió sin avisar. */
+function cssScaleNow(width, now) {
+    if (state.cssAt == null || now - state.cssAt > 1000 || now < state.cssAt) {
+        const cw = dom.canvas.clientWidth
+        if (cw) { state.cssScale = cw / width; state.cssAt = now }
+    }
+    return state.cssScale || 1
+}
 let foeBase = null // v0.33: la posición del lienzo al empezar la pasada de los cuerpos
 let foePass = 'all'
 function drawFoes(view) {
