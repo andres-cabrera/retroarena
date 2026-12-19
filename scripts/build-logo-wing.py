@@ -13,8 +13,14 @@ PALETTES = {
     'night': dict(FILL=[(22,20,48),(32,30,70),(44,40,96),(58,52,124),(76,66,150)], EDGE=(226,150,72), OUTLINE=(8,6,16), GAP=(10,8,22), BONED=(14,10,22), BONE=(170,102,46)),
     'gold': dict(FILL=[(96,48,10),(138,78,16),(182,114,26),(222,156,44),(255,196,77)], EDGE=(255,236,160), OUTLINE=(42,12,6), GAP=(70,30,8), BONED=(58,18,6), BONE=(255,224,130)),
     'red': dict(FILL=[(74,10,12),(112,18,20),(152,30,28),(196,48,40),(232,67,58)], EDGE=(255,166,130), OUTLINE=(30,4,6), GAP=(52,6,8), BONED=(40,6,8), BONE=(255,176,146)),
+    # v0.34 (Andres, logo nuevo): alas levantadas de plumas oscuras con los filos finos y claros. Izquierda azul noche
+    # con filos dorados (como las del Paladín), derecha carmesí oscuro con filos blancos (como las de la armadura clásica)
+    'navy': dict(FILL=[(16,14,44),(22,20,58),(30,26,74),(38,32,90),(48,38,108)], EDGE=(246,196,84), OUTLINE=(206,150,52), GAP=(222,166,62), BONED=(10,8,26), BONE=(255,214,110), LINES=True),
+    'crimson': dict(FILL=[(40,4,12),(56,8,18),(72,10,22),(90,14,28),(108,18,34)], EDGE=(255,236,236), OUTLINE=(214,184,190), GAP=(232,206,210), BONED=(26,2,8), BONE=(255,244,244), LINES=True),
 }
+LINES=False
 globals().update(PALETTES[sys.argv[3] if len(sys.argv) > 3 else 'night'])
+RAISED = len(sys.argv) > 5 and sys.argv[5] == 'raised'  # v0.34: el ala levantada hacia arriba y afuera, como en la referencia de Andres
 L=float(sys.argv[1]) if len(sys.argv)>1 else 60
 def curve(p0,p1,p2,out):
     for i in range(11):
@@ -31,15 +37,16 @@ def frame(step):
   cs,sn=math.cos(-rot),math.sin(-rot)
   T=lambda p:(p[0]*cs-p[1]*sn,p[0]*sn+p[1]*cs)
   feathers=[]
-  wx,wy=L*0.6,-L*0.3   # muñeca: lejos hacia el costado y apenas más arriba que el hombro
+  wx,wy=(L*0.42,-L*0.62) if RAISED else (L*0.6,-L*0.3)   # muñeca: lejos hacia el costado y apenas más arriba que el hombro (levantada: arriba)
   N=9
   for i in range(N):
       k=i/(N-1)
       rx,ry=wx*(0.05+0.95*k),wy*(0.05+0.95*k)
-      ang=1.35-k*1.4+flap*(1-k)   # de caída suave (cerca del cuerpo) a casi horizontal (la punta); las de adentro se abren más
+      ang=(0.55-k*1.45 if RAISED else 1.35-k*1.4)+flap*(1-k)   # de caída suave (cerca del cuerpo) a casi horizontal (la punta); las de adentro se abren más
+      # levantada: de hacia afuera y apenas abajo (cerca del cuerpo) a hacia arriba (la punta)
       ln=L*(0.38+0.62*k)*(0.9 if i%2 else 1)
       if i==N-1: ln*=1.08
-      half=max(ln*0.12,1.6)
+      half=max(ln*(0.09 if RAISED else 0.12),1.6)
       ca,sa=math.cos(ang),math.sin(ang)
       pts=[]
       curve((rx-sa*half,ry+ca*half),(rx+ca*ln*0.55-sa*half*1.4,ry+sa*ln*0.55+ca*half*1.4),(rx+ca*ln,ry+sa*ln),pts)

@@ -1354,9 +1354,9 @@ test('cartel de entrada del mapa: Praderas, Mapa 1', () => {
 
 test('versión del juego en el menú y en la partida', () => {
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.match(CLIENT, /const GAME_VERSION = '0\.33'/);
+  assert.match(CLIENT, /const GAME_VERSION = '0\.34'/);
   assert.equal((HTML.match(/data-version/g) || []).length, 3, 'entry logo, menu and map');
-  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.33 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
+  assert.match(HTML, /<span class="game-version game-version--boot" data-version>v0\.34 alpha<\/span><\/span><span class="logo-wing logo-wing--right"/, 'v0.29 (Andres): the entry screen logo shows the version too');
 });
 
 test('inventario: master level desbloquea armaduras, espadas, escudos y las Wings of Paladin, con bonos chicos y tope', () => {
@@ -1468,24 +1468,27 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   const vm = require('vm');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<title>TITAN HORDE<\/title>/);
-  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"><\/span><span class="logo-words"><svg class="logo-word logo-titan" viewBox="0 0 48 8"/);
-  assert.match(html, /<\/svg>(<span class="game-version[^<]*<\/span>)?<\/span><span class="logo-wing logo-wing--right" aria-hidden="true"><\/span><\/(h1|div)>/, 'wings on both sides: gold left, red right');
+  assert.match(html, /<h1 id="title-mode" class="game-title game-logo" aria-label="TITAN HORDE"><span class="logo-wing logo-wing--left" aria-hidden="true"><\/span><span class="logo-words"><img class="logo-word logo-titan" src="\.\/assets\/icons\/logo-titan\.png/);
+  assert.match(html, /draggable="false">(<span class="game-version[^<]*<\/span>)?<\/span><span class="logo-wing logo-wing--right" aria-hidden="true"><\/span><\/(h1|div)>/, 'wings on both sides: navy left, crimson right');
   const cssL = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   assert.match(cssL, /animation: logo-wing-flap 2s steps\(36\) infinite;/, 'the wings flap like the paladin wings, at 18 frames per second (Andres: 12 too choppy, smooth too fluid)');
-  assert.match(cssL, /logo-wing--right \{ background-image: url\("\.\/assets\/icons\/logo-wing-red\.png/);
+  assert.match(cssL, /logo-wing--right \{ background-image: url\("\.\/assets\/icons\/logo-wing-crimson\.png/);
   assert.match(cssL, /to \{ background-position-x: 102\.8571%; \}/, '36/35: each step lands on a frame');
   assert.doesNotMatch(cssL, /logo-wing-left|logo-wing-right \{|logo-wing-feathers/, 'no smooth CSS turn');
   const size = (f) => { const b = fs.readFileSync(path.join(__dirname, '../public/assets/icons', f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-  for (const f of ['logo-wing-gold.png', 'logo-wing-red.png']) assert.deepStrictEqual(size(f), [109 * 36, 60], f + ' is a strip of 36 frames of 109x60');
-  assert.match(cssL, /aspect-ratio: 109 \/ 60;/);
+  for (const f of ['logo-wing-navy.png', 'logo-wing-crimson.png']) assert.deepStrictEqual(size(f), [79 * 36, 110], f + ' is a strip of 36 frames of 79x110');
+  assert.match(cssL, /aspect-ratio: 79 \/ 110;/);
+  // v0.34 (Andres, imagen de referencia): letras gruesas propias con degradé y alas levantadas de filos finos
+  assert.deepStrictEqual(size('logo-titan.png'), [50, 13]);
+  assert.deepStrictEqual(size('logo-horde.png'), [51, 13]);
+  assert.match(fs.readFileSync(path.join(__dirname, '../scripts/build-logo.py'), 'utf8'), /'titan': \[\(255, 246, 170\)/);
   const wingPy = fs.readFileSync(path.join(__dirname, '../scripts/build-logo-wing.py'), 'utf8');
   assert.match(wingPy, /flap=math\.sin\(phase\)\*0\.09/, 'same flap as wingSprite in the game');
   assert.match(wingPy, /STEPS=36\nROTATE=True/, 'the turn is drawn in the frames');
   assert.match(cssL, /prefers-reduced-motion: reduce\) \{\n    \.game-logo \.logo-wing \{ animation: none; \}/, 'still with reduced motion');
   assert.doesNotMatch(cssL, /logo-wing--right \{ transform: scaleX\(-1\)/);
-  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-gold.png')) && fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-red.png')));
-  assert.match(html, /<svg class="logo-word logo-horde" viewBox="0 0 43 8"/);
-  assert.match(html, /M0 0h10v1h-10z/, 'the T top bar is wider than the other letters (10 vs 7)');
+  assert.ok(!fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-gold.png')) && !fs.existsSync(path.join(__dirname, '../public/assets/icons/logo-wing-red.png')), 'the old wings are gone');
+  assert.match(html, /<img class="logo-word logo-horde" src="\.\/assets\/icons\/logo-horde\.png/);
   assert.match(html, /apple-mobile-web-app-title" content="Titan Horde"/);
   const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.webmanifest'), 'utf8'));
   assert.equal(man.name, 'Titan Horde');
@@ -2340,7 +2343,7 @@ test('v0.28: la pantalla de entrada espera el botón "Conectar al servidor" ante
   assert.match(js, /if \(window\.TitanBoot\) window\.TitanBoot\.start\(init\)\nelse init\(\)\n$/, 'el juego arranca recién al conectar');
   assert.match(audio, /if \(root\.TitanBoot && !root\.TitanBoot\.connected\) return/, 'el sonido espera al botón');
   assert.match(css, /\.boot-screen\.is-waiting \.boot-bar/, 'antes del botón no se ve la barra');
-  assert.match(js, /const GAME_VERSION = '0\.33'/);
+  assert.match(js, /const GAME_VERSION = '0\.3[34]'/);
 });
 
 test('v0.28: volver al menú principal va directo al lobby, sin el botón de conectar', () => {
@@ -2507,7 +2510,7 @@ test('v0.32 (Andres, Google Play): Press Start 2P servida desde el sitio y sin c
 
 test('v0.33 (Andres, celular): ritmo parejo, calidad por escalones y menos trabajo por cuadro', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
-  assert.match(js, /const GAME_VERSION = '0\.33'/);
+  assert.match(js, /const GAME_VERSION = '0\.3[34]'/);
   assert.match(js, /const QUALITY = \{ sampleMs: 700, minFrames: 8, slowMs: 19\.5, verySlowK: 1\.8, strikes: 2, capMs: 1000 \/ 60, lowCapMs: 1000 \/ 30, slackMs: 3,\s+goodK: 1\.08, goodMs: 8000, probeMs: 8000, trialMs: 4000, maxWaitMs: 60000, graceMs: 2500 \}/);
   // la calidad también vuelve a subir (con espera que se duplica si la prueba falla) y no mide el arranque de la partida
   assert.match(js, /if \(level > floor && good >= wait\[level\]\) up\(now\)/);

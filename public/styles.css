@@ -174,39 +174,40 @@ body {
         0 0 24px rgba(232, 67, 58, 0.5);
 }
 
-/* Logo TITAN HORDE: dos dibujos en pixel art (8 píxeles de alto = 1em), cada uno centrado en su línea, con las
-   mismas sombras que tenía el texto (dorado sobre rojo oscuro arriba, rojo abajo) */
+/* Logo TITAN HORDE (v0.34, Andres: "lo más parecido a esto"): dos dibujos propios en pixel art (scripts/build-logo.py),
+   letras gruesas de 10 px con degradé (TITAN amarillo a naranja, HORDE rojo), borde oscuro y sombra ya dibujados.
+   Cada imagen mide 13 px de alto (letra, borde y sombra) y se agranda sin suavizar: 1,3em = 0,1em por píxel. */
 .game-logo .logo-word {
     display: block;
     width: auto;
-    height: 1em;
+    height: 1.3em;
     margin: 0 auto;
-    overflow: visible;
-    fill: var(--gold);
-    filter: drop-shadow(0.07em 0.07em 0 var(--red-dark)) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(255, 196, 77, 0.45));
+    image-rendering: pixelated;
+    pointer-events: none;
+    user-select: none;
+    filter: drop-shadow(0 0 0.5em rgba(255, 170, 60, 0.4));
 }
 .game-logo {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.2em;
+    gap: 0.25em;
 }
 .game-logo .logo-words { display: block; }
-/* alas propias a los costados (la forma de las Wings of Paladin, estiradas hacia afuera): la izquierda dorada como TITAN,
-   la derecha roja como HORDE. Cada archivo es una tira de 36 cuadros que se mueve como las alas del paladín en el juego,
-   un aleteo cada 2 s: giran desde el hombro, las plumas de adentro se abren y cierran y el borde late. Andres: a 12 cuadros
-   por segundo se veían poco fluidas y con el giro suave, demasiado; 18 cuadros por segundo queda en el medio. */
+/* alas propias a los costados, levantadas (scripts/build-logo-wing.py ... raised): plumas oscuras con los filos finos y
+   claros, la izquierda azul noche con filos dorados, la derecha carmesí con filos blancos. Cada archivo es una tira de 36
+   cuadros (79x110) que se mueve como las alas del paladín en el juego, un aleteo cada 2 s, a 18 cuadros por segundo. */
 .game-logo .logo-wing {
     display: block;
-    height: 2.38em;
-    aspect-ratio: 109 / 60;
+    height: 3.3em;
+    aspect-ratio: 79 / 110;
     flex-shrink: 0; /* la tira de cuadros no se puede angostar sin deformarse */
-    background: url("./assets/icons/logo-wing-gold.png?v=1799300000") 0 0 / 3600% 100% no-repeat;
+    background: url("./assets/icons/logo-wing-navy.png?v=1800000000") 0 0 / 3600% 100% no-repeat;
     image-rendering: pixelated;
-    filter: drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6));
+    filter: drop-shadow(0.06em 0.06em 0 rgba(0, 0, 0, 0.7));
     animation: logo-wing-flap 2s steps(36) infinite;
 }
-.game-logo .logo-wing--right { background-image: url("./assets/icons/logo-wing-red.png?v=1799300000"); }
+.game-logo .logo-wing--right { background-image: url("./assets/icons/logo-wing-crimson.png?v=1800000000"); }
 /* 36 cuadros: de 0% a 100% x 36/35, así cada paso cae justo en un cuadro */
 @keyframes logo-wing-flap {
     from { background-position-x: 0%; }
@@ -216,9 +217,8 @@ body {
     .game-logo .logo-wing { animation: none; }
 }
 .game-logo .logo-horde {
-    margin-top: 0.22em;
-    fill: var(--red);
-    filter: drop-shadow(0.07em 0.07em 0 #2a0505) drop-shadow(0.07em 0.07em 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.5em rgba(232, 67, 58, 0.5));
+    margin-top: 0.1em;
+    filter: drop-shadow(0 0 0.5em rgba(232, 67, 58, 0.45));
 }
 .game-title--sm {
     font-size: clamp(16px, 4vw, 28px);
@@ -1891,7 +1891,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     .menu-screen .mode-desc { display: none; }
     .game-logo .logo-word { display: inline-block; margin: 0 0.2em; vertical-align: middle; }
     .game-logo .logo-words { display: flex; align-items: center; }
-    .game-logo .logo-wing { height: 1.6em; }
+    .game-logo .logo-wing { height: 2.2em; }
 }
 .menu-screen .mode-card[hidden] { display: none; }
 
