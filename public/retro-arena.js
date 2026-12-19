@@ -891,11 +891,14 @@ function drawHeroRing(cx, feet, s, time, t = 1, boost = 0) {
         const [bx, by] = at(a, R * 0.97)
         const tx = bx + Math.cos(a) * len
         const ty = by + Math.sin(a) * len * RING.tilt
-        const g = ctx.createLinearGradient(bx, by, tx, ty)
-        g.addColorStop(0, `rgba(255, 240, 200, ${0.45 + 0.25 * wave})`)
-        g.addColorStop(0.5, `rgba(${rgb}, ${0.4 + 0.2 * wave})`)
-        g.addColorStop(1, `rgba(${rgb}, 0.05)`)
-        ctx.fillStyle = g
+        if (quality.low) ctx.fillStyle = `rgba(${rgb}, ${0.3 + 0.15 * wave})` // v0.33: calidad baja, color parejo
+        else {
+            const g = ctx.createLinearGradient(bx, by, tx, ty)
+            g.addColorStop(0, `rgba(255, 240, 200, ${0.45 + 0.25 * wave})`)
+            g.addColorStop(0.5, `rgba(${rgb}, ${0.4 + 0.2 * wave})`)
+            g.addColorStop(1, `rgba(${rgb}, 0.05)`)
+            ctx.fillStyle = g
+        }
         ctx.beginPath()
         ctx.moveTo(x0, y0)
         ctx.lineTo(tx, ty)
@@ -920,7 +923,7 @@ function drawEnergyAura(cx, feet, d, k, rgb, t, seed, g2 = ctx) {
     const ry = h * 0.5
     const shape = (scale, phase) => {
         g2.beginPath()
-        const n = 48
+        const n = quality.low ? 24 : 48 // v0.33: con la calidad baja, la mitad de puntos (se ve casi igual)
         for (let i = 0; i <= n; i++) {
             const a = (i / n) * Math.PI * 2
             const up = Math.max(0, -Math.sin(a)) // 1 arriba, 0 en los costados y abajo
@@ -1176,7 +1179,7 @@ function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, 
     const parent = before ? before.parentNode : owner.el
     if (el.parentNode !== parent || el.nextSibling !== before) parent.insertBefore(el, before || null)
     if (!size || !wingsInFront(dir)) {
-        el.hidden = true
+        if (!el.hidden) el.hidden = true
         return false
     }
     const span = Math.max(1, size)
@@ -1190,7 +1193,7 @@ function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, 
     const ry = Math.round(sy - top)
     const step = (Math.floor(t * WING_FPS) + (WING_BACK ? WING_STEPS / 2 : 0)) % WING_STEPS
     const key = `${W}|${H}|${rx}|${ry}|${step}|${size}|${dir}|${Math.round(d * 10)}|${alpha}`
-    if (el.dataset.key !== key || el.width !== W || el.height !== H) {
+    if (el._key !== key || el.width !== W || el.height !== H) {
         if (el.width !== W) el.width = W
         if (el.height !== H) el.height = H
         const g = el.getContext('2d')
@@ -1199,13 +1202,13 @@ function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, 
         g.clearRect(0, 0, W, H)
         g.globalAlpha = alpha
         drawWings(g, rx, ry, d, size, t, dir)
-        el.dataset.key = key
+        el._key = key
     }
-    el.hidden = false
-    el.style.width = `${W * k}px`
-    el.style.height = `${H * k}px`
-    el.style.transform = `translate(${left * k}px, ${top * k}px)`
-    if (el.style.mixBlendMode !== blend) el.style.mixBlendMode = blend
+    if (el.hidden) el.hidden = false
+    setCss(el, 'width', `${W * k}px`)
+    setCss(el, 'height', `${H * k}px`)
+    setCss(el, 'transform', `translate(${left * k}px, ${top * k}px)`)
+    setCss(el, 'mixBlendMode', blend)
     return true
 }
 
@@ -1413,7 +1416,7 @@ class Champion {
             this.el.append(img, tag)
         }
         if (!this.el.isConnected) dom.sprites.appendChild(this.el)
-        this.el.dataset.frame = view.frame
+        this.el._frame = view.frame // v0.33: propiedad de JS (un atributo obligaba a recalcular estilos en cada cuadro)
         const d = s * vs // tamaño de referencia del personaje
         const k = view.cssScale
         const img = this.el.firstChild
@@ -1428,24 +1431,24 @@ class Champion {
         let glow = [knightGlow(stage), this === state.player ? hexFilter(this, view.time) : ''].filter(Boolean).join(' ')
         // v0.33: con la calidad baja (celular que no da) sin el brillo difuminado alrededor, como en el lienzo
         if (quality.low) glow = glow.replace(/drop-shadow\([^()]*(\([^()]*\)[^()]*)*\)/g, '').trim()
-        if (img.style.filter !== glow) img.style.filter = glow
+        setCss(img, 'filter', glow)
         // el cuadro de la hoja se escala para que el caballero mida lo mismo que los campeones de antes,
         // con los pies apoyados en el suelo y centrado
         const h = d * SHEET.hK
         const w = h * (SHEET.frameW / SHEET.frameH)
         const z = h / SHEET.frameH // escala de la hoja
-        img.style.width = `${w * k}px`
-        img.style.height = `${h * k}px`
-        img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
-        img.style.backgroundPosition = `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`
-        img.style.transform = `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - lift - h * SHEET.feet) * k}px)`
+        setCss(img, 'width', `${w * k}px`)
+        setCss(img, 'height', `${h * k}px`)
+        setCss(img, 'backgroundSize', `${SHEET.frameW * SHEET.frames * z * k}px auto`)
+        setCss(img, 'backgroundPosition', `${-pose.frame * SHEET.frameW * z * k}px ${-pose.row * SHEET.frameH * z * k}px`)
+        setCss(img, 'transform', `translate(${(cx - w / 2) * k}px, ${(py + s * 0.95 - lift - h * SHEET.feet) * k}px)`)
         // parpadea mientras tiene el escudo de reaparición
         const rolling = view.time < (this.rollUntil || 0)
         const shielded = !rolling && (this.shielded ?? view.time < this.shieldUntil) && Math.floor(view.time / 120) % 2 === 0
-        img.style.opacity = shielded ? 0.4 : 1
+        setCss(img, 'opacity', shielded ? '0.4' : '1')
         const tag = this.el.lastChild
         drawWingsFront(this, tag, k, cx, wingY + d * 0.04, d, this.dead ? 0 : lookWings(this.level), view.time / 1000, this.dir, { alpha: shielded ? 0.4 : 1 })
-        tag.hidden = this.dead
+        if (tag.hidden !== this.dead) tag.hidden = this.dead
         const [label, bar, skills] = tag.children
         const [rollBar, ult] = skills.children
         // arriba el nombre (tu nickname) y abajo, más chico, la clase y el nivel
@@ -1458,27 +1461,27 @@ class Champion {
                 Object.assign(document.createElement('span'), { className: 'tag-sub', textContent: sub }),
             )
         }
-        label.style.color = color
-        tag.style.fontSize = `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`
+        setCss(label, 'color', color)
+        setCss(tag, 'fontSize', `${Math.max(8, s * SPRITE_ZOOM * 0.11) * k}px`)
         // barra de vida debajo del nombre: verde, amarilla bajo la mitad, roja bajo un cuarto
         const ratio = clamp(this.hp / this.maxHp, 0, 1)
         setFill(bar.firstChild, ratio)
         // la del caballero se queda roja mientras dura la zona de poca vida (los 4 s mínimos de LOW_HP), así la barra,
         // la música de Crisis y el borde rojo cambian siempre juntos
         const low = this === state.player && state.lowHp ? state.lowHp.on : ratio <= 0.25
-        bar.dataset.level = low ? 'low' : ratio > 0.5 ? 'high' : 'mid'
+        setData(bar, 'level', low ? 'low' : ratio > 0.5 ? 'high' : 'mid')
         const hpNow = hpNum(this.dead ? 0 : Math.ceil(this.hp))
         if (bar.lastChild.textContent !== hpNow) bar.lastChild.textContent = hpNow
         // barrita del ultimate: se carga con el tiempo y brilla cuando está lista (F)
         const charge = clamp(1 - ((this.nextUltimateAt || 0) - view.time) / (this.ultCd || Combat.ULTIMATE_COOLDOWN_MS), 0, 1)
         setFill(ult.lastChild.firstChild, charge)
-        ult.classList.toggle('is-ready', charge >= 1)
+        setClass(ult, 'is-ready', charge >= 1)
         // barrita amarilla de la rodada: se va llenando mientras se recarga (también en la demo)
         const rollCd = this.rollCd || rollCooldown(this.level)
         const rollCharge = clamp(1 - ((this.nextRollAt || 0) - view.time) / rollCd, 0, 1)
         setFill(rollBar.lastChild.firstChild, rollCharge)
-        rollBar.classList.toggle('is-ready', rollCharge >= 1)
-        tag.style.transform = `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`
+        setClass(rollBar, 'is-ready', rollCharge >= 1)
+        setCss(tag, 'transform', `translate(calc(${cx * k}px - 50%), calc(${(py + s - lift - s * SPRITE_ZOOM * Math.min(this.scale, 1.2) * TAG_RISE - 4) * k}px - 100%))`)
     }
 
     overlaps(other) {
@@ -1491,6 +1494,17 @@ class Champion {
         )
     }
 }
+
+/** v0.33: escribe un estilo del DOM solo si cambió. El navegador reescribe el texto (filtros, colores), así que
+ *  comparar con el.style no sirve: se guarda lo último escrito. Cada escritura le cuesta al celular repintar. */
+function setCss(el, prop, v) {
+    const c = el._css || (el._css = {})
+    if (c[prop] === v) return
+    c[prop] = v
+    el.style[prop] = v
+}
+function setData(el, key, v) { if (el.dataset[key] !== v) el.dataset[key] = v }
+function setClass(el, name, on) { if (el.classList.contains(name) !== on) el.classList.toggle(name, on) }
 
 /** v0.33: llena una barrita (vida, rodada, ultimate) con transform, en pasos de 1% (sin escribir si no cambió). */
 function setFill(el, ratio) {
@@ -2385,15 +2399,17 @@ function drawStrikes(view) {
                 const jag = k === 0 || k === segs ? 0 : (seeded(s.seed, k) - 0.5) * R * 1.1
                 pts.push([x + jag + (seeded(s.seed, 50) - 0.5) * R * 2 * (1 - f), top + (y - top) * f])
             }
-            const path = (list) => { ctx.beginPath(); ctx.moveTo(list[0][0], list[0][1]); for (const q of list.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke() }
+            const path = (list) => { ctx.beginPath(); ctx.moveTo(list[0][0], list[0][1]); for (let i = 1; i < list.length; i++) ctx.lineTo(list[i][0], list[i][1]); ctx.stroke() }
             ctx.lineCap = 'round'
             ctx.lineJoin = 'round'
             ctx.strokeStyle = `rgba(255, 200, 80, ${0.35 * a})`
             ctx.lineWidth = 12
             path(pts)
-            ctx.strokeStyle = `rgba(255, 236, 160, ${0.8 * a})`
-            ctx.lineWidth = 5
-            path(pts)
+            if (!quality.low) { // v0.33: con la calidad baja, el brillo ancho y el centro blanco alcanzan
+                ctx.strokeStyle = `rgba(255, 236, 160, ${0.8 * a})`
+                ctx.lineWidth = 5
+                path(pts)
+            }
             ctx.strokeStyle = `rgba(255, 255, 255, ${a})`
             ctx.lineWidth = 2
             path(pts)
@@ -3401,7 +3417,7 @@ function drawShadowKnight(view) {
         sh.el.appendChild(document.createElement('div')).className = 'map-knight'
     }
     if (!sh.el.isConnected) dom.sprites.appendChild(sh.el)
-    sh.el.dataset.frame = view.frame
+    sh.el._frame = view.frame
     const img = sh.el.firstChild
     const sheet = sheetOf(lookStage(p.level))
     if (img.dataset.sheet !== sheet) { img.dataset.sheet = sheet; img.style.backgroundImage = `url(${sheet})` }
@@ -3416,16 +3432,16 @@ function drawShadowKnight(view) {
     const w = h * (SHEET.frameW / SHEET.frameH)
     const z = h / SHEET.frameH
     const grow = 1 + 0.14 * dk + 0.25 * gone // al irse (o al morir) se agranda un poco mientras se apaga
-    img.style.width = `${w * k}px`
-    img.style.height = `${h * k}px`
-    img.style.backgroundSize = `${SHEET.frameW * SHEET.frames * z * k}px auto`
-    img.style.backgroundPosition = `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`
-    img.style.transform = `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`
-    img.style.transformOrigin = '50% 81%'
+    setCss(img, 'width', `${w * k}px`)
+    setCss(img, 'height', `${h * k}px`)
+    setCss(img, 'backgroundSize', `${SHEET.frameW * SHEET.frames * z * k}px auto`)
+    setCss(img, 'backgroundPosition', `${-frame * SHEET.frameW * z * k}px ${-row * SHEET.frameH * z * k}px`)
+    setCss(img, 'transform', `translate(${(cx - w / 2) * k}px, ${(feet - lift - h * SHEET.feet) * k}px) scale(${grow})`)
+    setCss(img, 'transformOrigin', '50% 81%')
     const glow = `sepia(0.55) saturate(1.6) brightness(${(1.75 + 1.8 * dk).toFixed(2)}) drop-shadow(0 0 2px rgba(255, 250, 230, 0.95)) drop-shadow(0 0 ${Math.round(8 + 14 * dk)}px rgba(255, 210, 110, 0.85))`
         .replace(quality.low ? / drop-shadow.*$/ : /$^/, '') // v0.33: calidad baja, sin los brillos difuminados
-    if (img.style.filter !== glow) img.style.filter = glow
-    img.style.opacity = ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(3) // translúcida, late despacio como un espíritu
+    setCss(img, 'filter', glow)
+    setCss(img, 'opacity', ((0.62 + 0.3 * dk + 0.08 * Math.sin(t / 180)) * alpha).toFixed(2)) // translúcida, late despacio como un espíritu
     // de espaldas, sus alas de luz van delante del cuerpo, como las del caballero
     drawWingsFront(sh, null, k, cx, feet - lift - s * vs * 1.35 * 0.43 + d * 0.04, d, lookWings(p.level), t / 1000, sh.dir, { alpha: 0.6 * alpha, blend: 'screen' })
 }
@@ -4136,29 +4152,36 @@ class Foe {
 
     /** Rata: corre hacia vos, muerde cuando está pegada, se sacude al recibir un golpe y cae al morir. */
     drawRat(view, s, px, py, cx, feet, u, rgb) {
-        const cfg = MONSTER[this.kind] || RAT
-        const img = this.kind === 'rat' ? ratSheet(this.element) : monsterSheet(this.kind)
-        const p = state.player
-        if (p && !this.dead) this.faceLeft = p.x + p.size / 2 < this.x + this.size / 2
-        const angry = hasArenaBonus(this)
-        let anim = 'run'
-        let t = view.time + this.seed * 1000
-        if (this.dead) { anim = 'die'; t = view.time - this.diedAt }
-        else if (view.time - this.hitAt < 180) { anim = 'hurt'; t = view.time - this.hitAt }
-        else if (p && !p.dead && Math.hypot(p.x - this.x, p.y - this.y) < touchDist(this, p) * 1.15) anim = 'bite'
-        const [row, count, ms] = cfg.rows[anim]
-        const frame = anim === 'run' || anim === 'bite' ? Math.floor(t / ms) % count : Math.min(count - 1, Math.floor(t / ms))
-        const fade = this.dead ? clamp(1 - (view.time - this.diedAt - 450) / (FOE.puffMs - 450), 0, 1) : 1
+        const pass = foePass
+        // v0.33: lo que se calcula de cada rata (cuadro de la animación, tamaño…) se hace una vez por cuadro, en la
+        // pasada de las sombras, y las otras dos pasadas lo reusan
+        let r = this.rd
+        if (pass === 'shadow' || pass === 'all' || !r || r.f !== view.frame) {
+            const cfg = MONSTER[this.kind] || RAT
+            const img = this.kind === 'rat' ? ratSheet(this.element) : monsterSheet(this.kind)
+            const p = state.player
+            if (p && !this.dead) this.faceLeft = p.x + p.size / 2 < this.x + this.size / 2
+            const angry = hasArenaBonus(this)
+            let anim = 'run'
+            let t = view.time + this.seed * 1000
+            if (this.dead) { anim = 'die'; t = view.time - this.diedAt }
+            else if (view.time - this.hitAt < 180) { anim = 'hurt'; t = view.time - this.hitAt }
+            else if (p && !p.dead && Math.hypot(p.x - this.x, p.y - this.y) < touchDist(this, p) * 1.15) anim = 'bite'
+            const [row, count, ms] = cfg.rows[anim]
+            const frame = anim === 'run' || anim === 'bite' ? Math.floor(t / ms) % count : Math.min(count - 1, Math.floor(t / ms))
+            const fade = this.dead ? clamp(1 - (view.time - this.diedAt - 450) / (FOE.puffMs - 450), 0, 1) : 1
+            const w = Math.round(s * cfg.drawK * (this.kind === 'rat' ? 1 : this.size / SIZE))
+            const h = Math.round(w * cfg.fh / cfg.fw)
+            const k = w / cfg.fw
+            // el murciélago va en el aire: su sombra queda en el piso y él flota arriba, subiendo y bajando
+            const lift = cfg.hover && !this.dead ? Math.round(s * cfg.hover * (1 + 0.15 * Math.sin(view.time / 160 + this.seed))) : 0
+            r = this.rd = { f: view.frame, cfg, img, angry, row, frame, fade, w, h, k, lift }
+        }
+        const { cfg, img, angry, row, frame, fade, w, h, k, lift } = r
         if (fade <= 0) return
-        const w = Math.round(s * cfg.drawK * (this.kind === 'rat' ? 1 : this.size / SIZE))
-        const h = Math.round(w * cfg.fh / cfg.fw)
-        const k = w / cfg.fw
-        // el murciélago va en el aire: su sombra queda en el piso y él flota arriba, subiendo y bajando
-        const lift = cfg.hover && !this.dead ? Math.round(s * cfg.hover * (1 + 0.15 * Math.sin(view.time / 160 + this.seed))) : 0
         // v0.33: las ratas se dibujan en tres pasadas (ver drawFoes): primero todas las sombras y los brillos de las
         // élite, después todos los cuerpos y al final todas las barritas de vida. El celular junta en un solo dibujo
         // las que usan la misma imagen; antes, sombra-cuerpo-barra rata por rata, no podía juntar nada.
-        const pass = foePass
         if (pass === 'shadow' || pass === 'all') {
             if (angry && !this.dead) {
                 // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
@@ -4186,6 +4209,16 @@ class Foe {
             if (pass === 'shadow') return
         }
         if (pass === 'bar') return this.drawRatBar(view, s, cx, feet, u, h, angry)
+        if (pass === 'body' && foeBase && img && img.complete && img.naturalWidth) {
+            // en la pasada de los cuerpos, sin guardar y restaurar el lienzo por cada rata (drawFoes lo hace una vez)
+            ctx.globalAlpha = fade
+            const b = foeBase, sx = this.faceLeft ? -1 : 1
+            ctx.setTransform(b.a * sx, b.b * sx, b.c, b.d, b.a * cx + b.c * feet + b.e, b.b * cx + b.d * feet + b.f)
+            ctx.drawImage(img, frame * cfg.fw, row * cfg.fh, cfg.fw, cfg.fh, Math.round(-cfg.footX * k), Math.round(-cfg.footY * k) - lift, w, h)
+            ctx.setTransform(b)
+            ctx.globalAlpha = 1
+            return
+        }
         ctx.save()
         ctx.globalAlpha = fade
         if (img && img.complete && img.naturalWidth) {
@@ -6062,7 +6095,7 @@ function topClear(width, height, halfW) {
 const BADGE_TOP = 52
 let badgeAt = 0
 function placeTopBadge(now) {
-    if (now - badgeAt < 200) return
+    if (now - badgeAt < 400) return // v0.33: mide la página (caro en el celular), con 2-3 veces por segundo alcanza
     badgeAt = now
     // la tira de equipo (arriba a la izquierda) no se mete debajo del panel del reloj, que es más ancho con números grandes
     if (dom.matchHud && !dom.matchHud.hidden) {
@@ -6637,6 +6670,7 @@ function resizeCanvas() {
     }
     // Andres: en ventana la cámara un poco más lejos, como la veía con el zoom de Chrome al 67% (VIEW.windowK);
     // pantalla completa y celulares quedan igual
+    state.cssScale = (dom.canvas.clientWidth || dom.canvas.width) / dom.canvas.width
     state.camK = touch || full ? 1 : VIEW.windowK
     // en la compu se ve lo mismo del mapa con cualquier zoom del navegador (nadie gana viendo más alejando el zoom)
     state.camFree = !touch
@@ -7416,7 +7450,7 @@ function draw() {
         world, camX: camX + shake, camY: camY - shake,
         time: clock(),
         frame: ++state.frame,
-        cssScale: dom.canvas.clientWidth / width || 1,
+        cssScale: state.cssScale || 1, // v0.33: se mide al cambiar el tamaño (leerlo en cada cuadro obligaba a acomodar la página)
     }
     drawOutside(view)
     drawArena(view)
@@ -7449,11 +7483,12 @@ function draw() {
     drawMapIntro('godIntro') // Nivel Dios: el mismo cartel, en dorado, sin frenar la partida
     // quita del DOM a los campeones que ya no están en el mapa
     for (const el of [...dom.sprites.children]) {
-        if (el.dataset.frame !== String(view.frame)) el.remove()
+        if (el._frame !== view.frame) el.remove()
     }
 }
 
 // v0.33: las ratas en tres pasadas (sombras, cuerpos, barritas); los jefes y titanes (su propio dibujo), una vez
+let foeBase = null // v0.33: la posición del lienzo al empezar la pasada de los cuerpos
 let foePass = 'all'
 function drawFoes(view) {
     const plain = []
@@ -7464,7 +7499,11 @@ function drawFoes(view) {
         foePass = 'shadow'
         for (const e of plain) e.draw('#ff8a80', view)
         foePass = 'body'
+        ctx.save()
+        ctx.imageSmoothingEnabled = false
+        foeBase = ctx.getTransform()
         for (const e of state.enemies) e.draw('#ff8a80', view) // los titanes y el jefe van acá, en su orden de siempre
+        ctx.restore()
         foePass = 'bar'
         for (const e of plain) e.draw('#ff8a80', view)
     } finally { foePass = 'all' }
