@@ -3198,3 +3198,8 @@ body:not(.in-game):has(#select-mode.is-active) .tc-pill {
 /* v0.33 (rendimiento en el celular): los carteles que están encima del mapa van en capas propias, así un número
    que cambia no obliga a volver a pintar todo lo de arriba del mapa */
 .match-hud, .gear-bar, #afk-badge, .dpad-btn { will-change: transform; contain: layout style; }
+/* v0.33: con la calidad baja (celular que no da), sin los brillos animados de la página que se recalculaban en cada
+   cuadro: la sombrita de los íconos de las barritas pasa a sombra de texto y las barras listas dejan de latir */
+html.q-low .map-tag .skill-icon { filter: none; text-shadow: 0 0 1px #000, 0 0 1px #000; }
+html.q-low .ult-bar.is-ready .skill-track > div,
+html.q-low .xp-bar.is-max .xp-fill { animation: none; }

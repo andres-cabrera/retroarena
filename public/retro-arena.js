@@ -1184,15 +1184,23 @@ function drawWingsFront(owner, before, k, cx, sy, d, size, t, dir, { alpha = 1, 
     const H = Math.ceil(d * 2 * span)
     const left = Math.round(cx - W / 2)
     const top = Math.round(sy - H * 0.6)
-    if (el.width !== W) el.width = W
-    if (el.height !== H) el.height = H
-    const g = el.getContext('2d')
-    if (!g) return false
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.clearRect(0, 0, W, H)
-    g.globalAlpha = alpha
-    g.setTransform(1, 0, 0, 1, -left, -top)
-    drawWings(g, cx, sy, d, size, t, dir)
+    // v0.33: el dibujo queda fijo dentro de su lienzo (corrido a píxeles enteros) y solo se rehace cuando cambia el
+    // aleteo, el tamaño o la dirección: el resto de los cuadros solo se mueve el lienzo (antes, se redibujaba siempre)
+    const rx = Math.round(cx - left)
+    const ry = Math.round(sy - top)
+    const step = (Math.floor(t * WING_FPS) + (WING_BACK ? WING_STEPS / 2 : 0)) % WING_STEPS
+    const key = `${W}|${H}|${rx}|${ry}|${step}|${size}|${dir}|${Math.round(d * 10)}|${alpha}`
+    if (el.dataset.key !== key || el.width !== W || el.height !== H) {
+        if (el.width !== W) el.width = W
+        if (el.height !== H) el.height = H
+        const g = el.getContext('2d')
+        if (!g) return false
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.clearRect(0, 0, W, H)
+        g.globalAlpha = alpha
+        drawWings(g, rx, ry, d, size, t, dir)
+        el.dataset.key = key
+    }
     el.hidden = false
     el.style.width = `${W * k}px`
     el.style.height = `${H * k}px`
@@ -4147,29 +4155,39 @@ class Foe {
         const k = w / cfg.fw
         // el murciélago va en el aire: su sombra queda en el piso y él flota arriba, subiendo y bajando
         const lift = cfg.hover && !this.dead ? Math.round(s * cfg.hover * (1 + 0.15 * Math.sin(view.time / 160 + this.seed))) : 0
-        if (angry && !this.dead) {
-            // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
-            const glow = ctx.createRadialGradient(cx, feet - h * 0.4, 0, cx, feet - h * 0.4, s * 0.85)
-            glow.addColorStop(0, 'rgba(255, 60, 40, 0.55)')
-            glow.addColorStop(1, 'rgba(255, 60, 40, 0)')
-            ctx.fillStyle = glow
-            ctx.fillRect(cx - s, feet - s * 1.2, s * 2, s * 1.6)
-            ctx.strokeStyle = `rgba(255, 90, 60, ${0.6 + 0.4 * Math.sin(view.time / 100)})`
-            ctx.lineWidth = u * 1.5
-            ctx.beginPath()
-            ctx.ellipse(cx, feet, s * 0.6, s * 0.16, 0, 0, Math.PI * 2)
-            ctx.stroke()
+        // v0.33: las ratas se dibujan en tres pasadas (ver drawFoes): primero todas las sombras y los brillos de las
+        // élite, después todos los cuerpos y al final todas las barritas de vida. El celular junta en un solo dibujo
+        // las que usan la misma imagen; antes, sombra-cuerpo-barra rata por rata, no podía juntar nada.
+        const pass = foePass
+        if (pass === 'shadow' || pass === 'all') {
+            if (angry && !this.dead) {
+                // rata élite (el triple de vida y de daño): brillo rojo detrás y aro que late
+                const glow = ctx.createRadialGradient(cx, feet - h * 0.4, 0, cx, feet - h * 0.4, s * 0.85)
+                glow.addColorStop(0, 'rgba(255, 60, 40, 0.55)')
+                glow.addColorStop(1, 'rgba(255, 60, 40, 0)')
+                ctx.fillStyle = glow
+                ctx.fillRect(cx - s, feet - s * 1.2, s * 2, s * 1.6)
+                ctx.strokeStyle = `rgba(255, 90, 60, ${0.6 + 0.4 * Math.sin(view.time / 100)})`
+                ctx.lineWidth = u * 1.5
+                ctx.beginPath()
+                ctx.ellipse(cx, feet, s * 0.6, s * 0.16, 0, 0, Math.PI * 2)
+                ctx.stroke()
+            }
+            const shade = footShadow(s) // v0.33: la sombra es una imagen guardada (antes, un óvalo nuevo por rata y cuadro)
+            ctx.globalAlpha = fade
+            if (shade) ctx.drawImage(shade, cx - shade.width / 2, feet - shade.height / 2)
+            else {
+                ctx.fillStyle = 'rgba(0,0,0,.35)'
+                ctx.beginPath()
+                ctx.ellipse(cx, feet, s * 0.42, s * 0.09, 0, 0, Math.PI * 2)
+                ctx.fill()
+            }
+            ctx.globalAlpha = 1
+            if (pass === 'shadow') return
         }
+        if (pass === 'bar') return this.drawRatBar(view, s, cx, feet, u, h, angry)
         ctx.save()
         ctx.globalAlpha = fade
-        const shade = footShadow(s) // v0.33: la sombra es una imagen guardada (antes, un óvalo nuevo por rata y cuadro)
-        if (shade) ctx.drawImage(shade, cx - shade.width / 2, feet - shade.height / 2)
-        else {
-            ctx.fillStyle = 'rgba(0,0,0,.35)'
-            ctx.beginPath()
-            ctx.ellipse(cx, feet, s * 0.42, s * 0.09, 0, 0, Math.PI * 2)
-            ctx.fill()
-        }
         if (img && img.complete && img.naturalWidth) {
             ctx.imageSmoothingEnabled = false
             ctx.translate(cx, feet)
@@ -4180,6 +4198,11 @@ class Foe {
             ctx.fillRect(cx - s * 0.35, feet - s * 0.35, s * 0.7, s * 0.35)
         }
         ctx.restore()
+        if (pass !== 'all') return
+        this.drawRatBar(view, s, cx, feet, u, h, angry)
+    }
+
+    drawRatBar(view, s, cx, feet, u, h, angry) {
         if (this.dead) return
         // vida arriba (con muchos en pantalla, solo los heridos, los grandes y los que pegan doble).
         // El elemento no lleva ícono: se nota en el color de la rata.
@@ -7402,7 +7425,7 @@ function draw() {
     drawFood(view)
     drawGems(view)
     drawLoot(view)
-    state.enemies.forEach((e) => e.draw('#ff8a80', view))
+    drawFoes(view)
     drawBlades(view)
     p.draw('#ffd34d', view)
     drawProjectiles(view)
@@ -7428,6 +7451,23 @@ function draw() {
     for (const el of [...dom.sprites.children]) {
         if (el.dataset.frame !== String(view.frame)) el.remove()
     }
+}
+
+// v0.33: las ratas en tres pasadas (sombras, cuerpos, barritas); los jefes y titanes (su propio dibujo), una vez
+let foePass = 'all'
+function drawFoes(view) {
+    const plain = []
+    for (const e of state.enemies) {
+        if (e.draw === Foe.prototype.draw) plain.push(e)
+    }
+    try {
+        foePass = 'shadow'
+        for (const e of plain) e.draw('#ff8a80', view)
+        foePass = 'body'
+        for (const e of state.enemies) e.draw('#ff8a80', view) // los titanes y el jefe van acá, en su orden de siempre
+        foePass = 'bar'
+        for (const e of plain) e.draw('#ff8a80', view)
+    } finally { foePass = 'all' }
 }
 
 // Controles
@@ -9808,16 +9848,33 @@ const quality = (() => {
     const bench = /[?&]bench=1\b/.test(typeof location !== 'undefined' ? location.search : '') // medición: sin tope ni escalones
     const forcedCap = q.has('fpscap') ? Number(q.get('fpscap')) : bench ? 0 : null
     const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches)
-    function setLow() {
+    function setLow(on = true) {
         // los dibujos siguen pidiendo su brillo, pero el lienzo lo ignora (sin tocar cada función de dibujo)
         for (const c of [ctx, introCtx]) {
             if (!c) continue
-            try { Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} }) } catch (e) { /* sin cambio */ }
+            try {
+                if (on) Object.defineProperty(c, 'shadowBlur', { configurable: true, get: () => 0, set: () => {} })
+                else delete c.shadowBlur // ?bench=1: vuelve al brillo normal para medirlo
+            } catch (e) { /* sin cambio */ }
         }
+    }
+    // v0.33: la página también se entera (html.q-low, html.q-lite) para apagar sus brillos animados (ver styles.css)
+    function mark() {
+        const html = typeof document !== 'undefined' ? document.documentElement : null
+        if (!html?.classList) return
+        html.classList.toggle('q-low', level >= 1)
+        html.classList.toggle('q-lite', level >= 2)
     }
     function stepTo(lv) {
         if (lv >= 1 && level < 1) setLow()
         level = Math.max(level, lv)
+        mark()
+    }
+    /** Solo para ?bench=1: pone la calidad en un escalón y puede volver atrás. */
+    function benchLevel(lv) {
+        if ((lv >= 1) !== (level >= 1)) setLow(lv >= 1)
+        level = lv
+        mark()
     }
     if (forced === 'low') stepTo(1)
     /** Cada cuántos ms dibuja la partida (0: en cada cuadro de la pantalla, como siempre en la compu). */
@@ -9865,7 +9922,7 @@ const quality = (() => {
         }
     }
     const label = () => (level >= 1 ? ` · LOW${level >= 2 ? '+' : ''}` : '') + (capMs() >= QUALITY.lowCapMs - 1 ? ' · 30' : '')
-    return { frame, skip, label, get low() { return level >= 1 }, get level() { return level } }
+    return { frame, skip, label, benchLevel, get low() { return level >= 1 }, get level() { return level } }
 })()
 // ================= FPS =================
 // Contador de cuadros por segundo, para medir en el celular si el juego anda fluido. Se prende con
@@ -10048,8 +10105,9 @@ const BENCH = (() => {
         caballero: ['dom:sprites'],
         carteles: ['dom:hud'],
         'media resolucion': ['res'],
+        'con brillos': ['glow'],
     }
-    const order = ['todo', 'efectos', 'todo', 'ratas', 'todo', 'numeros', 'todo', 'caballero', 'todo', 'piso', 'todo', 'carteles', 'todo', 'media resolucion', 'todo']
+    const order = ['todo', 'efectos', 'todo', 'ratas', 'todo', 'numeros', 'todo', 'caballero', 'todo', 'piso', 'todo', 'carteles', 'todo', 'media resolucion', 'todo', 'con brillos', 'todo']
     const PHASE_MS = 3000
     const SETTLE_MS = 600
     const saved = new Map()
@@ -10068,6 +10126,7 @@ const BENCH = (() => {
             if (k === 'dom:sprites') { if (dom.sprites) dom.sprites.style.display = off ? 'none' : ''; continue }
             if (k === 'dom:hud') { hud(off); continue }
             if (k === 'res') { state.renderK = off ? 0.5 : 1; resizeCanvas(); continue }
+            if (k === 'glow') { quality.benchLevel(off ? 0 : 1); continue }
             if (k === 'enemies') {
                 if (off) { saved.set(k, Foe.prototype.draw); Foe.prototype.draw = function () {} } else if (saved.has(k)) Foe.prototype.draw = saved.get(k)
                 continue
@@ -10083,6 +10142,7 @@ const BENCH = (() => {
         i++
         at = 0
         sum = js = n = 0
+        if (i === 0) quality.benchLevel(1) // la prueba mide con la calidad que usa un celular que no da (LOW)
         if (i < order.length) apply(order[i], true)
     }
     /** Lo llama la partida en cada cuadro que dibuja: ts (del cuadro) y cuánto JavaScript llevó. */
@@ -10105,12 +10165,12 @@ const BENCH = (() => {
         last = ts
     }
     function report() {
-        if (i < order.length) return `bench ${Math.max(0, i + 1)}/${order.length}: ${order[i] === 'todo' || order[i] === 'media resolucion' ? order[i] : 'sin ' + order[i]}`
+        if (i < order.length) return `bench ${Math.max(0, i + 1)}/${order.length}: ${order[i] === 'todo' || order[i] === 'media resolucion' || order[i] === 'con brillos' ? order[i] : 'sin ' + order[i]}`
         const base = res.filter((r) => r.name === 'todo')
         const b = base.reduce((a, r) => a + r.ms, 0) / (base.length || 1)
         const bj = base.reduce((a, r) => a + r.js, 0) / (base.length || 1)
-        const rows = res.filter((r) => r.name !== 'todo').map((r) => `${r.name === 'media resolucion' ? '' : 'sin '}${r.name}: ${r.ms.toFixed(1)} ms (js ${r.js.toFixed(1)})`)
-        return [`BENCH todo: ${b.toFixed(1)} ms (js ${bj.toFixed(1)})`, ...rows].join('\n')
+        const rows = res.filter((r) => r.name !== 'todo').map((r) => `${r.name === 'media resolucion' || r.name === 'con brillos' ? '' : 'sin '}${r.name}: ${r.ms.toFixed(1)} ms (js ${r.js.toFixed(1)})`)
+        return [`BENCH todo (LOW): ${b.toFixed(1)} ms (js ${bj.toFixed(1)})`, ...rows].join('\n')
     }
     return { on, frame, report, get done() { return i >= order.length } }
 })()
