@@ -2471,7 +2471,7 @@ test('v0.31 rendimiento: arenas en segundo plano, precarga durante la barra, nú
   assert.match(js, /return ready \/\/ la barra/, 'y la devuelve a la barra de carga');
   assert.match(js, /arenaPrep\('MEADOW'\), arenaPrep\('DARK'\)/, 'Praderas y Abismo se arman antes');
   assert.match(html, /if \(r && typeof r\.then === 'function'\) r\.then\(ready, ready\); else ready\(\)/, 'la barra espera la promesa');
-  assert.match(js, /f\.bmp = damageBitmap\(f, style, size\)/, 'cada número se dibuja una vez');
+  assert.match(js, /b = damageBitmap\(f, style, size\)/, 'cada número se dibuja una vez');
   assert.match(js, /pixelSprite\(GEM_ART/, 'gemas pegadas como imagen');
   assert.match(js, /for \(const o of crowdNear\(crowd, cx, cy, this\.size\)\)/, 'separación solo con los vecinos');
   assert.match(js, /const touch = \(\) => Boolean\(window\.matchMedia\?\.\('\(pointer: coarse\)'\)\.matches\)/, 'la calidad automática es solo para pantallas táctiles');
@@ -2508,7 +2508,9 @@ test('v0.32 (Andres, Google Play): Press Start 2P servida desde el sitio y sin c
 test('v0.33 (Andres, celular): ritmo parejo, calidad por escalones y menos trabajo por cuadro', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'retro-arena.js'), 'utf8');
   assert.match(js, /const GAME_VERSION = '0\.33'/);
-  assert.match(js, /const QUALITY = \{ sampleFrames: 60, slowMs: 19\.5, strikes: 2, capMs: 1000 \/ 60, lowCapMs: 1000 \/ 30, slackMs: 3 \}/);
+  assert.match(js, /const QUALITY = \{ sampleMs: 700, minFrames: 8, slowMs: 19\.5, verySlowK: 1\.8, strikes: 2, capMs: 1000 \/ 60, lowCapMs: 1000 \/ 30, slackMs: 3 \}/);
+  assert.match(js, /f\.bmp = damageCached\(f, style, size\)/, "una imagen por número repetido");
+  assert.match(js, /if \(introHold\(\)\) navWarm\(\)/, "mapas de caminos durante el cartel");
   assert.match(js, /function gameLoop\(ts\) \{\n    \/\/ v0\.33[^\n]*\n    if \(quality\.skip\(ts\)\) \{/, 'tope de cuadros antes de todo');
   assert.match(js, /if \(!touch\(\)\) return 0/, 'en la compu sin tope');
   assert.match(js, /if \(state\.rafId && state\.drawCount === drawn\) return/, 'el contador cuenta los cuadros del juego');

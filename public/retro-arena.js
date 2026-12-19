@@ -5568,6 +5568,16 @@ function navClear(size, x0, y0, x1, y1) {
     }
     return true
 }
+/** v0.33: arma de a uno por cuadro los mapas de por dónde pasa cada tamaño de rata (se usaban recién al llegar las
+ * ratas, en el primer segundo de la partida, y en el celular eso era un tirón). */
+const NAV_WARM_SIZES = [0.05, 0.06, 0.07, 0.08, 0.09, 0.1]
+function navWarm() {
+    try {
+        const map = Terrain.currentMap()
+        if (navCache.warmMap !== map) { navCache.warmMap = map; navCache.warmI = 0 }
+        if (navCache.warmI < NAV_WARM_SIZES.length) navPass(NAV_WARM_SIZES[navCache.warmI++])
+    } catch (e) { /* sin mapa todavía */ }
+}
 /** Mapa de distancias hacia (tx, ty) para un tamaño; se rehace cuando el objetivo cambia de celda (cada NAV.refreshMs).
  * v0.33 (rendimiento): como mucho uno se rehace por cuadro (cada tamaño de rata tiene el suyo y antes se rehacían todos
  * juntos en el mismo cuadro: era el tirón más grande en el celular); los demás usan el anterior un cuadro más. El
@@ -6615,6 +6625,7 @@ function gameLoop(ts) {
             if (r.match === state.match) reviveReady()
         }
         if (state.over && state.demo?.restartAt) demoCountdown(ts)
+        if (introHold()) navWarm() // v0.33: mientras está el cartel del mapa, arma los mapas de caminos de antemano
         if (state.over && afkOn() && dom.revive && !dom.revive.hidden && ts >= (state.afkTapAt || 0)) { // AFK: toca el cofre solo
             // v0.30 (Andres): más rápido cuanto más pericia (tapMs de cada rango), con un poco de desparejo
             state.afkTapAt = ts + afkRankOf(state.afk?.rank).tapMs * (1 + (Math.random() * 2 - 1) * REVIVE.tapJitter)
@@ -6912,9 +6923,21 @@ try {
 // v0.31 (rendimiento en el celular): cada número se dibuja una sola vez en un lienzo chico (borde, degradé y el
 // cartelito EXCELENTE) y después, cuadro a cuadro, solo se pega esa imagen. Antes cada número escribía su texto con
 // borde y degradé en todos los cuadros de su vida (unos 60): con cientos de números en pantalla era lo que más pesaba
-// del dibujo. Los lienzos se reusan (DMG_POOL). Se ve igual: mismo tamaño, color, subida y desvanecido.
-const DMG_POOL = []
-const dmgCanvas = () => DMG_POOL.pop() || document.createElement('canvas')
+// del dibujo. v0.33: se guardan en DMG_CACHE. Se ve igual: mismo tamaño, color, subida y desvanecido.
+const dmgCanvas = () => document.createElement('canvas') // v0.33: cada imagen queda en DMG_CACHE (ya no vuelven al pozo)
+// v0.33: el mismo número con el mismo color sale muchas veces (cada golpe de una misma fuente pega lo mismo): se
+// guarda una imagen por número, color y tamaño y se reusa, en vez de armar un lienzo nuevo por cada número
+const DMG_CACHE = new Map()
+const DMG_CACHE_MAX = 240
+function damageCached(f, style, size) {
+    const key = `${f.damage}|${style.top}|${style.bottom}|${size}|${f.excellent ? L('EXCELLENT', 'EXCELENTE') : ''}|${f.heal ? 1 : 0}`
+    let b = DMG_CACHE.get(key)
+    if (b) { DMG_CACHE.delete(key); DMG_CACHE.set(key, b); return b } // al final: el más usado queda
+    b = damageBitmap(f, style, size)
+    DMG_CACHE.set(key, b)
+    if (DMG_CACHE.size > DMG_CACHE_MAX) DMG_CACHE.delete(DMG_CACHE.keys().next().value)
+    return b
+}
 function damageBitmap(f, style, size) {
     const text = typeof f.damage === 'number' ? f.damage.toLocaleString('en-US') : String(f.damage) // 13,488
     const lw = Math.max(2, size * 0.15) // borde negro fino
@@ -6959,7 +6982,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
     const keep = []
     for (const f of state.floaters) {
         if (time - f.at < FLOAT_MS) keep.push(f)
-        else if (f.bmp) { DMG_POOL.length < 400 && DMG_POOL.push(f.bmp.cv); f.bmp = null }
+        else f.bmp = null
     }
     state.floaters = keep
     if (!state.floaters.length || !damageFont.ready) return
@@ -6972,7 +6995,7 @@ function drawDamageNumbers({ world, camX, camY, time }) {
         const style = f.hurt ? DAMAGE_STYLE.hurt : f.excellent ? DAMAGE_STYLE.excellent : f.mult > 1 ? DAMAGE_STYLE.advantage : f.mult < 1 ? DAMAGE_STYLE.disadvantage : DAMAGE_STYLE.neutral
         const pop = t < 0.12 ? 1.25 - (t / 0.12) * 0.25 : 1 // aparece un poquito grande y se asienta
         const size = Math.round(base * style.size)
-        if (!f.bmp || f.bmp.size !== size) { if (f.bmp) DMG_POOL.push(f.bmp.cv); f.bmp = damageBitmap(f, style, size) }
+        if (!f.bmp || f.bmp.size !== size) f.bmp = damageCached(f, style, size)
         const b = f.bmp
         const x = Math.round(f.x * world - camX)
         const y = Math.round((f.y - 0.07 * t) * world - camY) // sube derecho
@@ -9713,7 +9736,7 @@ function setupHowtoOne(howto) {
 //   del caballero, los rayos, los bordes); 2) los rayos de la estocada sin el halo azul ancho y con menos chispas;
 //   3) 30 cuadros por segundo parejos, que se ven mejor que saltar entre 30 y 60. Queda así hasta recargar la página.
 // ?quality=low o ?quality=high fuerzan la calidad; ?fpscap=0, 30 o 60 fuerzan el tope (también en la compu).
-const QUALITY = { sampleFrames: 60, slowMs: 19.5, strikes: 2, capMs: 1000 / 60, lowCapMs: 1000 / 30, slackMs: 3 }
+const QUALITY = { sampleMs: 700, minFrames: 8, slowMs: 19.5, verySlowK: 1.8, strikes: 2, capMs: 1000 / 60, lowCapMs: 1000 / 30, slackMs: 3 }
 const quality = (() => {
     let level = 0
     let sum = 0
@@ -9760,19 +9783,24 @@ const quality = (() => {
     function frame(ms) {
         if (level >= 3 || forced === 'high' || ms > 250 || !touch()) return // pestaña en segundo plano o pausa larga: no cuenta
         sum += ms
-        if (++n < QUALITY.sampleFrames) return
+        // v0.33: muestras por tiempo (0,7 s), no por cantidad de cuadros: a 11 cuadros por segundo, 60 cuadros eran
+        // más de 5 s y tardaba demasiado en reaccionar
+        if (++n < QUALITY.minFrames || sum < QUALITY.sampleMs) return
         refreshMs = Math.min(refreshMs, tickMin) // el más corto que se vio (con el juego trabado los cuadros llegan tarde)
         tickMin = Infinity
         // lo que tardaría un cuadro si llega a tiempo: con el tope de 60 en una pantalla de 90 Hz son 2 refrescos (22 ms),
         // eso no es lento; lento es pasarse de eso (slowMs es para 60 Hz: 16,7 ms → 19,5 ms)
         const cap = capMs()
         const due = cap ? Math.max(refreshMs, Math.ceil((cap - QUALITY.slackMs) / refreshMs - 0.05) * refreshMs) : refreshMs
-        strikes = sum / n > due * (QUALITY.slowMs / (1000 / 60)) ? strikes + 1 : 0
+        const late = due * (QUALITY.slowMs / (1000 / 60))
+        const avg = sum / n
+        strikes = avg > late ? strikes + 1 : 0
         sum = 0
         n = 0
         if (strikes >= QUALITY.strikes) {
             strikes = 0
-            stepTo(level + 1)
+            // muy lento (más del doble de lo que debería): baja dos escalones de una, pero a 30 solo desde el 2
+            stepTo(Math.min(level < 2 && avg > late * QUALITY.verySlowK ? level + 2 : level + 1, level >= 2 ? 3 : 2))
         }
     }
     const label = () => (level >= 1 ? ` · LOW${level >= 2 ? '+' : ''}` : '') + (capMs() >= QUALITY.lowCapMs - 1 ? ' · 30' : '')
