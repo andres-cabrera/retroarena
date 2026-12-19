@@ -1,5 +1,6 @@
 # Ala propia para el logo TITAN HORDE: plumas en punta como las Wings of Paladin del juego (azul noche a violeta,
 # Uso: python3 scripts/build-logo-wing.py 60 public/assets/icons/logo-wing-gold.png gold (y para la derecha: ... logo-wing-red.png red right)
+# v0.34: python3 scripts/build-logo-wing.py 42 public/assets/icons/logo-wing-navy.png navy left raised (y ... logo-wing-crimson.png crimson right raised)
 # Sale una tira de 36 cuadros en fila (el aleteo de 2 s, 18 cuadros por segundo): se mueve igual que las Wings of Paladin
 # del juego (wingSprite en retro-arena.js): el ala gira desde el hombro sin(fase)*0.09, las plumas cercanas al hombro se
 # abren y cierran más que la punta y el borde late entre dos tonos. Andres: a 12 cuadros por segundo se veía poco fluido
@@ -46,7 +47,7 @@ def frame(step):
       # levantada: de hacia afuera y apenas abajo (cerca del cuerpo) a hacia arriba (la punta)
       ln=L*(0.38+0.62*k)*(0.9 if i%2 else 1)
       if i==N-1: ln*=1.08
-      half=max(ln*(0.09 if RAISED else 0.12),1.6)
+      half=max(ln*(0.13 if RAISED else 0.12),1.6)
       ca,sa=math.cos(ang),math.sin(ang)
       pts=[]
       curve((rx-sa*half,ry+ca*half),(rx+ca*ln*0.55-sa*half*1.4,ry+sa*ln*0.55+ca*half*1.4),(rx+ca*ln,ry+sa*ln),pts)

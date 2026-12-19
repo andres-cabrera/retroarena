@@ -1476,8 +1476,8 @@ test('el juego se llama Titan Horde (antes RetroArena) y lo guardado en el naveg
   assert.match(cssL, /to \{ background-position-x: 102\.8571%; \}/, '36/35: each step lands on a frame');
   assert.doesNotMatch(cssL, /logo-wing-left|logo-wing-right \{|logo-wing-feathers/, 'no smooth CSS turn');
   const size = (f) => { const b = fs.readFileSync(path.join(__dirname, '../public/assets/icons', f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-  for (const f of ['logo-wing-navy.png', 'logo-wing-crimson.png']) assert.deepStrictEqual(size(f), [79 * 36, 110], f + ' is a strip of 36 frames of 79x110');
-  assert.match(cssL, /aspect-ratio: 79 \/ 110;/);
+  for (const f of ['logo-wing-navy.png', 'logo-wing-crimson.png']) assert.deepStrictEqual(size(f), [58 * 36, 79], f + ' is a strip of 36 frames of 58x79');
+  assert.match(cssL, /aspect-ratio: 58 \/ 79;/);
   // v0.34 (Andres, imagen de referencia): letras gruesas propias con degradé y alas levantadas de filos finos
   assert.deepStrictEqual(size('logo-titan.png'), [50, 13]);
   assert.deepStrictEqual(size('logo-horde.png'), [51, 13]);

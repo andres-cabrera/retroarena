@@ -196,18 +196,18 @@ body {
 .game-logo .logo-words { display: block; }
 /* alas propias a los costados, levantadas (scripts/build-logo-wing.py ... raised): plumas oscuras con los filos finos y
    claros, la izquierda azul noche con filos dorados, la derecha carmesí con filos blancos. Cada archivo es una tira de 36
-   cuadros (79x110) que se mueve como las alas del paladín en el juego, un aleteo cada 2 s, a 18 cuadros por segundo. */
+   cuadros (58x79) que se mueve como las alas del paladín en el juego, un aleteo cada 2 s, a 18 cuadros por segundo. */
 .game-logo .logo-wing {
     display: block;
-    height: 3.3em;
-    aspect-ratio: 79 / 110;
+    height: 4em;
+    aspect-ratio: 58 / 79;
     flex-shrink: 0; /* la tira de cuadros no se puede angostar sin deformarse */
-    background: url("./assets/icons/logo-wing-navy.png?v=1800000000") 0 0 / 3600% 100% no-repeat;
+    background: url("./assets/icons/logo-wing-navy.png?v=1800000100") 0 0 / 3600% 100% no-repeat;
     image-rendering: pixelated;
     filter: drop-shadow(0.06em 0.06em 0 rgba(0, 0, 0, 0.7));
     animation: logo-wing-flap 2s steps(36) infinite;
 }
-.game-logo .logo-wing--right { background-image: url("./assets/icons/logo-wing-crimson.png?v=1800000000"); }
+.game-logo .logo-wing--right { background-image: url("./assets/icons/logo-wing-crimson.png?v=1800000100"); }
 /* 36 cuadros: de 0% a 100% x 36/35, así cada paso cae justo en un cuadro */
 @keyframes logo-wing-flap {
     from { background-position-x: 0%; }
@@ -1891,7 +1891,7 @@ body:not(.in-game) .footer { padding: 2px 8px 6px; }
     .menu-screen .mode-desc { display: none; }
     .game-logo .logo-word { display: inline-block; margin: 0 0.2em; vertical-align: middle; }
     .game-logo .logo-words { display: flex; align-items: center; }
-    .game-logo .logo-wing { height: 2.2em; }
+    .game-logo .logo-wing { height: 2.6em; }
 }
 .menu-screen .mode-card[hidden] { display: none; }
 
